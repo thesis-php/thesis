@@ -2,7 +2,9 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and `Task`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group` and `Task`. Runtime types live in `Internal`.
+- `async()` completes after its body and all spawned tasks finish.
+- A task may return null. Track body completion separately from the result.
 - A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.

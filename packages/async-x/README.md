@@ -16,5 +16,6 @@
 
 <!-- head:end -->
 
-This experimental package runs PHP fibers on its own event loop. Call `async()` to queue a task
-and `Task::await()` to wait for its result. Use `delay()` to wait for a duration.
+Call `async(fn (Group $group) => ...)` to run a group of tasks. Start concurrent work with
+`$group->spawn($body)` and use `Task::await()` for an individual result. `async()` waits for
+the group to finish and returns the value of its body. Use `delay()` to suspend a task.

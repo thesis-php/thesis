@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Thesis\AsyncX\Internal\TaskNode;
 use Time\Duration;
 use function Thesis\AsyncX\Internal\loop;
 
@@ -11,12 +12,12 @@ use function Thesis\AsyncX\Internal\loop;
  * @api
  *
  * @template T
- * @param callable(): T $body
- * @return Task<T>
+ * @param callable(Group): T $body
+ * @return T
  */
-function async(callable $body): Task
+function async(callable $body): mixed
 {
-    return Task::root($body);
+    return TaskNode::startRoot($body)->await();
 }
 
 /**
