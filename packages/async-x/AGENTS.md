@@ -12,3 +12,6 @@
 ## Decisions
 
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
+- The timer queue gives earlier deadlines higher priority by negating each deadline once on insert.
+  SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
+  Cancellation releases the callback immediately. The queue removes cancelled entries when they reach the top.

@@ -13,22 +13,13 @@ use function Thesis\Time\zero;
 final readonly class Clock
 {
     /**
-     * @var \SplMinHeap<array{Duration, Delay}>
+     * @var \SplPriorityQueue<Duration, Delay>
      */
-    private \SplMinHeap $heap;
+    private \SplPriorityQueue $heap;
 
     public function __construct()
     {
-        $this->heap = new
-        /**
-         * @extends \SplMinHeap<array{Duration, Delay}>
-         */
-        class extends \SplMinHeap {
-            protected function compare(mixed $value1, mixed $value2): int
-            {
-                return $value2[0] <=> $value1[0];
-            }
-        };
+        $this->heap = new \SplPriorityQueue();
     }
 
     public function now(): Duration
@@ -41,12 +32,9 @@ final readonly class Clock
      */
     public function add(Duration $duration, callable $callback): Cancel
     {
-        $delay = new Delay($callback);
-
-        $this->heap->insert([
-            $this->now()->add(max($duration, zero())),
-            $delay,
-        ]);
+        $expiration = $this->now()->add(max($duration, zero()));
+        $delay = new Delay($expiration, $callback);
+        $this->heap->insert($delay, $expiration->negate());
 
         return $delay;
     }
@@ -54,10 +42,11 @@ final readonly class Clock
     public function tillNext(): ?Duration
     {
         while (!$this->heap->isEmpty()) {
-            [$expiration, $watcher] = $this->heap->top();
+            /** @var Delay $watcher */
+            $watcher = $this->heap->top();
 
             if ($watcher->callback !== null) {
-                return max(zero(), $expiration->sub($this->now()));
+                return max(zero(), $watcher->expiration->sub($this->now()));
             }
 
             $this->heap->extract();
@@ -72,10 +61,11 @@ final readonly class Clock
     public function expired(Duration $now): ?callable
     {
         while (!$this->heap->isEmpty()) {
-            [$expiration, $watcher] = $this->heap->top();
+            /** @var Delay $watcher */
+            $watcher = $this->heap->top();
 
             // A callback can add a timer at the same clock reading as this turn.
-            if ($expiration >= $now) {
+            if ($watcher->expiration >= $now) {
                 return null;
             }
 
