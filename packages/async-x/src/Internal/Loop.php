@@ -7,7 +7,7 @@ namespace Thesis\AsyncX\Internal;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Time\Duration;
-use function Thesis\Time\zero;
+use const Thesis\Time\ZERO;
 
 /**
  * @internal
@@ -132,7 +132,7 @@ final class Loop
                 return;
             }
 
-            $timeout = $this->microtasks->isEmpty() ? $this->clock->tillNext() : zero();
+            $timeout = $this->microtasks->isEmpty() ? $this->clock->tillNext() : ZERO;
 
             if ($timeout === null && $this->streamCount === 0) {
                 throw new \LogicException('The loop has no work that can complete the wait.');

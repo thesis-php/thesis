@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Time\Duration;
-use function Thesis\Time\zero;
+use const Thesis\Time\ZERO;
 
 /**
  * @internal
@@ -32,7 +32,7 @@ final readonly class Clock
      */
     public function add(Duration $duration, callable $callback): Cancel
     {
-        $expiration = $this->now()->add(max($duration, zero()));
+        $expiration = $this->now()->add(max($duration, ZERO));
         $delay = new Delay($expiration, $callback);
         $this->heap->insert($delay, $expiration->negate());
 
@@ -46,7 +46,7 @@ final readonly class Clock
             $watcher = $this->heap->top();
 
             if ($watcher->callback !== null) {
-                return max(zero(), $watcher->expiration->sub($this->now()));
+                return max(ZERO, $watcher->expiration->sub($this->now()));
             }
 
             $this->heap->extract();
