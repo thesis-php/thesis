@@ -14,6 +14,8 @@ use function Thesis\Time\zero;
  */
 final class Loop
 {
+    private const int MAX_IDLE_FIBERS = 256;
+
     /**
      * @var \SplQueue<callable(): void>
      */
@@ -68,15 +70,18 @@ final class Loop
                 return;
             }
 
-            new \Fiber(static function (callable $task) {
-                // @phpstan-ignore while.alwaysTrue (Idle workers suspend until the next task.)
+            new \Fiber(function (callable $task) {
                 while (true) {
                     $task();
                     unset($task);
 
-                    /** @var \Fiber<null, callable(): void, mixed, void> $worker */
+                    if (\count($this->idleFibers) >= self::MAX_IDLE_FIBERS) {
+                        return;
+                    }
+
+                    /** @var \Fiber<null, callable(): void, mixed, void> */
                     $worker = \Fiber::getCurrent();
-                    loop()->idleFibers[] = $worker;
+                    $this->idleFibers[] = $worker;
                     unset($worker);
 
                     /** @var callable(): void $task */
