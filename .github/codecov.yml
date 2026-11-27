@@ -28,6 +28,12 @@ component_management:
         - packages/async-trace/src/**
       flag_regexes:
         - '^async-trace$'
+    - component_id: async-x
+      name: thesis/async-x
+      paths:
+        - packages/async-x/src/**
+      flag_regexes:
+        - '^async-x$'
     - component_id: cache
       name: thesis/cache
       paths:

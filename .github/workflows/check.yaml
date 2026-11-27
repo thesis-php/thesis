@@ -91,6 +91,7 @@ jobs:
           - amqp
           - async
           - async-trace
+          - async-x
           - cache
           - dispatcher
           - exceptionally
