@@ -1,0 +1,50 @@
+{
+    "name": "thesis/async-x",
+    "description": "An experimental event loop for PHP fibers with awaitable tasks and timers.",
+    "keywords": [
+        "php",
+        "async",
+        "fibers",
+        "event-loop",
+        "timers"
+    ],
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Vadim Zanfir",
+            "email": "vadimzanfir@gmail.com"
+        },
+        {
+            "name": "Valentin Udaltsov",
+            "email": "udaltsov.valentin@gmail.com"
+        },
+        {
+            "name": "Contributors",
+            "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/thesis-php/thesis/issues",
+        "source": "https://github.com/thesis-php/thesis/tree/main/packages/async-x",
+        "security": "https://github.com/thesis-php/thesis/security/policy"
+    },
+    "require": {
+        "php": "^8.6",
+        "thesis/time": "^0.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Thesis\\AsyncX\\": "src/"
+        },
+        "files": [
+            "src/Internal/internal.php",
+            "src/api.php"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

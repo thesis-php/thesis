@@ -48,6 +48,7 @@ return new Config(
         'phpstan/phpstan-strict-rules' => '^2.1.1',
         'phpstan/tally' => '^1.0.2',
         'rector/rector' => '^2.8.5',
+        'revolt/event-loop' => '^1.0.9',
         'shipmonk/composer-dependency-analyser' => '^1.8.4',
         'symfony/console' => '^8.0',
         'symfony/var-dumper' => '^8.0',
