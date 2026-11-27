@@ -6,7 +6,7 @@ namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\TaskNode;
 use Time\Duration;
-use function Thesis\AsyncX\Internal\loop;
+use const Thesis\AsyncX\Internal\LOOP;
 
 /**
  * @api
@@ -29,7 +29,7 @@ function delay(Duration $duration): void
     $fiber = \Fiber::getCurrent();
 
     if ($fiber !== null) {
-        loop()->delay($duration, $fiber->resume(...));
+        LOOP->delay($duration, $fiber->resume(...));
 
         \Fiber::suspend();
 
@@ -37,13 +37,12 @@ function delay(Duration $duration): void
     }
 
     $elapsed = false;
-    $loop = loop();
-    $cancel = $loop->delay($duration, static function () use (&$elapsed) {
+    $cancel = LOOP->delay($duration, static function () use (&$elapsed) {
         $elapsed = true;
     });
 
     try {
-        $loop->run(static function () use (&$elapsed) {
+        LOOP->run(static function () use (&$elapsed) {
             return $elapsed;
         });
     } finally {

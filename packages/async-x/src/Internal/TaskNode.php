@@ -53,7 +53,7 @@ final class TaskNode implements Task, Group
         callable $body,
         private readonly ?self $parent = null,
     ) {
-        loop()->queueTask(function () use ($body): void {
+        LOOP->queueTask(function () use ($body): void {
             try {
                 $this->result = $body($this);
             } catch (\Throwable $error) {
@@ -76,7 +76,7 @@ final class TaskNode implements Task, Group
 
                 \Fiber::suspend();
             } else {
-                loop()->run($this->isComplete(...));
+                LOOP->run($this->isComplete(...));
             }
         }
 
@@ -114,7 +114,7 @@ final class TaskNode implements Task, Group
         }
 
         foreach ($this->waiters as $waiter) {
-            loop()->queue($waiter->resume(...));
+            LOOP->queue($waiter->resume(...));
         }
 
         $this->waiters = [];

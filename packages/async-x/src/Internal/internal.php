@@ -7,10 +7,7 @@ namespace Thesis\AsyncX\Internal;
 /**
  * @internal
  */
-function loop(): Loop
-{
-    /** @var Loop */
-    static $loop = new Loop();
-
-    return $loop;
-}
+\define(
+    __NAMESPACE__ . '\LOOP',
+    new \ReflectionClass(Loop::class)->newLazyProxy(Loop::get(...)),
+);

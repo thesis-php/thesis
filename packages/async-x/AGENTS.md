@@ -11,6 +11,7 @@
 
 ## Decisions
 
+- The loop constant holds a lazy proxy. Reading the constant leaves the poll descriptor unopened until the loop uses its state.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
 - The timer queue gives earlier deadlines higher priority by negating each deadline once on insert.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.

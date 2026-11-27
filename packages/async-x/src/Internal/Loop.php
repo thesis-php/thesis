@@ -16,6 +16,14 @@ final class Loop
 {
     private const int MAX_IDLE_FIBERS = 256;
 
+    public static function get(): self
+    {
+        /** @var self */
+        static $loop = new self();
+
+        return $loop;
+    }
+
     /**
      * @var \SplQueue<callable(): void>
      */
@@ -32,17 +40,8 @@ final class Loop
 
     private int $streamCount = 0;
 
-    public function __construct()
+    private function __construct()
     {
-        /** @var bool */
-        static $created = false;
-
-        if ($created) {
-            throw new \LogicException();
-        }
-
-        $created = true;
-
         $this->microtasks = new \SplQueue();
         $this->poll = new Context();
         $this->clock = new Clock();

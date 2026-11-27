@@ -4,6 +4,8 @@ includes:
 
 parameters:
     level: max
+    dynamicConstantNames:
+        Thesis\AsyncX\Internal\LOOP: Thesis\AsyncX\Internal\Loop
     paths:
         - bin/monorepo
         - .php-cs-fixer.php
