@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncX\Internal;
+namespace Thesis\AsyncX\Internal\Loop;
 
+use Thesis\AsyncX\Internal\Cancel;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 

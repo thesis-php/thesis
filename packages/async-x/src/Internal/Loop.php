@@ -6,6 +6,8 @@ namespace Thesis\AsyncX\Internal;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
+use Thesis\AsyncX\Internal\Loop\Clock;
+use Thesis\AsyncX\Internal\Loop\StreamSubscription;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
