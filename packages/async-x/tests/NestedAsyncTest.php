@@ -6,7 +6,6 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Internal\TaskNode;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -22,7 +21,7 @@ final class NestedAsyncTest
             });
 
             $nested = $caller->await();
-            Assert::true(new \ReflectionProperty(TaskNode::class, 'parent')->getValue($nested) === $caller);
+            Assert::true(new \ReflectionProperty(Internal\Task::class, 'parent')->getValue($nested) === $caller);
         })->await();
     }
 

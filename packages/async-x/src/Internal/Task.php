@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Thesis\AsyncX\Group;
-use Thesis\AsyncX\Task;
+use Thesis\AsyncX\Task as TaskHandle;
 
 /**
  * One node per task. Its body can spawn children through Group, and its caller can await it through Task.
@@ -13,9 +13,9 @@ use Thesis\AsyncX\Task;
  * @internal
  *
  * @template-covariant T = mixed
- * @implements Task<T>
+ * @implements TaskHandle<T>
  */
-final class TaskNode implements Task, Group
+final class Task implements TaskHandle, Group
 {
     /**
      * @template R

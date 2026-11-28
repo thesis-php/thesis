@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Thesis\AsyncX\Internal\TaskNode;
 use Time\Duration;
 use const Thesis\AsyncX\Internal\LOOP;
 
@@ -17,7 +16,7 @@ use const Thesis\AsyncX\Internal\LOOP;
  */
 function task(callable $body): Task
 {
-    return TaskNode::start($body);
+    return Internal\Task::start($body);
 }
 
 /**

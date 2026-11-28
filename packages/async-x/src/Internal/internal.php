@@ -14,6 +14,6 @@ namespace Thesis\AsyncX\Internal;
 
 /**
  * @internal
- * @var \WeakMap<object, TaskNode>
+ * @var \WeakMap<object, Task>
  */
 const CURRENT_TASK = new \WeakMap();

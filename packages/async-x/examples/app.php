@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use Thesis\AsyncX\Group;
-use function Thesis\AsyncX\task;
 use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\task;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
 
 require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 
