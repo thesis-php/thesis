@@ -24,12 +24,14 @@ final class Task implements TaskI, Group
      */
     public static function start(callable $body): self
     {
+        return new self($body, self::current());
+    }
+
+    public static function current(): ?self
+    {
         $fiber = \Fiber::getCurrent();
 
-        return new self(
-            body: $body,
-            parent: $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null),
-        );
+        return $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
     }
 
     /**
@@ -38,6 +40,8 @@ final class Task implements TaskI, Group
     private mixed $result = null;
 
     private ?\Throwable $error = null;
+
+    private ?Suspension $suspension = null;
 
     private bool $isBodyFinished = false;
 
@@ -83,29 +87,40 @@ final class Task implements TaskI, Group
         });
     }
 
+    public function suspend(Suspension $suspension): void
+    {
+        \assert($this === self::current(), 'Only the current task can suspend itself.');
+
+        $this->suspension = $suspension;
+
+        try {
+            $this->suspension->suspend();
+        } finally {
+            $this->suspension = null;
+        }
+    }
+
     public function await(): mixed
     {
         if (!$this->isComplete()) {
-            $suspension = Suspension::forCurrentFiber();
+            $suspension = new Suspension();
+            $id = spl_object_id($suspension);
+            $this->waiters[$id] = $suspension;
 
-            if ($suspension !== null) {
-                $id = spl_object_id($suspension);
-                $this->waiters[$id] = $suspension;
-
-                try {
+            try {
+                $caller = self::current();
+                if ($caller !== null) {
+                    $caller->suspend($suspension);
+                } else {
                     $suspension->suspend();
-                } finally {
-                    unset($this->waiters[$id]);
                 }
-            } else {
-                LOOP->run($this->isComplete(...));
+            } finally {
+                unset($this->waiters[$id]);
             }
         }
 
         if ($this->error !== null) {
-            $fiber = \Fiber::getCurrent();
-
-            if ($this->parent !== null && $fiber !== null && (CURRENT_TASK[$fiber] ?? null) === $this->parent) {
+            if ($this->parent !== null && self::current() === $this->parent) {
                 unset($this->parent->failedChildren[spl_object_id($this)]);
             }
 
@@ -154,7 +169,7 @@ final class Task implements TaskI, Group
         }
 
         foreach ($this->waiters as $waiter) {
-            LOOP->queue($waiter->resume(...));
+            $waiter->resume();
         }
 
         if ($this->parent !== null) {

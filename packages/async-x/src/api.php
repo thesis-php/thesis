@@ -25,31 +25,20 @@ function task(callable $body): Task
  */
 function delay(Duration $duration): void
 {
-    $waiter = Internal\Suspension::forCurrentFiber();
+    $suspension = new Internal\Suspension();
 
-    if ($waiter !== null) {
-        $timer = LOOP->delay($duration, $waiter->resume(...));
-
-        try {
-            $waiter->suspend();
-        } finally {
-            $timer->cancel();
-        }
-
-        return;
-    }
-
-    $elapsed = false;
-    $cancel = LOOP->delay($duration, static function () use (&$elapsed) {
-        $elapsed = true;
-    });
+    $timer = LOOP->delay($duration, $suspension->resume(...));
 
     try {
-        LOOP->run(static function () use (&$elapsed) {
-            return $elapsed;
-        });
+        $task = Internal\Task::current();
+
+        if ($task !== null) {
+            $task->suspend($suspension);
+        } else {
+            $suspension->suspend();
+        }
     } finally {
-        $cancel->cancel();
+        $timer->cancel();
     }
 }
 

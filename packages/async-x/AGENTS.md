@@ -10,7 +10,9 @@
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - A task may return null. Track body completion separately from the result.
 - A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
-- Each wait has its own suspension. It drops the fiber before resuming it and whenever the wait ends.
+- Only the current task records its active suspension, and it clears the registration in `finally`.
+- In {main}, a suspension drives the loop until resumed. A wake marks the wait ready in the same tick.
+- Each wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
 - Leaving a wait releases its timer or waiter registration. A queued wake holds only that suspension.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
