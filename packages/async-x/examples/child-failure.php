@@ -12,8 +12,6 @@ try {
             throw new RuntimeException('Receipt printer is offline.');
         })->await();
     })->await();
-
-    echo "Checkout complete.\n";
 } catch (RuntimeException $error) {
     echo "Checkout failed: {$error->getMessage()}\n";
 }

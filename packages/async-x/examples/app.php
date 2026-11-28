@@ -25,5 +25,3 @@ task(static function (Group $group): void {
         }
     });
 })->await();
-
-ZERO

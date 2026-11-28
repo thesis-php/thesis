@@ -27,7 +27,7 @@ final class Loop
     /**
      * @var \SplQueue<callable(): void>
      */
-    private readonly \SplQueue $microtasks;
+    private readonly \SplQueue $queue;
 
     /**
      * @var list<\Fiber<null, callable(): void, mixed, void>>
@@ -42,23 +42,23 @@ final class Loop
 
     private function __construct()
     {
-        $this->microtasks = new \SplQueue();
+        $this->queue = new \SplQueue();
         $this->poll = new Context();
         $this->clock = new Clock();
     }
 
     /**
-     * @param callable(): void $microtask
+     * @param callable(): void $callback
      */
-    public function queue(callable $microtask): void
+    public function queue(callable $callback): void
     {
-        $this->microtasks->enqueue($microtask);
+        $this->queue->enqueue($callback);
     }
 
     /**
      * @param callable(): void $task
      */
-    public function queueTask(callable $task): void
+    public function startTask(callable $task): void
     {
         $this->queue(function () use ($task) {
             $fiber = array_pop($this->idleFibers);
@@ -95,7 +95,7 @@ final class Loop
      * @param non-empty-list<Event> $events
      * @param callable(): void $callback
      */
-    public function onStream(mixed $stream, array $events, callable $callback): Cancel
+    public function watchStream(mixed $stream, array $events, callable $callback): Cancel
     {
         $watcher = $this->poll->add(
             handle: new \StreamPollHandle($stream),
@@ -121,17 +121,17 @@ final class Loop
     public function run(callable $until): void
     {
         do {
-            $ready = $this->microtasks->count();
+            $ready = $this->queue->count();
 
-            for ($i = 0; $i < $ready && !$this->microtasks->isEmpty(); ++$i) {
-                $this->microtasks->dequeue()();
+            for ($i = 0; $i < $ready && !$this->queue->isEmpty(); ++$i) {
+                $this->queue->dequeue()();
             }
 
             if ($until()) {
                 return;
             }
 
-            $timeout = $this->microtasks->isEmpty() ? $this->clock->tillNext() : ZERO;
+            $timeout = $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
 
             if ($timeout === null && $this->streamCount === 0) {
                 throw new \LogicException('The loop has no work that can complete the wait.');

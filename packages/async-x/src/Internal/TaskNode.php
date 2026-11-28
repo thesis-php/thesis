@@ -67,7 +67,7 @@ final class TaskNode implements Task, Group
             $parent->pendingChildren[spl_object_id($this)] = $this;
         }
 
-        LOOP->queueTask(function () use ($body): void {
+        LOOP->startTask(function () use ($body): void {
             CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
 
             try {
