@@ -248,7 +248,7 @@ function timeoutOr(Duration $duration, callable $body, mixed $default = null): m
  * Runs $body and does not return until every task started in the group is finished.
  *
  * Tasks are started through the event loop's microtask queue: they begin to run at the body's next wait
- * (or when the body returns), not inside {@see Group::spawn()}.
+ * (or when the body returns), not inside {@see Group::task()}.
  *
  * The first failure (of the body or of a task) cancels everything else and is rethrown after all tasks are joined.
  *

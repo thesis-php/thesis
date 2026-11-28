@@ -11,3 +11,9 @@ namespace Thesis\AsyncX\Internal;
     __NAMESPACE__ . '\LOOP',
     new \ReflectionClass(Loop::class)->newLazyProxy(Loop::get(...)),
 );
+
+/**
+ * @internal
+ * @var \WeakMap<object, TaskNode>
+ */
+const CURRENT_TASK = new \WeakMap();

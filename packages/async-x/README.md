@@ -18,6 +18,9 @@
 
 <!-- head:end -->
 
-Call `async(fn (Group $group) => ...)` to run a group of tasks. Start concurrent work with
-`$group->spawn($body)` and use `Task::await()` for an individual result. `async()` waits for
-the group to finish and returns the value of its body. Use `delay()` to suspend a task.
+Use `task($body)` to start a task owned by the current task, or `$group->task($body)` to choose its owner.
+Call `await()` to wait for its body and children to finish and get the result. Use `delay()` to suspend a task.
+
+If a child fails, its parent can catch the exception from the child's `await()` and continue.
+Awaiting the child from another task leaves the failure for the parent to handle.
+If the parent's body succeeds, the first child failure still unhandled in completion order becomes the parent's failure.

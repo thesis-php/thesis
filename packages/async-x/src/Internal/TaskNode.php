@@ -22,9 +22,14 @@ final class TaskNode implements Task, Group
      * @param callable(Group): R $body
      * @return self<R>
      */
-    public static function startRoot(callable $body): self
+    public static function start(callable $body): self
     {
-        return new self($body);
+        $fiber = \Fiber::getCurrent();
+
+        return new self(
+            body: $body,
+            parent: $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null),
+        );
     }
 
     /**
@@ -47,17 +52,30 @@ final class TaskNode implements Task, Group
     private array $pendingChildren = [];
 
     /**
+     * @var array<int, self> in completion order, until the parent awaits the child or finishes
+     */
+    private array $failedChildren = [];
+
+    /**
      * @param callable(Group): T $body
      */
     private function __construct(
         callable $body,
-        private readonly ?self $parent = null,
+        private readonly ?self $parent,
     ) {
+        if ($parent !== null) {
+            $parent->pendingChildren[spl_object_id($this)] = $this;
+        }
+
         LOOP->queueTask(function () use ($body): void {
+            CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
+
             try {
                 $this->result = $body($this);
             } catch (\Throwable $error) {
                 $this->error = $error;
+            } finally {
+                CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
             }
 
             $this->bodyFinished = true;
@@ -81,6 +99,11 @@ final class TaskNode implements Task, Group
         }
 
         if ($this->error !== null) {
+            $fiber = \Fiber::getCurrent();
+            if ($this->parent !== null && $fiber !== null && (CURRENT_TASK[$fiber] ?? null) === $this->parent) {
+                unset($this->parent->failedChildren[spl_object_id($this)]);
+            }
+
             throw $this->error;
         }
 
@@ -90,16 +113,13 @@ final class TaskNode implements Task, Group
         return $result;
     }
 
-    public function spawn(callable $body): self
+    public function task(callable $body): self
     {
         if ($this->isComplete()) {
             throw new \LogicException('The group has finished.');
         }
 
-        $child = new self(static fn() => $body(), $this);
-        $this->pendingChildren[spl_object_id($child)] = $child;
-
-        return $child;
+        return new self($body, $this);
     }
 
     private function isComplete(): bool
@@ -113,6 +133,11 @@ final class TaskNode implements Task, Group
             return;
         }
 
+        if ($this->failedChildren !== []) {
+            $this->error ??= array_first($this->failedChildren)->error;
+            $this->failedChildren = [];
+        }
+
         foreach ($this->waiters as $waiter) {
             LOOP->queue($waiter->resume(...));
         }
@@ -122,7 +147,10 @@ final class TaskNode implements Task, Group
         if ($this->parent !== null) {
             unset($this->parent->pendingChildren[spl_object_id($this)]);
 
-            $this->parent->error ??= $this->error;
+            if ($this->error !== null) {
+                $this->parent->failedChildren[spl_object_id($this)] = $this;
+            }
+
             $this->parent->notifyIfComplete();
         }
     }

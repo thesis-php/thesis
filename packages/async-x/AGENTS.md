@@ -3,7 +3,9 @@
 ## Invariants that must not be broken
 
 - The public API consists of the functions in `src/api.php` and the types `Group` and `Task`. Runtime types live in `Internal`.
-- `async()` completes after its body and all spawned tasks finish.
+- A task completes after its body and all its children finish. A nested `task()` belongs to the calling task.
+- Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
+  The body's failure takes precedence over unhandled child failures, which are ordered by completion.
 - A task may return null. Track body completion separately from the result.
 - A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool

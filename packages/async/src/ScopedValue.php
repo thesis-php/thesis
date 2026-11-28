@@ -10,7 +10,7 @@ use Thesis\Async\Internal\Context;
  * A value bound for the time a callable runs and inherited by every task started inside:
  * context of a request (a trace id, a logger context, a tenant) that has to reach all of its tasks.
  *
- * A task takes the values that are bound where {@see Group::spawn()} or {@see Group::daemon()} is called,
+ * A task takes the values that are bound where {@see Group::task()} or {@see Group::daemon()} is called,
  * not where its group was created: `with()` around a spawn() is visible to the task. Binding a value later,
  * in the parent or in the task, does not affect the binding in the other fiber.
  * {@see shield()} does not hide values: it only hides cancellation.

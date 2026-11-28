@@ -13,11 +13,11 @@ use const Thesis\AsyncX\Internal\LOOP;
  *
  * @template T
  * @param callable(Group): T $body
- * @return T
+ * @return Task<T>
  */
-function async(callable $body): mixed
+function task(callable $body): Task
 {
-    return TaskNode::startRoot($body)->await();
+    return TaskNode::start($body);
 }
 
 /**

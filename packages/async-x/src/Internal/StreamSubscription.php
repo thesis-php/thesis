@@ -11,9 +11,6 @@ use Io\Poll\Watcher;
  */
 final class StreamSubscription implements Cancel
 {
-    /**
-     * @internal
-     */
     public function __construct(
         private ?Watcher $watcher,
         private int &$streamCount,

@@ -9,4 +9,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Run a task group with `async()`, start concurrent tasks with `Group::spawn()` and suspend them with `delay()`.
+- Start child tasks with `task()` or `Group::task()`, await their results and suspend them with `delay()`.
