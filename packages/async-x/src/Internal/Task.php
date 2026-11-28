@@ -90,7 +90,7 @@ final class Task implements TaskI, Group
             $fiber = \Fiber::getCurrent();
 
             if ($fiber !== null) {
-                $this->waiters[] = $fiber->resume(...);
+                $this->waiters[] = resumeOnce($fiber);
                 unset($fiber);
 
                 \Fiber::suspend();

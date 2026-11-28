@@ -29,7 +29,7 @@ function delay(Duration $duration): void
     $fiber = \Fiber::getCurrent();
 
     if ($fiber !== null) {
-        LOOP->delay($duration, $fiber->resume(...));
+        LOOP->delay($duration, Internal\resumeOnce($fiber));
         unset($fiber);
 
         \Fiber::suspend();
