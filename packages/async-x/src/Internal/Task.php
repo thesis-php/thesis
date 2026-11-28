@@ -134,7 +134,17 @@ final class Task implements TaskI, Group
         }
 
         if ($this->failedChildren !== []) {
-            $this->error ??= array_first($this->failedChildren)->error;
+            foreach ($this->failedChildren as $child) {
+                $error = $child->error;
+                \assert($error !== null);
+
+                if ($this->error === null) {
+                    $this->error = $error;
+                } else {
+                    addSuppressed($this->error, $error);
+                }
+            }
+
             $this->failedChildren = [];
         }
 

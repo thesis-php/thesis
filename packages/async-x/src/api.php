@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Time\Duration;
 use const Thesis\AsyncX\Internal\LOOP;
+use const Thesis\AsyncX\Internal\SUPPRESSED;
 
 /**
  * @api
@@ -47,4 +48,15 @@ function delay(Duration $duration): void
     } finally {
         $cancel->cancel();
     }
+}
+
+/**
+ * Other unhandled failures attached directly to this error, in completion order.
+ *
+ * @api
+ * @return list<\Throwable>
+ */
+function suppressed(\Throwable $error): array
+{
+    return array_values(SUPPRESSED[$error] ?? []);
 }

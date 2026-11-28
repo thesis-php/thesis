@@ -6,6 +6,8 @@
 - A task completes after its body and all its children finish. A nested `task()` belongs to the calling task.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
+- Record suppressed failures when the parent finishes, after it has had a chance to handle them.
+  Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - A task may return null. Track body completion separately from the result.
 - A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool

@@ -24,3 +24,8 @@ Call `await()` to wait for its body and children to finish and get the result. U
 If a child fails, its parent can catch the exception from the child's `await()` and continue.
 Awaiting the child from another task leaves the failure for the parent to handle.
 If the parent's body succeeds, the first child failure still unhandled in completion order becomes the parent's failure.
+
+Use `suppressed($error)` to get the other unhandled failures attached to the exception thrown by `await()`.
+It returns a list in completion order, or an empty list for an error with no additional failures.
+A nested task's error can have its own suppressed failures. When walking them recursively, track visited
+exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
