@@ -42,7 +42,7 @@ final class Task implements TaskI, Group
     private bool $bodyFinished = false;
 
     /**
-     * @var list<\Fiber<mixed, null, mixed, void>>
+     * @var list<\Closure(): void>
      */
     private array $waiters = [];
 
@@ -90,7 +90,8 @@ final class Task implements TaskI, Group
             $fiber = \Fiber::getCurrent();
 
             if ($fiber !== null) {
-                $this->waiters[] = $fiber;
+                $this->waiters[] = $fiber->resume(...);
+                unset($fiber);
 
                 \Fiber::suspend();
             } else {
@@ -100,6 +101,7 @@ final class Task implements TaskI, Group
 
         if ($this->error !== null) {
             $fiber = \Fiber::getCurrent();
+
             if ($this->parent !== null && $fiber !== null && (CURRENT_TASK[$fiber] ?? null) === $this->parent) {
                 unset($this->parent->failedChildren[spl_object_id($this)]);
             }
@@ -149,7 +151,7 @@ final class Task implements TaskI, Group
         }
 
         foreach ($this->waiters as $waiter) {
-            LOOP->queue($waiter->resume(...));
+            LOOP->queue($waiter);
         }
 
         $this->waiters = [];

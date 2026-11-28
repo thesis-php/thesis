@@ -30,6 +30,7 @@ function delay(Duration $duration): void
 
     if ($fiber !== null) {
         LOOP->delay($duration, $fiber->resume(...));
+        unset($fiber);
 
         \Fiber::suspend();
 
