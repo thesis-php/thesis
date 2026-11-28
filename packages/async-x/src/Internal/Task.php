@@ -39,7 +39,7 @@ final class Task implements TaskI, Group
 
     private ?\Throwable $error = null;
 
-    private bool $bodyFinished = false;
+    private bool $isBodyFinished = false;
 
     /**
      * @var list<\Closure(): void>
@@ -78,7 +78,7 @@ final class Task implements TaskI, Group
                 CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
             }
 
-            $this->bodyFinished = true;
+            $this->isBodyFinished = true;
             $this->notifyIfComplete();
         });
     }
@@ -126,7 +126,7 @@ final class Task implements TaskI, Group
 
     private function isComplete(): bool
     {
-        return $this->bodyFinished && $this->pendingChildren === [];
+        return $this->isBodyFinished && $this->pendingChildren === [];
     }
 
     private function notifyIfComplete(): void
