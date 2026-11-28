@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
+use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
+use Thesis\AsyncX\TaskCancelled;
 
 /**
  * One node per task. Its body can spawn children through Group, and its caller can await it through Task.
@@ -41,6 +43,8 @@ final class Task implements TaskI, Group
 
     private ?\Throwable $error = null;
 
+    private ?Cancelled $cancellation = null;
+
     private ?Suspension $suspension = null;
 
     private bool $isBodyFinished = false;
@@ -68,6 +72,12 @@ final class Task implements TaskI, Group
         private readonly ?self $parent,
     ) {
         if ($parent !== null) {
+            if ($parent->cancellation !== null) {
+                self::current()?->checkCancellation();
+
+                throw new TaskCancelled(previous: $parent->cancellation);
+            }
+
             $parent->pendingChildren[spl_object_id($this)] = $this;
         }
 
@@ -75,9 +85,12 @@ final class Task implements TaskI, Group
             CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
 
             try {
+                $this->checkCancellation();
                 $this->result = $body($this);
             } catch (\Throwable $error) {
-                $this->error = $error;
+                if ($error !== $this->cancellation) {
+                    $this->error = $error;
+                }
             } finally {
                 CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
             }
@@ -87,14 +100,30 @@ final class Task implements TaskI, Group
         });
     }
 
+    public function cancel(): void
+    {
+        if ($this->cancellation !== null || $this->isComplete()) {
+            return;
+        }
+
+        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        $this->suspension?->resume();
+
+        foreach ($this->pendingChildren as $child) {
+            $child->cancel();
+        }
+    }
+
     public function suspend(Suspension $suspension): void
     {
         \assert($this === self::current(), 'Only the current task can suspend itself.');
 
+        $this->checkCancellation();
         $this->suspension = $suspension;
 
         try {
-            $this->suspension->suspend();
+            $suspension->suspend();
+            $this->checkCancellation();
         } finally {
             $this->suspension = null;
         }
@@ -102,13 +131,14 @@ final class Task implements TaskI, Group
 
     public function await(): mixed
     {
+        $caller = self::current();
+
         if (!$this->isComplete()) {
             $suspension = new Suspension();
             $id = spl_object_id($suspension);
             $this->waiters[$id] = $suspension;
 
             try {
-                $caller = self::current();
                 if ($caller !== null) {
                     $caller->suspend($suspension);
                 } else {
@@ -117,14 +147,20 @@ final class Task implements TaskI, Group
             } finally {
                 unset($this->waiters[$id]);
             }
+        } else {
+            $caller?->checkCancellation();
         }
 
         if ($this->error !== null) {
-            if ($this->parent !== null && self::current() === $this->parent) {
+            if ($this->parent !== null && $caller === $this->parent) {
                 unset($this->parent->failedChildren[spl_object_id($this)]);
             }
 
             throw $this->error;
+        }
+
+        if ($this->cancellation !== null) {
+            throw new TaskCancelled(previous: $this->cancellation);
         }
 
         /** @var T $result */
@@ -140,6 +176,13 @@ final class Task implements TaskI, Group
         }
 
         return new self($body, $this);
+    }
+
+    private function checkCancellation(): void
+    {
+        if ($this->cancellation !== null) {
+            throw $this->cancellation;
+        }
     }
 
     private function isComplete(): bool

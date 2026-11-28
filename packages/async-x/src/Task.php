@@ -12,7 +12,15 @@ namespace Thesis\AsyncX;
 interface Task
 {
     /**
+     * Requests cancellation of this task and its descendants.
+     */
+    public function cancel(): void;
+
+    /**
      * @return T
+     * @throws \Throwable if the task body or an unhandled child failed
+     * @throws Cancelled if the calling task was cancelled
+     * @throws TaskCancelled if the awaited task was cancelled
      */
     public function await(): mixed;
 }

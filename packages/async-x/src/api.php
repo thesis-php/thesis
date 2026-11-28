@@ -14,6 +14,7 @@ use const Thesis\AsyncX\Internal\SUPPRESSED;
  * @template T
  * @param callable(Group): T $body
  * @return Task<T>
+ * @throws Cancelled if the calling task was cancelled
  */
 function task(callable $body): Task
 {
@@ -22,6 +23,8 @@ function task(callable $body): Task
 
 /**
  * @api
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \Throwable if an exception is thrown into the waiting fiber
  */
 function delay(Duration $duration): void
 {

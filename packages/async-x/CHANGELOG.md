@@ -11,3 +11,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Start child tasks with `task()` or `Group::task()`, await their results and suspend them with `delay()`.
 - Read additional unhandled task failures with `suppressed()`.
+- Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.

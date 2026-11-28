@@ -2,7 +2,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group` and `Task`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled` and `TaskCancelled`. Runtime types live in `Internal`.
 - A task completes after its body and all its children finish. A nested `task()` belongs to the calling task.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
@@ -10,6 +10,9 @@
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - A task may return null. Track body completion separately from the result.
 - A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
+- Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
+  A cancelled group rejects new children before registering or scheduling them.
+  A cancelled child contributes only real failures, including cleanup errors, to its parent.
 - Only the current task records its active suspension, and it clears the registration in `finally`.
 - In {main}, a suspension drives the loop until resumed. A wake marks the wait ready in the same tick.
 - Each wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
