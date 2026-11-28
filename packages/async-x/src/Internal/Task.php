@@ -42,7 +42,7 @@ final class Task implements TaskI, Group
     private bool $isBodyFinished = false;
 
     /**
-     * @var list<\Closure(): void>
+     * @var array<int, Suspension>
      */
     private array $waiters = [];
 
@@ -86,14 +86,17 @@ final class Task implements TaskI, Group
     public function await(): mixed
     {
         if (!$this->isComplete()) {
-            /** @var ?\Fiber<mixed, null, mixed, void> */
-            $fiber = \Fiber::getCurrent();
+            $suspension = Suspension::forCurrentFiber();
 
-            if ($fiber !== null) {
-                $this->waiters[] = resumeOnce($fiber);
-                unset($fiber);
+            if ($suspension !== null) {
+                $id = spl_object_id($suspension);
+                $this->waiters[$id] = $suspension;
 
-                \Fiber::suspend();
+                try {
+                    $suspension->suspend();
+                } finally {
+                    unset($this->waiters[$id]);
+                }
             } else {
                 LOOP->run($this->isComplete(...));
             }
@@ -151,10 +154,8 @@ final class Task implements TaskI, Group
         }
 
         foreach ($this->waiters as $waiter) {
-            LOOP->queue($waiter);
+            LOOP->queue($waiter->resume(...));
         }
-
-        $this->waiters = [];
 
         if ($this->parent !== null) {
             unset($this->parent->pendingChildren[spl_object_id($this)]);

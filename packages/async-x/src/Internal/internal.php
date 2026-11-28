@@ -37,19 +37,3 @@ function addSuppressed(\Throwable $primary, \Throwable $suppressed): void
     $errors[$primary] ??= [];
     $errors[$primary][spl_object_id($suppressed)] = $suppressed;
 }
-
-/**
- * @internal
- * @param \Fiber<*, *, *, *> $fiber
- * @return \Closure(): void
- */
-function resumeOnce(\Fiber $fiber): \Closure
-{
-    return static function () use (&$fiber): void {
-        if ($fiber !== null) {
-            $waitingFiber = $fiber;
-            $fiber = null;
-            $waitingFiber->resume();
-        }
-    };
-}

@@ -25,14 +25,16 @@ function task(callable $body): Task
  */
 function delay(Duration $duration): void
 {
-    /** @var ?\Fiber<mixed, null, mixed, void> */
-    $fiber = \Fiber::getCurrent();
+    $waiter = Internal\Suspension::forCurrentFiber();
 
-    if ($fiber !== null) {
-        LOOP->delay($duration, Internal\resumeOnce($fiber));
-        unset($fiber);
+    if ($waiter !== null) {
+        $timer = LOOP->delay($duration, $waiter->resume(...));
 
-        \Fiber::suspend();
+        try {
+            $waiter->suspend();
+        } finally {
+            $timer->cancel();
+        }
 
         return;
     }
