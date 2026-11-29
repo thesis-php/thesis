@@ -7,6 +7,8 @@
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
+- Keep each child with an unhandled failure alive while the parent tracks it by object ID. PHP can reuse the ID
+  once the child is released and a later failure could overwrite the earlier one.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - A task may return null. Track body completion separately from the result.

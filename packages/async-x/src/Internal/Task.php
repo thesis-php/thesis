@@ -51,7 +51,7 @@ final class Task implements TaskI, Group
 
     private bool $isShielded = false;
 
-    private bool $stoppingDaemons = false;
+    private bool $daemonsCancelled = false;
 
     private bool $isBodyFinished = false;
 
@@ -69,6 +69,10 @@ final class Task implements TaskI, Group
      * @var array<int, self>
      */
     private array $pendingDaemons = [];
+
+    private bool $isComplete {
+        get => $this->isBodyFinished && $this->pendingTasks === [] && $this->pendingDaemons === [];
+    }
 
     /**
      * @var array<int, self> in completion order, until the parent awaits the child or finishes
@@ -103,7 +107,7 @@ final class Task implements TaskI, Group
 
     public function cancel(): void
     {
-        if ($this->cancellation !== null || $this->isComplete()) {
+        if ($this->cancellation !== null || $this->isComplete) {
             return;
         }
 
@@ -114,9 +118,7 @@ final class Task implements TaskI, Group
             $task->cancel();
         }
 
-        foreach ($this->pendingDaemons as $daemon) {
-            $daemon->cancel();
-        }
+        $this->cancelDaemons();
     }
 
     /**
@@ -203,7 +205,7 @@ final class Task implements TaskI, Group
      */
     private function startChild(callable $body): self
     {
-        if ($this->isComplete()) {
+        if ($this->isComplete) {
             throw new \LogicException('The group has finished.');
         }
 
@@ -213,7 +215,7 @@ final class Task implements TaskI, Group
             throw new TaskCancelled(previous: $this->cancellation);
         }
 
-        if ($this->stoppingDaemons) {
+        if ($this->daemonsCancelled) {
             throw new \LogicException('The group is stopping its daemons.');
         }
 
@@ -222,7 +224,7 @@ final class Task implements TaskI, Group
 
     private function waitForCompletion(?self $caller): void
     {
-        if ($this->isComplete()) {
+        if ($this->isComplete) {
             if ($caller !== null && !$caller->isShielded) {
                 $caller->throwIfCancelled();
             }
@@ -253,9 +255,17 @@ final class Task implements TaskI, Group
         }
     }
 
-    private function isComplete(): bool
+    private function cancelDaemons(): void
     {
-        return $this->isBodyFinished && $this->pendingTasks === [] && $this->pendingDaemons === [];
+        if ($this->daemonsCancelled) {
+            return;
+        }
+
+        $this->daemonsCancelled = true;
+
+        foreach ($this->pendingDaemons as $daemon) {
+            $daemon->cancel();
+        }
     }
 
     private function finishIfComplete(): void
@@ -265,31 +275,23 @@ final class Task implements TaskI, Group
         }
 
         if ($this->pendingDaemons !== []) {
-            if (!$this->stoppingDaemons) {
-                $this->stoppingDaemons = true;
-
-                foreach ($this->pendingDaemons as $daemon) {
-                    $daemon->cancel();
-                }
-            }
+            $this->cancelDaemons();
 
             return;
         }
 
-        if ($this->failedChildren !== []) {
-            foreach ($this->failedChildren as $child) {
-                $error = $child->error;
-                \assert($error !== null);
+        foreach ($this->failedChildren as $child) {
+            $error = $child->error;
+            \assert($error !== null);
 
-                if ($this->error === null) {
-                    $this->error = $error;
-                } else {
-                    addSuppressed($this->error, $error);
-                }
+            if ($this->error === null) {
+                $this->error = $error;
+            } else {
+                addSuppressed($this->error, $error);
             }
-
-            $this->failedChildren = [];
         }
+
+        $this->failedChildren = [];
 
         foreach ($this->waiters as $waiter) {
             $waiter->resume();
