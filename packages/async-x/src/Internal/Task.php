@@ -26,7 +26,9 @@ final class Task implements TaskI, Group
      */
     public static function start(callable $body): self
     {
-        return new self($body, self::current());
+        $parent = self::current();
+
+        return $parent?->task($body) ?? new self($body, null);
     }
 
     public static function current(): ?self
@@ -71,21 +73,11 @@ final class Task implements TaskI, Group
         callable $body,
         private readonly ?self $parent,
     ) {
-        if ($parent !== null) {
-            if ($parent->cancellation !== null) {
-                self::current()?->checkCancellation();
-
-                throw new TaskCancelled(previous: $parent->cancellation);
-            }
-
-            $parent->pendingChildren[spl_object_id($this)] = $this;
-        }
-
         LOOP->startTask(function () use ($body): void {
             CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
 
             try {
-                $this->checkCancellation();
+                $this->throwIfCancelled();
                 $this->result = $body($this);
             } catch (\Throwable $error) {
                 if ($error !== $this->cancellation) {
@@ -96,7 +88,7 @@ final class Task implements TaskI, Group
             }
 
             $this->isBodyFinished = true;
-            $this->notifyIfComplete();
+            $this->finishIfComplete();
         });
     }
 
@@ -118,12 +110,12 @@ final class Task implements TaskI, Group
     {
         \assert($this === self::current(), 'Only the current task can suspend itself.');
 
-        $this->checkCancellation();
+        $this->throwIfCancelled();
         $this->suspension = $suspension;
 
         try {
             $suspension->suspend();
-            $this->checkCancellation();
+            $this->throwIfCancelled();
         } finally {
             $this->suspension = null;
         }
@@ -133,23 +125,7 @@ final class Task implements TaskI, Group
     {
         $caller = self::current();
 
-        if (!$this->isComplete()) {
-            $suspension = new Suspension();
-            $id = spl_object_id($suspension);
-            $this->waiters[$id] = $suspension;
-
-            try {
-                if ($caller !== null) {
-                    $caller->suspend($suspension);
-                } else {
-                    $suspension->suspend();
-                }
-            } finally {
-                unset($this->waiters[$id]);
-            }
-        } else {
-            $caller?->checkCancellation();
-        }
+        $this->waitForCompletion($caller);
 
         if ($this->error !== null) {
             if ($this->parent !== null && $caller === $this->parent) {
@@ -163,10 +139,8 @@ final class Task implements TaskI, Group
             throw new TaskCancelled(previous: $this->cancellation);
         }
 
-        /** @var T $result */
-        $result = $this->result;
-
-        return $result;
+        /** @var T */
+        return $this->result;
     }
 
     public function task(callable $body): self
@@ -175,10 +149,43 @@ final class Task implements TaskI, Group
             throw new \LogicException('The group has finished.');
         }
 
-        return new self($body, $this);
+        if ($this->cancellation !== null) {
+            self::current()?->throwIfCancelled();
+
+            throw new TaskCancelled(previous: $this->cancellation);
+        }
+
+        $child = new self($body, $this);
+        $this->pendingChildren[spl_object_id($child)] = $child;
+
+        return $child;
     }
 
-    private function checkCancellation(): void
+    private function waitForCompletion(?self $caller): void
+    {
+        if ($this->isComplete()) {
+            $caller?->throwIfCancelled();
+
+            return;
+        }
+
+        $suspension = new Suspension();
+        $id = spl_object_id($suspension);
+
+        $this->waiters[$id] = $suspension;
+
+        try {
+            if ($caller !== null) {
+                $caller->suspend($suspension);
+            } else {
+                $suspension->suspend();
+            }
+        } finally {
+            unset($this->waiters[$id]);
+        }
+    }
+
+    private function throwIfCancelled(): void
     {
         if ($this->cancellation !== null) {
             throw $this->cancellation;
@@ -190,7 +197,7 @@ final class Task implements TaskI, Group
         return $this->isBodyFinished && $this->pendingChildren === [];
     }
 
-    private function notifyIfComplete(): void
+    private function finishIfComplete(): void
     {
         if (!$this->isComplete()) {
             return;
@@ -215,14 +222,19 @@ final class Task implements TaskI, Group
             $waiter->resume();
         }
 
-        if ($this->parent !== null) {
-            unset($this->parent->pendingChildren[spl_object_id($this)]);
+        $this->parent?->onChildFinished($this);
+    }
 
-            if ($this->error !== null) {
-                $this->parent->failedChildren[spl_object_id($this)] = $this;
-            }
+    private function onChildFinished(self $child): void
+    {
+        $id = spl_object_id($child);
 
-            $this->parent->notifyIfComplete();
+        unset($this->pendingChildren[$id]);
+
+        if ($child->error !== null) {
+            $this->failedChildren[$id] = $child;
         }
+
+        $this->finishIfComplete();
     }
 }
