@@ -49,3 +49,12 @@ Cancellation alone lets the parent finish successfully. Errors thrown during cle
 Use `shield($body)` in cleanup to await tasks or timers after cancellation. Cancellation still reaches children.
 A request during a protected wait leaves the task asleep until the wait completes. After the outermost shield
 returns or throws, the next cancellation point observes the request. The callback returns or throws as usual.
+
+Use `checkpoint()` in a loop to let other ready tasks run. It checks cancellation before and after yielding.
+Inside `shield()` it still yields.
+
+Use `timeout($limit, $body)` to run an operation in its own task. The callback receives its group and returns
+its result. A positive limit starts when you call `timeout()` and is observed when the event loop processes
+the timer. A zero or negative limit skips the callback. On expiry the operation and its descendants are cancelled.
+The caller waits for cleanup, including protected waits, before receiving `TimedOut`. An operation or cleanup
+failure propagates as usual. Cancelling the caller also joins cleanup before delivering its cancellation.

@@ -117,17 +117,19 @@ final class Loop
         return $this->clock->add($duration, $callback);
     }
 
+    public function tick(): void
+    {
+        $this->runReady();
+        $this->poll(ZERO);
+    }
+
     /**
      * @param callable(): bool $until false on entry, true when the wait is complete
      */
     public function run(callable $until): void
     {
         do {
-            $ready = $this->queue->count();
-
-            for ($i = 0; $i < $ready && !$this->queue->isEmpty(); ++$i) {
-                $this->queue->dequeue()();
-            }
+            $this->runReady();
 
             if ($until()) {
                 return;
@@ -139,18 +141,32 @@ final class Loop
                 throw new \LogicException('The loop has no work that can complete the wait.');
             }
 
-            foreach ($this->poll->wait($timeout) as $watcher) {
-                if ($watcher->isActive()) {
-                    /** @phpstan-ignore callable.nonCallable */
-                    $watcher->getData()();
-                }
-            }
-
-            $now = $this->clock->now();
-
-            while (null !== $callback = $this->clock->expired($now)) {
-                $callback();
-            }
+            $this->poll($timeout);
         } while (!$until());
+    }
+
+    private function runReady(): void
+    {
+        $ready = $this->queue->count();
+
+        for ($i = 0; $i < $ready && !$this->queue->isEmpty(); ++$i) {
+            $this->queue->dequeue()();
+        }
+    }
+
+    private function poll(?Duration $timeout): void
+    {
+        foreach ($this->poll->wait($timeout) as $watcher) {
+            if ($watcher->isActive()) {
+                /** @phpstan-ignore callable.nonCallable */
+                $watcher->getData()();
+            }
+        }
+
+        $now = $this->clock->now();
+
+        while (null !== $callback = $this->clock->expired($now)) {
+            $callback();
+        }
     }
 }

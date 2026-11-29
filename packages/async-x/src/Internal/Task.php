@@ -8,6 +8,9 @@ use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
 use Thesis\AsyncX\TaskCancelled;
+use Thesis\AsyncX\TimedOut;
+use Time\Duration;
+use const Thesis\Time\ZERO;
 
 /**
  * One node per task. Its body can spawn children through Group, and its caller can await it through Task.
@@ -107,18 +110,7 @@ final class Task implements TaskI, Group
 
     public function cancel(): void
     {
-        if ($this->cancellation !== null || $this->isComplete) {
-            return;
-        }
-
-        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
-        $this->suspension?->resume();
-
-        foreach ($this->pendingTasks as $task) {
-            $task->cancel();
-        }
-
-        $this->cancelDaemons();
+        $this->requestCancellation();
     }
 
     /**
@@ -136,6 +128,13 @@ final class Task implements TaskI, Group
             return $body();
         } finally {
             $this->isShielded = $previous;
+        }
+    }
+
+    public function checkCancellation(): void
+    {
+        if (!$this->isShielded) {
+            $this->throwIfCancelled();
         }
     }
 
@@ -182,6 +181,45 @@ final class Task implements TaskI, Group
         return $this->result;
     }
 
+    /**
+     * @return T
+     */
+    public function awaitWithin(Duration $limit): mixed
+    {
+        $expired = false;
+        $expire = function () use (&$expired) {
+            $expired = $this->requestCancellation();
+        };
+
+        $timer = null;
+
+        try {
+            if ($limit <= ZERO) {
+                $expire();
+            } else {
+                $timer = LOOP->delay($limit, $expire);
+            }
+
+            // Owner cancellation reaches the child. Join its cleanup before observing it in the caller.
+            $this->waitForCompletion(null);
+        } finally {
+            $timer?->cancel();
+
+            if (!$this->isComplete) {
+                $this->cancel();
+                $this->waitForCompletion(null);
+            }
+        }
+
+        if ($expired && $this->error === null) {
+            self::current()?->checkCancellation();
+
+            throw new TimedOut(previous: $this->cancellation);
+        }
+
+        return $this->await();
+    }
+
     public function task(callable $body): self
     {
         $task = $this->startChild($body);
@@ -225,9 +263,7 @@ final class Task implements TaskI, Group
     private function waitForCompletion(?self $caller): void
     {
         if ($this->isComplete) {
-            if ($caller !== null && !$caller->isShielded) {
-                $caller->throwIfCancelled();
-            }
+            $caller?->checkCancellation();
 
             return;
         }
@@ -238,11 +274,7 @@ final class Task implements TaskI, Group
         $this->waiters[$id] = $suspension;
 
         try {
-            if ($caller !== null) {
-                $caller->suspend($suspension);
-            } else {
-                $suspension->suspend();
-            }
+            suspend($suspension, $caller);
         } finally {
             unset($this->waiters[$id]);
         }
@@ -253,6 +285,27 @@ final class Task implements TaskI, Group
         if ($this->cancellation !== null) {
             throw $this->cancellation;
         }
+    }
+
+    /**
+     * Returns true if this request cancelled the task.
+     */
+    private function requestCancellation(): bool
+    {
+        if ($this->cancellation !== null || $this->isComplete) {
+            return false;
+        }
+
+        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        $this->suspension?->resume();
+
+        foreach ($this->pendingTasks as $task) {
+            $task->cancel();
+        }
+
+        $this->cancelDaemons();
+
+        return true;
     }
 
     private function cancelDaemons(): void

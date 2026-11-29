@@ -66,16 +66,48 @@ function delay(Duration $duration): void
     $timer = LOOP->delay($duration, $suspension->resume(...));
 
     try {
-        $task = Internal\Task::current();
-
-        if ($task !== null) {
-            $task->suspend($suspension);
-        } else {
-            $suspension->suspend();
-        }
+        Internal\suspend($suspension, Internal\Task::current());
     } finally {
         $timer->cancel();
     }
+}
+
+/**
+ * Yields to the event loop and observes cancellation before and after the wait.
+ *
+ * @api
+ * @throws Cancelled if the calling task was cancelled outside a shield
+ */
+function checkpoint(): void
+{
+    if (\Fiber::getCurrent() === null) {
+        LOOP->tick();
+
+        return;
+    }
+
+    $caller = Internal\Task::current();
+    $caller?->checkCancellation();
+
+    $suspension = new Internal\Suspension();
+    LOOP->queue($suspension->resume(...));
+    Internal\suspend($suspension, $caller);
+}
+
+/**
+ * Runs $body in a child task and waits for its descendants, including cancellation cleanup.
+ *
+ * @api
+ * @template T
+ * @param callable(Group): T $body
+ * @return T
+ * @throws TimedOut if the deadline cancels the operation
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \Throwable if the operation fails
+ */
+function timeout(Duration $limit, callable $body): mixed
+{
+    return Internal\Task::start($body)->awaitWithin($limit);
 }
 
 /**
