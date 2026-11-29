@@ -22,17 +22,21 @@
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
-- `Task::wait()` checks cancellation before and after each wait. Pass a duration directly for a timer wait
-  so a sleeping fiber does not retain a closure that captures the duration. A custom wait suspends only
+- `Task::wait()` checks cancellation before and after each wait. Pass the duration or the awaited task
+  directly so a suspended fiber does not retain a closure for that operation. A custom wait suspends only
   through the supplied suspension and releases its registrations in `finally`. The task clears its active
   suspension even when the fiber is interrupted.
-- In {main}, each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
+- In {main}, the loop reads completion directly from the suspension. Each batch of ready work gives timers
+  and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
-- A queued wake holds only its suspension.
+- Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
+  already cleared its fiber by the time the loop takes it from the queue.
+- A checkpoint queues one callback that resumes the fiber in the next ready batch. A timer that cancels the
+  task before that batch still wins. A callback left behind by an interrupted checkpoint does nothing.
 - Queue the task itself for its worker. The worker takes the body out of the task when it starts, so
   keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
@@ -57,5 +61,5 @@
   Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
   its heap and pending count belong together.
   Release each callback before firing the next timer. A destructor can cancel that timer.
-  Pass a suspension directly when it is the whole timer body. A bound `suspend(...)` closure costs another
-  384 bytes per parked delay on PHP 8.6 aarch64.
+  A delay passes the same suspension as the timer body and the expiry callback. The body suspends and expiry
+  requests a wake. Binding either method to a closure costs 384 bytes per parked delay on PHP 8.6 aarch64.

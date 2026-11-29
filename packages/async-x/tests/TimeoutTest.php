@@ -7,9 +7,9 @@ namespace Thesis\AsyncX;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -75,7 +75,8 @@ final class TimeoutTest
     {
         $events = [];
         $error = new \DomainException();
-        $caller = new \Fiber(static function () use (&$events) {
+        $finished = new Suspension();
+        $caller = new \Fiber(static function () use (&$events, $finished) {
             try {
                 timeout(sec(10), static function () use (&$events) {
                     try {
@@ -88,6 +89,8 @@ final class TimeoutTest
             } catch (\DomainException $caught) {
                 $events[] = $caught;
             }
+
+            $finished->resume();
         });
 
         $caller->start();
@@ -95,7 +98,8 @@ final class TimeoutTest
         $caller->throw($error);
 
         Assert::true($caller->isSuspended());
-        LOOP->run($caller->isTerminated(...));
+        $finished->suspend();
+        Assert::true($caller->isTerminated());
         Assert::same($events, ['cleaned', $error]);
     }
 

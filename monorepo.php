@@ -59,6 +59,7 @@ return new Config(
     ],
     autoloadDev: [
         'Thesis\Async\Benchmarks\\' => 'packages/async/benchmarks/',
+        'Thesis\AsyncX\Benchmarks\\' => 'packages/async-x/benchmarks/',
         'Thesis\Http\Benchmarks\\' => 'packages/http/benchmarks/',
         'Thesis\Monorepo\\' => 'tools/monorepo/src/',
         'Thesis\Monorepo\Tests\\' => 'tools/monorepo/tests/',

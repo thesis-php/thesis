@@ -165,6 +165,7 @@
             "Thesis\\Amqp\\": "packages/amqp/tests/",
             "Thesis\\AsyncTrace\\": "packages/async-trace/tests/",
             "Thesis\\AsyncX\\": "packages/async-x/tests/",
+            "Thesis\\AsyncX\\Benchmarks\\": "packages/async-x/benchmarks/",
             "Thesis\\Async\\": "packages/async/tests/",
             "Thesis\\Async\\Benchmarks\\": "packages/async/benchmarks/",
             "Thesis\\Cache\\": "packages/cache/tests/",

@@ -69,6 +69,7 @@ function delay(Duration $duration): void
  *
  * @api
  * @throws Cancelled if the calling task was cancelled outside a shield
+ * @throws \Throwable if an exception is thrown into the yielding fiber
  */
 function checkpoint(): void
 {
@@ -79,7 +80,7 @@ function checkpoint(): void
     }
 
     Internal\Task::wait(static function (Internal\Suspension $wait) {
-        LOOP->queue($wait->resume(...));
+        LOOP->queue($wait->finishCheckpoint(...));
 
         $wait->suspend();
     });

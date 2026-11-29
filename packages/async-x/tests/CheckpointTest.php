@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Io\Poll\Event;
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO;
@@ -13,6 +14,28 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class CheckpointTest
 {
+    public function checkpointResumesInTheNextReadyBatch(): void
+    {
+        $fiber = new \Fiber(checkpoint(...));
+        $fiber->start();
+        $fiber->resume();
+        Assert::true($fiber->isSuspended());
+
+        checkpoint();
+        Assert::true($fiber->isTerminated());
+    }
+
+    public function deadlineAtTheEndOfTheBatchCancelsTheCheckpoint(): void
+    {
+        $worker = task(static function () {
+            checkpoint();
+            Assert::fail('Continued past the deadline.');
+        });
+
+        Expect::exception(TaskCancelled::class);
+        LOOP->clock->withTimer(ZERO, onExpiry: $worker->cancel(...), body: $worker->await(...));
+    }
+
     public function awaitingReadyWorkFromMainAlsoPollsStreams(): void
     {
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);

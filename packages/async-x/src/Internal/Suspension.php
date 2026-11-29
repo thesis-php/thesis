@@ -16,11 +16,11 @@ final class Suspension
      */
     private ?\Fiber $fiber = null;
 
-    private bool $finished = false;
+    public private(set) bool $isFinished = false;
 
     public function suspend(): void
     {
-        if ($this->finished) {
+        if ($this->isFinished) {
             return;
         }
 
@@ -28,31 +28,42 @@ final class Suspension
 
         try {
             if ($this->fiber === null) {
-                LOOP->run(fn() => $this->finished);
+                LOOP->run($this);
             } else {
                 do {
                     \Fiber::suspend();
                     // @phpstan-ignore booleanNot.alwaysTrue (resume() can mark the wait ready in another fiber.)
-                } while (!$this->finished);
+                } while (!$this->isFinished);
             }
         } finally {
-            $this->finished = true;
+            $this->isFinished = true;
             $this->fiber = null;
         }
     }
 
+    public function finishCheckpoint(): void
+    {
+        if (!$this->isFinished) {
+            $this->isFinished = true;
+            $this->fiber?->resume();
+        }
+    }
+
+    public function resumeFiber(): void
+    {
+        $this->fiber?->resume();
+    }
+
     public function resume(): void
     {
-        if ($this->finished) {
+        if ($this->isFinished) {
             return;
         }
 
-        $this->finished = true;
+        $this->isFinished = true;
 
         if ($this->fiber !== null) {
-            LOOP->queue(function () {
-                $this->fiber?->resume();
-            });
+            LOOP->queue($this);
         }
     }
 }

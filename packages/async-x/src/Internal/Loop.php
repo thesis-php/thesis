@@ -27,7 +27,7 @@ final class Loop
     }
 
     /**
-     * @var \SplQueue<Task|(callable(): void)>
+     * @var \SplQueue<Task|Suspension|(callable(): void)>
      */
     private readonly \SplQueue $queue;
 
@@ -50,9 +50,9 @@ final class Loop
     }
 
     /**
-     * @param Task|(callable(): void) $work
+     * @param Task|Suspension|(callable(): void) $work
      */
-    public function queue(Task|callable $work): void
+    public function queue(Task|Suspension|callable $work): void
     {
         $this->queue->enqueue($work);
     }
@@ -80,26 +80,18 @@ final class Loop
         $this->poll(ZERO);
     }
 
-    /**
-     * @param callable(): bool $until false on entry, true when the wait is complete
-     */
-    public function run(callable $until): void
+    public function run(Suspension $wait): void
     {
         do {
             $this->runReady();
+            $shouldBlock = !$wait->isFinished && $this->queue->isEmpty();
 
-            $timeout = ZERO;
-
-            if ($this->queue->isEmpty() && !$until()) {
-                $timeout = $this->clock->tillNext();
-
-                if ($timeout === null && $this->streamCount === 0) {
-                    throw new \LogicException('The loop has no work that can complete the wait.');
-                }
+            if ($this->clock->pending > 0 || $this->streamCount > 0) {
+                $this->poll($shouldBlock ? $this->clock->tillNext() : ZERO);
+            } elseif ($shouldBlock) {
+                throw new \LogicException('The loop has no work that can complete the wait.');
             }
-
-            $this->poll($timeout);
-        } while (!$until());
+        } while (!$wait->isFinished);
     }
 
     private function runReady(): void
@@ -115,6 +107,8 @@ final class Loop
 
             if ($work instanceof Task) {
                 $this->runTask($work);
+            } elseif ($work instanceof Suspension) {
+                $work->resumeFiber();
             } else {
                 $work();
             }

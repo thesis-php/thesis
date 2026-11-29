@@ -86,13 +86,13 @@ final class Task implements TaskI, Group
     }
 
     /**
-     * Waits for a duration or runs a custom wait. A custom wait arranges a wake, suspends through
+     * Waits for a duration, another task, or a custom wake. A custom wait arranges a wake, suspends through
      * the supplied suspension and releases its registration in finally.
      *
-     * @param Duration|(callable(Suspension): void) $operation
+     * @param Duration|self|(callable(Suspension): void) $operation
      * @throws Cancelled if the caller is cancelled before or after the wait, unless shielded
      */
-    public static function wait(callable|Duration $operation): void
+    public static function wait(callable|Duration|self $operation): void
     {
         $caller = self::current();
         $caller?->throwIfCancelledUnlessShielded();
@@ -105,7 +105,9 @@ final class Task implements TaskI, Group
 
         try {
             if ($operation instanceof Duration) {
-                LOOP->clock->withTimer($operation, onExpiry: $wait->resume(...), body: $wait);
+                LOOP->clock->withTimer($operation, onExpiry: $wait, body: $wait);
+            } elseif ($operation instanceof self) {
+                $operation->join($wait);
             } else {
                 $operation($wait);
             }
@@ -299,16 +301,19 @@ final class Task implements TaskI, Group
             return;
         }
 
-        self::wait(function (Suspension $wait) {
-            $id = spl_object_id($wait);
-            $this->waiters[$id] = $wait;
+        self::wait($this);
+    }
 
-            try {
-                $wait->suspend();
-            } finally {
-                unset($this->waiters[$id]);
-            }
-        });
+    private function join(Suspension $wait): void
+    {
+        $id = spl_object_id($wait);
+        $this->waiters[$id] = $wait;
+
+        try {
+            $wait->suspend();
+        } finally {
+            unset($this->waiters[$id]);
+        }
     }
 
     private function throwIfCancelledUnlessShielded(): void

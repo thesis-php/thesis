@@ -79,6 +79,12 @@ final class SuspensionTest
         Assert::same($events, ['resume', 'next tick']);
     }
 
+    public function mainFailsWhenNothingCanWakeItsSuspension(): void
+    {
+        Expect::exception(\LogicException::class);
+        new Suspension()->suspend();
+    }
+
     public function mainAwaitReturnsInTheTickItsTaskCompletes(): void
     {
         $ran = false;

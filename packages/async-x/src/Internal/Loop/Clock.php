@@ -39,10 +39,10 @@ final class Clock
     /**
      * Keeps a one-shot timer armed while the body runs, including while it waits.
      *
-     * @param callable(): void $onExpiry
+     * @param Suspension|(callable(): void) $onExpiry
      * @param Suspension|(callable(): void) $body
      */
-    public function withTimer(Duration $duration, callable $onExpiry, callable|Suspension $body): void
+    public function withTimer(Duration $duration, callable|Suspension $onExpiry, callable|Suspension $body): void
     {
         $expiration = self::now()->add(max($duration, ZERO));
         $timer = new Timer($expiration, $onExpiry);
@@ -88,14 +88,22 @@ final class Clock
                 return;
             }
 
-            $this->remove($timer)();
+            $callback = $this->remove($timer);
+            if ($callback instanceof Suspension) {
+                $callback->resume();
+            } else {
+                $callback();
+            }
+
+            // Releasing this callback can cancel the next timer.
+            unset($callback);
         }
     }
 
     /**
-     * @return \Closure(): void the active timer's callback
+     * @return (\Closure(): void)|Suspension the active timer's callback
      */
-    private function remove(Timer $timer): \Closure
+    private function remove(Timer $timer): \Closure|Suspension
     {
         $callback = $timer->callback;
         \assert($callback !== null);
