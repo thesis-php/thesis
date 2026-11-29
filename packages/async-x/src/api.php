@@ -22,6 +22,22 @@ function task(callable $body): Task
 }
 
 /**
+ * Defers cancellation of the current task at waits inside $body.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $body
+ * @return T
+ * @throws \Throwable if $body throws
+ */
+function shield(callable $body): mixed
+{
+    $task = Internal\Task::current();
+
+    return $task === null ? $body() : $task->shield($body);
+}
+
+/**
  * @api
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if an exception is thrown into the waiting fiber

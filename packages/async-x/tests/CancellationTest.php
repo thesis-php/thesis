@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
+use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -43,6 +44,102 @@ final class CancellationTest
         })->await();
 
         Assert::same($events, ['started', 'closed', 'joined']);
+    }
+
+    public function cancelledParentWaitsForChildCleanupBeforeClosingConnection(): void
+    {
+        $started = false;
+        $events = [];
+        $parent = task(static function () use (&$started, &$events) {
+            $child = task(static function () use (&$started, &$events) {
+                try {
+                    $started = true;
+                    delay(sec(2));
+                } finally {
+                    shield(static fn() => delay(ZERO));
+                    $events[] = 'child released resource';
+                }
+            });
+
+            try {
+                $child->await();
+            } finally {
+                try {
+                    shield($child->await(...));
+                } catch (TaskCancelled) {
+                    $events[] = 'child joined';
+                } finally {
+                    $events[] = 'parent closed connection';
+
+                    try {
+                        $child->await();
+                    } catch (Cancelled) {
+                        $events[] = 'parent still cancelled';
+                    }
+                }
+            }
+        });
+
+        while (!$started) {
+            delay(ZERO);
+        }
+
+        $parent->cancel();
+
+        try {
+            $parent->await();
+        } catch (TaskCancelled) {
+            $events[] = 'parent joined';
+        }
+
+        Assert::same($events, [
+            'child released resource',
+            'child joined',
+            'parent closed connection',
+            'parent still cancelled',
+            'parent joined',
+        ]);
+    }
+
+    public function cancellationDuringNestedShieldWaitsForTimer(): void
+    {
+        $started = false;
+        $task = task(static function () use (&$started) {
+            $result = shield(static function () use (&$started) {
+                shield(static function () use (&$started) {
+                    $started = true;
+                    $before = hrtime(true);
+                    delay(ms(20));
+                    Assert::true(hrtime(true) - $before >= 20_000_000);
+                });
+                delay(ZERO);
+
+                return 42;
+            });
+            Assert::same($result, 42);
+
+            try {
+                delay(ZERO);
+            } catch (Cancelled) {
+                return;
+            }
+
+            Assert::fail('Expected cancellation after the outer shield.');
+        });
+
+        while (!$started) {
+            delay(ZERO);
+        }
+
+        $task->cancel();
+
+        try {
+            $task->await();
+        } catch (TaskCancelled) {
+            return;
+        }
+
+        Assert::fail('Expected task cancellation.');
     }
 
     public function cancelledWaiterLeavesTargetAlone(): void

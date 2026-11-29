@@ -13,6 +13,7 @@
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
+- A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - Only the current task records its active suspension, and it clears the registration in `finally`.
 - In {main}, a suspension drives the loop until resumed. A wake marks the wait ready in the same tick.
 - Each wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.

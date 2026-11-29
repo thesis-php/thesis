@@ -33,9 +33,13 @@ exceptions by identity: rethrowing the same objects in different tasks can form 
 Call `$task->cancel()` to request cancellation of a task and its descendants. The call returns immediately.
 A task cancelled before it starts skips its body. A cancelled owner throws `Cancelled` when it tries to start a child.
 A caller outside the cancelled subtree gets `TaskCancelled` when adding a child to the group while it is finishing.
-Inside a cancelled task, `delay()` and `await()` throw `Cancelled`, even for an already completed wait.
+When a task is cancelled, unprotected `delay()` and `await()` calls throw `Cancelled`, even for an already completed wait.
 A running task keeps control until it reaches such a call or returns. Its `finally` blocks run normally.
 
 From another task, `await()` waits for the cancelled task and its descendants to finish, then throws
 `TaskCancelled`. Cancelling a waiter leaves the task it was waiting for under its original owner's control.
 Cancellation alone lets the parent finish successfully. Errors thrown during cleanup follow the usual failure rules.
+
+Use `shield($body)` in cleanup to await tasks or timers after cancellation. Cancellation still reaches children.
+A request during a protected wait leaves the task asleep until the wait completes. After the outermost shield
+returns or throws, the next cancellation point observes the request. The callback returns or throws as usual.

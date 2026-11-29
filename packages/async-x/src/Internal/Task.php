@@ -49,6 +49,8 @@ final class Task implements TaskI, Group
 
     private ?Suspension $suspension = null;
 
+    private bool $isShielded = false;
+
     private bool $isBodyFinished = false;
 
     /**
@@ -106,9 +108,33 @@ final class Task implements TaskI, Group
         }
     }
 
+    /**
+     * @template R
+     * @param callable(): R $body
+     * @return R
+     */
+    public function shield(callable $body): mixed
+    {
+        $previous = $this->isShielded;
+
+        $this->isShielded = true;
+
+        try {
+            return $body();
+        } finally {
+            $this->isShielded = $previous;
+        }
+    }
+
     public function suspend(Suspension $suspension): void
     {
         \assert($this === self::current(), 'Only the current task can suspend itself.');
+
+        if ($this->isShielded) {
+            $suspension->suspend();
+
+            return;
+        }
 
         $this->throwIfCancelled();
         $this->suspension = $suspension;
@@ -164,7 +190,9 @@ final class Task implements TaskI, Group
     private function waitForCompletion(?self $caller): void
     {
         if ($this->isComplete()) {
-            $caller?->throwIfCancelled();
+            if ($caller !== null && !$caller->isShielded) {
+                $caller->throwIfCancelled();
+            }
 
             return;
         }
