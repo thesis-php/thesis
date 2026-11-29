@@ -86,13 +86,13 @@ final class Task implements TaskI, Group
     }
 
     /**
-     * Runs one wait. The body arranges for the suspension to be resumed, calls suspend() on it,
-     * and releases any timer or waiter registration in finally.
+     * Waits for a duration or runs a custom wait. A custom wait arranges a wake, suspends through
+     * the supplied suspension and releases its registration in finally.
      *
-     * @param callable(Suspension): void $body
-     * @throws Cancelled if the caller is cancelled before the body starts or when it returns, unless shielded
+     * @param Duration|(callable(Suspension): void) $operation
+     * @throws Cancelled if the caller is cancelled before or after the wait, unless shielded
      */
-    public static function wait(callable $body): void
+    public static function wait(callable|Duration $operation): void
     {
         $caller = self::current();
         $caller?->throwIfCancelledUnlessShielded();
@@ -104,7 +104,12 @@ final class Task implements TaskI, Group
         }
 
         try {
-            $body($wait);
+            if ($operation instanceof Duration) {
+                LOOP->clock->withTimer($operation, onExpiry: $wait->resume(...), body: $wait);
+            } else {
+                $operation($wait);
+            }
+
             $caller?->throwIfCancelledUnlessShielded();
         } finally {
             if ($caller !== null) {

@@ -22,9 +22,10 @@
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
-- `Task::wait()` checks cancellation before running the wait body and after it returns. The body suspends only
-  through the supplied suspension. It releases any timer or waiter registration in `finally`. The task clears its
-  active suspension even when the fiber is interrupted.
+- `Task::wait()` checks cancellation before and after each wait. Pass a duration directly for a timer wait
+  so a sleeping fiber does not retain a closure that captures the duration. A custom wait suspends only
+  through the supplied suspension and releases its registrations in `finally`. The task clears its active
+  suspension even when the fiber is interrupted.
 - In {main}, each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
@@ -36,9 +37,14 @@
   keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
+  Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
 
 ## Decisions
 
+- Keep up to 128 idle workers to limit memory retained after a burst. Compared with a cap of 256,
+  this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
+  In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
+  and 49 ms with 256.
 - The loop constant holds a lazy proxy. Reading the constant leaves the poll descriptor unopened until the loop uses its state.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
 - Keep the earliest live timer outside the heap. The loop checks it on each turn, and a lone deadline

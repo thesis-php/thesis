@@ -16,7 +16,7 @@ use const Thesis\Time\ZERO;
  */
 final class Loop
 {
-    private const int MAX_IDLE_FIBERS = 256;
+    private const int MAX_IDLE_FIBERS = 128;
 
     public static function get(): self
     {
@@ -32,7 +32,7 @@ final class Loop
     private readonly \SplQueue $queue;
 
     /**
-     * @var list<\Fiber<Task, Task, void, mixed>>
+     * @var list<\Fiber<Task|self, Task, void, mixed>>
      */
     private array $idleFibers = [];
 
@@ -133,24 +133,24 @@ final class Loop
             return;
         }
 
-        new \Fiber(function (Task $task) {
+        new \Fiber(static function (Task $task, self $loop) {
             while (true) {
                 $task->run();
                 unset($task);
 
-                if (\count($this->idleFibers) >= self::MAX_IDLE_FIBERS) {
+                if (\count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
                     return;
                 }
 
-                /** @var \Fiber<Task, Task, void, mixed> */
+                /** @var \Fiber<Task|self, Task, void, mixed> */
                 $worker = \Fiber::getCurrent();
-                $this->idleFibers[] = $worker;
+                $loop->idleFibers[] = $worker;
                 unset($worker);
 
                 /** @var Task $task */
                 $task = \Fiber::suspend();
             }
-        })->start($task);
+        })->start($task, $this);
     }
 
     private function poll(?Duration $timeout): void

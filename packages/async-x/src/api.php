@@ -61,9 +61,7 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    Internal\Task::wait(static function (Internal\Suspension $wait) use ($duration) {
-        LOOP->clock->withTimer($duration, onExpiry: $wait->resume(...), body: $wait);
-    });
+    Internal\Task::wait($duration);
 }
 
 /**
