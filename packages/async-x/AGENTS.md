@@ -4,6 +4,7 @@
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled` and `TaskCancelled`. Runtime types live in `Internal`.
 - A task completes after its body and all its children finish. A nested `task()` belongs to the calling task.
+- When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.

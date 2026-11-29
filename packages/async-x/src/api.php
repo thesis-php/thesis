@@ -22,6 +22,23 @@ function task(callable $body): Task
 }
 
 /**
+ * Starts a daemon owned by the current task.
+ *
+ * @api
+ * @template T
+ * @param callable(Group): T $body
+ * @return Task<T>
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \LogicException if called outside a task
+ */
+function daemon(callable $body): Task
+{
+    $owner = Internal\Task::current() ?? throw new \LogicException('A daemon needs an owning task.');
+
+    return $owner->daemon($body);
+}
+
+/**
  * Defers cancellation of the current task at waits inside $body.
  *
  * @api

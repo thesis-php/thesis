@@ -51,6 +51,8 @@ final class Task implements TaskI, Group
 
     private bool $isShielded = false;
 
+    private bool $stoppingDaemons = false;
+
     private bool $isBodyFinished = false;
 
     /**
@@ -61,7 +63,12 @@ final class Task implements TaskI, Group
     /**
      * @var array<int, self>
      */
-    private array $pendingChildren = [];
+    private array $pendingTasks = [];
+
+    /**
+     * @var array<int, self>
+     */
+    private array $pendingDaemons = [];
 
     /**
      * @var array<int, self> in completion order, until the parent awaits the child or finishes
@@ -103,8 +110,12 @@ final class Task implements TaskI, Group
         $this->cancellation = $this->parent->cancellation ?? new Cancelled();
         $this->suspension?->resume();
 
-        foreach ($this->pendingChildren as $child) {
-            $child->cancel();
+        foreach ($this->pendingTasks as $task) {
+            $task->cancel();
+        }
+
+        foreach ($this->pendingDaemons as $daemon) {
+            $daemon->cancel();
         }
     }
 
@@ -171,6 +182,27 @@ final class Task implements TaskI, Group
 
     public function task(callable $body): self
     {
+        $task = $this->startChild($body);
+        $this->pendingTasks[spl_object_id($task)] = $task;
+
+        return $task;
+    }
+
+    public function daemon(callable $body): self
+    {
+        $daemon = $this->startChild($body);
+        $this->pendingDaemons[spl_object_id($daemon)] = $daemon;
+
+        return $daemon;
+    }
+
+    /**
+     * @template R
+     * @param callable(Group): R $body
+     * @return self<R>
+     */
+    private function startChild(callable $body): self
+    {
         if ($this->isComplete()) {
             throw new \LogicException('The group has finished.');
         }
@@ -181,10 +213,11 @@ final class Task implements TaskI, Group
             throw new TaskCancelled(previous: $this->cancellation);
         }
 
-        $child = new self($body, $this);
-        $this->pendingChildren[spl_object_id($child)] = $child;
+        if ($this->stoppingDaemons) {
+            throw new \LogicException('The group is stopping its daemons.');
+        }
 
-        return $child;
+        return new self($body, $this);
     }
 
     private function waitForCompletion(?self $caller): void
@@ -222,12 +255,24 @@ final class Task implements TaskI, Group
 
     private function isComplete(): bool
     {
-        return $this->isBodyFinished && $this->pendingChildren === [];
+        return $this->isBodyFinished && $this->pendingTasks === [] && $this->pendingDaemons === [];
     }
 
     private function finishIfComplete(): void
     {
-        if (!$this->isComplete()) {
+        if (!$this->isBodyFinished || $this->pendingTasks !== []) {
+            return;
+        }
+
+        if ($this->pendingDaemons !== []) {
+            if (!$this->stoppingDaemons) {
+                $this->stoppingDaemons = true;
+
+                foreach ($this->pendingDaemons as $daemon) {
+                    $daemon->cancel();
+                }
+            }
+
             return;
         }
 
@@ -257,7 +302,7 @@ final class Task implements TaskI, Group
     {
         $id = spl_object_id($child);
 
-        unset($this->pendingChildren[$id]);
+        unset($this->pendingTasks[$id], $this->pendingDaemons[$id]);
 
         if ($child->error !== null) {
             $this->failedChildren[$id] = $child;

@@ -15,7 +15,19 @@ interface Group
      * @return Task<T>
      * @throws Cancelled if the group and the calling task were cancelled
      * @throws TaskCancelled if the group is still finishing after cancellation and the caller is active
-     * @throws \LogicException if the group has finished
+     * @throws \LogicException if the group has finished or is stopping its daemons
      */
     public function task(callable $body): Task;
+
+    /**
+     * Starts a child cancelled when the group body and its ordinary children finish.
+     *
+     * @template T
+     * @param callable(self): T $body
+     * @return Task<T>
+     * @throws Cancelled if the group and the calling task were cancelled
+     * @throws TaskCancelled if the group is still finishing after cancellation and the caller is active
+     * @throws \LogicException if the group has finished or is stopping its daemons
+     */
+    public function daemon(callable $body): Task;
 }
