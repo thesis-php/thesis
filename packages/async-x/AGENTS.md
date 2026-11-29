@@ -18,10 +18,12 @@
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
-- Only the current task records its active suspension, and it clears the registration in `finally`.
+- `Task::wait()` checks cancellation before running the wait body and after it returns. The body suspends only
+  through the supplied suspension. It releases any timer or waiter registration in `finally`. The task clears its
+  active suspension even when the fiber is interrupted.
 - In {main}, a suspension drives the loop until resumed. A wake marks the wait ready in the same tick.
 - Each wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
-- Leaving a wait releases its timer or waiter registration. A queued wake holds only that suspension.
+- A queued wake holds only its suspension.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
 

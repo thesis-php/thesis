@@ -10,6 +10,7 @@ use Thesis\AsyncX\Task as TaskI;
 use Thesis\AsyncX\TaskCancelled;
 use Thesis\AsyncX\TimedOut;
 use Time\Duration;
+use function Thesis\AsyncX\shield;
 use const Thesis\Time\ZERO;
 
 /**
@@ -39,6 +40,34 @@ final class Task implements TaskI, Group
         $fiber = \Fiber::getCurrent();
 
         return $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
+    }
+
+    /**
+     * Runs one wait. The body arranges for the suspension to be resumed, calls suspend() on it,
+     * and releases any timer or waiter registration in finally.
+     *
+     * @param callable(Suspension): void $body
+     * @throws Cancelled if the caller is cancelled before the body starts or when it returns, unless shielded
+     */
+    public static function wait(callable $body): void
+    {
+        $caller = self::current();
+        $caller?->throwIfCancelledUnlessShielded();
+
+        $wait = new Suspension();
+
+        if ($caller !== null && !$caller->isShielded) {
+            $caller->suspension = $wait;
+        }
+
+        try {
+            $body($wait);
+            $caller?->throwIfCancelledUnlessShielded();
+        } finally {
+            if ($caller !== null) {
+                $caller->suspension = null;
+            }
+        }
     }
 
     /**
@@ -131,42 +160,12 @@ final class Task implements TaskI, Group
         }
     }
 
-    public function checkCancellation(): void
-    {
-        if (!$this->isShielded) {
-            $this->throwIfCancelled();
-        }
-    }
-
-    public function suspend(Suspension $suspension): void
-    {
-        \assert($this === self::current(), 'Only the current task can suspend itself.');
-
-        if ($this->isShielded) {
-            $suspension->suspend();
-
-            return;
-        }
-
-        $this->throwIfCancelled();
-        $this->suspension = $suspension;
-
-        try {
-            $suspension->suspend();
-            $this->throwIfCancelled();
-        } finally {
-            $this->suspension = null;
-        }
-    }
-
     public function await(): mixed
     {
-        $caller = self::current();
-
-        $this->waitForCompletion($caller);
+        $this->waitForCompletion();
 
         if ($this->error !== null) {
-            if ($this->parent !== null && $caller === $this->parent) {
+            if ($this->parent !== null && self::current() === $this->parent) {
                 unset($this->parent->failedChildren[spl_object_id($this)]);
             }
 
@@ -201,18 +200,18 @@ final class Task implements TaskI, Group
             }
 
             // Owner cancellation reaches the child. Join its cleanup before observing it in the caller.
-            $this->waitForCompletion(null);
+            shield($this->waitForCompletion(...));
         } finally {
             $timer?->cancel();
 
             if (!$this->isComplete) {
                 $this->cancel();
-                $this->waitForCompletion(null);
+                shield($this->waitForCompletion(...));
             }
         }
 
         if ($expired && $this->error === null) {
-            self::current()?->checkCancellation();
+            self::current()?->throwIfCancelledUnlessShielded();
 
             throw new TimedOut(previous: $this->cancellation);
         }
@@ -260,23 +259,30 @@ final class Task implements TaskI, Group
         return new self($body, $this);
     }
 
-    private function waitForCompletion(?self $caller): void
+    private function waitForCompletion(): void
     {
         if ($this->isComplete) {
-            $caller?->checkCancellation();
+            self::current()?->throwIfCancelledUnlessShielded();
 
             return;
         }
 
-        $suspension = new Suspension();
-        $id = spl_object_id($suspension);
+        self::wait(function (Suspension $wait) {
+            $id = spl_object_id($wait);
+            $this->waiters[$id] = $wait;
 
-        $this->waiters[$id] = $suspension;
+            try {
+                $wait->suspend();
+            } finally {
+                unset($this->waiters[$id]);
+            }
+        });
+    }
 
-        try {
-            suspend($suspension, $caller);
-        } finally {
-            unset($this->waiters[$id]);
+    private function throwIfCancelledUnlessShielded(): void
+    {
+        if (!$this->isShielded) {
+            $this->throwIfCancelled();
         }
     }
 
@@ -346,8 +352,8 @@ final class Task implements TaskI, Group
 
         $this->failedChildren = [];
 
-        foreach ($this->waiters as $waiter) {
-            $waiter->resume();
+        foreach ($this->waiters as $wait) {
+            $wait->resume();
         }
 
         $this->parent?->onChildFinished($this);

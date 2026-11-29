@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Testo\Assert;
-use Testo\Core\Exception\SkipTest;
 use Testo\Test;
+use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TaskCancelled;
 use function Thesis\AsyncX\delay;
 use function Thesis\AsyncX\task;
 use function Thesis\Time\sec;
@@ -62,28 +63,62 @@ final class SuspensionTest
         })->await();
     }
 
-    public function assertsThatOnlyTheCurrentTaskSuspendsItself(): void
+    public function cancelledWaitSkipsSubscription(): void
     {
-        if (\ini_get('zend.assertions') !== '1') {
-            throw new SkipTest('Requires zend.assertions=1.');
+        $subscribed = false;
+        $worker = task(static function () use (&$subscribed) {
+            try {
+                delay(sec(5));
+            } catch (Cancelled) {
+                Task::wait(static function () use (&$subscribed) {
+                    $subscribed = true;
+                });
+            }
+        });
+        task($worker->cancel(...));
+
+        try {
+            $worker->await();
+        } catch (TaskCancelled) {
+            Assert::false($subscribed);
+
+            return;
         }
 
-        task(static function () {
-            $owner = Task::current() ?? throw new \LogicException();
-            task(static function () use ($owner) {
-                $other = new \Fiber(static function () use ($owner) {
-                    $owner->suspend(new Suspension());
-                });
+        Assert::fail('Expected task cancellation.');
+    }
+
+    public function immediateWakeReturnsWithoutDrivingTheLoop(): void
+    {
+        $ran = false;
+        LOOP->queue(static function () use (&$ran) {
+            $ran = true;
+        });
+        Task::wait(static function (Suspension $wait) {
+            $wait->resume();
+            $wait->suspend();
+        });
+
+        $ranAtReturn = $ran;
+        task(static fn() => null)->await();
+        Assert::same([$ranAtReturn, $ran], [false, true]);
+    }
+
+    public function foreignFiberWaitLeavesTheParentWaitRegistered(): void
+    {
+        $active = new \ReflectionProperty(Task::class, 'suspension');
+        task(static function (Group $parent) use ($active) {
+            task(static function () use ($parent, $active) {
+                $original = $active->getValue($parent);
+                $fiber = new \Fiber(static fn() => delay(sec(5)));
+                $fiber->start();
 
                 try {
-                    $other->start();
-                } catch (\AssertionError $error) {
-                    Assert::same($error->getMessage(), 'Only the current task can suspend itself.');
-
-                    return;
+                    Assert::instanceOf($original, Suspension::class);
+                    Assert::same($active->getValue($parent), $original);
+                } finally {
+                    $fiber->resume();
                 }
-
-                Assert::fail('A foreign fiber replaced the waiting parent\'s suspension.');
             })->await();
         })->await();
     }

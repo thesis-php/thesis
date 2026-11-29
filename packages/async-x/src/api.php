@@ -61,15 +61,15 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    $suspension = new Internal\Suspension();
+    Internal\Task::wait(static function (Internal\Suspension $wait) use ($duration) {
+        $timer = LOOP->delay($duration, $wait->resume(...));
 
-    $timer = LOOP->delay($duration, $suspension->resume(...));
-
-    try {
-        Internal\suspend($suspension, Internal\Task::current());
-    } finally {
-        $timer->cancel();
-    }
+        try {
+            $wait->suspend();
+        } finally {
+            $timer->cancel();
+        }
+    });
 }
 
 /**
@@ -86,12 +86,11 @@ function checkpoint(): void
         return;
     }
 
-    $caller = Internal\Task::current();
-    $caller?->checkCancellation();
+    Internal\Task::wait(static function (Internal\Suspension $wait) {
+        LOOP->queue($wait->resume(...));
 
-    $suspension = new Internal\Suspension();
-    LOOP->queue($suspension->resume(...));
-    Internal\suspend($suspension, $caller);
+        $wait->suspend();
+    });
 }
 
 /**

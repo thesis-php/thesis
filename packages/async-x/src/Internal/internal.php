@@ -37,15 +37,3 @@ function addSuppressed(\Throwable $primary, \Throwable $suppressed): void
     $errors[$primary] ??= [];
     $errors[$primary][spl_object_id($suppressed)] = $suppressed;
 }
-
-/**
- * @internal
- */
-function suspend(Suspension $suspension, ?Task $caller): void
-{
-    if ($caller === null) {
-        $suspension->suspend();
-    } else {
-        $caller->suspend($suspension);
-    }
-}
