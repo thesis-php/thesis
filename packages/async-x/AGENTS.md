@@ -25,6 +25,7 @@
   active suspension even when the fiber is interrupted.
 - In {main}, each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
+  With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
@@ -40,4 +41,9 @@
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
   Cancellation releases the callback immediately. A live deadline can keep later cancelled entries off the top.
   Rebuild a large heap when cancelled entries outnumber live timers.
-  The clock and its timer handles cannot be cloned. Each registration counts once when added and once when removed.
+  `Clock::withTimer()` owns the registration until the timer fires or the body leaves, including on exceptions.
+  Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
+  its heap and pending count belong together.
+  Release each callback before extracting the next timer. A destructor can cancel that timer.
+  Pass a suspension directly when it is the whole timer body. A bound `suspend(...)` closure costs another
+  384 bytes per parked delay on PHP 8.6 aarch64.

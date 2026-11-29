@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal\Loop;
 
 use Io\Poll\Watcher;
-use Thesis\AsyncX\Internal\Cancel;
 
 /**
  * @internal
  */
-final class StreamSubscription implements Cancel
+final class StreamSubscription
 {
     public function __construct(
         private ?Watcher $watcher,

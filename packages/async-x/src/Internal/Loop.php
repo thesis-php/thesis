@@ -38,7 +38,7 @@ final class Loop
 
     private readonly Context $poll;
 
-    private readonly Clock $clock;
+    public readonly Clock $clock;
 
     private int $streamCount = 0;
 
@@ -97,7 +97,7 @@ final class Loop
      * @param non-empty-list<Event> $events
      * @param callable(): void $callback
      */
-    public function watchStream(mixed $stream, array $events, callable $callback): Cancel
+    public function watchStream(mixed $stream, array $events, callable $callback): StreamSubscription
     {
         $watcher = $this->poll->add(
             handle: new \StreamPollHandle($stream),
@@ -107,14 +107,6 @@ final class Loop
         ++$this->streamCount;
 
         return new StreamSubscription($watcher, $this->streamCount);
-    }
-
-    /**
-     * @param callable(): void $callback
-     */
-    public function delay(Duration $duration, callable $callback): Cancel
-    {
-        return $this->clock->add($duration, $callback);
     }
 
     public function tick(): void
@@ -156,21 +148,17 @@ final class Loop
 
     private function poll(?Duration $timeout): void
     {
-        if ($this->streamCount === 0 && $this->clock->pending === 0) {
-            return;
-        }
-
-        foreach ($this->poll->wait($timeout) as $watcher) {
-            if ($watcher->isActive()) {
-                /** @phpstan-ignore callable.nonCallable */
-                $watcher->getData()();
+        if ($this->streamCount > 0 || $timeout === null || $timeout > ZERO) {
+            foreach ($this->poll->wait($timeout) as $watcher) {
+                if ($watcher->isActive()) {
+                    /** @phpstan-ignore callable.nonCallable */
+                    $watcher->getData()();
+                }
             }
         }
 
-        $now = Clock::now();
-
-        while (null !== $callback = $this->clock->expired($now)) {
-            $callback();
+        if ($this->clock->pending > 0) {
+            $this->clock->fireExpired(Clock::now());
         }
     }
 }

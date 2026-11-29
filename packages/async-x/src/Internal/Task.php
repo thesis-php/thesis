@@ -194,23 +194,20 @@ final class Task implements TaskI, Group
             $expired = $this->requestCancellation();
         };
 
-        $timer = null;
+        // Owner cancellation reaches the child. Join its cleanup before observing it in the caller.
+        $join = fn() => shield($this->waitForCompletion(...));
 
         try {
             if ($limit <= ZERO) {
                 $expire();
+                $join();
             } else {
-                $timer = LOOP->delay($limit, $expire);
+                LOOP->clock->withTimer($limit, onExpiry: $expire, body: $join);
             }
-
-            // Owner cancellation reaches the child. Join its cleanup before observing it in the caller.
-            shield($this->waitForCompletion(...));
         } finally {
-            $timer?->cancel();
-
             if (!$this->isComplete) {
                 $this->cancel();
-                shield($this->waitForCompletion(...));
+                $join();
             }
         }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal\Loop;
 
-use Thesis\AsyncX\Internal\Cancel;
+use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -18,7 +18,7 @@ final class Clock
     public private(set) int $pending = 0;
 
     /**
-     * @var \SplPriorityQueue<Duration, Delay>
+     * @var \SplPriorityQueue<Duration, Timer>
      */
     private \SplPriorityQueue $heap;
 
@@ -35,26 +35,73 @@ final class Clock
     }
 
     /**
-     * @param callable(): void $callback
+     * Keeps a one-shot timer armed while the body runs, including while it waits.
+     *
+     * @param callable(): void $onExpiry
+     * @param Suspension|(callable(): void) $body
      */
-    public function add(Duration $duration, callable $callback): Cancel
+    public function withTimer(Duration $duration, callable $onExpiry, callable|Suspension $body): void
     {
         $expiration = self::now()->add(max($duration, ZERO));
-        $delay = new Delay($this, $expiration, $callback);
-        $this->heap->insert($delay, $expiration->negate());
+        $timer = new Timer($expiration, $onExpiry);
+        // Firing the timer can release the callback while the body is still waiting.
+        unset($onExpiry);
+        $this->heap->insert($timer, $expiration->negate());
         ++$this->pending;
 
-        return $delay;
+        try {
+            if ($body instanceof Suspension) {
+                $body->suspend();
+            } else {
+                $body();
+            }
+        } finally {
+            if ($timer->callback !== null) {
+                $this->remove($timer);
+            }
+        }
     }
 
-    public function onTimerRemoved(): void
+    public function tillNext(): ?Duration
     {
+        $timer = $this->next();
+
+        return $timer === null ? null : max(ZERO, $timer->expiration->sub(self::now()));
+    }
+
+    public function fireExpired(Duration $now): void
+    {
+        while (null !== $timer = $this->next()) {
+            // A callback can add a timer at the same clock reading as this turn.
+            if ($timer->expiration >= $now) {
+                return;
+            }
+
+            $this->heap->extract();
+            $this->remove($timer)();
+        }
+    }
+
+    /**
+     * @return \Closure(): void the active timer's callback
+     */
+    private function remove(Timer $timer): \Closure
+    {
+        $callback = $timer->callback;
+        \assert($callback !== null);
+
+        $timer->callback = null;
         --$this->pending;
 
-        if ($this->heap->count() <= max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
-            return;
+        if ($this->heap->count() > max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
+            $this->compact();
         }
 
+        return $callback;
+    }
+
+    private function compact(): void
+    {
         $old = $this->heap;
         $this->heap = new \SplPriorityQueue();
 
@@ -65,45 +112,17 @@ final class Clock
         }
     }
 
-    public function tillNext(): ?Duration
+    private function next(): ?Timer
     {
         while (!$this->heap->isEmpty()) {
-            /** @var Delay $watcher */
-            $watcher = $this->heap->top();
+            /** @var Timer $timer */
+            $timer = $this->heap->top();
 
-            if ($watcher->callback !== null) {
-                return max(ZERO, $watcher->expiration->sub(self::now()));
+            if ($timer->callback !== null) {
+                return $timer;
             }
 
             $this->heap->extract();
-        }
-
-        return null;
-    }
-
-    /**
-     * @return ?callable(): void
-     */
-    public function expired(Duration $now): ?callable
-    {
-        while (!$this->heap->isEmpty()) {
-            /** @var Delay $watcher */
-            $watcher = $this->heap->top();
-
-            // A callback can add a timer at the same clock reading as this turn.
-            if ($watcher->expiration >= $now) {
-                return null;
-            }
-
-            $this->heap->extract();
-
-            $callback = $watcher->callback;
-
-            if ($callback !== null) {
-                $watcher->cancel();
-
-                return $callback;
-            }
         }
 
         return null;
