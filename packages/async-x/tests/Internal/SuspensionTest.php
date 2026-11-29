@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\TaskCancelled;
+use function Thesis\AsyncX\checkpoint;
 use function Thesis\AsyncX\delay;
 use function Thesis\AsyncX\task;
 use function Thesis\Time\sec;
@@ -16,6 +18,47 @@ use function Thesis\Time\sec;
 #[Test]
 final class SuspensionTest
 {
+    public function aCancelledReaderLeavesTheQueuedMessageForTheOtherReader(): void
+    {
+        /** @var \SplObjectStorage<Suspension, null> $readers */
+        $readers = new \SplObjectStorage();
+        /** @var \SplQueue<string> $messages */
+        $messages = new \SplQueue();
+        $receive = static function () use ($readers, $messages) {
+            while ($messages->isEmpty()) {
+                Task::wait(static function (Suspension $wait) use ($readers) {
+                    $readers[$wait] = null;
+
+                    try {
+                        $wait->suspend();
+                    } finally {
+                        unset($readers[$wait]);
+                    }
+                });
+            }
+
+            return $messages->dequeue();
+        };
+
+        $first = task($receive);
+        $second = task($receive);
+        checkpoint();
+        Assert::count($readers, 2);
+
+        $first->cancel();
+        $messages->enqueue('hello');
+
+        foreach ($readers as $reader) {
+            $reader->resume();
+        }
+
+        Assert::same($second->await(), 'hello');
+        Assert::count($readers, 0);
+        Assert::true($messages->isEmpty());
+        Expect::exception(TaskCancelled::class);
+        $first->await();
+    }
+
     public function mainRunsTheLoopUntilItsSuspensionIsResumed(): void
     {
         $wait = new Suspension();
@@ -110,15 +153,12 @@ final class SuspensionTest
         task(static function (Group $parent) use ($active) {
             task(static function () use ($parent, $active) {
                 $original = $active->getValue($parent);
-                $fiber = new \Fiber(static fn() => delay(sec(5)));
+                $target = task(static fn() => null);
+                $fiber = new \Fiber($target->await(...));
                 $fiber->start();
 
-                try {
-                    Assert::instanceOf($original, Suspension::class);
-                    Assert::same($active->getValue($parent), $original);
-                } finally {
-                    $fiber->resume();
-                }
+                Assert::instanceOf($original, Suspension::class);
+                Assert::same($active->getValue($parent), $original);
             })->await();
         })->await();
     }

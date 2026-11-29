@@ -116,7 +116,7 @@ final class Task implements TaskI, Group
      */
     private function __construct(
         callable $body,
-        private readonly ?self $parent,
+        private ?self $parent,
     ) {
         LOOP->startTask(function () use ($body): void {
             CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
@@ -136,6 +136,8 @@ final class Task implements TaskI, Group
             $this->finishIfComplete();
         });
     }
+
+    private function __clone() {}
 
     public function cancel(): void
     {
@@ -165,8 +167,10 @@ final class Task implements TaskI, Group
         $this->waitForCompletion();
 
         if ($this->error !== null) {
-            if ($this->parent !== null && self::current() === $this->parent) {
-                unset($this->parent->failedChildren[spl_object_id($this)]);
+            $caller = self::current();
+
+            if ($caller !== null) {
+                unset($caller->failedChildren[spl_object_id($this)]);
             }
 
             throw $this->error;
@@ -357,6 +361,7 @@ final class Task implements TaskI, Group
         }
 
         $this->parent?->onChildFinished($this);
+        $this->parent = null;
     }
 
     private function onChildFinished(self $child): void

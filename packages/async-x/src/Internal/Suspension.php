@@ -30,7 +30,10 @@ final class Suspension
             if ($this->fiber === null) {
                 LOOP->run(fn() => $this->finished);
             } else {
-                \Fiber::suspend();
+                do {
+                    \Fiber::suspend();
+                    // @phpstan-ignore booleanNot.alwaysTrue (resume() can mark the wait ready in another fiber.)
+                } while (!$this->finished);
             }
         } finally {
             $this->finished = true;

@@ -131,14 +131,14 @@ final class Loop
         do {
             $this->runReady();
 
-            if ($until()) {
-                return;
-            }
+            $timeout = ZERO;
 
-            $timeout = $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
+            if (!$until() && $this->queue->isEmpty()) {
+                $timeout = $this->clock->tillNext();
 
-            if ($timeout === null && $this->streamCount === 0) {
-                throw new \LogicException('The loop has no work that can complete the wait.');
+                if ($timeout === null && $this->streamCount === 0) {
+                    throw new \LogicException('The loop has no work that can complete the wait.');
+                }
             }
 
             $this->poll($timeout);
@@ -156,6 +156,10 @@ final class Loop
 
     private function poll(?Duration $timeout): void
     {
+        if ($this->streamCount === 0 && $this->clock->pending === 0) {
+            return;
+        }
+
         foreach ($this->poll->wait($timeout) as $watcher) {
             if ($watcher->isActive()) {
                 /** @phpstan-ignore callable.nonCallable */
@@ -163,7 +167,7 @@ final class Loop
             }
         }
 
-        $now = $this->clock->now();
+        $now = Clock::now();
 
         while (null !== $callback = $this->clock->expired($now)) {
             $callback();

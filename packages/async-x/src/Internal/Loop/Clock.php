@@ -11,8 +11,12 @@ use const Thesis\Time\ZERO;
 /**
  * @internal
  */
-final readonly class Clock
+final class Clock
 {
+    private const int MIN_COMPACTION_SIZE = 64;
+
+    public private(set) int $pending = 0;
+
     /**
      * @var \SplPriorityQueue<Duration, Delay>
      */
@@ -23,7 +27,9 @@ final readonly class Clock
         $this->heap = new \SplPriorityQueue();
     }
 
-    public function now(): Duration
+    private function __clone() {}
+
+    public static function now(): Duration
     {
         return Duration::fromSeconds(...hrtime());
     }
@@ -33,11 +39,30 @@ final readonly class Clock
      */
     public function add(Duration $duration, callable $callback): Cancel
     {
-        $expiration = $this->now()->add(max($duration, ZERO));
-        $delay = new Delay($expiration, $callback);
+        $expiration = self::now()->add(max($duration, ZERO));
+        $delay = new Delay($this, $expiration, $callback);
         $this->heap->insert($delay, $expiration->negate());
+        ++$this->pending;
 
         return $delay;
+    }
+
+    public function onTimerRemoved(): void
+    {
+        --$this->pending;
+
+        if ($this->heap->count() <= max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
+            return;
+        }
+
+        $old = $this->heap;
+        $this->heap = new \SplPriorityQueue();
+
+        foreach ($old as $timer) {
+            if ($timer->callback !== null) {
+                $this->heap->insert($timer, $timer->expiration->negate());
+            }
+        }
     }
 
     public function tillNext(): ?Duration
@@ -47,7 +72,7 @@ final readonly class Clock
             $watcher = $this->heap->top();
 
             if ($watcher->callback !== null) {
-                return max(ZERO, $watcher->expiration->sub($this->now()));
+                return max(ZERO, $watcher->expiration->sub(self::now()));
             }
 
             $this->heap->extract();

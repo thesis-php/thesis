@@ -20,6 +20,9 @@
 
 Use `task($body)` to start a task owned by the current task, or `$group->task($body)` to choose its owner.
 Call `await()` to wait for its body and children to finish and get the result. Use `delay()` to suspend a task.
+Each task has one handle, which you can share with other callers. Cloning it throws `Error`.
+When `await()` drives the loop from {main}, background timers and streams also get a turn
+even if the awaited task finishes immediately.
 
 Use `daemon($body)` inside a task, or `$group->daemon($body)` with an explicit owner, to run background work.
 Both return a task you can await. Once the owner's body and all its ordinary children finish, the owner cancels

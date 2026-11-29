@@ -12,6 +12,21 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class InterruptedWaitTest
 {
+    public function resumingTheFiberEarlyStillWaitsForTheTaskResult(): void
+    {
+        $target = task(static fn() => 42);
+        $fiber = new \Fiber($target->await(...));
+        $fiber->start();
+        $fiber->resume();
+        $stillWaiting = $fiber->isSuspended();
+
+        $target->await();
+        checkpoint();
+
+        Assert::true($stillWaiting);
+        Assert::same($fiber->getReturn(), 42);
+    }
+
     public function interruptedTimerCannotWakeTheNextWait(): void
     {
         $fiber = new \Fiber(static function () {

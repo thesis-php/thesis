@@ -13,16 +13,41 @@ final class NestedAsyncTest
 {
     public function spawnedTaskOwnsItsNestedGroupAfterSuspension(): void
     {
-        task(static function (Group $root) {
-            $caller = $root->task(static function () {
+        $events = [];
+        task(static function (Group $root) use (&$events) {
+            $caller = $root->task(static function () use (&$events) {
                 delay(ZERO);
 
-                return task(static fn(Group $nested) => $nested)->await();
+                task(static function () use (&$events) {
+                    delay(ZERO);
+                    $events[] = 'child finished';
+                });
             });
 
-            $nested = $caller->await();
-            Assert::true(new \ReflectionProperty(Internal\Task::class, 'parent')->getValue($nested) === $caller);
+            $caller->await();
+            $events[] = 'caller joined';
         })->await();
+
+        Assert::same($events, ['child finished', 'caller joined']);
+    }
+
+    public function completedChildReleasesItsParent(): void
+    {
+        $parent = task(static fn() => task(static fn() => 42));
+        $reference = \WeakReference::create($parent);
+        $child = $parent->await();
+        unset($parent);
+
+        Assert::same($reference->get(), null);
+        Assert::same($child->await(), 42);
+    }
+
+    public function taskHandlesCannotBeCloned(): void
+    {
+        $handle = task(static fn() => null);
+        $handle->await();
+
+        Assert::false(new \ReflectionClass($handle)->isCloneable());
     }
 
     public function callerCanRecoverFromAFailureInANestedGroup(): void
