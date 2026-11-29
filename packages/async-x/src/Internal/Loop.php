@@ -27,12 +27,12 @@ final class Loop
     }
 
     /**
-     * @var \SplQueue<callable(): void>
+     * @var \SplQueue<Task|(callable(): void)>
      */
     private readonly \SplQueue $queue;
 
     /**
-     * @var list<\Fiber<null, callable(): void, mixed, void>>
+     * @var list<\Fiber<Task, Task, void, mixed>>
      */
     private array $idleFibers = [];
 
@@ -50,46 +50,11 @@ final class Loop
     }
 
     /**
-     * @param callable(): void $callback
+     * @param Task|(callable(): void) $work
      */
-    public function queue(callable $callback): void
+    public function queue(Task|callable $work): void
     {
-        $this->queue->enqueue($callback);
-    }
-
-    /**
-     * @param callable(): void $task
-     */
-    public function startTask(callable $task): void
-    {
-        $this->queue(function () use ($task) {
-            $fiber = array_pop($this->idleFibers);
-
-            if ($fiber !== null) {
-                $fiber->resume($task);
-
-                return;
-            }
-
-            new \Fiber(function (callable $task) {
-                while (true) {
-                    $task();
-                    unset($task);
-
-                    if (\count($this->idleFibers) >= self::MAX_IDLE_FIBERS) {
-                        return;
-                    }
-
-                    /** @var \Fiber<null, callable(): void, mixed, void> */
-                    $worker = \Fiber::getCurrent();
-                    $this->idleFibers[] = $worker;
-                    unset($worker);
-
-                    /** @var callable(): void $task */
-                    $task = \Fiber::suspend();
-                }
-            })->start($task);
-        });
+        $this->queue->enqueue($work);
     }
 
     /**
@@ -125,7 +90,7 @@ final class Loop
 
             $timeout = ZERO;
 
-            if (!$until() && $this->queue->isEmpty()) {
+            if ($this->queue->isEmpty() && !$until()) {
                 $timeout = $this->clock->tillNext();
 
                 if ($timeout === null && $this->streamCount === 0) {
@@ -141,9 +106,51 @@ final class Loop
     {
         $ready = $this->queue->count();
 
-        for ($i = 0; $i < $ready && !$this->queue->isEmpty(); ++$i) {
-            $this->queue->dequeue()();
+        if ($ready === 0) {
+            return;
         }
+
+        do {
+            $work = $this->queue->dequeue();
+
+            if ($work instanceof Task) {
+                $this->runTask($work);
+            } else {
+                $work();
+            }
+
+            unset($work);
+        } while (--$ready > 0 && !$this->queue->isEmpty());
+    }
+
+    private function runTask(Task $task): void
+    {
+        $fiber = array_pop($this->idleFibers);
+
+        if ($fiber !== null) {
+            $fiber->resume($task);
+
+            return;
+        }
+
+        new \Fiber(function (Task $task) {
+            while (true) {
+                $task->run();
+                unset($task);
+
+                if (\count($this->idleFibers) >= self::MAX_IDLE_FIBERS) {
+                    return;
+                }
+
+                /** @var \Fiber<Task, Task, void, mixed> */
+                $worker = \Fiber::getCurrent();
+                $this->idleFibers[] = $worker;
+                unset($worker);
+
+                /** @var Task $task */
+                $task = \Fiber::suspend();
+            }
+        })->start($task);
     }
 
     private function poll(?Duration $timeout): void

@@ -19,6 +19,8 @@
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
+  Register the caller's suspension with the child only. Owner cancellation already reaches the child through
+  the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - `Task::wait()` checks cancellation before running the wait body and after it returns. The body suspends only
   through the supplied suspension. It releases any timer or waiter registration in `finally`. The task clears its
@@ -30,6 +32,8 @@
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - A queued wake holds only its suspension.
+- Queue the task itself for its worker. The worker takes the body out of the task when it starts, so
+  keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
 
@@ -37,13 +41,15 @@
 
 - The loop constant holds a lazy proxy. Reading the constant leaves the poll descriptor unopened until the loop uses its state.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
-- The timer queue gives earlier deadlines higher priority by negating each deadline on insert.
+- Keep the earliest live timer outside the heap. The loop checks it on each turn, and a lone deadline
+  can be armed and cancelled without inserting a heap entry. Negate each deadline inserted into the heap
+  to give earlier deadlines higher priority.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
   Cancellation releases the callback immediately. A live deadline can keep later cancelled entries off the top.
   Rebuild a large heap when cancelled entries outnumber live timers.
   `Clock::withTimer()` owns the registration until the timer fires or the body leaves, including on exceptions.
   Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
   its heap and pending count belong together.
-  Release each callback before extracting the next timer. A destructor can cancel that timer.
+  Release each callback before firing the next timer. A destructor can cancel that timer.
   Pass a suspension directly when it is the whole timer body. A bound `suspend(...)` closure costs another
   384 bytes per parked delay on PHP 8.6 aarch64.

@@ -42,6 +42,17 @@ final class NestedAsyncTest
         Assert::same($child->await(), 42);
     }
 
+    public function completedHandleReleasesTheTaskBody(): void
+    {
+        $target = new \ArrayIterator([]);
+        $reference = \WeakReference::create($target);
+        $handle = task(static fn() => $target->count());
+        unset($target);
+
+        Assert::same($handle->await(), 0);
+        Assert::same($reference->get(), null);
+    }
+
     public function taskHandlesCannotBeCloned(): void
     {
         $handle = task(static fn() => null);

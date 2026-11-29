@@ -35,6 +35,49 @@ final class Task implements TaskI, Group
         return $parent?->task($body) ?? new self($body, null);
     }
 
+    /**
+     * @template R
+     * @param callable(Group): R $body
+     * @return R
+     */
+    public static function timeout(Duration $limit, callable $body): mixed
+    {
+        $operation = self::start($body);
+        $expired = false;
+        $expire = static function () use ($operation, &$expired) {
+            $expired = $operation->requestCancellation();
+        };
+
+        // Cancellation already reaches this child through its owner. Only completion should wake the join.
+        $wait = new Suspension();
+        $id = spl_object_id($wait);
+        $operation->waiters[$id] = $wait;
+
+        try {
+            if ($limit <= ZERO) {
+                $expire();
+                $wait->suspend();
+            } else {
+                LOOP->clock->withTimer($limit, onExpiry: $expire, body: $wait);
+            }
+        } finally {
+            unset($operation->waiters[$id]);
+
+            if (!$operation->isComplete) {
+                $operation->cancel();
+                shield($operation->waitForCompletion(...));
+            }
+        }
+
+        self::current()?->throwIfCancelledUnlessShielded();
+
+        if ($expired && $operation->error === null) {
+            throw new TimedOut(previous: $operation->cancellation);
+        }
+
+        return $operation->outcome();
+    }
+
     public static function current(): ?self
     {
         $fiber = \Fiber::getCurrent();
@@ -112,32 +155,43 @@ final class Task implements TaskI, Group
     private array $failedChildren = [];
 
     /**
+     * @var \Closure(Group): T
+     */
+    private \Closure $body;
+
+    /**
      * @param callable(Group): T $body
      */
     private function __construct(
         callable $body,
         private ?self $parent,
     ) {
-        LOOP->startTask(function () use ($body): void {
-            CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
-
-            try {
-                $this->throwIfCancelled();
-                $this->result = $body($this);
-            } catch (\Throwable $error) {
-                if ($error !== $this->cancellation) {
-                    $this->error = $error;
-                }
-            } finally {
-                CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
-            }
-
-            $this->isBodyFinished = true;
-            $this->finishIfComplete();
-        });
+        $this->body = $body(...);
+        LOOP->queue($this);
     }
 
     private function __clone() {}
+
+    public function run(): void
+    {
+        $body = $this->body;
+        unset($this->body);
+        CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
+
+        try {
+            $this->throwIfCancelled();
+            $this->result = $body($this);
+        } catch (\Throwable $error) {
+            if ($error !== $this->cancellation) {
+                $this->error = $error;
+            }
+        } finally {
+            CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
+        }
+
+        $this->isBodyFinished = true;
+        $this->finishIfComplete();
+    }
 
     public function cancel(): void
     {
@@ -166,6 +220,14 @@ final class Task implements TaskI, Group
     {
         $this->waitForCompletion();
 
+        return $this->outcome();
+    }
+
+    /**
+     * @return T
+     */
+    private function outcome(): mixed
+    {
         if ($this->error !== null) {
             $caller = self::current();
 
@@ -182,42 +244,6 @@ final class Task implements TaskI, Group
 
         /** @var T */
         return $this->result;
-    }
-
-    /**
-     * @return T
-     */
-    public function awaitWithin(Duration $limit): mixed
-    {
-        $expired = false;
-        $expire = function () use (&$expired) {
-            $expired = $this->requestCancellation();
-        };
-
-        // Owner cancellation reaches the child. Join its cleanup before observing it in the caller.
-        $join = fn() => shield($this->waitForCompletion(...));
-
-        try {
-            if ($limit <= ZERO) {
-                $expire();
-                $join();
-            } else {
-                LOOP->clock->withTimer($limit, onExpiry: $expire, body: $join);
-            }
-        } finally {
-            if (!$this->isComplete) {
-                $this->cancel();
-                $join();
-            }
-        }
-
-        if ($expired && $this->error === null) {
-            self::current()?->throwIfCancelledUnlessShielded();
-
-            throw new TimedOut(previous: $this->cancellation);
-        }
-
-        return $this->await();
     }
 
     public function task(callable $body): self

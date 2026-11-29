@@ -9,6 +9,7 @@ use Testo\Expect;
 use Testo\Test;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
+use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -68,6 +69,34 @@ final class TimeoutTest
         } catch (\DomainException $caught) {
             Assert::same($caught, $error);
         }
+    }
+
+    public function interruptedCallerJoinsTheOperationBeforeRethrowing(): void
+    {
+        $events = [];
+        $error = new \DomainException();
+        $caller = new \Fiber(static function () use (&$events) {
+            try {
+                timeout(sec(10), static function () use (&$events) {
+                    try {
+                        delay(sec(10));
+                    } finally {
+                        shield(checkpoint(...));
+                        $events[] = 'cleaned';
+                    }
+                });
+            } catch (\DomainException $caught) {
+                $events[] = $caught;
+            }
+        });
+
+        $caller->start();
+        checkpoint();
+        $caller->throw($error);
+
+        Assert::true($caller->isSuspended());
+        LOOP->run($caller->isTerminated(...));
+        Assert::same($events, ['cleaned', $error]);
     }
 
     public function parentCancellationJoinsCleanupBeforeReachingCaller(): void

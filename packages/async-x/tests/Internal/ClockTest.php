@@ -81,6 +81,29 @@ final class ClockTest
         Assert::true($next->isTerminated());
     }
 
+    public function cancellingTheEarliestTimerLeavesTheNextOneDueFirst(): void
+    {
+        $clock = new Clock();
+        $events = [];
+        $later = new \Fiber($clock->withTimer(...));
+        $later->start(sec(60), static function () use (&$events) {
+            $events[] = 'later';
+        }, \Fiber::suspend(...));
+        $next = new \Fiber($clock->withTimer(...));
+        $next->start(sec(20), static function () use (&$events) {
+            $events[] = 'next';
+        }, \Fiber::suspend(...));
+
+        $clock->withTimer(ZERO, static fn() => Assert::fail('Cancelled timer fired.'), static fn() => null);
+        $clock->fireExpired(Clock::now()->add(sec(30)));
+        Assert::same($events, ['next']);
+        Assert::same($clock->pending, 1);
+
+        $next->resume();
+        $later->resume();
+        Assert::same($clock->tillNext(), null);
+    }
+
     public function cancelledTimersBehindALiveDeadlineAreReclaimed(): void
     {
         $clock = new Clock();

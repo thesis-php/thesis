@@ -100,7 +100,7 @@ function checkpoint(): void
  */
 function timeout(Duration $limit, callable $body): mixed
 {
-    return Internal\Task::start($body)->awaitWithin($limit);
+    return Internal\Task::timeout($limit, $body);
 }
 
 /**

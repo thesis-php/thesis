@@ -17,6 +17,8 @@ final class Clock
 
     public private(set) int $pending = 0;
 
+    private ?Timer $first = null;
+
     /**
      * @var \SplPriorityQueue<Duration, Timer>
      */
@@ -46,7 +48,16 @@ final class Clock
         $timer = new Timer($expiration, $onExpiry);
         // Firing the timer can release the callback while the body is still waiting.
         unset($onExpiry);
-        $this->heap->insert($timer, $expiration->negate());
+
+        if ($this->first === null) {
+            $this->first = $timer;
+        } elseif ($expiration < $this->first->expiration) {
+            $this->heap->insert($this->first, $this->first->expiration->negate());
+            $this->first = $timer;
+        } else {
+            $this->heap->insert($timer, $expiration->negate());
+        }
+
         ++$this->pending;
 
         try {
@@ -64,20 +75,19 @@ final class Clock
 
     public function tillNext(): ?Duration
     {
-        $timer = $this->next();
+        $timer = $this->first;
 
         return $timer === null ? null : max(ZERO, $timer->expiration->sub(self::now()));
     }
 
     public function fireExpired(Duration $now): void
     {
-        while (null !== $timer = $this->next()) {
+        while (null !== $timer = $this->first) {
             // A callback can add a timer at the same clock reading as this turn.
             if ($timer->expiration >= $now) {
                 return;
             }
 
-            $this->heap->extract();
             $this->remove($timer)();
         }
     }
@@ -93,7 +103,11 @@ final class Clock
         $timer->callback = null;
         --$this->pending;
 
-        if ($this->heap->count() > max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
+        if ($timer === $this->first) {
+            $this->first = $this->extractNext();
+        }
+
+        if ($this->pending > 0 && $this->heap->count() > max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
             $this->compact();
         }
 
@@ -112,17 +126,15 @@ final class Clock
         }
     }
 
-    private function next(): ?Timer
+    private function extractNext(): ?Timer
     {
         while (!$this->heap->isEmpty()) {
             /** @var Timer $timer */
-            $timer = $this->heap->top();
+            $timer = $this->heap->extract();
 
             if ($timer->callback !== null) {
                 return $timer;
             }
-
-            $this->heap->extract();
         }
 
         return null;
