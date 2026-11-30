@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
+use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -38,6 +40,29 @@ final class VirtualTimeTest
         });
 
         Assert::equals($elapsed, sec(3601));
+    }
+
+    public function aReadyStreamWakesItsWaiterBeforeTimeJumps(): void
+    {
+        virtualTime(static function () {
+            $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+            \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+
+            $loop = Loop::get();
+            $wait = new Suspension();
+            $unwatch = $loop->watchStream($pair[0], [Event::Write], $wait->wake(...));
+            $cancelTimer = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
+
+            try {
+                $wait->suspend();
+                Assert::equals(now(), ZERO);
+            } finally {
+                $cancelTimer();
+                $unwatch();
+                fclose($pair[0]);
+                fclose($pair[1]);
+            }
+        });
     }
 
     public function cancellingAnOuterTaskWakesItOnItsOwnClock(): void

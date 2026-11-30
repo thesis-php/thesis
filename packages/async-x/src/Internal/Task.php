@@ -69,20 +69,20 @@ final class Task implements TaskI, Group
             $expired = $task->requestCancellation();
         };
 
-        $disarm = null;
+        $cancelTimer = null;
 
         try {
             if ($limit <= ZERO) {
                 $expire();
             } else {
-                $disarm = Loop::get()->watchTimer($limit, $expire);
+                $cancelTimer = Loop::get()->watchTimer($limit, $expire);
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
             $task->join(new Suspension());
         } finally {
-            if ($disarm !== null) {
-                $disarm();
+            if ($cancelTimer !== null) {
+                $cancelTimer();
             }
 
             $task->cancelAndJoinIfRunning();

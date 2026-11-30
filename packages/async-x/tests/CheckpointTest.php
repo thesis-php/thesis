@@ -34,12 +34,12 @@ final class CheckpointTest
             });
 
             Expect::exception(TaskCancelled::class);
-            $disarm = Loop::get()->watchTimer(ZERO, $worker->cancel(...));
+            $cancelTimer = Loop::get()->watchTimer(ZERO, $worker->cancel(...));
 
             try {
                 $worker->await();
             } finally {
-                $disarm();
+                $cancelTimer();
             }
         });
     }

@@ -16,7 +16,7 @@ final class Timer
      * @param (\Closure(): void)|Suspension|null $onExpiry
      */
     public function __construct(
-        public readonly Duration $expiration,
+        public readonly Duration $deadline,
         public null|\Closure|Suspension $onExpiry,
     ) {}
 }

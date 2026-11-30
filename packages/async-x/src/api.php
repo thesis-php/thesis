@@ -51,12 +51,12 @@ function shield(callable $body): mixed
 function delay(Duration $duration): void
 {
     $suspension = Suspension::cancellable();
-    $disarm = Loop::get()->watchTimer($duration, $suspension);
+    $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
 
     try {
         $suspension->suspend();
     } finally {
-        $disarm();
+        $cancelTimer();
     }
 }
 

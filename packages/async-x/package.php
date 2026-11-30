@@ -9,5 +9,5 @@ return new Manifest(
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'event-loop', 'timers'],
-    require: ['thesis/time' => '*'],
+    require: ['thesis/time' => '^0.4.1'],
 );

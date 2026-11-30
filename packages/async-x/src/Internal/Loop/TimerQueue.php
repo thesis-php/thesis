@@ -6,28 +6,13 @@ namespace Thesis\AsyncX\Internal\Loop;
 
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
-use const Thesis\Time\ZERO;
 
 /**
  * @internal
  */
-final class Clock
+final class TimerQueue
 {
     private const int MIN_COMPACTION_SIZE = 64;
-
-    public static function real(): self
-    {
-        return new self(null);
-    }
-
-    public static function virtual(): self
-    {
-        return new self(ZERO);
-    }
-
-    public bool $isVirtual {
-        get => $this->virtualNow !== null;
-    }
 
     /**
      * @var \SplPriorityQueue<Duration, Timer>
@@ -36,33 +21,20 @@ final class Clock
 
     private int $activeCount = 0;
 
-    private function __construct(
-        private ?Duration $virtualNow,
-    ) {
+    public function __construct()
+    {
         $this->queue = new \SplPriorityQueue();
-    }
-
-    public function now(): Duration
-    {
-        return $this->virtualNow ?? Duration::fromSeconds(...hrtime());
-    }
-
-    public function advance(Duration $duration): void
-    {
-        $this->virtualNow = $this->virtualNow?->add($duration);
     }
 
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
-     * @return \Closure(): void disarms the timer, including after it has already fired or been disarmed
+     * @return \Closure(): void cancels the timer if it is still pending
      */
-    public function arm(Duration $duration, \Closure|Suspension $onExpiry): \Closure
+    public function add(Duration $deadline, \Closure|Suspension $onExpiry): \Closure
     {
-        $expiration = $this->now()->add(max($duration, ZERO));
+        $timer = new Timer($deadline, $onExpiry);
 
-        $timer = new Timer($expiration, $onExpiry);
-
-        $this->queue->insert($timer, $expiration->negate());
+        $this->queue->insert($timer, $deadline->negate());
         ++$this->activeCount;
 
         return function () use ($timer) {
@@ -78,7 +50,7 @@ final class Clock
         };
     }
 
-    public function tillNext(): ?Duration
+    public function nextDeadline(): ?Duration
     {
         while (!$this->queue->isEmpty()) {
             /** @var Timer */
@@ -90,16 +62,14 @@ final class Clock
                 continue;
             }
 
-            return max(ZERO, $timer->expiration->sub($this->now()));
+            return $timer->deadline;
         }
 
         return null;
     }
 
-    public function fireExpired(): void
+    public function runDue(Duration $now): void
     {
-        $now = $this->now();
-
         try {
             while (!$this->queue->isEmpty()) {
                 /** @var Timer */
@@ -111,7 +81,7 @@ final class Clock
                     continue;
                 }
 
-                if ($timer->expiration > $now) {
+                if ($timer->deadline > $now) {
                     return;
                 }
 
@@ -127,7 +97,7 @@ final class Clock
                     $onExpiry();
                 }
 
-                // Its destructor can disarm the next timer before it fires.
+                // Its destructor can cancel the next timer before it runs.
                 unset($onExpiry);
             }
         } finally {
@@ -137,7 +107,7 @@ final class Clock
 
     private function compactIfNeeded(): void
     {
-        // Compact when the heap exceeds the minimum size and disarmed timers outnumber active timers.
+        // Compact when the heap exceeds the minimum size and cancelled timers outnumber active timers.
         if ($this->queue->count() <= max(self::MIN_COMPACTION_SIZE, 2 * $this->activeCount)) {
             return;
         }
@@ -147,7 +117,7 @@ final class Clock
 
         foreach ($old as $timer) {
             if ($timer->onExpiry !== null) {
-                $this->queue->insert($timer, $timer->expiration->negate());
+                $this->queue->insert($timer, $timer->deadline->negate());
             }
         }
     }

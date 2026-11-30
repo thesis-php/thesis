@@ -6,9 +6,11 @@ namespace Thesis\AsyncX\Internal;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
-use Thesis\AsyncX\Internal\Loop\Clock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
+use Thesis\AsyncX\Internal\Loop\TimerQueue;
+use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Time\Duration;
+use function Thesis\Time\monotonicTime;
 use const Thesis\Time\ZERO;
 
 /**
@@ -23,7 +25,7 @@ final class Loop
     public static function get(): self
     {
         return self::$active ??= new self(
-            clock: Clock::real(),
+            virtualClock: null,
             queue: self::fifoQueue(),
         );
     }
@@ -37,7 +39,7 @@ final class Loop
     {
         $previous = self::$active;
         $loop = new self(
-            clock: Clock::virtual(),
+            virtualClock: new VirtualClock(),
             queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
         );
         self::$active = $loop;
@@ -67,6 +69,8 @@ final class Loop
 
     private readonly Context $poll;
 
+    private readonly TimerQueue $timers;
+
     /**
      * @var list<\Fiber<Task|self, Task, void, mixed>>
      */
@@ -78,15 +82,16 @@ final class Loop
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
      */
     private function __construct(
-        private readonly Clock $clock,
+        private readonly ?VirtualClock $virtualClock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
         $this->poll = new Context();
+        $this->timers = new TimerQueue();
     }
 
     public function now(): Duration
     {
-        return $this->clock->now();
+        return $this->virtualClock->now ?? monotonicTime();
     }
 
     /**
@@ -99,11 +104,11 @@ final class Loop
 
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
-     * @return \Closure(): void disarms the timer
+     * @return \Closure(): void cancels the timer
      */
     public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): \Closure
     {
-        return $this->clock->arm($duration, $onExpiry);
+        return $this->timers->add($this->now()->add(max($duration, ZERO)), $onExpiry);
     }
 
     /**
@@ -135,7 +140,7 @@ final class Loop
     public function tick(): void
     {
         $this->runReady();
-        $this->poll(ZERO);
+        $this->poll(wait: false);
     }
 
     /**
@@ -145,13 +150,7 @@ final class Loop
     {
         do {
             $this->runReady();
-            $timeout = !$isFinished() && $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
-
-            if ($timeout === null && $this->streamCount === 0) {
-                throw new \LogicException('The loop has no work that can complete the wait.');
-            }
-
-            $this->poll($timeout);
+            $this->poll(wait: !$isFinished() && $this->queue->isEmpty());
         } while (!$isFinished());
     }
 
@@ -212,12 +211,25 @@ final class Loop
         })->start($task, $this);
     }
 
-    private function poll(?Duration $timeout): void
+    private function poll(bool $wait): void
     {
-        $jump = $this->clock->isVirtual ? $timeout : null;
+        $timeout = ZERO;
+        $jump = null;
 
-        if ($jump !== null) {
-            $timeout = ZERO;
+        if ($wait) {
+            $deadline = $this->timers->nextDeadline();
+
+            if ($deadline === null) {
+                if ($this->streamCount === 0) {
+                    throw new \LogicException('The loop has no work that can complete the wait.');
+                }
+
+                $timeout = null;
+            } elseif ($this->virtualClock !== null) {
+                $jump = $deadline;
+            } else {
+                $timeout = max(ZERO, $deadline->sub($this->now()));
+            }
         }
 
         if ($this->streamCount > 0 || $timeout === null || $timeout > ZERO) {
@@ -231,9 +243,9 @@ final class Loop
         }
 
         if ($jump !== null) {
-            $this->clock->advance($jump);
+            $this->virtualClock->jumpTo($jump);
         }
 
-        $this->clock->fireExpired();
+        $this->timers->runDue($this->now());
     }
 }

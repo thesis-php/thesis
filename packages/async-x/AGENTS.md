@@ -81,17 +81,18 @@
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
   a lone timer on PHP 8.6 aarch64, but added a second registration path with no consistent gain for `timeout()`.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
-  Expiry and cancellation both disarm a timer by clearing `Timer::$onExpiry` and decrementing the live count.
-  Update the count before releasing the last reference to the expiry handler. Its destructor can throw or reenter the clock.
-  Looking up the next timer discards disarmed entries at the top. A live deadline can keep others below it,
-  so rebuild a large heap when disarmed entries outnumber live timers. Check once after each expiry batch,
+  Running or cancelling a timer clears `Timer::$onExpiry` and decrements the live count.
+  Update the count before releasing the last reference to the expiry handler. Its destructor can throw or reenter the timer queue.
+  Looking up the next timer discards cancelled entries at the top. A live deadline can keep others below it,
+  so rebuild a large heap when cancelled entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
-  The loop owns its clock. A wait arms a one-shot timer through the loop and calls the returned closure in finally.
-  Disarming a timer after expiry or cancellation is safe.
-  Release the expiry handler when the timer fires even if the body is still waiting. The clock cannot be cloned because
+  The loop reads monotonic time and gives its timer queue absolute deadlines. Only virtual runs own a virtual clock.
+  A wait adds a one-shot timer through the loop and calls the returned closure in finally.
+  Cancelling a timer after it has run or been cancelled is safe.
+  Release the expiry handler when the timer fires even if the body is still waiting. The timer queue cannot be cloned because
   its heap and active timer count belong together.
   Release each expiry handler before firing the next timer. A destructor can cancel that timer.
-  A delay passes its suspension directly to the timer. On expiry the clock calls its `wake()` method.
+  A delay passes its suspension directly to the timer. On expiry the queue calls its `wake()` method.
   On PHP 8.6 aarch64 this saved 384 bytes per armed timer in isolation and 448 bytes per sleeping task
   with 1024 concurrent delays. In paired runs it cut wall time per zero delay by 5% with one task
   and 8% with 128 tasks.
