@@ -43,6 +43,7 @@ final class Task implements TaskI, Group
     public static function timeout(Duration $limit, \Closure $body): mixed
     {
         $task = self::start($body);
+
         $expired = false;
         $expire = static function () use ($task, &$expired) {
             $expired = $task->requestCancellation();
