@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Start child tasks with `task()` or `Group::task()`, await their results and suspend them with `delay()`.
+- Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.
   Waiting from {main} also advances timers and stream I/O.
 - Read additional unhandled task failures with `suppressed()`.
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
 - Protect waits during asynchronous cleanup with `shield()`.
-- Start owned background tasks with `daemon()` and `Group::daemon()`.
+- Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound an operation and its descendants with `timeout()`.

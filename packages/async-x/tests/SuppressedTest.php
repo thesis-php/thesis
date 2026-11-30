@@ -18,22 +18,22 @@ final class SuppressedTest
         $handled = new \OverflowException();
 
         try {
-            task(static function () use ($body, $child, $grandchild, $handled) {
-                task(static function () use ($child, $grandchild) {
-                    task(static fn() => throw $grandchild);
+            async(static function (Group $group) use ($body, $child, $grandchild, $handled) {
+                $group->task(static function (Group $group) use ($child, $grandchild) {
+                    $group->task(static fn() => throw $grandchild);
 
                     throw $child;
                 });
 
                 try {
-                    task(static fn() => throw $handled)->await();
+                    $group->task(static fn() => throw $handled)->await();
                 } catch (\OverflowException) {
                 }
 
-                task(static fn() => throw $child);
+                $group->task(static fn() => throw $child);
 
                 throw $body;
-            })->await();
+            });
         } catch (\DomainException $caught) {
             Assert::same($caught, $body);
             Assert::same(suppressed($caught), [$child]);
@@ -49,23 +49,23 @@ final class SuppressedTest
         $third = new \LogicException();
 
         try {
-            task(static function () use ($first, $second, $third) {
-                $one = task(static fn() => throw $first);
-                $two = task(static function () use ($one, $second) {
+            async(static function (Group $group) use ($first, $second, $third) {
+                $one = $group->task(static fn() => throw $first);
+                $two = $group->task(static function () use ($one, $second) {
                     try {
                         $one->await();
                     } catch (\DomainException) {
                         throw $second;
                     }
                 });
-                task(static function () use ($two, $third) {
+                $group->task(static function () use ($two, $third) {
                     try {
                         $two->await();
                     } catch (\RuntimeException) {
                         throw $third;
                     }
                 });
-            })->await();
+            });
         } catch (\DomainException $caught) {
             Assert::same($caught, $first);
             Assert::same(suppressed($caught), [$second, $third]);
@@ -82,15 +82,15 @@ final class SuppressedTest
         $inner = new \RuntimeException();
 
         try {
-            task(static function () use ($outer, $inner) {
-                task(static function () use ($outer, $inner) {
-                    task(static fn() => throw $outer);
+            async(static function (Group $group) use ($outer, $inner) {
+                $group->task(static function (Group $group) use ($outer, $inner) {
+                    $group->task(static fn() => throw $outer);
 
                     throw $inner;
                 });
 
                 throw $outer;
-            })->await();
+            });
         } catch (\DomainException $caught) {
             Assert::same(suppressed($caught), [$inner]);
             Assert::true(suppressed($inner) === [$outer]);

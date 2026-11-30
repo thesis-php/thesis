@@ -70,10 +70,7 @@ final class Task implements TaskI, Group
 
             unset($operation->waiters[$id]);
 
-            if (!$operation->isComplete) {
-                $operation->cancel();
-                shield($operation->waitForCompletion(...));
-            }
+            $operation->cancelAndJoinIfRunning();
         }
 
         self::current()?->throwIfCancelledUnlessShielded();
@@ -211,6 +208,14 @@ final class Task implements TaskI, Group
     public function cancel(): void
     {
         $this->requestCancellation();
+    }
+
+    public function cancelAndJoinIfRunning(): void
+    {
+        if (!$this->isComplete) {
+            $this->cancel();
+            shield($this->waitForCompletion(...));
+        }
     }
 
     /**

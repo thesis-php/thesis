@@ -35,8 +35,8 @@ final class TimeoutTest
         $closed = false;
 
         try {
-            timeout(ms(10), static function () use (&$closed) {
-                task(static function () use (&$closed) {
+            timeout(ms(10), static function (Group $group) use (&$closed) {
+                $group->task(static function () use (&$closed) {
                     try {
                         delay(sec(2));
                     } finally {
@@ -105,36 +105,38 @@ final class TimeoutTest
 
     public function parentCancellationJoinsCleanupBeforeReachingCaller(): void
     {
-        $events = [];
-        $started = false;
-        $parent = task(static function () use (&$events, &$started) {
-            try {
-                timeout(sec(2), static function () use (&$events, &$started) {
-                    $started = true;
+        async(static function (Group $scope) {
+            $events = [];
+            $started = false;
+            $parent = $scope->task(static function () use (&$events, &$started) {
+                try {
+                    timeout(sec(2), static function () use (&$events, &$started) {
+                        $started = true;
 
-                    try {
-                        delay(sec(2));
-                    } finally {
-                        shield(checkpoint(...));
-                        $events[] = 'cleaned';
-                    }
-                });
-            } catch (Cancelled) {
-                $events[] = 'cancelled';
+                        try {
+                            delay(sec(2));
+                        } finally {
+                            shield(checkpoint(...));
+                            $events[] = 'cleaned';
+                        }
+                    });
+                } catch (Cancelled) {
+                    $events[] = 'cancelled';
+                }
+            });
+
+            while (!$started) {
+                checkpoint();
             }
+
+            $parent->cancel();
+
+            try {
+                $parent->await();
+            } catch (TaskCancelled) {
+            }
+
+            Assert::same($events, ['cleaned', 'cancelled']);
         });
-
-        while (!$started) {
-            checkpoint();
-        }
-
-        $parent->cancel();
-
-        try {
-            $parent->await();
-        } catch (TaskCancelled) {
-        }
-
-        Assert::same($events, ['cleaned', 'cancelled']);
     }
 }

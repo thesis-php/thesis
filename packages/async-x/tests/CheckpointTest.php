@@ -27,19 +27,21 @@ final class CheckpointTest
 
     public function deadlineAtTheEndOfTheBatchCancelsTheCheckpoint(): void
     {
-        $worker = task(static function () {
-            checkpoint();
-            Assert::fail('Continued past the deadline.');
+        async(static function (Group $scope) {
+            $worker = $scope->task(static function () {
+                checkpoint();
+                Assert::fail('Continued past the deadline.');
+            });
+
+            Expect::exception(TaskCancelled::class);
+            $disarm = LOOP->watchTimer(ZERO, $worker->cancel(...));
+
+            try {
+                $worker->await();
+            } finally {
+                $disarm();
+            }
         });
-
-        Expect::exception(TaskCancelled::class);
-        $disarm = LOOP->watchTimer(ZERO, $worker->cancel(...));
-
-        try {
-            $worker->await();
-        } finally {
-            $disarm();
-        }
     }
 
     public function awaitingReadyWorkFromMainAlsoPollsStreams(): void
@@ -53,11 +55,11 @@ final class CheckpointTest
         });
 
         try {
-            task(static fn() => null)->await();
+            async(static fn() => null);
             $beforeCancel = $writes;
 
             $cancel();
-            task(static fn() => null)->await();
+            async(static fn() => null);
             Assert::same([$beforeCancel, $writes], [1, 1]);
         } finally {
             $cancel();
@@ -66,62 +68,62 @@ final class CheckpointTest
         }
     }
 
-    public function consecutiveAwaitsFromMainLetBackgroundTimersRun(): void
+    public function consecutiveAsyncCallsFromMainLetBackgroundTimersRun(): void
     {
         $elapsed = false;
-        $background = task(static function () use (&$elapsed) {
+        $background = new \Fiber(static function () use (&$elapsed) {
             delay(ZERO);
             $elapsed = true;
         });
+        $background->start();
+
         for ($i = 0; $i < 10 && !$elapsed; ++$i) {
-            task(static fn() => null)->await();
+            async(static fn() => null);
         }
 
-        $elapsedDuringAwaits = $elapsed;
-        $background->await();
-        Assert::true($elapsedDuringAwaits);
+        Assert::true($elapsed);
+        Assert::true($background->isTerminated());
     }
 
     public function checkpointRunsReadyWorkFromMain(): void
     {
         $ran = false;
-        task(static function () use (&$ran) {
-            delay(ZERO);
+        LOOP->queue(static function () use (&$ran) {
             $ran = true;
         });
-        for ($i = 0; $i < 10 && !$ran; ++$i) {
-            checkpoint();
-        }
+        checkpoint();
 
         Assert::true($ran);
     }
 
     public function cancellationDuringCheckpointIsDeferredOnlyInsideShield(): void
     {
-        $events = [];
-        $worker = task(static function () use (&$events) {
+        async(static function (Group $scope) {
+            $events = [];
+            $worker = $scope->task(static function () use (&$events) {
+                try {
+                    checkpoint();
+                } catch (Cancelled) {
+                    $events[] = 'cancelled';
+                }
+
+                shield(checkpoint(...));
+                $events[] = 'yielded';
+
+                try {
+                    checkpoint();
+                } catch (Cancelled) {
+                    $events[] = 'still cancelled';
+                }
+            });
+            $scope->task($worker->cancel(...));
+
             try {
-                checkpoint();
-            } catch (Cancelled) {
-                $events[] = 'cancelled';
+                $worker->await();
+            } catch (TaskCancelled) {
             }
 
-            shield(checkpoint(...));
-            $events[] = 'yielded';
-
-            try {
-                checkpoint();
-            } catch (Cancelled) {
-                $events[] = 'still cancelled';
-            }
+            Assert::same($events, ['cancelled', 'yielded', 'still cancelled']);
         });
-        task($worker->cancel(...));
-
-        try {
-            $worker->await();
-        } catch (TaskCancelled) {
-        }
-
-        Assert::same($events, ['cancelled', 'yielded', 'still cancelled']);
     }
 }

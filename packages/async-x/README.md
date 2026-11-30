@@ -18,17 +18,30 @@
 
 <!-- head:end -->
 
-Use `task($body)` to start a task owned by the current task, or `$group->task($body)` to choose its owner.
-Call `await()` to wait for its body and children to finish and get the result. Use `delay()` to suspend a task.
-Each task has one handle, which you can share with other callers. Cloning it throws `Error`.
-When `await()` drives the loop from {main}, background timers and streams also get a turn
-even if the awaited task finishes immediately.
+Call `async($body)` to run a group and get the body's result. The call waits for the body and its children
+to finish and propagates their failures. Inside the body, use the supplied `Group` to start concurrent tasks:
 
-Use `daemon($body)` inside a task, or `$group->daemon($body)` with an explicit owner, to run background work.
-Both return a task you can await. Once the owner's body and all its ordinary children finish, the owner cancels
-its remaining daemons and waits for their cleanup. During this shutdown the group rejects new children.
-Explicitly cancelling the owner cancels ordinary children and daemons immediately. A daemon can finish early
-with a result or an error under the usual child task rules. Calling `daemon()` outside a task throws `LogicException`.
+```php
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+
+$result = async(static function (Group $group) {
+    $first = $group->task(static fn() => fetchFirst());
+    $second = $group->task(static fn() => fetchSecond());
+
+    return [$first->await(), $second->await()];
+});
+```
+
+Each task receives its own group. A nested `async()` call waits for its group before the caller continues.
+If the caller is interrupted, `async()` cancels the group and waits for its cleanup before propagating the error.
+Use `delay()` to suspend a task. Each child has one handle, which you can share with other callers.
+Cloning it throws `Error`. When a wait drives the loop from {main}, timers and streams also get a turn.
+
+Use `$group->daemon($body)` to start background work. It returns a task you can await.
+Once the owner's body and all its ordinary children finish, the owner cancels its remaining daemons and waits
+for their cleanup. During this shutdown the group rejects new children. Explicitly cancelling the owner cancels
+ordinary children and daemons immediately. A daemon can finish early with a result or an error under the usual child task rules.
 
 If a child fails, its parent can catch the exception from the child's `await()` and continue.
 Awaiting the child from another task leaves the failure for the parent to handle.

@@ -2,16 +2,17 @@
 
 declare(strict_types=1);
 
-use function Thesis\AsyncX\task;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
 
 require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
 
 try {
-    task(static function () {
-        task(static function () {
+    async(static function (Group $group) {
+        $group->task(static function () {
             throw new RuntimeException('Receipt printer is offline.');
         })->await();
-    })->await();
+    });
 } catch (RuntimeException $error) {
     echo "Checkout failed: {$error->getMessage()}\n";
 }

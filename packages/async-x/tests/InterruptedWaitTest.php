@@ -6,12 +6,46 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\Time\sec;
 use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO;
 
 #[Test]
 final class InterruptedWaitTest
 {
+    public function interruptedAsyncJoinsCleanupBeforePropagatingTheError(): void
+    {
+        $events = [];
+        $error = new \DomainException();
+        $finished = new Suspension();
+        $caller = new \Fiber(static function () use (&$events, $finished) {
+            try {
+                async(static function () use (&$events) {
+                    try {
+                        delay(sec(60));
+                    } finally {
+                        shield(checkpoint(...));
+                        $events[] = 'cleaned';
+                    }
+                });
+            } catch (\DomainException $caught) {
+                $events[] = $caught;
+            }
+
+            $finished->resume();
+        });
+
+        $caller->start();
+        checkpoint();
+        $caller->throw($error);
+        Assert::true($caller->isSuspended());
+        $finished->suspend();
+        Assert::true($caller->isTerminated());
+
+        Assert::same($events, ['cleaned', $error]);
+    }
+
     public function interruptedCheckpointCannotResumeTheNextWait(): void
     {
         $fiber = new \Fiber(static function () {
@@ -29,17 +63,19 @@ final class InterruptedWaitTest
 
     public function resumingTheFiberEarlyStillWaitsForTheTaskResult(): void
     {
-        $target = task(static fn() => 42);
-        $fiber = new \Fiber($target->await(...));
-        $fiber->start();
-        $fiber->resume();
-        $stillWaiting = $fiber->isSuspended();
+        async(static function (Group $scope) {
+            $target = $scope->task(static fn() => 42);
+            $fiber = new \Fiber($target->await(...));
+            $fiber->start();
+            $fiber->resume();
+            $stillWaiting = $fiber->isSuspended();
 
-        $target->await();
-        checkpoint();
+            $target->await();
+            checkpoint();
 
-        Assert::true($stillWaiting);
-        Assert::same($fiber->getReturn(), 42);
+            Assert::true($stillWaiting);
+            Assert::same($fiber->getReturn(), 42);
+        });
     }
 
     public function interruptedTimerCannotWakeTheNextWait(): void
@@ -59,22 +95,24 @@ final class InterruptedWaitTest
 
     public function completionAlreadyQueuedCannotWakeTheNextWait(): void
     {
-        $fiber = new \Fiber(static function (Task $task) {
-            try {
-                $task->await();
-            } catch (\DomainException) {
-                \Fiber::suspend();
-            }
-        });
-        $target = task(static function () use ($fiber) {
-            LOOP->queue(static function () use ($fiber) {
-                $fiber->throw(new \DomainException());
+        async(static function (Group $scope) {
+            $fiber = new \Fiber(static function (Task $task) {
+                try {
+                    $task->await();
+                } catch (\DomainException) {
+                    \Fiber::suspend();
+                }
             });
-        });
-        $fiber->start($target);
-        delay(ZERO);
-        task(static fn() => null)->await();
+            $target = $scope->task(static function () use ($fiber) {
+                LOOP->queue(static function () use ($fiber) {
+                    $fiber->throw(new \DomainException());
+                });
+            });
+            $fiber->start($target);
+            delay(ZERO);
+            async(static fn() => null);
 
-        Assert::true($fiber->isSuspended());
+            Assert::true($fiber->isSuspended());
+        });
     }
 }

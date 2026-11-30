@@ -16,9 +16,9 @@ final class CancellationTest
     public function cancelledSubtreeFinishesCleanupBeforeAwaitReturns(): void
     {
         $events = [];
-        task(static function () use (&$events) {
-            $branch = task(static function () use (&$events) {
-                task(static function () use (&$events) {
+        async(static function (Group $group) use (&$events) {
+            $branch = $group->task(static function (Group $group) use (&$events) {
+                $group->task(static function () use (&$events) {
                     try {
                         $events[] = 'started';
                         delay(sec(2));
@@ -41,126 +41,130 @@ final class CancellationTest
             } catch (TaskCancelled) {
                 $events[] = 'joined';
             }
-        })->await();
+        });
 
         Assert::same($events, ['started', 'closed', 'joined']);
     }
 
     public function cancelledParentWaitsForChildCleanupBeforeClosingConnection(): void
     {
-        $started = false;
-        $events = [];
-        $parent = task(static function () use (&$started, &$events) {
-            $child = task(static function () use (&$started, &$events) {
+        async(static function (Group $scope) {
+            $started = false;
+            $events = [];
+            $parent = $scope->task(static function (Group $group) use (&$started, &$events) {
+                $child = $group->task(static function () use (&$started, &$events) {
+                    try {
+                        $started = true;
+                        delay(sec(2));
+                    } finally {
+                        shield(static fn() => delay(ZERO));
+                        $events[] = 'child released resource';
+                    }
+                });
+
                 try {
-                    $started = true;
-                    delay(sec(2));
+                    $child->await();
                 } finally {
-                    shield(static fn() => delay(ZERO));
-                    $events[] = 'child released resource';
+                    try {
+                        shield($child->await(...));
+                    } catch (TaskCancelled) {
+                        $events[] = 'child joined';
+                    } finally {
+                        $events[] = 'parent closed connection';
+
+                        try {
+                            $child->await();
+                        } catch (Cancelled) {
+                            $events[] = 'parent still cancelled';
+                        }
+                    }
                 }
             });
 
-            try {
-                $child->await();
-            } finally {
-                try {
-                    shield($child->await(...));
-                } catch (TaskCancelled) {
-                    $events[] = 'child joined';
-                } finally {
-                    $events[] = 'parent closed connection';
-
-                    try {
-                        $child->await();
-                    } catch (Cancelled) {
-                        $events[] = 'parent still cancelled';
-                    }
-                }
+            while (!$started) {
+                delay(ZERO);
             }
+
+            $parent->cancel();
+
+            try {
+                $parent->await();
+            } catch (TaskCancelled) {
+                $events[] = 'parent joined';
+            }
+
+            Assert::same($events, [
+                'child released resource',
+                'child joined',
+                'parent closed connection',
+                'parent still cancelled',
+                'parent joined',
+            ]);
         });
-
-        while (!$started) {
-            delay(ZERO);
-        }
-
-        $parent->cancel();
-
-        try {
-            $parent->await();
-        } catch (TaskCancelled) {
-            $events[] = 'parent joined';
-        }
-
-        Assert::same($events, [
-            'child released resource',
-            'child joined',
-            'parent closed connection',
-            'parent still cancelled',
-            'parent joined',
-        ]);
     }
 
     public function cancellationDuringNestedShieldWaitsForTimer(): void
     {
-        $started = false;
-        $task = task(static function () use (&$started) {
-            $result = shield(static function () use (&$started) {
-                shield(static function () use (&$started) {
-                    $started = true;
-                    $before = hrtime(true);
-                    delay(ms(20));
-                    Assert::true(hrtime(true) - $before >= 20_000_000);
-                });
-                delay(ZERO);
+        async(static function (Group $scope) {
+            $started = false;
+            $task = $scope->task(static function () use (&$started) {
+                $result = shield(static function () use (&$started) {
+                    shield(static function () use (&$started) {
+                        $started = true;
+                        $before = hrtime(true);
+                        delay(ms(20));
+                        Assert::true(hrtime(true) - $before >= 20_000_000);
+                    });
+                    delay(ZERO);
 
-                return 42;
+                    return 42;
+                });
+                Assert::same($result, 42);
+
+                try {
+                    delay(ZERO);
+                } catch (Cancelled) {
+                    return;
+                }
+
+                Assert::fail('Expected cancellation after the outer shield.');
             });
-            Assert::same($result, 42);
+
+            while (!$started) {
+                delay(ZERO);
+            }
+
+            $task->cancel();
 
             try {
-                delay(ZERO);
-            } catch (Cancelled) {
+                $task->await();
+            } catch (TaskCancelled) {
                 return;
             }
 
-            Assert::fail('Expected cancellation after the outer shield.');
+            Assert::fail('Expected task cancellation.');
         });
-
-        while (!$started) {
-            delay(ZERO);
-        }
-
-        $task->cancel();
-
-        try {
-            $task->await();
-        } catch (TaskCancelled) {
-            return;
-        }
-
-        Assert::fail('Expected task cancellation.');
     }
 
     public function cancelledWaiterLeavesTargetAlone(): void
     {
         $events = [];
-        task(static function () use (&$events) {
-            $target = task(static function () {
+        async(static function (Group $group) use (&$events) {
+            $target = $group->task(static function () {
                 delay(ZERO);
 
                 return 42;
             });
-            $waiter = task(static function () use ($target, &$events) {
+            $waiter = $group->task(static function () use ($target, &$events) {
                 try {
                     $target->await();
                 } catch (Cancelled) {
                     $events[] = 'cancelled';
                 }
             });
-            task($waiter->cancel(...));
+            $group->task($waiter->cancel(...));
             $events[] = $target->await();
-        })->await();
+        });
 
         Assert::same($events, ['cancelled', 42]);
     }
@@ -169,8 +173,8 @@ final class CancellationTest
     {
         $events = [];
 
-        task(static function (Group $root) use (&$events) {
-            $target = task(static function () use (&$waiter, $root) {
+        async(static function (Group $root) use (&$events) {
+            $target = $root->task(static function () use (&$waiter, $root) {
                 delay(ZERO);
                 /** @var Task $waiter Assigned before the loop starts the target. */
                 $root->task($waiter->cancel(...));
@@ -178,7 +182,7 @@ final class CancellationTest
                 return 42;
             });
 
-            $waiter = task(static function () use ($target, &$events) {
+            $waiter = $root->task(static function () use ($target, &$events) {
                 try {
                     $events[] = $target->await();
                 } catch (Cancelled) {
@@ -191,39 +195,41 @@ final class CancellationTest
                     $events[] = 'still cancelled';
                 }
             });
-        })->await();
+        });
 
         Assert::same($events, ['cancelled', 'still cancelled']);
     }
 
     public function cancelBeforeStartSkipsBody(): void
     {
-        $called = false;
-        $task = task(static function () use (&$called) {
-            $called = true;
+        async(static function (Group $scope) {
+            $called = false;
+            $task = $scope->task(static function () use (&$called) {
+                $called = true;
+            });
+            $task->cancel();
+
+            try {
+                $task->await();
+            } catch (TaskCancelled) {
+                Assert::false($called);
+
+                return;
+            }
+
+            Assert::fail('Expected task cancellation.');
         });
-        $task->cancel();
-
-        try {
-            $task->await();
-        } catch (TaskCancelled) {
-            Assert::false($called);
-
-            return;
-        }
-
-        Assert::fail('Expected task cancellation.');
     }
 
     public function cancelledOwnerRejectsBothWaysOfStartingAChild(): void
     {
         $errors = [];
-        task(static function () use (&$errors) {
-            $parent = task(static function (Group $group) use (&$errors) {
+        async(static function (Group $group) use (&$errors) {
+            $parent = $group->task(static function (Group $group) use (&$errors) {
                 try {
                     delay(sec(2));
                 } catch (Cancelled $cause) {
-                    foreach ([task(...), $group->task(...)] as $start) {
+                    foreach ([async(...), $group->task(...)] as $start) {
                         try {
                             $start(static fn() => Assert::fail('The child must not start.'));
                         } catch (Cancelled $caught) {
@@ -232,23 +238,23 @@ final class CancellationTest
                     }
                 }
             });
-            task($parent->cancel(...));
-        })->await();
+            $group->task($parent->cancel(...));
+        });
 
         Assert::same($errors, [true, true]);
     }
 
     public function otherTaskCannotStartAChildInACancelledGroup(): void
     {
-        task(static function () {
+        async(static function (Group $group) {
             /** @var \SplQueue<Group> $groups */
             $groups = new \SplQueue();
-            $owner = task(static function (Group $group) use ($groups) {
+            $owner = $group->task(static function (Group $group) use ($groups) {
                 $groups->enqueue($group);
                 delay(sec(2));
             });
 
-            task(static function () use ($owner, $groups) {
+            $group->task(static function () use ($owner, $groups) {
                 $owner->cancel();
 
                 try {
@@ -261,7 +267,7 @@ final class CancellationTest
 
                 Assert::fail('The cancelled group accepted a child.');
             });
-        })->await();
+        });
     }
 
     public function cleanupFailureReachesParent(): void
@@ -269,16 +275,16 @@ final class CancellationTest
         $failure = new \RuntimeException();
 
         try {
-            task(static function () use ($failure) {
-                $child = task(static function () use ($failure) {
+            async(static function (Group $group) use ($failure) {
+                $child = $group->task(static function () use ($failure) {
                     try {
                         delay(sec(2));
                     } finally {
                         throw $failure;
                     }
                 });
-                task($child->cancel(...));
-            })->await();
+                $group->task($child->cancel(...));
+            });
         } catch (\RuntimeException $caught) {
             Assert::same($caught, $failure);
 

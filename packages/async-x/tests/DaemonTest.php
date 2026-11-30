@@ -16,8 +16,8 @@ final class DaemonTest
     public function ownerKeepsDaemonUntilLastTaskFinishesAndWaitsForCleanup(): void
     {
         $events = [];
-        task(static function () use (&$events) {
-            daemon(static function () use (&$events) {
+        async(static function (Group $group) use (&$events) {
+            $group->daemon(static function () use (&$events) {
                 try {
                     delay(sec(2));
                     Assert::fail('Expected daemon cancellation.');
@@ -26,12 +26,12 @@ final class DaemonTest
                     $events[] = 'daemon stopped';
                 }
             });
-            task(static function () use (&$events) {
+            $group->task(static function () use (&$events) {
                 delay(ZERO);
                 $events[] = 'child finished';
             });
             $events[] = 'body finished';
-        })->await();
+        });
         $events[] = 'owner joined';
 
         Assert::same($events, ['body finished', 'child finished', 'daemon stopped', 'owner joined']);
@@ -39,20 +39,20 @@ final class DaemonTest
 
     public function explicitOwnerKeepsDaemonAfterCallerFinishes(): void
     {
-        task(static function (Group $owner) {
-            $daemon = task(static fn() => $owner->daemon(static function () {
+        async(static function (Group $owner) {
+            $daemon = $owner->task(static fn() => $owner->daemon(static function () {
                 delay(ZERO);
 
                 return 42;
             }))->await();
 
             Assert::same($daemon->await(), 42);
-        })->await();
+        });
     }
 
     public function daemonCancelledBeforeStartSkipsBody(): void
     {
-        $daemon = task(static fn() => daemon(static fn() => Assert::fail('Daemon started.')))->await();
+        $daemon = async(static fn(Group $group) => $group->daemon(static fn() => Assert::fail('Daemon started.')));
 
         Expect::exception(TaskCancelled::class);
         $daemon->await();
@@ -61,8 +61,8 @@ final class DaemonTest
     public function ownerReportsDaemonCleanupFailure(): void
     {
         Expect::exception(\DomainException::class)->withMessage('cleanup failed');
-        task(static function () {
-            daemon(static function () {
+        async(static function (Group $group) {
+            $group->daemon(static function () {
                 try {
                     delay(sec(2));
                 } finally {
@@ -70,14 +70,14 @@ final class DaemonTest
                 }
             });
             delay(ZERO);
-        })->await();
+        });
     }
 
     public function stoppingOwnerRejectsNewChildren(): void
     {
         $rejected = [];
-        task(static function (Group $owner) use (&$rejected) {
-            daemon(static function () use ($owner, &$rejected) {
+        async(static function (Group $owner) use (&$rejected) {
+            $owner->daemon(static function () use ($owner, &$rejected) {
                 try {
                     delay(sec(2));
                 } finally {
@@ -91,14 +91,8 @@ final class DaemonTest
                 }
             });
             delay(ZERO);
-        })->await();
+        });
 
         Assert::same($rejected, [true, true]);
-    }
-
-    public function daemonNeedsAnOwner(): void
-    {
-        Expect::exception(\LogicException::class);
-        daemon(static fn() => null);
     }
 }

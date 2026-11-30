@@ -3,7 +3,8 @@
 ## Invariants that must not be broken
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled` and `TimedOut`. Runtime types live in `Internal`.
-- A task completes after its body and all its children finish. A nested `task()` belongs to the calling task.
+- A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.
+  Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.

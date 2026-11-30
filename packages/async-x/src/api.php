@@ -9,33 +9,23 @@ use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
 
 /**
- * @api
- *
- * @template T
- * @param callable(Group): T $body
- * @return Task<T>
- * @throws Cancelled if the calling task was cancelled
- */
-function task(callable $body): Task
-{
-    return Internal\Task::start($body(...));
-}
-
-/**
- * Starts a daemon owned by the current task.
+ * Runs the body with its own group and returns its result after the group finishes.
  *
  * @api
  * @template T
  * @param callable(Group): T $body
- * @return Task<T>
- * @throws Cancelled if the calling task was cancelled
- * @throws \LogicException if called outside a task
+ * @return T
+ * @throws \Throwable if the body or an unhandled child task fails
  */
-function daemon(callable $body): Task
+function async(callable $body): mixed
 {
-    $owner = Internal\Task::current() ?? throw new \LogicException('A daemon needs an owning task.');
+    $task = Internal\Task::start($body(...));
 
-    return $owner->daemon($body);
+    try {
+        return $task->await();
+    } finally {
+        $task->cancelAndJoinIfRunning();
+    }
 }
 
 /**
