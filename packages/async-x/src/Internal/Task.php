@@ -111,7 +111,7 @@ final class Task implements TaskI, Group
 
     public private(set) bool $isShielded = false;
 
-    private readonly Children $children;
+    private ?Children $children = null;
 
     private bool $isBodyFinished = false;
 
@@ -121,7 +121,9 @@ final class Task implements TaskI, Group
     private array $waiters = [];
 
     private bool $isComplete {
-        get => $this->isBodyFinished && !$this->children->hasTasks && !$this->children->hasDaemons;
+        get => $this->isBodyFinished
+            && $this->children?->hasTasks !== true
+            && $this->children?->hasDaemons !== true;
     }
 
     /**
@@ -131,7 +133,6 @@ final class Task implements TaskI, Group
         private \Closure $body,
         private ?self $parent,
     ) {
-        $this->children = new Children();
         LOOP->queue($this);
     }
 
@@ -209,7 +210,7 @@ final class Task implements TaskI, Group
         $error = $this->error;
 
         if ($error !== null) {
-            $caller?->children->acknowledgeFailure($this);
+            $caller?->children?->acknowledgeFailure($this);
 
             throw $error;
         }
@@ -225,6 +226,7 @@ final class Task implements TaskI, Group
     public function task(callable $body): self
     {
         $task = $this->startChild($body(...));
+        $this->children ??= new Children();
         $this->children->addTask($task);
 
         return $task;
@@ -233,6 +235,7 @@ final class Task implements TaskI, Group
     public function daemon(callable $body): self
     {
         $daemon = $this->startChild($body(...));
+        $this->children ??= new Children();
         $this->children->addDaemon($daemon);
 
         return $daemon;
@@ -255,7 +258,7 @@ final class Task implements TaskI, Group
             throw new TaskCancelled($this->cancellation);
         }
 
-        if ($this->isBodyFinished && !$this->children->hasTasks) {
+        if ($this->isBodyFinished && $this->children?->hasTasks !== true) {
             throw new \LogicException(
                 'Cannot start a child after the group body and all non-daemon children have finished.',
             );
@@ -302,24 +305,26 @@ final class Task implements TaskI, Group
         $this->cancellation = $this->parent->cancellation ?? new Cancelled();
         $this->suspension?->wake();
 
-        $this->children->cancel();
+        $this->children?->cancel();
 
         return true;
     }
 
     private function finishIfComplete(): void
     {
-        if (!$this->isBodyFinished || $this->children->hasTasks) {
+        if (!$this->isBodyFinished || $this->children?->hasTasks === true) {
             return;
         }
 
-        if ($this->children->hasDaemons) {
+        if ($this->children?->hasDaemons === true) {
             $this->children->cancelDaemons();
 
             return;
         }
 
-        $this->error = $this->children->collectFailures($this->error);
+        if ($this->children !== null) {
+            $this->error = $this->children->collectFailures($this->error);
+        }
 
         foreach ($this->waiters as $suspension) {
             $suspension->wake();
@@ -331,6 +336,7 @@ final class Task implements TaskI, Group
 
     private function onChildFinished(self $child): void
     {
+        \assert($this->children !== null);
         $this->children->remove($child);
         $this->finishIfComplete();
     }
