@@ -52,40 +52,15 @@ final class TimerQueue
 
     public function nextDeadline(): ?Duration
     {
-        while (!$this->queue->isEmpty()) {
-            /** @var Timer */
-            $timer = $this->queue->top();
-
-            if ($timer->onExpiry === null) {
-                $this->queue->extract();
-
-                continue;
-            }
-
-            return $timer->deadline;
-        }
-
-        return null;
+        return $this->nextPending()?->deadline;
     }
 
     public function runDue(Duration $now): void
     {
         try {
-            while (!$this->queue->isEmpty()) {
-                /** @var Timer */
-                $timer = $this->queue->top();
-
-                if ($timer->onExpiry === null) {
-                    $this->queue->extract();
-
-                    continue;
-                }
-
-                if ($timer->deadline > $now) {
-                    return;
-                }
-
+            while (($timer = $this->nextPending()) !== null && $timer->deadline <= $now) {
                 $onExpiry = $timer->onExpiry;
+                \assert($onExpiry !== null);
 
                 $timer->onExpiry = null;
                 $this->queue->extract();
@@ -116,6 +91,22 @@ final class TimerQueue
                 $timer->onExpiry = null;
             }
         }
+    }
+
+    private function nextPending(): ?Timer
+    {
+        while (!$this->queue->isEmpty()) {
+            /** @var Timer */
+            $timer = $this->queue->top();
+
+            if ($timer->onExpiry !== null) {
+                return $timer;
+            }
+
+            $this->queue->extract();
+        }
+
+        return null;
     }
 
     private function compactIfNeeded(): void
