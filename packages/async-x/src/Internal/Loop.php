@@ -252,15 +252,9 @@ final class Loop
 
             if ($deadline === null) {
                 if ($this->streamCancellations === []) {
-                    $error = Deadlock::inLoop($this, $this->root);
+                    $this->reportDeadlock();
 
-                    if ($this->root?->isSuspended() === true) {
-                        $this->root->throw($error);
-
-                        return;
-                    }
-
-                    throw $error;
+                    return;
                 }
 
                 $timeout = null;
@@ -286,6 +280,19 @@ final class Loop
         }
 
         $this->timers->runDue($this->now());
+    }
+
+    private function reportDeadlock(): void
+    {
+        $error = Deadlock::inLoop($this, $this->root);
+
+        if ($this->root?->isSuspended() === true) {
+            $this->root->throw($error);
+
+            return;
+        }
+
+        throw $error;
     }
 
     private function release(): void
