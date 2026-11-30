@@ -31,6 +31,8 @@
 - A task may return null. Track body completion separately from the result.
 - A zero delay yields to other ready tasks. Timer expiry queues the waiting fiber for the loop to resume.
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
+  Each independent cancellation creates its own `Cancelled`. Descendants inherit it so a task can
+  recognize its own cancellation by object identity when its body throws.
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
