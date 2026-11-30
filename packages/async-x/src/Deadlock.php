@@ -40,14 +40,11 @@ final class Deadlock extends \LogicException
      */
     private static function waitLocation(\Fiber $fiber): string
     {
-        /** @var string */
-        static $library = __DIR__ . '/';
-
         /** @var list<array{file?: string, line?: int}> $trace */
         $trace = new \ReflectionFiber($fiber)->getTrace(DEBUG_BACKTRACE_IGNORE_ARGS);
 
         foreach ($trace as $frame) {
-            if (isset($frame['file'], $frame['line']) && !str_starts_with($frame['file'], $library)) {
+            if (isset($frame['file'], $frame['line']) && !str_starts_with($frame['file'], __DIR__ . '/')) {
                 return $frame['file'] . ':' . $frame['line'];
             }
         }
