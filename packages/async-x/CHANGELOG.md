@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Guard critical sections with local mutexes and semaphores, optionally per key.
+
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.
   Waiting from {main} also advances timers and stream I/O.
 - Read additional unhandled task failures with `suppressed()`.

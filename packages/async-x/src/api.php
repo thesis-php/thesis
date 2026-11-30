@@ -145,3 +145,69 @@ function burnCpu(Duration $duration): void
 {
     Loop::get()->burnCpu($duration);
 }
+
+/**
+ * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $fn
+ * @return T
+ */
+function synchronized(Semaphore $semaphore, callable $fn): mixed
+{
+    $held = Internal\HELD_LOCKS;
+
+    // Only the inner map is kept in a variable, not the fiber's key: see Internal\fiberKey().
+    // An emptied map stays for the next call in the fiber and goes away with it.
+    $locks = $held[Internal\fiberKey()] ?? null;
+
+    if ($locks === null) {
+        /** @var \WeakMap<Semaphore, Lock> */
+        $locks = new \WeakMap();
+        $held[Internal\fiberKey()] = $locks;
+    }
+
+    if (isset($locks[$semaphore])) {
+        return $fn();
+    }
+
+    return Internal\holding(locks: $locks, key: $semaphore, lock: $semaphore->acquire(), fn: $fn);
+}
+
+/**
+ * Like {@see synchronized()}, with reentrancy scoped to the semaphore and key.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $fn
+ * @return T
+ */
+function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $fn): mixed
+{
+    $held = Internal\HELD_KEYED_LOCKS;
+
+    // As in synchronized(), the fiber's key is not kept in a variable: see Internal\fiberKey().
+    $semaphores = $held[Internal\fiberKey()] ?? null;
+
+    if ($semaphores === null) {
+        /** @var \WeakMap<KeyedSemaphore, \ArrayObject<array-key, Lock>> */
+        $semaphores = new \WeakMap();
+        $held[Internal\fiberKey()] = $semaphores;
+    }
+
+    // An object, not an array: the locks are added and removed after acquire() may have suspended.
+    $locks = $semaphores[$semaphore] ?? null;
+
+    if ($locks === null) {
+        /** @var \ArrayObject<array-key, Lock> */
+        $locks = new \ArrayObject();
+        $semaphores[$semaphore] = $locks;
+    }
+
+    if (isset($locks[$key])) {
+        return $fn();
+    }
+
+    return Internal\holding(locks: $locks, key: $key, lock: $semaphore->acquire($key), fn: $fn);
+}

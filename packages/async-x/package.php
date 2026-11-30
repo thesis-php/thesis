@@ -2,12 +2,21 @@
 
 declare(strict_types=1);
 
+use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Thesis\Monorepo\Manifest;
+use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Experimental PHP fiber event loop with awaitable tasks, timers and shared lazy initialization.',
+    description: 'Experimental PHP fiber event loop with tasks, timers, mutexes, semaphores and lazy initialization.',
     licenseSince: 2026,
     version: '0.1',
-    keywords: ['php', 'async', 'fibers', 'event-loop', 'timers', 'lazy-initialization'],
+    keywords: ['php', 'async', 'fibers', 'event-loop', 'timers', 'mutex', 'semaphore', 'lazy-initialization'],
     require: ['thesis/time' => '^0.4.1'],
+    skip: [
+        new RectorSkip(
+            rule: ClassPropertyAssignToConstructorPromotionRector::class,
+            paths: ['src/LocalSemaphore.php'],
+            reason: "The property is non-negative-int, the parameter is positive-int: promotion would lose the property's type.",
+        ),
+    ],
 );

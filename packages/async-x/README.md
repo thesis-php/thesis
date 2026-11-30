@@ -89,6 +89,17 @@ If the callback throws `Cancelled`, the caller running it receives that error. O
 `OnceCancelled` with the original cancellation as its cause. With `retryOnCancel: true`, one waiting
 or later caller runs the callback again. Use this option when interrupted work is safe to repeat.
 
+## Mutexes and semaphores
+
+Use `synchronized($mutex, $callback)` with a `LocalMutex` for exclusive access, or a
+`LocalSemaphore($permits)` to allow several callers. For a limit per key use
+`synchronizedKey($semaphore, $key, $callback)` with a `LocalKeyedMutex` or `LocalKeyedSemaphore`.
+Nested calls on the same fiber can enter the same critical section. Children wait their turn.
+
+For explicit ownership, `acquire()` returns a `Lock` that any fiber can release once.
+A free permit is taken immediately. Contended permits go to waiters in arrival order.
+If cancellation interrupts a wait after a permit was reserved, the permit passes to the next waiter.
+
 ## Virtual time
 
 Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero by default.

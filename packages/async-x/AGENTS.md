@@ -12,7 +12,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` and `OnceCancelled`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, and `Lock`. Runtime types live in `Internal`.
 - A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
@@ -50,6 +50,7 @@
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
+- A semaphore reserves the released permit for its oldest waiter. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
