@@ -12,7 +12,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut` and `Deadlock`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` and `OnceCancelled`. Runtime types live in `Internal`.
 - A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
@@ -61,6 +61,8 @@
 
 - Internal callback parameters use `\Closure`. Public functions and `Group` methods accept `callable`
   and convert it when passing it into the runtime.
+
+- Only `Cancelled` escaping the callback can reopen a retryable `Once`. A nested `OnceCancelled` is a cached failure.
 
 ## Decisions
 

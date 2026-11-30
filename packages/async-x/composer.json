@@ -1,12 +1,13 @@
 {
     "name": "thesis/async-x",
-    "description": "An experimental event loop for PHP fibers with awaitable tasks and timers.",
+    "description": "Experimental PHP fiber event loop with awaitable tasks, timers and shared lazy initialization.",
     "keywords": [
         "php",
         "async",
         "fibers",
         "event-loop",
-        "timers"
+        "timers",
+        "lazy-initialization"
     ],
     "license": "MIT",
     "type": "library",
@@ -45,7 +46,10 @@
     "autoload-dev": {
         "psr-4": {
             "Thesis\\AsyncX\\": "tests/"
-        }
+        },
+        "files": [
+            "tests/helpers.php"
+        ]
     },
     "extra": {
         "branch-alias": {

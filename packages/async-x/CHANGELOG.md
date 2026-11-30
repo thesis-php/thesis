@@ -21,3 +21,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   use a seed to replay the order of ready work, and read the clock with `now()`.
 - Model blocking CPU work with `burnCpu()` on real or virtual time.
 - Report suspended task locations in `Deadlock` and release pending work when a virtual run ends.
+- Share lazy initialization with `Once` and optionally retry when cancellation interrupts the callback.

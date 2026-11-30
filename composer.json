@@ -191,6 +191,7 @@
             "packages/amqp/codegen/generate.php",
             "packages/async/tests/helpers.php",
             "packages/async-trace/tests/helpers.php",
+            "packages/async-x/tests/helpers.php",
             "packages/cache/tests/helpers.php",
             "packages/exceptionally/tests/Exceptionally/helpers.php",
             "packages/http/tests/Server/Internal/Http1/helpers.php",

@@ -78,6 +78,17 @@ A zero or negative limit cancels the task before its body runs. On expiry, the t
 The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
 propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
+## Shared initialization
+
+Create one `Once` with a callback and share it with the callers that need its result. The first
+`await()` runs the callback in the calling fiber. Other callers wait and receive the same value
+(including `null`) or exception. Cancelling a waiter ends only its own wait. An unshielded call to `Once::await()`
+checks cancellation even when the result is already cached.
+
+If the callback throws `Cancelled`, the caller running it receives that error. Other callers receive
+`OnceCancelled` with the original cancellation as its cause. With `retryOnCancel: true`, one waiting
+or later caller runs the callback again. Use this option when interrupted work is safe to repeat.
+
 ## Virtual time
 
 Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero by default.
