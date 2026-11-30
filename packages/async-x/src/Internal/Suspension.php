@@ -21,7 +21,7 @@ final class Suspension
      */
     private ?\Fiber $fiber = null;
 
-    public private(set) bool $isFinished = false;
+    private bool $isFinished = false;
 
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
@@ -38,7 +38,7 @@ final class Suspension
 
         try {
             if ($this->fiber === null) {
-                LOOP->run($this);
+                LOOP->runUntil(fn() => $this->isFinished);
             } else {
                 do {
                     \Fiber::suspend();

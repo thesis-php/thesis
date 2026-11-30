@@ -25,10 +25,10 @@ final class Task implements TaskI, Group
 {
     /**
      * @template R
-     * @param callable(Group): R $body
+     * @param \Closure(Group): R $body
      * @return self<R>
      */
-    public static function start(callable $body): self
+    public static function start(\Closure $body): self
     {
         $parent = self::current();
 
@@ -37,10 +37,10 @@ final class Task implements TaskI, Group
 
     /**
      * @template R
-     * @param callable(Group): R $body
+     * @param \Closure(Group): R $body
      * @return R
      */
-    public static function timeout(Duration $limit, callable $body): mixed
+    public static function timeout(Duration $limit, \Closure $body): mixed
     {
         $operation = self::start($body);
         $expired = false;
@@ -96,10 +96,10 @@ final class Task implements TaskI, Group
      * Waits for a duration, another task, or a custom wake. A custom wait arranges a wake, suspends through
      * the supplied suspension and releases its registration in finally.
      *
-     * @param Duration|self|(callable(Suspension): void) $operation
+     * @param Duration|self|(\Closure(Suspension): void) $operation
      * @throws Cancelled if the caller is cancelled before or after the wait, unless shielded
      */
-    public static function wait(callable|Duration|self $operation): void
+    public static function wait(\Closure|Duration|self $operation): void
     {
         $caller = self::current();
         $caller?->throwIfCancelledUnlessShielded();
@@ -176,18 +176,12 @@ final class Task implements TaskI, Group
     private array $failedChildren = [];
 
     /**
-     * @var \Closure(Group): T
-     */
-    private \Closure $body;
-
-    /**
-     * @param callable(Group): T $body
+     * @param \Closure(Group): T $body
      */
     private function __construct(
-        callable $body,
+        private \Closure $body,
         private ?self $parent,
     ) {
-        $this->body = $body(...);
         LOOP->queue($this);
     }
 
@@ -221,10 +215,10 @@ final class Task implements TaskI, Group
 
     /**
      * @template R
-     * @param callable(): R $body
+     * @param \Closure(): R $body
      * @return R
      */
-    public function shield(callable $body): mixed
+    public function shield(\Closure $body): mixed
     {
         $previous = $this->isShielded;
 
@@ -269,7 +263,7 @@ final class Task implements TaskI, Group
 
     public function task(callable $body): self
     {
-        $task = $this->startChild($body);
+        $task = $this->startChild($body(...));
         $this->pendingTasks[spl_object_id($task)] = $task;
 
         return $task;
@@ -277,7 +271,7 @@ final class Task implements TaskI, Group
 
     public function daemon(callable $body): self
     {
-        $daemon = $this->startChild($body);
+        $daemon = $this->startChild($body(...));
         $this->pendingDaemons[spl_object_id($daemon)] = $daemon;
 
         return $daemon;
@@ -285,10 +279,10 @@ final class Task implements TaskI, Group
 
     /**
      * @template R
-     * @param callable(Group): R $body
+     * @param \Closure(Group): R $body
      * @return self<R>
      */
-    private function startChild(callable $body): self
+    private function startChild(\Closure $body): self
     {
         if ($this->isComplete) {
             throw new \LogicException('The group has finished.');

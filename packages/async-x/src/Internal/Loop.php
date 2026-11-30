@@ -26,7 +26,7 @@ final class Loop
     }
 
     /**
-     * @var \SplQueue<Task|Suspension|(callable(): void)>
+     * @var \SplQueue<Task|Suspension|(\Closure(): void)>
      */
     private readonly \SplQueue $queue;
 
@@ -49,9 +49,9 @@ final class Loop
     }
 
     /**
-     * @param Task|Suspension|(callable(): void) $work
+     * @param Task|Suspension|(\Closure(): void) $work
      */
-    public function queue(Task|Suspension|callable $work): void
+    public function queue(Task|Suspension|\Closure $work): void
     {
         $this->queue->enqueue($work);
     }
@@ -68,10 +68,10 @@ final class Loop
     /**
      * @param resource $stream
      * @param non-empty-list<Event> $events
-     * @param callable(): void $callback
+     * @param \Closure(): void $callback
      * @return \Closure(): void stops watching the stream
      */
-    public function watchStream(mixed $stream, array $events, callable $callback): \Closure
+    public function watchStream(mixed $stream, array $events, \Closure $callback): \Closure
     {
         $watcher = $this->poll->add(
             handle: new \StreamPollHandle($stream),
@@ -97,18 +97,21 @@ final class Loop
         $this->poll(ZERO);
     }
 
-    public function run(Suspension $wait): void
+    /**
+     * @param \Closure(): bool $isFinished
+     */
+    public function runUntil(\Closure $isFinished): void
     {
         do {
             $this->runReady();
-            $timeout = !$wait->isFinished && $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
+            $timeout = !$isFinished() && $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
 
             if ($timeout === null && $this->streamCount === 0) {
                 throw new \LogicException('The loop has no work that can complete the wait.');
             }
 
             $this->poll($timeout);
-        } while (!$wait->isFinished);
+        } while (!$isFinished());
     }
 
     private function runReady(): void

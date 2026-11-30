@@ -18,7 +18,7 @@ use const Thesis\AsyncX\Internal\SUPPRESSED;
  */
 function task(callable $body): Task
 {
-    return Internal\Task::start($body);
+    return Internal\Task::start($body(...));
 }
 
 /**
@@ -51,7 +51,7 @@ function shield(callable $body): mixed
 {
     $task = Internal\Task::current();
 
-    return $task === null ? $body() : $task->shield($body);
+    return $task === null ? $body() : $task->shield($body(...));
 }
 
 /**
@@ -99,7 +99,7 @@ function checkpoint(): void
  */
 function timeout(Duration $limit, callable $body): mixed
 {
-    return Internal\Task::timeout($limit, $body);
+    return Internal\Task::timeout($limit, $body(...));
 }
 
 /**

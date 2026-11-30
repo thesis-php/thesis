@@ -26,8 +26,9 @@
   directly so a suspended fiber does not retain a closure for that operation. A custom wait suspends only
   through the supplied suspension and releases its registrations in `finally`. The task clears its active
   suspension even when the fiber is interrupted.
-- In {main}, the loop reads completion directly from the suspension. Each batch of ready work gives timers
-  and streams a turn, even when a task completes the current wait.
+- In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
+  added about 0.12 µs to awaiting an empty task from {main} and 408 bytes during an active {main} wait.
+  Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
@@ -42,6 +43,9 @@
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
   Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
+
+- Internal callback parameters use `\Closure`. Public functions and `Group` methods accept `callable`
+  and convert it when passing it into the runtime.
 
 ## Decisions
 
