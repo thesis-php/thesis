@@ -57,18 +57,15 @@ final class TimeoutTest
     public function cleanupErrorWinsOverDeadline(): void
     {
         $error = new \DomainException();
+        Expect::exception($error, same: true);
 
-        try {
-            timeout(ms(5), static function () use ($error) {
-                try {
-                    delay(sec(2));
-                } finally {
-                    throw $error;
-                }
-            });
-        } catch (\DomainException $caught) {
-            Assert::same($caught, $error);
-        }
+        timeout(ms(5), static function () use ($error) {
+            try {
+                delay(sec(2));
+            } finally {
+                throw $error;
+            }
+        });
     }
 
     public function interruptedCallerJoinsTheTaskBeforeRethrowing(): void

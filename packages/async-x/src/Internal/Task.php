@@ -79,7 +79,7 @@ final class Task implements TaskI, Group
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(new Suspension());
+            $task->join();
         } finally {
             if ($cancelTimer !== null) {
                 $cancelTimer();
@@ -170,7 +170,7 @@ final class Task implements TaskI, Group
     {
         if (!$this->isComplete) {
             $this->cancel();
-            $this->join(new Suspension());
+            $this->join();
         }
     }
 
@@ -197,9 +197,7 @@ final class Task implements TaskI, Group
         $caller = self::current();
         $caller?->throwIfCancelledUnlessShielded();
 
-        if (!$this->isComplete) {
-            $this->join(new Suspension($caller));
-        }
+        $this->join($caller);
 
         return $this->outcome($caller);
     }
@@ -269,8 +267,13 @@ final class Task implements TaskI, Group
         return new self($body, $this);
     }
 
-    private function join(Suspension $suspension): void
+    private function join(?self $caller = null): void
     {
+        if ($this->isComplete) {
+            return;
+        }
+
+        $suspension = new Suspension($caller);
         $id = spl_object_id($suspension);
         $this->waiters[$id] = $suspension;
 
