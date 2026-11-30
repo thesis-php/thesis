@@ -97,6 +97,10 @@ $elapsed = virtualTime(static function () {
 assert($elapsed == sec(3600));
 ```
 
+Use `burnCpu($duration)` to model CPU work that holds the loop. On virtual time it advances the
+clock immediately. Timers that became due run when control returns to the loop. Outside virtual
+time it spins on the system monotonic clock. A negative duration throws `ValueError`.
+
 With no seed, ready work runs in queue order. A seed shuffles all work ready at the start of each batch,
 including task starts, queued callbacks and fibers resuming after a wait. Work queued during the batch
 runs in a later batch. For the same sequence of inputs, the same seed replays the order.

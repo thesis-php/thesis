@@ -7,6 +7,7 @@ namespace Thesis\AsyncX;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
+use Time\TimeException;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
 
 /**
@@ -129,4 +130,16 @@ function virtualTime(callable $body, ?int $seed = null): mixed
 function now(): Duration
 {
     return Loop::get()->now();
+}
+
+/**
+ * Consumes time without yielding. Advances virtual time or spins on the system monotonic clock.
+ *
+ * @api
+ * @throws \ValueError if the duration is negative
+ * @throws TimeException if the end time is outside the range of Time\Duration
+ */
+function burnCpu(Duration $duration): void
+{
+    Loop::get()->burnCpu($duration);
 }

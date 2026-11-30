@@ -6,15 +6,49 @@ namespace Thesis\AsyncX;
 
 use Io\Poll\Event;
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
 #[Test]
 final class VirtualTimeTest
 {
+    public function burningCpuPassesTheDeadlineBeforeTheLoopRunsItsTimer(): void
+    {
+        virtualTime(static function () {
+            $reachedCheckpoint = false;
+
+            try {
+                timeout(sec(1), static function () use (&$reachedCheckpoint) {
+                    burnCpu(sec(2));
+                    $reachedCheckpoint = true;
+                    checkpoint();
+                    Assert::fail('Continued past the deadline.');
+                });
+            } catch (TimedOut) {
+                Assert::true($reachedCheckpoint);
+                Assert::equals(now(), sec(2));
+            }
+        });
+    }
+
+    public function burningCpuTakesRealTimeOutsideVirtualTime(): void
+    {
+        $start = now();
+        burnCpu(ms(1));
+        Assert::true(now()->sub($start) >= ms(1));
+    }
+
+    public function burningCpuRejectsANegativeDuration(): void
+    {
+        Expect::exception(\ValueError::class);
+        virtualTime(static fn() => burnCpu(sec(-1)));
+    }
+
     public function deadlinesAndNestedRunsHaveIndependentClocks(): void
     {
         $elapsed = virtualTime(static function () {

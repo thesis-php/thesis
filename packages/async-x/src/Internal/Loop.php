@@ -94,6 +94,25 @@ final class Loop
         return $this->virtualClock->now ?? monotonicTime();
     }
 
+    public function burnCpu(Duration $duration): void
+    {
+        if ($duration < ZERO) {
+            throw new \ValueError('burnCpu() requires a non-negative duration.');
+        }
+
+        $end = $this->now()->add($duration);
+
+        if ($this->virtualClock !== null) {
+            $this->virtualClock->jumpTo($end);
+
+            return;
+        }
+
+        while (monotonicTime() < $end) {
+            // Keep the current task on the CPU until the duration has passed.
+        }
+    }
+
     /**
      * @param Task|Suspension|(\Closure(): void) $work
      */

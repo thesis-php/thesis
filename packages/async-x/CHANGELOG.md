@@ -18,3 +18,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.
 - Run timers on a virtual clock with `virtualTime()`, replay the order of ready work with a seed, and read the clock with `now()`.
+- Model blocking CPU work with `burnCpu()` on real or virtual time.
