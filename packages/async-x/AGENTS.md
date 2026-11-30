@@ -29,7 +29,7 @@
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - A task may return null. Track body completion separately from the result.
-- A zero-delay timer scheduled by a timer callback runs on a later loop iteration.
+- A zero delay yields to other ready tasks. Timer expiry queues the waiting fiber for the loop to resume.
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
@@ -72,7 +72,9 @@
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
-- The loop constant holds a lazy proxy. Reading the constant leaves the poll descriptor unopened until the loop uses its state.
+- Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
+  and a suspension wakes on the loop where it waited, even during a nested run.
+- A seed shuffles only ready suspensions within their batch. Task starts and callbacks keep their queue positions.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
 - Keep all timers in one heap. Negate each deadline to give earlier deadlines higher priority.
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling

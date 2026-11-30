@@ -6,9 +6,9 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\Time\sec;
-use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -104,7 +104,7 @@ final class InterruptedWaitTest
                 }
             });
             $target = $scope->task(static function () use ($fiber) {
-                LOOP->queue(static function () use ($fiber) {
+                Loop::get()->queue(static function () use ($fiber) {
                     $fiber->throw(new \DomainException());
                 });
             });

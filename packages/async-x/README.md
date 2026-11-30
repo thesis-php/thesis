@@ -77,3 +77,26 @@ A positive limit starts when you call `timeout()`. The event loop observes the d
 A zero or negative limit cancels the task before its body runs. On expiry, the task and its descendants are cancelled.
 The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
 propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
+
+## Virtual time
+
+Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero.
+`now()` returns a monotonic `Time\Duration` on the current loop. When ready work runs out, the clock
+jumps to the next timer. A nested call pauses the outer loop and restores it when the body returns or throws.
+Streams stay real. Ready streams get a turn before a jump, and a stream wait without a timer waits for I/O.
+
+```php
+use function Thesis\AsyncX\{delay, now, virtualTime};
+use function Thesis\Time\sec;
+
+$elapsed = virtualTime(static function () {
+    delay(sec(3600));
+
+    return now();
+});
+assert($elapsed == sec(3600));
+```
+
+With no seed, waits resume in queue order. A seed shuffles waits ready in the same batch, including
+tasks resuming from `checkpoint()`. For the same sequence of inputs, the same seed replays those
+choices. Newly started tasks and queued callbacks keep their positions.

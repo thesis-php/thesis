@@ -20,13 +20,13 @@ final class ClockTest
 
     public function firingReleasesTheCallbackWhileTheDisarmHandleIsHeld(): void
     {
-        $clock = new Clock();
+        $clock = Clock::real();
         $target = new \ArrayIterator([]);
         $reference = \WeakReference::create($target);
         $disarm = $clock->arm(ZERO, $target->rewind(...));
         unset($target);
 
-        $clock->fireExpired(Clock::now()->add(sec(1)));
+        $clock->fireExpired();
         Assert::same($reference->get(), null);
         $disarm();
         Assert::same($clock->tillNext(), null);
@@ -34,7 +34,7 @@ final class ClockTest
 
     public function releasingACallbackCanCancelTheNextDueTimer(): void
     {
-        $clock = new Clock();
+        $clock = Clock::virtual();
         $disarm = $clock->arm(sec(10), static fn() => Assert::fail('Cancelled timer fired.'));
 
         $clock->arm(ZERO, new readonly class ($disarm) {
@@ -53,13 +53,14 @@ final class ClockTest
             }
         }->__invoke(...));
 
-        $clock->fireExpired(Clock::now()->add(sec(20)));
+        $clock->advance(sec(20));
+        $clock->fireExpired();
         Assert::same($clock->tillNext(), null);
     }
 
     public function cancellingTheEarliestTimerLeavesTheNextOneDueFirst(): void
     {
-        $clock = new Clock();
+        $clock = Clock::virtual();
         $events = [];
         $disarmLater = $clock->arm(sec(60), static function () use (&$events) {
             $events[] = 'later';
@@ -71,7 +72,8 @@ final class ClockTest
         $disarm = $clock->arm(ZERO, static fn() => Assert::fail('Cancelled timer fired.'));
         $disarm();
         $disarm();
-        $clock->fireExpired(Clock::now()->add(sec(30)));
+        $clock->advance(sec(30));
+        $clock->fireExpired();
         Assert::same($events, ['next']);
         Assert::true($clock->tillNext() !== null);
 
@@ -81,7 +83,7 @@ final class ClockTest
 
     public function expiryReclaimsCancelledTimersEvenWhenACallbackThrows(): void
     {
-        $clock = new Clock();
+        $clock = Clock::virtual();
         $noop = static fn() => null;
 
         for ($i = 0; $i < 1000; ++$i) {
@@ -97,7 +99,8 @@ final class ClockTest
         }
 
         try {
-            $clock->fireExpired(Clock::now()->add(sec(20)));
+            $clock->advance(sec(20));
+            $clock->fireExpired();
             Assert::fail('Expected the timer callback to throw.');
         } catch (\DomainException $caught) {
             Assert::same($caught, $error);
@@ -110,7 +113,7 @@ final class ClockTest
 
     public function cancelledTimersBehindALiveDeadlineAreReclaimed(): void
     {
-        $clock = new Clock();
+        $clock = Clock::virtual();
         $events = [];
         $clock->arm(sec(10), static function () use (&$events) {
             $events[] = 'first';
@@ -126,7 +129,8 @@ final class ClockTest
         $heap = new \ReflectionProperty(Clock::class, 'queue')->getValue($clock);
         \assert($heap instanceof \SplPriorityQueue);
         Assert::true($heap->count() < 100);
-        $clock->fireExpired(Clock::now()->add(sec(60)));
+        $clock->advance(sec(60));
+        $clock->fireExpired();
 
         Assert::same($events, ['first', 'last']);
         Assert::same($clock->tillNext(), null);

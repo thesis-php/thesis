@@ -75,7 +75,7 @@ final class Task implements TaskI, Group
             if ($limit <= ZERO) {
                 $expire();
             } else {
-                $disarm = LOOP->watchTimer($limit, $expire);
+                $disarm = Loop::get()->watchTimer($limit, $expire);
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
@@ -98,6 +98,17 @@ final class Task implements TaskI, Group
         return $task->outcome($caller);
     }
 
+    private ?Loop $loop;
+
+    public ?Suspension $suspension = null;
+
+    /**
+     * @var array<int, Suspension>
+     */
+    private array $waiters = [];
+
+    private ?Children $children = null;
+
     /**
      * @var T|null
      */
@@ -107,18 +118,9 @@ final class Task implements TaskI, Group
 
     private ?Cancelled $cancellation = null;
 
-    public ?Suspension $suspension = null;
-
     public private(set) bool $isShielded = false;
 
-    private ?Children $children = null;
-
     private bool $isBodyFinished = false;
-
-    /**
-     * @var array<int, Suspension>
-     */
-    private array $waiters = [];
 
     private bool $isComplete {
         get => $this->isBodyFinished
@@ -133,15 +135,15 @@ final class Task implements TaskI, Group
         private \Closure $body,
         private ?self $parent,
     ) {
-        LOOP->queue($this);
+        $this->loop = $parent->loop ?? Loop::get();
+        $this->loop->queue($this);
     }
-
-    private function __clone() {}
 
     public function run(): void
     {
         $body = $this->body;
         unset($this->body);
+
         CURRENT_TASK->offsetSet(\Fiber::getCurrent() ?? throw new \LogicException(), $this);
 
         try {
@@ -332,6 +334,7 @@ final class Task implements TaskI, Group
 
         $this->parent?->onChildFinished($this);
         $this->parent = null;
+        $this->loop = null;
     }
 
     private function onChildFinished(self $child): void
@@ -340,4 +343,6 @@ final class Task implements TaskI, Group
         $this->children->remove($child);
         $this->finishIfComplete();
     }
+
+    private function __clone() {}
 }

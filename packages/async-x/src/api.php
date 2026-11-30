@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
-use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
 
 /**
@@ -51,7 +51,7 @@ function shield(callable $body): mixed
 function delay(Duration $duration): void
 {
     $suspension = Suspension::cancellable();
-    $disarm = LOOP->watchTimer($duration, $suspension);
+    $disarm = Loop::get()->watchTimer($duration, $suspension);
 
     try {
         $suspension->suspend();
@@ -70,13 +70,13 @@ function delay(Duration $duration): void
 function checkpoint(): void
 {
     if (\Fiber::getCurrent() === null) {
-        LOOP->tick();
+        Loop::get()->tick();
 
         return;
     }
 
     $suspension = Suspension::cancellable();
-    LOOP->queue($suspension);
+    Loop::get()->queue($suspension);
     $suspension->suspend();
 }
 
@@ -105,4 +105,28 @@ function timeout(Duration $limit, callable $body): mixed
 function suppressed(\Throwable $error): array
 {
     return array_values(SUPPRESSED[$error] ?? []);
+}
+
+/**
+ * Runs the body on its own virtual clock. A seed shuffles waits ready in the same batch.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $body
+ * @return T
+ * @throws \Throwable if the body fails
+ */
+function virtualTime(callable $body, ?int $seed = null): mixed
+{
+    return Loop::virtualTime($body(...), $seed);
+}
+
+/**
+ * Returns monotonic time on the current loop. A virtual clock starts at zero.
+ *
+ * @api
+ */
+function now(): Duration
+{
+    return Loop::get()->now();
 }

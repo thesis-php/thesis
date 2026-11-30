@@ -29,6 +29,8 @@ final class Suspension
      */
     private ?\Fiber $fiber = null;
 
+    private ?Loop $loop = null;
+
     private bool $isFinished = false;
 
     public function __construct(
@@ -69,10 +71,11 @@ final class Suspension
         }
 
         $this->fiber = \Fiber::getCurrent();
+        $this->loop = Loop::get();
 
         try {
             if ($this->fiber === null) {
-                LOOP->runUntil(fn() => $this->isFinished);
+                $this->loop->runUntil(fn() => $this->isFinished);
             } else {
                 do {
                     \Fiber::suspend();
@@ -82,6 +85,7 @@ final class Suspension
         } finally {
             $this->isFinished = true;
             $this->fiber = null;
+            $this->loop = null;
         }
     }
 
@@ -109,7 +113,7 @@ final class Suspension
         $this->isFinished = true;
 
         if ($this->fiber !== null) {
-            LOOP->queue($this);
+            $this->loop?->queue($this);
         }
     }
 }

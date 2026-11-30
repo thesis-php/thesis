@@ -15,6 +15,20 @@ final class Clock
 {
     private const int MIN_COMPACTION_SIZE = 64;
 
+    public static function real(): self
+    {
+        return new self(null);
+    }
+
+    public static function virtual(): self
+    {
+        return new self(ZERO);
+    }
+
+    public bool $isVirtual {
+        get => $this->virtualNow !== null;
+    }
+
     /**
      * @var \SplPriorityQueue<Duration, Timer>
      */
@@ -22,14 +36,20 @@ final class Clock
 
     private int $activeCount = 0;
 
-    public function __construct()
-    {
+    private function __construct(
+        private ?Duration $virtualNow,
+    ) {
         $this->queue = new \SplPriorityQueue();
     }
 
-    public static function now(): Duration
+    public function now(): Duration
     {
-        return Duration::fromSeconds(...hrtime());
+        return $this->virtualNow ?? Duration::fromSeconds(...hrtime());
+    }
+
+    public function advance(Duration $duration): void
+    {
+        $this->virtualNow = $this->virtualNow?->add($duration);
     }
 
     /**
@@ -38,7 +58,7 @@ final class Clock
      */
     public function arm(Duration $duration, \Closure|Suspension $onExpiry): \Closure
     {
-        $expiration = self::now()->add(max($duration, ZERO));
+        $expiration = $this->now()->add(max($duration, ZERO));
 
         $timer = new Timer($expiration, $onExpiry);
 
@@ -70,14 +90,16 @@ final class Clock
                 continue;
             }
 
-            return max(ZERO, $timer->expiration->sub(self::now()));
+            return max(ZERO, $timer->expiration->sub($this->now()));
         }
 
         return null;
     }
 
-    public function fireExpired(Duration $now): void
+    public function fireExpired(): void
     {
+        $now = $this->now();
+
         try {
             while (!$this->queue->isEmpty()) {
                 /** @var Timer */
@@ -89,8 +111,7 @@ final class Clock
                     continue;
                 }
 
-                // A callback can add a timer at the same clock reading as this turn.
-                if ($timer->expiration >= $now) {
+                if ($timer->expiration > $now) {
                     return;
                 }
 

@@ -8,7 +8,7 @@ use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use const Thesis\AsyncX\Internal\LOOP;
+use Thesis\AsyncX\Internal\Loop;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -34,7 +34,7 @@ final class CheckpointTest
             });
 
             Expect::exception(TaskCancelled::class);
-            $disarm = LOOP->watchTimer(ZERO, $worker->cancel(...));
+            $disarm = Loop::get()->watchTimer(ZERO, $worker->cancel(...));
 
             try {
                 $worker->await();
@@ -50,7 +50,7 @@ final class CheckpointTest
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
         $writes = 0;
-        $cancel = LOOP->watchStream($pair[0], [Event::Write], static function () use (&$writes) {
+        $cancel = Loop::get()->watchStream($pair[0], [Event::Write], static function () use (&$writes) {
             ++$writes;
         });
 
@@ -88,7 +88,7 @@ final class CheckpointTest
     public function checkpointRunsReadyWorkFromMain(): void
     {
         $ran = false;
-        LOOP->queue(static function () use (&$ran) {
+        Loop::get()->queue(static function () use (&$ran) {
             $ran = true;
         });
         checkpoint();

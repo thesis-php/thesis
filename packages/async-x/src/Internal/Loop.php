@@ -6,6 +6,8 @@ namespace Thesis\AsyncX\Internal;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 use Thesis\AsyncX\Internal\Loop\Clock;
 use Time\Duration;
 use const Thesis\Time\ZERO;
@@ -17,12 +19,39 @@ final class Loop
 {
     private const int MAX_IDLE_FIBERS = 128;
 
+    private static ?self $active = null;
+
     public static function get(): self
     {
-        /** @var self */
-        static $loop = new self();
+        return self::$active ??= new self(Clock::real());
+    }
 
-        return $loop;
+    /**
+     * @template T
+     * @param \Closure(): T $body
+     * @return T
+     */
+    public static function virtualTime(\Closure $body, ?int $seed): mixed
+    {
+        $previous = self::$active;
+        $loop = new self(
+            clock: Clock::virtual(),
+            randomizer: $seed === null ? null : new Randomizer(new Xoshiro256StarStar($seed)),
+        );
+        self::$active = $loop;
+
+        try {
+            $fiber = new \Fiber($body);
+            $fiber->start();
+            if (!$fiber->isTerminated()) {
+                $loop->runUntil($fiber->isTerminated(...));
+            }
+
+            return $fiber->getReturn();
+        } finally {
+            self::$active = $previous;
+            $loop->idleFibers = [];
+        }
     }
 
     /**
@@ -32,8 +61,6 @@ final class Loop
 
     private readonly Context $poll;
 
-    private readonly Clock $clock;
-
     /**
      * @var list<\Fiber<Task|self, Task, void, mixed>>
      */
@@ -41,11 +68,17 @@ final class Loop
 
     private int $streamCount = 0;
 
-    private function __construct()
-    {
+    private function __construct(
+        private readonly Clock $clock,
+        private readonly ?Randomizer $randomizer = null,
+    ) {
         $this->queue = new \SplQueue();
         $this->poll = new Context();
-        $this->clock = new Clock();
+    }
+
+    public function now(): Duration
+    {
+        return $this->clock->now();
     }
 
     /**
@@ -122,6 +155,8 @@ final class Loop
             return;
         }
 
+        $this->shuffleReadyWaits($ready);
+
         do {
             $work = $this->queue->dequeue();
 
@@ -135,6 +170,38 @@ final class Loop
 
             unset($work);
         } while (--$ready > 0 && !$this->queue->isEmpty());
+    }
+
+    private function shuffleReadyWaits(int $ready): void
+    {
+        if ($this->randomizer === null || $ready < 2) {
+            return;
+        }
+
+        $wakes = [];
+
+        foreach ($this->queue as $work) {
+            if ($work instanceof Suspension) {
+                $wakes[] = $work;
+            }
+        }
+
+        if (\count($wakes) < 2) {
+            return;
+        }
+
+        $wakes = $this->randomizer->shuffleArray($wakes);
+
+        for ($i = 0; $i < $ready; ++$i) {
+            $work = $this->queue->dequeue();
+
+            if ($work instanceof Suspension) {
+                $work = array_pop($wakes);
+                \assert($work !== null);
+            }
+
+            $this->queue->enqueue($work);
+        }
     }
 
     private function runTask(Task $task): void
@@ -169,15 +236,26 @@ final class Loop
 
     private function poll(?Duration $timeout): void
     {
+        $jump = $this->clock->isVirtual ? $timeout : null;
+
+        if ($jump !== null) {
+            $timeout = ZERO;
+        }
+
         if ($this->streamCount > 0 || $timeout === null || $timeout > ZERO) {
             foreach ($this->poll->wait($timeout) as $watcher) {
                 if ($watcher->isActive()) {
+                    $jump = null;
                     /** @phpstan-ignore callable.nonCallable */
                     $watcher->getData()();
                 }
             }
         }
 
-        $this->clock->fireExpired(Clock::now());
+        if ($jump !== null) {
+            $this->clock->advance($jump);
+        }
+
+        $this->clock->fireExpired();
     }
 }
