@@ -45,6 +45,10 @@
 
 ## Decisions
 
+- Rejected: a ready queue of callbacks only. On PHP 8.6 aarch64 a closure calling `runTask($task)`
+  added 776 bytes per queued task and `$wait->resumeFiber(...)` added 384 bytes per queued wake.
+  In batches of 128, the median paired time rose by 16% for empty tasks and 25% for wakes.
+
 - Keep up to 128 idle workers to limit memory retained after a burst. Compared with a cap of 256,
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers

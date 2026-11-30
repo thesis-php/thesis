@@ -154,9 +154,9 @@ final class Loop
                 }
 
                 /** @var \Fiber<Task|self, Task, void, mixed> */
-                $worker = \Fiber::getCurrent();
-                $loop->idleFibers[] = $worker;
-                unset($worker);
+                $fiber = \Fiber::getCurrent();
+                $loop->idleFibers[] = $fiber;
+                unset($fiber);
 
                 /** @var Task $task */
                 $task = \Fiber::suspend();
