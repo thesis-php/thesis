@@ -97,6 +97,6 @@ $elapsed = virtualTime(static function () {
 assert($elapsed == sec(3600));
 ```
 
-With no seed, waits resume in queue order. A seed shuffles waits ready in the same batch, including
-tasks resuming from `checkpoint()`. For the same sequence of inputs, the same seed replays those
-choices. Newly started tasks and queued callbacks keep their positions.
+With no seed, ready work runs in queue order. A seed shuffles all work ready at the start of each batch,
+including task starts, queued callbacks and fibers resuming after a wait. Work queued during the batch
+runs in a later batch. For the same sequence of inputs, the same seed replays the order.

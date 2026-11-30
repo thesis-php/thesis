@@ -108,7 +108,7 @@ function suppressed(\Throwable $error): array
 }
 
 /**
- * Runs the body on its own virtual clock. A seed shuffles waits ready in the same batch.
+ * Runs the body on its own virtual clock. A seed shuffles all work ready at the start of each batch.
  *
  * @api
  * @template T

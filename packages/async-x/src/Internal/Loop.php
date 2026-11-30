@@ -6,9 +6,8 @@ namespace Thesis\AsyncX\Internal;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
-use Random\Engine\Xoshiro256StarStar;
-use Random\Randomizer;
 use Thesis\AsyncX\Internal\Loop\Clock;
+use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -23,7 +22,10 @@ final class Loop
 
     public static function get(): self
     {
-        return self::$active ??= new self(Clock::real());
+        return self::$active ??= new self(
+            clock: Clock::real(),
+            queue: self::fifoQueue(),
+        );
     }
 
     /**
@@ -36,7 +38,7 @@ final class Loop
         $previous = self::$active;
         $loop = new self(
             clock: Clock::virtual(),
-            randomizer: $seed === null ? null : new Randomizer(new Xoshiro256StarStar($seed)),
+            queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
         );
         self::$active = $loop;
 
@@ -55,9 +57,13 @@ final class Loop
     }
 
     /**
-     * @var \SplQueue<Task|Suspension|(\Closure(): void)>
+     * @return \SplQueue<Task|Suspension|(\Closure(): void)>
      */
-    private readonly \SplQueue $queue;
+    private static function fifoQueue(): \SplQueue
+    {
+        /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
+        return new \SplQueue();
+    }
 
     private readonly Context $poll;
 
@@ -68,11 +74,13 @@ final class Loop
 
     private int $streamCount = 0;
 
+    /**
+     * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
+     */
     private function __construct(
         private readonly Clock $clock,
-        private readonly ?Randomizer $randomizer = null,
+        private readonly \SplQueue|ShuffledQueue $queue,
     ) {
-        $this->queue = new \SplQueue();
         $this->poll = new Context();
     }
 
@@ -155,7 +163,9 @@ final class Loop
             return;
         }
 
-        $this->shuffleReadyWaits($ready);
+        if ($this->queue instanceof ShuffledQueue) {
+            $this->queue->shuffle();
+        }
 
         do {
             $work = $this->queue->dequeue();
@@ -170,38 +180,6 @@ final class Loop
 
             unset($work);
         } while (--$ready > 0 && !$this->queue->isEmpty());
-    }
-
-    private function shuffleReadyWaits(int $ready): void
-    {
-        if ($this->randomizer === null || $ready < 2) {
-            return;
-        }
-
-        $wakes = [];
-
-        foreach ($this->queue as $work) {
-            if ($work instanceof Suspension) {
-                $wakes[] = $work;
-            }
-        }
-
-        if (\count($wakes) < 2) {
-            return;
-        }
-
-        $wakes = $this->randomizer->shuffleArray($wakes);
-
-        for ($i = 0; $i < $ready; ++$i) {
-            $work = $this->queue->dequeue();
-
-            if ($work instanceof Suspension) {
-                $work = array_pop($wakes);
-                \assert($work !== null);
-            }
-
-            $this->queue->enqueue($work);
-        }
     }
 
     private function runTask(Task $task): void

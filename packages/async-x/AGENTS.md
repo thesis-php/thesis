@@ -74,7 +74,8 @@
   and 49 ms with 256.
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
-- A seed shuffles only ready suspensions within their batch. Task starts and callbacks keep their queue positions.
+- Unseeded loops use the native `SplQueue` directly.
+- A seed shuffles task starts, queued callbacks and ready suspensions together at the start of each batch.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
 - Keep all timers in one heap. Negate each deadline to give earlier deadlines higher priority.
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling

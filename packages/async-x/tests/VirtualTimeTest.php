@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\AsyncX\Internal\Loop;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -79,6 +80,40 @@ final class VirtualTimeTest
                 });
             }
         }), seed: 42);
+    }
+
+    public function anyReadyItemCanRunFirst(): void
+    {
+        $run = static function (?int $seed) {
+            $events = [];
+            virtualTime(static function () use (&$events) {
+                async(static function (Group $group) use (&$events) {
+                    $group->task(static function () use (&$events) {
+                        $events[] = 'start';
+                    });
+                    Loop::get()->queue(static function () use (&$events) {
+                        $events[] = 'callback';
+                    });
+                    checkpoint();
+                    $events[] = 'wake';
+                });
+            }, $seed);
+
+            return $events;
+        };
+
+        Assert::same($run(null), ['start', 'callback', 'wake']);
+        $first = [];
+        foreach (range(0, 15) as $seed) {
+            $events = $run($seed);
+            $first[] = $events[0] ?? null;
+            sort($events);
+            Assert::same($events, ['callback', 'start', 'wake']);
+        }
+
+        $first = array_unique($first);
+        sort($first);
+        Assert::same($first, ['callback', 'start', 'wake']);
     }
 
     public function theSeedReplaysTheOrderOfReadyWaits(): void
