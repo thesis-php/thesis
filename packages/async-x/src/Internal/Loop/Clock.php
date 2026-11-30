@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal\Loop;
 
-use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -15,21 +14,17 @@ final class Clock
 {
     private const int MIN_COMPACTION_SIZE = 64;
 
-    public private(set) int $pending = 0;
-
-    private ?Timer $first = null;
-
     /**
      * @var \SplPriorityQueue<Duration, Timer>
      */
-    private \SplPriorityQueue $heap;
+    private \SplPriorityQueue $queue;
+
+    private int $activeCount = 0;
 
     public function __construct()
     {
-        $this->heap = new \SplPriorityQueue();
+        $this->queue = new \SplPriorityQueue();
     }
-
-    private function __clone() {}
 
     public static function now(): Duration
     {
@@ -37,114 +32,99 @@ final class Clock
     }
 
     /**
-     * Keeps a one-shot timer armed while the body runs, including while it waits.
-     *
-     * @param Suspension|(callable(): void) $onExpiry
-     * @param Suspension|(callable(): void) $body
+     * @param callable(): void $onExpiry
+     * @return \Closure(): void disarms the timer, including after it has already fired or been disarmed
      */
-    public function withTimer(Duration $duration, callable|Suspension $onExpiry, callable|Suspension $body): void
+    public function arm(Duration $duration, callable $onExpiry): \Closure
     {
         $expiration = self::now()->add(max($duration, ZERO));
+
         $timer = new Timer($expiration, $onExpiry);
-        // Firing the timer can release the callback while the body is still waiting.
-        unset($onExpiry);
 
-        if ($this->first === null) {
-            $this->first = $timer;
-        } elseif ($expiration < $this->first->expiration) {
-            $this->heap->insert($this->first, $this->first->expiration->negate());
-            $this->first = $timer;
-        } else {
-            $this->heap->insert($timer, $expiration->negate());
-        }
+        $this->queue->insert($timer, $expiration->negate());
+        ++$this->activeCount;
 
-        ++$this->pending;
-
-        try {
-            if ($body instanceof Suspension) {
-                $body->suspend();
-            } else {
-                $body();
-            }
-        } finally {
+        return function () use ($timer) {
             if ($timer->callback !== null) {
-                $this->remove($timer);
+                --$this->activeCount;
+
+                try {
+                    $timer->callback = null;
+                } finally {
+                    $this->compactIfNeeded();
+                }
             }
-        }
+        };
     }
 
     public function tillNext(): ?Duration
     {
-        $timer = $this->first;
+        while (!$this->queue->isEmpty()) {
+            /** @var Timer */
+            $timer = $this->queue->top();
 
-        return $timer === null ? null : max(ZERO, $timer->expiration->sub(self::now()));
-    }
+            if ($timer->callback === null) {
+                $this->queue->extract();
 
-    public function fireExpired(Duration $now): void
-    {
-        while (null !== $timer = $this->first) {
-            // A callback can add a timer at the same clock reading as this turn.
-            if ($timer->expiration >= $now) {
-                return;
+                continue;
             }
 
-            $callback = $this->remove($timer);
-            if ($callback instanceof Suspension) {
-                $callback->resume();
-            } else {
-                $callback();
-            }
-
-            // Releasing this callback can cancel the next timer.
-            unset($callback);
-        }
-    }
-
-    /**
-     * @return (\Closure(): void)|Suspension the active timer's callback
-     */
-    private function remove(Timer $timer): \Closure|Suspension
-    {
-        $callback = $timer->callback;
-        \assert($callback !== null);
-
-        $timer->callback = null;
-        --$this->pending;
-
-        if ($timer === $this->first) {
-            $this->first = $this->extractNext();
-        }
-
-        if ($this->pending > 0 && $this->heap->count() > max(self::MIN_COMPACTION_SIZE, 2 * $this->pending)) {
-            $this->compact();
-        }
-
-        return $callback;
-    }
-
-    private function compact(): void
-    {
-        $old = $this->heap;
-        $this->heap = new \SplPriorityQueue();
-
-        foreach ($old as $timer) {
-            if ($timer->callback !== null) {
-                $this->heap->insert($timer, $timer->expiration->negate());
-            }
-        }
-    }
-
-    private function extractNext(): ?Timer
-    {
-        while (!$this->heap->isEmpty()) {
-            /** @var Timer $timer */
-            $timer = $this->heap->extract();
-
-            if ($timer->callback !== null) {
-                return $timer;
-            }
+            return max(ZERO, $timer->expiration->sub(self::now()));
         }
 
         return null;
     }
+
+    public function fireExpired(Duration $now): void
+    {
+        try {
+            while (!$this->queue->isEmpty()) {
+                /** @var Timer */
+                $timer = $this->queue->top();
+
+                if ($timer->callback === null) {
+                    $this->queue->extract();
+
+                    continue;
+                }
+
+                // A callback can add a timer at the same clock reading as this turn.
+                if ($timer->expiration >= $now) {
+                    return;
+                }
+
+                $callback = $timer->callback;
+
+                $timer->callback = null;
+                $this->queue->extract();
+                --$this->activeCount;
+
+                $callback();
+
+                // Its destructor can disarm the next timer before it fires.
+                unset($callback);
+            }
+        } finally {
+            $this->compactIfNeeded();
+        }
+    }
+
+    private function compactIfNeeded(): void
+    {
+        // Compact when the heap exceeds the minimum size and disarmed timers outnumber active timers.
+        if ($this->queue->count() <= max(self::MIN_COMPACTION_SIZE, 2 * $this->activeCount)) {
+            return;
+        }
+
+        $old = $this->queue;
+        $this->queue = new \SplPriorityQueue();
+
+        foreach ($old as $timer) {
+            if ($timer->callback !== null) {
+                $this->queue->insert($timer, $timer->expiration->negate());
+            }
+        }
+    }
+
+    private function __clone() {}
 }

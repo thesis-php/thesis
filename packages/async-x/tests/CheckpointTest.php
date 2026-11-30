@@ -33,7 +33,13 @@ final class CheckpointTest
         });
 
         Expect::exception(TaskCancelled::class);
-        LOOP->clock->withTimer(ZERO, onExpiry: $worker->cancel(...), body: $worker->await(...));
+        $disarm = LOOP->watchTimer(ZERO, $worker->cancel(...));
+
+        try {
+            $worker->await();
+        } finally {
+            $disarm();
+        }
     }
 
     public function awaitingReadyWorkFromMainAlsoPollsStreams(): void

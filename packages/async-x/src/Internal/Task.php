@@ -53,14 +53,21 @@ final class Task implements TaskI, Group
         $id = spl_object_id($wait);
         $operation->waiters[$id] = $wait;
 
+        $disarm = null;
+
         try {
             if ($limit <= ZERO) {
                 $expire();
-                $wait->suspend();
             } else {
-                LOOP->clock->withTimer($limit, onExpiry: $expire, body: $wait);
+                $disarm = LOOP->watchTimer($limit, $expire);
             }
+
+            $wait->suspend();
         } finally {
+            if ($disarm !== null) {
+                $disarm();
+            }
+
             unset($operation->waiters[$id]);
 
             if (!$operation->isComplete) {
@@ -103,9 +110,12 @@ final class Task implements TaskI, Group
             $caller->suspension = $wait;
         }
 
+        $disarm = null;
+
         try {
             if ($operation instanceof Duration) {
-                LOOP->clock->withTimer($operation, onExpiry: $wait, body: $wait);
+                $disarm = LOOP->watchTimer($operation, $wait->resume(...));
+                $wait->suspend();
             } elseif ($operation instanceof self) {
                 $operation->join($wait);
             } else {
@@ -114,6 +124,10 @@ final class Task implements TaskI, Group
 
             $caller?->throwIfCancelledUnlessShielded();
         } finally {
+            if ($disarm !== null) {
+                $disarm();
+            }
+
             if ($caller !== null) {
                 $caller->suspension = null;
             }

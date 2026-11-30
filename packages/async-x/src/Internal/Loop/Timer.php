@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal\Loop;
 
-use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 
 /**
@@ -13,17 +12,17 @@ use Time\Duration;
 final class Timer
 {
     /**
-     * @var (\Closure(): void)|Suspension|null
+     * @var ?\Closure(): void
      */
-    public null|\Closure|Suspension $callback;
+    public ?\Closure $callback;
 
     /**
-     * @param Suspension|(callable(): void) $callback
+     * @param callable(): void $callback
      */
     public function __construct(
         public readonly Duration $expiration,
-        callable|Suspension $callback,
+        callable $callback,
     ) {
-        $this->callback = $callback instanceof Suspension ? $callback : $callback(...);
+        $this->callback = $callback(...);
     }
 }

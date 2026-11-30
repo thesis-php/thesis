@@ -38,7 +38,7 @@ final class Loop
 
     private readonly Context $poll;
 
-    public readonly Clock $clock;
+    private readonly Clock $clock;
 
     private int $streamCount = 0;
 
@@ -55,6 +55,15 @@ final class Loop
     public function queue(Task|Suspension|callable $work): void
     {
         $this->queue->enqueue($work);
+    }
+
+    /**
+     * @param callable(): void $onExpiry
+     * @return \Closure(): void disarms the timer
+     */
+    public function watchTimer(Duration $duration, callable $onExpiry): \Closure
+    {
+        return $this->clock->arm($duration, $onExpiry);
     }
 
     /**
@@ -84,13 +93,13 @@ final class Loop
     {
         do {
             $this->runReady();
-            $shouldBlock = !$wait->isFinished && $this->queue->isEmpty();
+            $timeout = !$wait->isFinished && $this->queue->isEmpty() ? $this->clock->tillNext() : ZERO;
 
-            if ($this->clock->pending > 0 || $this->streamCount > 0) {
-                $this->poll($shouldBlock ? $this->clock->tillNext() : ZERO);
-            } elseif ($shouldBlock) {
+            if ($timeout === null && $this->streamCount === 0) {
                 throw new \LogicException('The loop has no work that can complete the wait.');
             }
+
+            $this->poll($timeout);
         } while (!$wait->isFinished);
     }
 
@@ -158,8 +167,6 @@ final class Loop
             }
         }
 
-        if ($this->clock->pending > 0) {
-            $this->clock->fireExpired(Clock::now());
-        }
+        $this->clock->fireExpired(Clock::now());
     }
 }

@@ -51,15 +51,20 @@
   and 49 ms with 256.
 - The loop constant holds a lazy proxy. Reading the constant leaves the poll descriptor unopened until the loop uses its state.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
-- Keep the earliest live timer outside the heap. The loop checks it on each turn, and a lone deadline
-  can be armed and cancelled without inserting a heap entry. Negate each deadline inserted into the heap
-  to give earlier deadlines higher priority.
+- Keep all timers in one heap. Negate each deadline to give earlier deadlines higher priority.
+  Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
+  a lone timer on PHP 8.6 aarch64, but added a second registration path with no consistent gain for `timeout()`.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
-  Cancellation releases the callback immediately. A live deadline can keep later cancelled entries off the top.
-  Rebuild a large heap when cancelled entries outnumber live timers.
-  `Clock::withTimer()` owns the registration until the timer fires or the body leaves, including on exceptions.
+  Expiry and cancellation both disarm a timer by clearing its callback and decrementing the live count.
+  Update the count before releasing the last callback reference. Its destructor can throw or reenter the clock.
+  Looking up the next timer discards disarmed entries at the top. A live deadline can keep others below it,
+  so rebuild a large heap when disarmed entries outnumber live timers. Check once after each expiry batch,
+  including when a callback throws.
+  The loop owns its clock. A wait arms a one-shot timer through the loop and calls the returned closure in finally.
+  Disarming a timer after expiry or cancellation is safe.
   Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
-  its heap and pending count belong together.
+  its heap and active timer count belong together.
   Release each callback before firing the next timer. A destructor can cancel that timer.
-  A delay passes the same suspension as the timer body and the expiry callback. The body suspends and expiry
-  requests a wake. Binding either method to a closure costs 384 bytes per parked delay on PHP 8.6 aarch64.
+  A delay registers `resume(...)` as the expiry callback before it suspends.
+  Rejected: passing the suspension directly. It saved 384 bytes per bound method per parked delay on PHP 8.6
+  aarch64, but required the clock to choose which suspension method to call.
