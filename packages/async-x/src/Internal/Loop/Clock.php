@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal\Loop;
 
+use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -32,10 +33,10 @@ final class Clock
     }
 
     /**
-     * @param callable(): void $onExpiry
+     * @param (\Closure(): void)|Suspension $onExpiry
      * @return \Closure(): void disarms the timer, including after it has already fired or been disarmed
      */
-    public function arm(Duration $duration, callable $onExpiry): \Closure
+    public function arm(Duration $duration, \Closure|Suspension $onExpiry): \Closure
     {
         $expiration = self::now()->add(max($duration, ZERO));
 
@@ -99,7 +100,11 @@ final class Clock
                 $this->queue->extract();
                 --$this->activeCount;
 
-                $callback();
+                if ($callback instanceof Suspension) {
+                    $callback->resume();
+                } else {
+                    $callback();
+                }
 
                 // Its destructor can disarm the next timer before it fires.
                 unset($callback);

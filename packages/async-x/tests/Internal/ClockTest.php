@@ -51,7 +51,7 @@ final class ClockTest
             {
                 ($this->disarm)();
             }
-        });
+        }->__invoke(...));
 
         $clock->fireExpired(Clock::now()->add(sec(20)));
         Assert::same($clock->tillNext(), null);

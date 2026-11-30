@@ -57,10 +57,10 @@ final class Loop
     }
 
     /**
-     * @param callable(): void $onExpiry
+     * @param (\Closure(): void)|Suspension $onExpiry
      * @return \Closure(): void disarms the timer
      */
-    public function watchTimer(Duration $duration, callable $onExpiry): \Closure
+    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): \Closure
     {
         return $this->clock->arm($duration, $onExpiry);
     }

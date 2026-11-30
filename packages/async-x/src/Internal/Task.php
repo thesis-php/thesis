@@ -114,7 +114,7 @@ final class Task implements TaskI, Group
 
         try {
             if ($operation instanceof Duration) {
-                $disarm = LOOP->watchTimer($operation, $wait->resume(...));
+                $disarm = LOOP->watchTimer($operation, $wait);
                 $wait->suspend();
             } elseif ($operation instanceof self) {
                 $operation->join($wait);

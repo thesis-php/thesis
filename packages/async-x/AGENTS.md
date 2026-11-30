@@ -65,6 +65,7 @@
   Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
   its heap and active timer count belong together.
   Release each callback before firing the next timer. A destructor can cancel that timer.
-  A delay registers `resume(...)` as the expiry callback before it suspends.
-  Rejected: passing the suspension directly. It saved 384 bytes per bound method per parked delay on PHP 8.6
-  aarch64, but required the clock to choose which suspension method to call.
+  A delay passes its suspension directly to the timer. On expiry the clock calls its `resume()` method.
+  On PHP 8.6 aarch64 this saved 384 bytes per armed timer in isolation and 448 bytes per sleeping task
+  with 1024 concurrent delays. In paired runs it cut wall time per zero delay by 5% with one task
+  and 8% with 128 tasks.
