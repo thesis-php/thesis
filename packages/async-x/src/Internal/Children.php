@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\AsyncX\Internal;
+
+/**
+ * @internal
+ */
+final class Children
+{
+    /**
+     * @var array<int, Task>
+     */
+    private array $tasks = [];
+
+    /**
+     * @var array<int, Task>
+     */
+    private array $daemons = [];
+
+    /**
+     * @var array<int, Task> in completion order
+     */
+    private array $unhandledChildFailures = [];
+
+    private bool $daemonCancellationRequested = false;
+
+    public bool $hasTasks {
+        get => $this->tasks !== [];
+    }
+
+    public bool $hasDaemons {
+        get => $this->daemons !== [];
+    }
+
+    public function addTask(Task $child): void
+    {
+        $this->tasks[spl_object_id($child)] = $child;
+    }
+
+    public function addDaemon(Task $child): void
+    {
+        $this->daemons[spl_object_id($child)] = $child;
+    }
+
+    public function remove(Task $child): void
+    {
+        $id = spl_object_id($child);
+        unset($this->tasks[$id], $this->daemons[$id]);
+
+        if ($child->error !== null) {
+            $this->unhandledChildFailures[$id] = $child;
+        }
+    }
+
+    public function acknowledgeFailure(Task $child): void
+    {
+        unset($this->unhandledChildFailures[spl_object_id($child)]);
+    }
+
+    public function collectFailures(?\Throwable $primary): ?\Throwable
+    {
+        foreach ($this->unhandledChildFailures as $child) {
+            $error = $child->error;
+            \assert($error !== null);
+
+            if ($primary === null) {
+                $primary = $error;
+            } else {
+                addSuppressed($primary, $error);
+            }
+        }
+
+        $this->unhandledChildFailures = [];
+
+        return $primary;
+    }
+
+    public function cancel(): void
+    {
+        foreach ($this->tasks as $task) {
+            $task->cancel();
+        }
+
+        $this->cancelDaemons();
+    }
+
+    public function cancelDaemons(): void
+    {
+        if ($this->daemonCancellationRequested) {
+            return;
+        }
+
+        $this->daemonCancellationRequested = true;
+
+        foreach ($this->daemons as $daemon) {
+            $daemon->cancel();
+        }
+    }
+}

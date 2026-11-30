@@ -27,15 +27,14 @@ final class SuspensionTest
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
-                    Task::wait(static function (Suspension $suspension) use ($readers) {
-                        $readers[$suspension] = null;
+                    $suspension = Suspension::cancellable();
+                    $readers[$suspension] = null;
 
-                        try {
-                            $suspension->suspend();
-                        } finally {
-                            unset($readers[$suspension]);
-                        }
-                    });
+                    try {
+                        $suspension->suspend();
+                    } finally {
+                        unset($readers[$suspension]);
+                    }
                 }
 
                 return $messages->dequeue();
@@ -122,9 +121,8 @@ final class SuspensionTest
                 try {
                     delay(sec(5));
                 } catch (Cancelled) {
-                    Task::wait(static function () use (&$subscribed) {
-                        $subscribed = true;
-                    });
+                    Suspension::cancellable();
+                    $subscribed = true;
                 }
             });
             $scope->task($worker->cancel(...));
@@ -147,10 +145,9 @@ final class SuspensionTest
         LOOP->queue(static function () use (&$ran) {
             $ran = true;
         });
-        Task::wait(static function (Suspension $suspension) {
-            $suspension->wake();
-            $suspension->suspend();
-        });
+        $suspension = Suspension::cancellable();
+        $suspension->wake();
+        $suspension->suspend();
 
         $ranAtReturn = $ran;
         async(static fn() => null);

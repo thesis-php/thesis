@@ -16,6 +16,14 @@ namespace Thesis\AsyncX\Internal;
  */
 final class Suspension
 {
+    public static function cancellable(): self
+    {
+        $caller = Task::current();
+        $caller?->throwIfCancelledUnlessShielded();
+
+        return new self($caller);
+    }
+
     /**
      * @var ?\Fiber<*, *, *, *>
      */
@@ -23,12 +31,38 @@ final class Suspension
 
     private bool $isFinished = false;
 
+    public function __construct(
+        private ?Task $caller = null,
+    ) {}
+
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
      * If unrelated code resumes the fiber while this wait is pending, the fiber yields again.
      * In {main}, the caller drives the event loop until it observes isFinished.
      */
     public function suspend(): void
+    {
+        $caller = $this->caller;
+        $this->caller = null;
+
+        if ($caller === null || $caller->isShielded) {
+            $this->waitForWake();
+
+            return;
+        }
+
+        $caller->throwIfCancelledUnlessShielded();
+        $caller->suspension = $this;
+
+        try {
+            $this->waitForWake();
+            $caller->throwIfCancelledUnlessShielded();
+        } finally {
+            $caller->suspension = null;
+        }
+    }
+
+    private function waitForWake(): void
     {
         if ($this->isFinished) {
             return;

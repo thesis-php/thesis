@@ -59,7 +59,8 @@ When a task is cancelled, unprotected `delay()` and `await()` calls throw `Cance
 A running task keeps control until it reaches such a call or returns. Its `finally` blocks run normally.
 
 From another task, `await()` waits for the cancelled task and its descendants to finish, then throws
-`TaskCancelled`. Cancelling a waiter leaves the task it was waiting for under its original owner's control.
+`TaskCancelled`. Its `getPrevious()` returns the `Cancelled` that cancelled the task.
+Cancelling a waiter leaves the task it was waiting for under its original owner's control.
 Cancellation alone lets the parent finish successfully. Errors thrown during cleanup follow the usual failure rules.
 
 Use `shield($body)` in cleanup to await tasks or timers after cancellation. Cancellation still reaches children.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
@@ -19,13 +20,7 @@ use const Thesis\AsyncX\Internal\SUPPRESSED;
  */
 function async(callable $body): mixed
 {
-    $task = Internal\Task::start($body(...));
-
-    try {
-        return $task->await();
-    } finally {
-        $task->cancelAndJoinIfRunning();
-    }
+    return Internal\Task::async($body(...));
 }
 
 /**
@@ -41,7 +36,11 @@ function shield(callable $body): mixed
 {
     $task = Internal\Task::current();
 
-    return $task === null ? $body() : $task->shield($body(...));
+    if ($task === null) {
+        return $body();
+    }
+
+    return $task->shield($body(...));
 }
 
 /**
@@ -51,7 +50,14 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    Internal\Task::wait($duration);
+    $suspension = Suspension::cancellable();
+    $disarm = LOOP->watchTimer($duration, $suspension);
+
+    try {
+        $suspension->suspend();
+    } finally {
+        $disarm();
+    }
 }
 
 /**
@@ -69,11 +75,9 @@ function checkpoint(): void
         return;
     }
 
-    Internal\Task::wait(static function (Internal\Suspension $suspension) {
-        LOOP->queue($suspension);
-
-        $suspension->suspend();
-    });
+    $suspension = Suspension::cancellable();
+    LOOP->queue($suspension);
+    $suspension->suspend();
 }
 
 /**

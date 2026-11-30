@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Waiting from {main} also advances timers and stream I/O.
 - Read additional unhandled task failures with `suppressed()`.
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
+  `TaskCancelled` requires the original `Cancelled` as its cause.
 - Protect waits during asynchronous cleanup with `shield()`.
 - Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.

@@ -17,10 +17,13 @@
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
+  Cancel the remaining daemons once, on entering this phase or on earlier explicit cancellation.
+  Scanning the remaining daemons after each one finishes takes quadratic time.
 - Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
 - Keep each child with an unhandled failure alive while the parent tracks it by object ID. PHP can reuse the ID
   once the child is released and a later failure could overwrite the earlier one.
+  `Children` tracks live tasks, daemons and unhandled failures for one owner.
   A completed child releases its parent. The parent's own failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
@@ -33,10 +36,10 @@
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
-- `Task::wait()` checks cancellation before and after each wait. Pass the duration or the awaited task
-  directly so a suspended fiber does not retain a closure for that wait. A custom wait suspends only
-  through the supplied suspension and releases its registrations in `finally`. The task clears its active
-  suspension even when the fiber is interrupted.
+- Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
+  Delay and await register their suspensions directly so a suspended fiber does not retain a callback for that wait.
+  Create a cancellable suspension before subscribing to a wake. Release the subscription in `finally`.
+  The task clears its active suspension even when the fiber is interrupted.
 - In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
   added about 0.12 µs to awaiting an empty task from {main} and 408 bytes during an active {main} wait.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
