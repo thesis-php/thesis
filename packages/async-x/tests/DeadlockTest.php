@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\AsyncX;
+
+use Io\Poll\Event;
+use Testo\Assert;
+use Testo\Test;
+use Thesis\AsyncX\Internal\Loop;
+use function Thesis\Time\sec;
+use const Thesis\Time\ZERO;
+
+#[Test]
+final class DeadlockTest
+{
+    public function deadlockShowsTheTaskWaitAndJoinsItsCleanup(): void
+    {
+        $cleaned = false;
+        $line = 0;
+
+        try {
+            virtualTime(static function () use (&$cleaned, &$line) {
+                async(static function (Group $group) use (&$cleaned, &$line) {
+                    $task = null;
+                    $task = $group->task(static function () use (&$task, &$cleaned, &$line) {
+                        try {
+                            $line = __LINE__ + 1;
+                            $task?->await();
+                        } finally {
+                            shield(static fn() => delay(sec(1)));
+                            $cleaned = true;
+                        }
+                    });
+                });
+            });
+        } catch (Deadlock $error) {
+            Assert::true(str_contains($error->getMessage(), __FILE__ . ':' . $line));
+            Assert::true($cleaned);
+
+            return;
+        }
+
+        Assert::fail('Expected a deadlock.');
+    }
+
+    public function aDeadlockedShieldDoesNotKeepItsWorkerInTheTaskRegistry(): void
+    {
+        $before = \count(Internal\CURRENT_TASK);
+
+        try {
+            virtualTime(static function () {
+                async(static function (Group $group) {
+                    $task = null;
+                    $task = $group->task(static function () use (&$task) {
+                        shield(static function () use (&$task) {
+                            $task?->await();
+                        });
+                    });
+                });
+            });
+        } catch (Deadlock) {
+            Assert::count(Internal\CURRENT_TASK, $before);
+
+            return;
+        }
+
+        Assert::fail('Expected a deadlock.');
+    }
+
+    public function nestedRunReleasesRegistrationsEvenWithHandlesKept(): void
+    {
+        virtualTime(static function () {
+            $target = new \ArrayIterator([]);
+            $reference = \WeakReference::create($target);
+            $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+            \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+            $handles = [];
+
+            try {
+                virtualTime(static function () use ($target, $pair, &$handles) {
+                    $loop = Loop::get();
+                    $handles[] = $loop->watchTimer(sec(10), $target->rewind(...));
+                    $handles[] = $loop->watchStream($pair[0], [Event::Read], $target->rewind(...));
+                    $loop->queue($target->rewind(...));
+
+                    throw new \DomainException();
+                });
+            } catch (\DomainException) {
+                unset($target);
+                Assert::same($reference->get(), null);
+                foreach ($handles as $cancel) {
+                    $cancel();
+                }
+                Assert::equals(now(), ZERO);
+            } finally {
+                fclose($pair[0]);
+                fclose($pair[1]);
+            }
+        });
+    }
+}

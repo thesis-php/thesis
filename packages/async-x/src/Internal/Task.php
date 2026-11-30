@@ -98,7 +98,7 @@ final class Task implements TaskI, Group
         return $task->outcome($caller);
     }
 
-    private ?Loop $loop;
+    public private(set) ?Loop $loop;
 
     public ?Suspension $suspension = null;
 

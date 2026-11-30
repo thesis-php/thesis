@@ -6,6 +6,7 @@ namespace Thesis\AsyncX\Internal;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
+use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\TimerQueue;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
@@ -45,16 +46,20 @@ final class Loop
         self::$active = $loop;
 
         try {
-            $fiber = new \Fiber($body);
+            $fiber = $loop->root = new \Fiber($body);
             $fiber->start();
+
             if (!$fiber->isTerminated()) {
                 $loop->runUntil($fiber->isTerminated(...));
             }
 
             return $fiber->getReturn();
         } finally {
-            self::$active = $previous;
-            $loop->idleFibers = [];
+            try {
+                $loop->release();
+            } finally {
+                self::$active = $previous;
+            }
         }
     }
 
@@ -67,7 +72,17 @@ final class Loop
         return new \SplQueue();
     }
 
-    private readonly Context $poll;
+    private Context $poll;
+
+    /**
+     * @var ?\Fiber<*, *, *, *>
+     */
+    private ?\Fiber $root = null;
+
+    /**
+     * @var array<int, \Closure(): void>
+     */
+    private array $streamCancellations = [];
 
     private readonly TimerQueue $timers;
 
@@ -75,8 +90,6 @@ final class Loop
      * @var list<\Fiber<Task|self, Task, void, mixed>>
      */
     private array $idleFibers = [];
-
-    private int $streamCount = 0;
 
     /**
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
@@ -143,14 +156,13 @@ final class Loop
             events: $events,
             data: $callback,
         );
-        ++$this->streamCount;
+        $id = spl_object_id($watcher);
+        $cancellations = & $this->streamCancellations;
 
-        $streamCount = & $this->streamCount;
-
-        return static function () use (&$watcher, &$streamCount) {
+        return $cancellations[$id] = static function () use (&$watcher, &$cancellations, $id) {
             if ($watcher !== null) {
+                unset($cancellations[$id]);
                 $watcher->remove();
-                --$streamCount;
                 $watcher = null;
             }
         };
@@ -215,7 +227,7 @@ final class Loop
                 $task->run();
                 unset($task);
 
-                if (\count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
+                if (!isset($loop->poll) || \count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
                     return;
                 }
 
@@ -239,8 +251,16 @@ final class Loop
             $deadline = $this->timers->nextDeadline();
 
             if ($deadline === null) {
-                if ($this->streamCount === 0) {
-                    throw new \LogicException('The loop has no work that can complete the wait.');
+                if ($this->streamCancellations === []) {
+                    $error = Deadlock::inLoop($this, $this->root);
+
+                    if ($this->root?->isSuspended() === true) {
+                        $this->root->throw($error);
+
+                        return;
+                    }
+
+                    throw $error;
                 }
 
                 $timeout = null;
@@ -251,7 +271,7 @@ final class Loop
             }
         }
 
-        if ($this->streamCount > 0 || $timeout === null || $timeout > ZERO) {
+        if ($this->streamCancellations !== [] || $timeout === null || $timeout > ZERO) {
             foreach ($this->poll->wait($timeout) as $watcher) {
                 if ($watcher->isActive()) {
                     $jump = null;
@@ -266,5 +286,29 @@ final class Loop
         }
 
         $this->timers->runDue($this->now());
+    }
+
+    private function release(): void
+    {
+        foreach ($this->streamCancellations as $cancel) {
+            $cancel();
+        }
+
+        unset($this->poll);
+
+        foreach (CURRENT_TASK as $fiber => $task) {
+            if ($task->loop === $this) {
+                CURRENT_TASK->offsetUnset($fiber);
+            }
+        }
+
+        $this->timers->clear();
+
+        while (!$this->queue->isEmpty()) {
+            $this->queue->dequeue();
+        }
+
+        $this->idleFibers = [];
+        $this->root = null;
     }
 }

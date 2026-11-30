@@ -105,6 +105,19 @@ final class TimerQueue
         }
     }
 
+    public function clear(): void
+    {
+        while (!$this->queue->isEmpty()) {
+            /** @var Timer */
+            $timer = $this->queue->extract();
+
+            if ($timer->onExpiry !== null) {
+                --$this->activeCount;
+                $timer->onExpiry = null;
+            }
+        }
+    }
+
     private function compactIfNeeded(): void
     {
         // Compact when the heap exceeds the minimum size and cancelled timers outnumber active timers.

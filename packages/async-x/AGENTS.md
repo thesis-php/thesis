@@ -12,7 +12,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled` and `TimedOut`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut` and `Deadlock`. Runtime types live in `Internal`.
 - A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
@@ -74,6 +74,8 @@
   and 49 ms with 256.
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
+- Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.
+  Release timer and stream handlers on exit even when the caller keeps their cancellation closures.
 - Unseeded loops use the native `SplQueue` directly.
 - A seed shuffles task starts, queued callbacks and ready suspensions together at the start of each batch.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.

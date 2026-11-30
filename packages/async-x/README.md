@@ -105,3 +105,7 @@ time it spins on the system monotonic clock. A negative duration throws `ValueEr
 With no seed, ready work runs in queue order. A seed shuffles all work ready at the start of each batch,
 including task starts, queued callbacks and fibers resuming after a wait. Work queued during the batch
 runs in a later batch. For the same sequence of inputs, the same seed replays the order.
+
+When a wait has no ready work, timer or watched stream to wake it, the loop raises `Deadlock`.
+Its message includes the wait locations of suspended tasks in that loop and the suspended virtual-time body.
+A virtual run releases queued work, timers and stream watches on exit, including when the body throws.
