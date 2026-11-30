@@ -15,7 +15,7 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class TimeoutTest
 {
-    public function returnsTheOperationResult(): void
+    public function returnsTheBodyResult(): void
     {
         Assert::same(timeout(sec(1), static function () {
             checkpoint();
@@ -27,7 +27,7 @@ final class TimeoutTest
     public function expiredLimitSkipsBody(): void
     {
         Expect::exception(TimedOut::class);
-        timeout(ZERO, static fn() => Assert::fail('Expired operation started.'));
+        timeout(ZERO, static fn() => Assert::fail('The body ran after the deadline.'));
     }
 
     public function deadlineCoversChildrenAndJoinsTheirCleanup(): void
@@ -71,7 +71,7 @@ final class TimeoutTest
         }
     }
 
-    public function interruptedCallerJoinsTheOperationBeforeRethrowing(): void
+    public function interruptedCallerJoinsTheTaskBeforeRethrowing(): void
     {
         $events = [];
         $error = new \DomainException();
@@ -90,7 +90,7 @@ final class TimeoutTest
                 $events[] = $caught;
             }
 
-            $finished->resume();
+            $finished->wake();
         });
 
         $caller->start();

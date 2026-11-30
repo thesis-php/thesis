@@ -33,7 +33,7 @@ final class InterruptedWaitTest
                 $events[] = $caught;
             }
 
-            $finished->resume();
+            $finished->wake();
         });
 
         $caller->start();

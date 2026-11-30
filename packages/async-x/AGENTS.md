@@ -1,5 +1,15 @@
 # thesis/async-x
 
+## Vocabulary
+
+- A task runs a body and owns its children. The body is the callable passed by the caller.
+  The body can return or throw while the task is still waiting for children.
+  Call the task started by `timeout()` a task and its callable the body.
+- `Group` is the interface for starting children. `Task` is the handle for awaiting or cancelling the same task.
+  A child can be an ordinary child or a daemon. The parent owns both.
+- Awaiting a task delivers its result or throws. Joining a task waits for completion.
+  A wait has a suspension. A wake signals that the wait can finish. The loop resumes the waiting fiber.
+
 ## Invariants that must not be broken
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled` and `TimedOut`. Runtime types live in `Internal`.
@@ -24,7 +34,7 @@
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - `Task::wait()` checks cancellation before and after each wait. Pass the duration or the awaited task
-  directly so a suspended fiber does not retain a closure for that operation. A custom wait suspends only
+  directly so a suspended fiber does not retain a closure for that wait. A custom wait suspends only
   through the supplied suspension and releases its registrations in `finally`. The task clears its active
   suspension even when the fiber is interrupted.
 - In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
@@ -51,7 +61,7 @@
 ## Decisions
 
 - Rejected: a ready queue of callbacks only. On PHP 8.6 aarch64 a closure calling `runTask($task)`
-  added 776 bytes per queued task and `$wait->resumeFiber(...)` added 384 bytes per queued wake.
+  added 776 bytes per queued task and `$suspension->resumeFiber(...)` added 384 bytes per queued wake.
   In batches of 128, the median paired time rose by 16% for empty tasks and 25% for wakes.
 
 - Keep up to 128 idle workers to limit memory retained after a burst. Compared with a cap of 256,
@@ -64,17 +74,17 @@
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
   a lone timer on PHP 8.6 aarch64, but added a second registration path with no consistent gain for `timeout()`.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
-  Expiry and cancellation both disarm a timer by clearing its callback and decrementing the live count.
-  Update the count before releasing the last callback reference. Its destructor can throw or reenter the clock.
+  Expiry and cancellation both disarm a timer by clearing `Timer::$onExpiry` and decrementing the live count.
+  Update the count before releasing the last reference to the expiry handler. Its destructor can throw or reenter the clock.
   Looking up the next timer discards disarmed entries at the top. A live deadline can keep others below it,
   so rebuild a large heap when disarmed entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
   The loop owns its clock. A wait arms a one-shot timer through the loop and calls the returned closure in finally.
   Disarming a timer after expiry or cancellation is safe.
-  Release the callback when the timer fires even if the body is still waiting. The clock cannot be cloned because
+  Release the expiry handler when the timer fires even if the body is still waiting. The clock cannot be cloned because
   its heap and active timer count belong together.
-  Release each callback before firing the next timer. A destructor can cancel that timer.
-  A delay passes its suspension directly to the timer. On expiry the clock calls its `resume()` method.
+  Release each expiry handler before firing the next timer. A destructor can cancel that timer.
+  A delay passes its suspension directly to the timer. On expiry the clock calls its `wake()` method.
   On PHP 8.6 aarch64 this saved 384 bytes per armed timer in isolation and 448 bytes per sleeping task
   with 1024 concurrent delays. In paired runs it cut wall time per zero delay by 5% with one task
   and 8% with 128 tasks.

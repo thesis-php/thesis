@@ -27,13 +27,13 @@ final class SuspensionTest
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
-                    Task::wait(static function (Suspension $wait) use ($readers) {
-                        $readers[$wait] = null;
+                    Task::wait(static function (Suspension $suspension) use ($readers) {
+                        $readers[$suspension] = null;
 
                         try {
-                            $wait->suspend();
+                            $suspension->suspend();
                         } finally {
-                            unset($readers[$wait]);
+                            unset($readers[$suspension]);
                         }
                     });
                 }
@@ -50,7 +50,7 @@ final class SuspensionTest
             $messages->enqueue('hello');
 
             foreach ($readers as $reader) {
-                $reader->resume();
+                $reader->wake();
             }
 
             Assert::same($second->await(), 'hello');
@@ -61,24 +61,24 @@ final class SuspensionTest
         });
     }
 
-    public function mainRunsTheLoopUntilItsSuspensionIsResumed(): void
+    public function mainRunsTheLoopUntilItsSuspensionWakes(): void
     {
-        $wait = new Suspension();
+        $suspension = new Suspension();
         $events = [];
-        LOOP->queue(static function () use ($wait, &$events) {
-            $events[] = 'resume';
-            $wait->resume();
+        LOOP->queue(static function () use ($suspension, &$events) {
+            $events[] = 'wake';
+            $suspension->wake();
             LOOP->queue(static function () use (&$events) {
                 $events[] = 'next tick';
             });
         });
 
-        $wait->suspend();
-        $wait->suspend();
-        Assert::same($events, ['resume']);
+        $suspension->suspend();
+        $suspension->suspend();
+        Assert::same($events, ['wake']);
 
         async(static fn() => null);
-        Assert::same($events, ['resume', 'next tick']);
+        Assert::same($events, ['wake', 'next tick']);
     }
 
     public function mainFailsWhenNothingCanWakeItsSuspension(): void
@@ -147,9 +147,9 @@ final class SuspensionTest
         LOOP->queue(static function () use (&$ran) {
             $ran = true;
         });
-        Task::wait(static function (Suspension $wait) {
-            $wait->resume();
-            $wait->suspend();
+        Task::wait(static function (Suspension $suspension) {
+            $suspension->wake();
+            $suspension->suspend();
         });
 
         $ranAtReturn = $ran;
@@ -192,7 +192,7 @@ final class SuspensionTest
         });
     }
 
-    public function oldCallbackCannotResumeTheNextWait(): void
+    public function oldCallbackCannotWakeTheNextWait(): void
     {
         /** @var \SplQueue<Suspension> $waiters */
         $waiters = new \SplQueue();
@@ -206,15 +206,15 @@ final class SuspensionTest
 
         $fiber->start();
         $first = $waiters->dequeue();
-        $first->resume();
-        $first->resume();
+        $first->wake();
+        $first->wake();
         Assert::true($waiters->isEmpty());
 
         async(static fn() => null);
-        $first->resume();
+        $first->wake();
         Assert::true($fiber->isSuspended());
 
-        $waiters->dequeue()->resume();
+        $waiters->dequeue()->wake();
         async(static fn() => null);
         Assert::true($fiber->isTerminated());
     }

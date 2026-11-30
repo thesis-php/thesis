@@ -70,8 +70,9 @@ Use `checkpoint()` in a loop to let other ready tasks run. A fiber yields until 
 The checkpoint checks cancellation before and after yielding.
 Inside `shield()` it still yields.
 
-Use `timeout($limit, $body)` to run an operation in its own task. The callback receives its group and returns
-its result. A positive limit starts when you call `timeout()` and is observed when the event loop processes
-the timer. A zero or negative limit skips the callback. On expiry the operation and its descendants are cancelled.
-The caller waits for cleanup, including protected waits, before receiving `TimedOut`. An operation or cleanup
-failure propagates as usual. Cancelling the caller also joins cleanup before delivering its cancellation.
+Use `timeout($limit, $body)` to run the body in its own task. The body receives the task's group, and
+`timeout()` returns the body's result once the task completes.
+A positive limit starts when you call `timeout()`. The event loop observes the deadline when it processes the timer.
+A zero or negative limit cancels the task before its body runs. On expiry, the task and its descendants are cancelled.
+The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
+propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.

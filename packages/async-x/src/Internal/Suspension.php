@@ -7,7 +7,7 @@ namespace Thesis\AsyncX\Internal;
 /**
  * Coordinates one wait between a caller and the code that wakes it.
  * For example, delay() registers a timer with this suspension and then calls suspend().
- * When the timer expires, it calls resume(). The event loop decides when the caller runs again.
+ * When the timer expires, it calls wake(). The event loop decides when the caller runs again.
  *
  * Each wait gets its own suspension. Leaving suspend() clears the fiber reference, so a wake
  * still in the queue cannot resume the same fiber during a later wait.
@@ -42,7 +42,7 @@ final class Suspension
             } else {
                 do {
                     \Fiber::suspend();
-                    // @phpstan-ignore booleanNot.alwaysTrue (resume() can mark the wait ready in another fiber.)
+                    // @phpstan-ignore booleanNot.alwaysTrue (wake() can mark the wait ready in another fiber.)
                 } while (!$this->isFinished);
             }
         } finally {
@@ -54,7 +54,7 @@ final class Suspension
     /**
      * Called by the event loop when it takes this suspension from the ready queue.
      * A checkpoint queues the suspension directly, so this method also marks it finished.
-     * An ordinary wake has already set that flag in resume(). In both cases the waiting fiber runs now.
+     * An ordinary wake has already set that flag in wake(). In both cases the waiting fiber runs now.
      */
     public function resumeFiber(): void
     {
@@ -66,7 +66,7 @@ final class Suspension
      * Signals that the caller can continue. The first signal marks the wait finished and,
      * if a fiber is waiting, queues it for the event loop. Further signals have no effect.
      */
-    public function resume(): void
+    public function wake(): void
     {
         if ($this->isFinished) {
             return;

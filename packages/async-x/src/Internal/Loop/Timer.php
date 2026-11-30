@@ -13,10 +13,10 @@ use Time\Duration;
 final class Timer
 {
     /**
-     * @param (\Closure(): void)|Suspension|null $callback
+     * @param (\Closure(): void)|Suspension|null $onExpiry
      */
     public function __construct(
         public readonly Duration $expiration,
-        public null|\Closure|Suspension $callback,
+        public null|\Closure|Suspension $onExpiry,
     ) {}
 }

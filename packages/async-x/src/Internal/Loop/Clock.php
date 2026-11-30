@@ -46,11 +46,11 @@ final class Clock
         ++$this->activeCount;
 
         return function () use ($timer) {
-            if ($timer->callback !== null) {
+            if ($timer->onExpiry !== null) {
                 --$this->activeCount;
 
                 try {
-                    $timer->callback = null;
+                    $timer->onExpiry = null;
                 } finally {
                     $this->compactIfNeeded();
                 }
@@ -64,7 +64,7 @@ final class Clock
             /** @var Timer */
             $timer = $this->queue->top();
 
-            if ($timer->callback === null) {
+            if ($timer->onExpiry === null) {
                 $this->queue->extract();
 
                 continue;
@@ -83,7 +83,7 @@ final class Clock
                 /** @var Timer */
                 $timer = $this->queue->top();
 
-                if ($timer->callback === null) {
+                if ($timer->onExpiry === null) {
                     $this->queue->extract();
 
                     continue;
@@ -94,20 +94,20 @@ final class Clock
                     return;
                 }
 
-                $callback = $timer->callback;
+                $onExpiry = $timer->onExpiry;
 
-                $timer->callback = null;
+                $timer->onExpiry = null;
                 $this->queue->extract();
                 --$this->activeCount;
 
-                if ($callback instanceof Suspension) {
-                    $callback->resume();
+                if ($onExpiry instanceof Suspension) {
+                    $onExpiry->wake();
                 } else {
-                    $callback();
+                    $onExpiry();
                 }
 
                 // Its destructor can disarm the next timer before it fires.
-                unset($callback);
+                unset($onExpiry);
             }
         } finally {
             $this->compactIfNeeded();
@@ -125,7 +125,7 @@ final class Clock
         $this->queue = new \SplPriorityQueue();
 
         foreach ($old as $timer) {
-            if ($timer->callback !== null) {
+            if ($timer->onExpiry !== null) {
                 $this->queue->insert($timer, $timer->expiration->negate());
             }
         }

@@ -69,10 +69,10 @@ function checkpoint(): void
         return;
     }
 
-    Internal\Task::wait(static function (Internal\Suspension $wait) {
-        LOOP->queue($wait);
+    Internal\Task::wait(static function (Internal\Suspension $suspension) {
+        LOOP->queue($suspension);
 
-        $wait->suspend();
+        $suspension->suspend();
     });
 }
 
@@ -83,9 +83,9 @@ function checkpoint(): void
  * @template T
  * @param callable(Group): T $body
  * @return T
- * @throws TimedOut if the deadline cancels the operation
+ * @throws TimedOut if the deadline cancels the task
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if the operation fails
+ * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
  */
 function timeout(Duration $limit, callable $body): mixed
 {

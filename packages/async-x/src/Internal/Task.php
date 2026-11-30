@@ -42,16 +42,16 @@ final class Task implements TaskI, Group
      */
     public static function timeout(Duration $limit, \Closure $body): mixed
     {
-        $operation = self::start($body);
+        $task = self::start($body);
         $expired = false;
-        $expire = static function () use ($operation, &$expired) {
-            $expired = $operation->requestCancellation();
+        $expire = static function () use ($task, &$expired) {
+            $expired = $task->requestCancellation();
         };
 
         // Cancellation already reaches this child through its owner. Only completion should wake the join.
-        $wait = new Suspension();
-        $id = spl_object_id($wait);
-        $operation->waiters[$id] = $wait;
+        $suspension = new Suspension();
+        $id = spl_object_id($suspension);
+        $task->waiters[$id] = $suspension;
 
         $disarm = null;
 
@@ -62,24 +62,24 @@ final class Task implements TaskI, Group
                 $disarm = LOOP->watchTimer($limit, $expire);
             }
 
-            $wait->suspend();
+            $suspension->suspend();
         } finally {
             if ($disarm !== null) {
                 $disarm();
             }
 
-            unset($operation->waiters[$id]);
+            unset($task->waiters[$id]);
 
-            $operation->cancelAndJoinIfRunning();
+            $task->cancelAndJoinIfRunning();
         }
 
         self::current()?->throwIfCancelledUnlessShielded();
 
-        if ($expired && $operation->error === null) {
-            throw new TimedOut(previous: $operation->cancellation);
+        if ($expired && $task->error === null) {
+            throw new TimedOut(previous: $task->cancellation);
         }
 
-        return $operation->outcome();
+        return $task->outcome();
     }
 
     public static function current(): ?self
@@ -93,30 +93,30 @@ final class Task implements TaskI, Group
      * Waits for a duration, another task, or a custom wake. A custom wait arranges a wake, suspends through
      * the supplied suspension and releases its registration in finally.
      *
-     * @param Duration|self|(\Closure(Suspension): void) $operation
+     * @param Duration|self|(\Closure(Suspension): void) $waitFor
      * @throws Cancelled if the caller is cancelled before or after the wait, unless shielded
      */
-    public static function wait(\Closure|Duration|self $operation): void
+    public static function wait(\Closure|Duration|self $waitFor): void
     {
         $caller = self::current();
         $caller?->throwIfCancelledUnlessShielded();
 
-        $wait = new Suspension();
+        $suspension = new Suspension();
 
         if ($caller !== null && !$caller->isShielded) {
-            $caller->suspension = $wait;
+            $caller->suspension = $suspension;
         }
 
         $disarm = null;
 
         try {
-            if ($operation instanceof Duration) {
-                $disarm = LOOP->watchTimer($operation, $wait);
-                $wait->suspend();
-            } elseif ($operation instanceof self) {
-                $operation->join($wait);
+            if ($waitFor instanceof Duration) {
+                $disarm = LOOP->watchTimer($waitFor, $suspension);
+                $suspension->suspend();
+            } elseif ($waitFor instanceof self) {
+                $waitFor->join($suspension);
             } else {
-                $operation($wait);
+                $waitFor($suspension);
             }
 
             $caller?->throwIfCancelledUnlessShielded();
@@ -154,17 +154,17 @@ final class Task implements TaskI, Group
     private array $waiters = [];
 
     /**
-     * @var array<int, self>
+     * @var array<int, self> unfinished children started by task()
      */
-    private array $pendingTasks = [];
+    private array $tasks = [];
 
     /**
      * @var array<int, self>
      */
-    private array $pendingDaemons = [];
+    private array $daemons = [];
 
     private bool $isComplete {
-        get => $this->isBodyFinished && $this->pendingTasks === [] && $this->pendingDaemons === [];
+        get => $this->isBodyFinished && $this->tasks === [] && $this->daemons === [];
     }
 
     /**
@@ -269,7 +269,7 @@ final class Task implements TaskI, Group
     public function task(callable $body): self
     {
         $task = $this->startChild($body(...));
-        $this->pendingTasks[spl_object_id($task)] = $task;
+        $this->tasks[spl_object_id($task)] = $task;
 
         return $task;
     }
@@ -277,7 +277,7 @@ final class Task implements TaskI, Group
     public function daemon(callable $body): self
     {
         $daemon = $this->startChild($body(...));
-        $this->pendingDaemons[spl_object_id($daemon)] = $daemon;
+        $this->daemons[spl_object_id($daemon)] = $daemon;
 
         return $daemon;
     }
@@ -317,13 +317,13 @@ final class Task implements TaskI, Group
         self::wait($this);
     }
 
-    private function join(Suspension $wait): void
+    private function join(Suspension $suspension): void
     {
-        $id = spl_object_id($wait);
-        $this->waiters[$id] = $wait;
+        $id = spl_object_id($suspension);
+        $this->waiters[$id] = $suspension;
 
         try {
-            $wait->suspend();
+            $suspension->suspend();
         } finally {
             unset($this->waiters[$id]);
         }
@@ -353,9 +353,9 @@ final class Task implements TaskI, Group
         }
 
         $this->cancellation = $this->parent->cancellation ?? new Cancelled();
-        $this->suspension?->resume();
+        $this->suspension?->wake();
 
-        foreach ($this->pendingTasks as $task) {
+        foreach ($this->tasks as $task) {
             $task->cancel();
         }
 
@@ -372,18 +372,18 @@ final class Task implements TaskI, Group
 
         $this->daemonsCancelled = true;
 
-        foreach ($this->pendingDaemons as $daemon) {
+        foreach ($this->daemons as $daemon) {
             $daemon->cancel();
         }
     }
 
     private function finishIfComplete(): void
     {
-        if (!$this->isBodyFinished || $this->pendingTasks !== []) {
+        if (!$this->isBodyFinished || $this->tasks !== []) {
             return;
         }
 
-        if ($this->pendingDaemons !== []) {
+        if ($this->daemons !== []) {
             $this->cancelDaemons();
 
             return;
@@ -402,8 +402,8 @@ final class Task implements TaskI, Group
 
         $this->failedChildren = [];
 
-        foreach ($this->waiters as $wait) {
-            $wait->resume();
+        foreach ($this->waiters as $suspension) {
+            $suspension->wake();
         }
 
         $this->parent?->onChildFinished($this);
@@ -414,7 +414,7 @@ final class Task implements TaskI, Group
     {
         $id = spl_object_id($child);
 
-        unset($this->pendingTasks[$id], $this->pendingDaemons[$id]);
+        unset($this->tasks[$id], $this->daemons[$id]);
 
         if ($child->error !== null) {
             $this->failedChildren[$id] = $child;
