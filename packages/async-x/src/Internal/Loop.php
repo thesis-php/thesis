@@ -35,11 +35,11 @@ final class Loop
      * @param \Closure(): T $body
      * @return T
      */
-    public static function virtualTime(\Closure $body, ?int $seed): mixed
+    public static function virtualTime(\Closure $body, ?int $seed, Duration $start): mixed
     {
         $previous = self::$active;
         $loop = new self(
-            virtualClock: new VirtualClock(),
+            virtualClock: new VirtualClock($start),
             queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
         );
         self::$active = $loop;

@@ -9,6 +9,7 @@ use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use Time\TimeException;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
+use const Thesis\Time\ZERO;
 
 /**
  * Runs the body with its own group and returns its result after the group finishes.
@@ -109,7 +110,8 @@ function suppressed(\Throwable $error): array
 }
 
 /**
- * Runs the body on its own virtual clock. A seed shuffles all work ready at the start of each batch.
+ * Runs the body on its own virtual clock starting at $start.
+ * A seed shuffles all work ready at the start of each batch.
  *
  * @api
  * @template T
@@ -117,13 +119,13 @@ function suppressed(\Throwable $error): array
  * @return T
  * @throws \Throwable if the body fails
  */
-function virtualTime(callable $body, ?int $seed = null): mixed
+function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO): mixed
 {
-    return Loop::virtualTime($body(...), $seed);
+    return Loop::virtualTime($body(...), $seed, $start);
 }
 
 /**
- * Returns monotonic time on the current loop. A virtual clock starts at zero.
+ * Returns monotonic time on the current loop.
  *
  * @api
  */

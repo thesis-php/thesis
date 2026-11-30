@@ -49,6 +49,23 @@ final class VirtualTimeTest
         virtualTime(static fn() => burnCpu(sec(-1)));
     }
 
+    public function nestedClockCanStartAtTheOuterReading(): void
+    {
+        virtualTime(static function () {
+            burnCpu(ms(250));
+            $start = now();
+            $deadline = $start->add(sec(2));
+
+            virtualTime(static function () use ($start, $deadline) {
+                Assert::equals(now(), $start);
+                delay($deadline->sub(now()));
+                Assert::equals(now(), $deadline);
+            }, start: now());
+
+            Assert::equals(now(), $start);
+        });
+    }
+
     public function deadlinesAndNestedRunsHaveIndependentClocks(): void
     {
         $elapsed = virtualTime(static function () {

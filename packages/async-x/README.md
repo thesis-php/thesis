@@ -80,7 +80,8 @@ propagate as usual. If the caller is cancelled, it waits for cleanup before obse
 
 ## Virtual time
 
-Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero.
+Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero by default.
+Pass `start: now()` to copy the current reading and use deadlines calculated before the call.
 `now()` returns a monotonic `Time\Duration` on the current loop. When ready work runs out, the clock
 jumps to the next timer. A nested call pauses the outer loop and restores it when the body returns or throws.
 Streams stay real. Ready streams get a turn before a jump, and a stream wait without a timer waits for I/O.
