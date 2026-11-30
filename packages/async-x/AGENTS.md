@@ -35,8 +35,8 @@
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
-- A checkpoint queues one callback that resumes the fiber in the next ready batch. A timer that cancels the
-  task before that batch still wins. A callback left behind by an interrupted checkpoint does nothing.
+- A checkpoint queues its suspension. The next ready batch marks the wait finished and resumes its fiber.
+  A timer that cancels the task before that batch still wins.
 - Queue the task itself for its worker. The worker takes the body out of the task when it starts, so
   keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool

@@ -5,7 +5,12 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 /**
- * One wait in a fiber or {main}.
+ * Coordinates one wait between a caller and the code that wakes it.
+ * For example, delay() registers a timer with this suspension and then calls suspend().
+ * When the timer expires, it calls resume(). The event loop decides when the caller runs again.
+ *
+ * Each wait gets its own suspension. Leaving suspend() clears the fiber reference, so a wake
+ * still in the queue cannot resume the same fiber during a later wait.
  *
  * @internal
  */
@@ -18,6 +23,11 @@ final class Suspension
 
     public private(set) bool $isFinished = false;
 
+    /**
+     * Waits for this suspension to finish. A wake received before this call makes it return immediately.
+     * If unrelated code resumes the fiber while this wait is pending, the fiber yields again.
+     * In {main}, the caller drives the event loop until it observes isFinished.
+     */
     public function suspend(): void
     {
         if ($this->isFinished) {
@@ -41,19 +51,21 @@ final class Suspension
         }
     }
 
-    public function finishCheckpoint(): void
-    {
-        if (!$this->isFinished) {
-            $this->isFinished = true;
-            $this->fiber?->resume();
-        }
-    }
-
+    /**
+     * Called by the event loop when it takes this suspension from the ready queue.
+     * A checkpoint queues the suspension directly, so this method also marks it finished.
+     * An ordinary wake has already set that flag in resume(). In both cases the waiting fiber runs now.
+     */
     public function resumeFiber(): void
     {
+        $this->isFinished = true;
         $this->fiber?->resume();
     }
 
+    /**
+     * Signals that the caller can continue. The first signal marks the wait finished and,
+     * if a fiber is waiting, queues it for the event loop. Further signals have no effect.
+     */
     public function resume(): void
     {
         if ($this->isFinished) {

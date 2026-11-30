@@ -80,7 +80,7 @@ function checkpoint(): void
     }
 
     Internal\Task::wait(static function (Internal\Suspension $wait) {
-        LOOP->queue($wait->finishCheckpoint(...));
+        LOOP->queue($wait);
 
         $wait->suspend();
     });
