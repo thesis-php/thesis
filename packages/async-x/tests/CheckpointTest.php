@@ -47,16 +47,20 @@ final class CheckpointTest
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
-        $writable = false;
-        $watcher = LOOP->watchStream($pair[0], [Event::Write], static function () use (&$writable) {
-            $writable = true;
+        $writes = 0;
+        $cancel = LOOP->watchStream($pair[0], [Event::Write], static function () use (&$writes) {
+            ++$writes;
         });
 
         try {
             task(static fn() => null)->await();
-            Assert::true($writable);
+            $beforeCancel = $writes;
+
+            $cancel();
+            task(static fn() => null)->await();
+            Assert::same([$beforeCancel, $writes], [1, 1]);
         } finally {
-            $watcher->cancel();
+            $cancel();
             fclose($pair[0]);
             fclose($pair[1]);
         }

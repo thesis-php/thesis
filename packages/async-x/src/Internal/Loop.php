@@ -7,7 +7,6 @@ namespace Thesis\AsyncX\Internal;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Thesis\AsyncX\Internal\Loop\Clock;
-use Thesis\AsyncX\Internal\Loop\StreamSubscription;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -31,14 +30,14 @@ final class Loop
      */
     private readonly \SplQueue $queue;
 
+    private readonly Context $poll;
+
+    private readonly Clock $clock;
+
     /**
      * @var list<\Fiber<Task|self, Task, void, mixed>>
      */
     private array $idleFibers = [];
-
-    private readonly Context $poll;
-
-    private readonly Clock $clock;
 
     private int $streamCount = 0;
 
@@ -70,8 +69,9 @@ final class Loop
      * @param resource $stream
      * @param non-empty-list<Event> $events
      * @param callable(): void $callback
+     * @return \Closure(): void stops watching the stream
      */
-    public function watchStream(mixed $stream, array $events, callable $callback): StreamSubscription
+    public function watchStream(mixed $stream, array $events, callable $callback): \Closure
     {
         $watcher = $this->poll->add(
             handle: new \StreamPollHandle($stream),
@@ -80,7 +80,15 @@ final class Loop
         );
         ++$this->streamCount;
 
-        return new StreamSubscription($watcher, $this->streamCount);
+        $streamCount = & $this->streamCount;
+
+        return static function () use (&$watcher, &$streamCount) {
+            if ($watcher !== null) {
+                $watcher->remove();
+                --$streamCount;
+                $watcher = null;
+            }
+        };
     }
 
     public function tick(): void
