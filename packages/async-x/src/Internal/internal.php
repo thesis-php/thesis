@@ -52,6 +52,10 @@ function scopedValueKey(): Task|\Fiber
  */
 function inheritScopedValues(Task|\Fiber $target): void
 {
+    if (\count(SCOPED_VALUES) === 0) {
+        return;
+    }
+
     $bindings = SCOPED_VALUES[scopedValueKey()] ?? null;
 
     if ($bindings !== null) {
