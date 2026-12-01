@@ -208,7 +208,12 @@ final class Loop
         try {
             do {
                 $this->runReady();
-                $this->poll(wait: !$isFinished() && $this->queue->isEmpty(), suspension: $suspension);
+
+                $wait = $this->queue->isEmpty() && !$isFinished();
+
+                if ($wait || $this->streams !== [] || !$this->timers->isEmpty || $this->pendingStreamUpdates !== []) {
+                    $this->poll($wait, $suspension);
+                }
             } while (!$isFinished());
         } finally {
             if ($this->pendingStreamUpdates !== []) {

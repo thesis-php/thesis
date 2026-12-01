@@ -80,6 +80,8 @@
   can report deadlocks and native poll failures to the join that observed them.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
+  Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.
+  An unfinished wait with an empty ready queue still enters the poller so it can report a deadlock.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each fiber wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
