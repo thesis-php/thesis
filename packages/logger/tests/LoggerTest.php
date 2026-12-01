@@ -24,6 +24,7 @@ use Thesis\Logger\StreamHandler;
 use Thesis\Logger\Stub\CallbackFormatter;
 use Thesis\Logger\Stub\RecordingWriter;
 use Thesis\Time\FrozenClock;
+use function Thesis\AsyncX\async;
 use function Thesis\Logger\thrown;
 
 #[Test]
@@ -36,13 +37,14 @@ use function Thesis\Logger\thrown;
 #[Covers(Console::class)]
 final class LoggerTest
 {
-    public function dropsNestedCallsToTheSameStreamHandler(): void
+    public function dropsNestedCallsOnlyOnTheCallingFiber(): void
     {
         $output = new RecordingWriter();
         $formatter = new CallbackFormatter(static function (Record $record) use (&$logger) {
             if ($record->message === 'Outer') {
                 /** @var Logger $logger */
                 $logger->info('Nested');
+                async(static fn() => $logger->info('Child'));
             }
 
             return $record->message;
@@ -52,7 +54,7 @@ final class LoggerTest
         $logger->info('Outer');
         $logger->info('Next');
 
-        Assert::same($output->writes, ["Outer\n", "Next\n"]);
+        Assert::same($output->writes, ["Child\n", "Outer\n", "Next\n"]);
     }
 
     public function interpolatesOnceAndPreservesStructuredContext(): void

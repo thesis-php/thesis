@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Logger;
 
-use Thesis\Async\ScopedValue;
+use Thesis\AsyncX\FiberLocal;
 use Thesis\Io\Writer;
 use Thesis\Logger\Formatter\Json;
 
@@ -16,20 +16,15 @@ use Thesis\Logger\Formatter\Json;
 final readonly class StreamHandler implements Handler
 {
     /**
-     * @var ScopedValue<bool>
+     * @var FiberLocal<bool>
      */
-    private ScopedValue $writing;
+    private FiberLocal $writing;
 
     public function __construct(
         private Writer $output,
         private Formatter $formatter = new Json(),
     ) {
-        $this->writing = new ScopedValue(false);
-    }
-
-    public function __clone()
-    {
-        $this->writing = clone $this->writing;
+        $this->writing = new FiberLocal(false);
     }
 
     #[\Override]
@@ -42,5 +37,10 @@ final readonly class StreamHandler implements Handler
         $this->writing->with(true, function () use ($capture): void {
             $this->output->write($this->formatter->format($capture()) . "\n");
         });
+    }
+
+    public function __clone()
+    {
+        $this->writing = clone $this->writing;
     }
 }

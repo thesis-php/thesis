@@ -6,7 +6,7 @@
   Copy the clock's `DateTimeImmutable` before casting the message. Calling its constructor again changes the
   original object, and a subclass can override `format()`. The default `WallClock` returns without suspending.
 - The stream handler borrows its destination and writes the formatted record followed by a newline.
-  Bind its recursion guard around capture, formatting and output so independent producers can still log.
+  Guard capture, formatting and output on the calling fiber. Child tasks can log through the same handler.
   Console colors apply only to the level label. Escape ASCII controls in messages.
 
 ## Decisions

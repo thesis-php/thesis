@@ -59,8 +59,8 @@ Implement `Formatter::format(Record $record)` to provide your own format. The st
 `DateTimeImmutable` captured at the log call, the interpolated message and the normalized context.
 Return the formatted record. `StreamHandler` appends `\n` and writes the result to the stream.
 
-During capture, formatting and output, a stream handler ignores calls back into the same handler,
-including calls from tasks started in that context. Independent tasks can still log through it.
+During capture, formatting and output, a stream handler ignores calls back into the same handler on the calling fiber.
+Other fibers, including tasks started by the formatter, can still log through it.
 
 ## Time and timezone
 
