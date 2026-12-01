@@ -96,13 +96,13 @@ final class Task implements TaskI, Group
             $task->cancelAndJoinIfRunning();
         }
 
-        $caller = self::current();
+        $scope = scope();
 
         if ($expired && $task->error === null) {
             throw new TimedOut(previous: $task->cancellation);
         }
 
-        return $task->outcome($caller);
+        return $task->outcome($scope);
     }
 
     private ?Loop $loop;
@@ -206,22 +206,23 @@ final class Task implements TaskI, Group
 
     public function await(): mixed
     {
-        $caller = self::current();
+        $scope = scope();
+        $this->join($scope);
 
-        $this->join($caller ?? Main::Instance);
-
-        return $this->outcome($caller);
+        return $this->outcome($scope);
     }
 
     /**
      * @return T
      */
-    private function outcome(?self $caller): mixed
+    private function outcome(Main|self $scope): mixed
     {
         $error = $this->error;
 
         if ($error !== null) {
-            $caller?->children?->acknowledgeFailure($this);
+            if ($scope instanceof self) {
+                $scope->children?->acknowledgeFailure($this);
+            }
 
             throw $error;
         }
