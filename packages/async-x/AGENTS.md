@@ -35,6 +35,8 @@
   once the child is released and a later failure could overwrite the earlier one.
   `Children` tracks live tasks, daemons and unhandled failures for one owner. Allocate it with the first child.
   On PHP 8.6.0 aarch64 this saved 112 bytes of PHP heap per childless task, both queued and suspended at a checkpoint.
+  Release `Children` after collecting failures. A retained task handle otherwise keeps the empty child tables
+  and their allocated capacity alive.
   A completed child releases its parent. The parent's own failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.

@@ -159,7 +159,10 @@ final class Task implements TaskI, Group
         }
 
         $this->isBodyFinished = true;
-        $this->finishIfComplete();
+
+        if ($this->children?->hasTasks !== true) {
+            $this->finishAfterTasks();
+        }
     }
 
     public function isCancellation(\Throwable $error): bool
@@ -373,12 +376,8 @@ final class Task implements TaskI, Group
         return $first;
     }
 
-    private function finishIfComplete(): void
+    private function finishAfterTasks(): void
     {
-        if (!$this->isBodyFinished || $this->children?->hasTasks === true) {
-            return;
-        }
-
         if ($this->children?->hasDaemons === true) {
             $this->children->cancelDaemons();
 
@@ -387,6 +386,7 @@ final class Task implements TaskI, Group
 
         if ($this->children !== null) {
             $this->error = $this->children->collectFailures($this->error);
+            $this->children = null;
         }
 
         if ($this->error !== null || $this->cancellation !== null) {
@@ -413,7 +413,10 @@ final class Task implements TaskI, Group
     {
         \assert($this->children !== null);
         $this->children->remove($child);
-        $this->finishIfComplete();
+
+        if ($this->isBodyFinished && !$this->children->hasTasks) {
+            $this->finishAfterTasks();
+        }
     }
 
     private function __clone() {}
