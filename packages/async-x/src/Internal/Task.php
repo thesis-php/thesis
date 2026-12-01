@@ -148,7 +148,7 @@ final class Task implements TaskI, Group
         unset($this->body);
 
         $tasks = CURRENT_TASK;
-        $tasks[\Fiber::getCurrent() ?? throw new \LogicException()] = $this;
+        $tasks[fiberKey()] = $this;
 
         try {
             $this->throwIfCancelled();
@@ -156,7 +156,7 @@ final class Task implements TaskI, Group
         } catch (\Throwable $error) {
             $this->recordFailure($error);
         } finally {
-            unset($tasks[\Fiber::getCurrent() ?? throw new \LogicException()]);
+            unset($tasks[fiberKey()]);
         }
 
         $this->isBodyFinished = true;

@@ -313,20 +313,6 @@ function burnCpu(Duration $duration): void
 }
 
 /**
- * Returns the current fiber or a stable key for {main}.
- * Fetch the key again after suspension to avoid keeping the fiber alive on its own stack.
- *
- * @api
- */
-function fiberKey(): object
-{
-    /** @var \stdClass */
-    static $main = new \stdClass();
-
-    return \Fiber::getCurrent() ?? $main;
-}
-
-/**
  * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit.
  *
  * @api

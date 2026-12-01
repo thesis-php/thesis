@@ -94,7 +94,6 @@ The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellati
 
 Use `FiberLocal::with()` to bind a value in the calling fiber until the callback returns or throws.
 Read it with `get()`. A bound null counts as set for `isset()`. Child tasks start with the default.
-Use `fiberKey()` for per-fiber storage in a `WeakMap`. It returns a stable object in {main}.
 
 ## Concurrent calls
 

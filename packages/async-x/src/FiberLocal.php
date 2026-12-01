@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use function Thesis\AsyncX\Internal\fiberKey;
 use const Thesis\AsyncX\Internal\NULL_SENTINEL;
 
 /**
@@ -15,7 +16,7 @@ use const Thesis\AsyncX\Internal\NULL_SENTINEL;
 final readonly class FiberLocal
 {
     /**
-     * @var \WeakMap<object, mixed>
+     * @var \WeakMap<\Fiber<*, *, *, *>, mixed>
      */
     private \WeakMap $values;
 

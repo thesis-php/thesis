@@ -8,7 +8,7 @@ use Thesis\AsyncX\Cancelled;
 
 /**
  * @internal
- * @var \WeakMap<object, Task>
+ * @var \WeakMap<\Fiber<*, *, *, *>, Task>
  */
 const CURRENT_TASK = new \WeakMap();
 
@@ -17,6 +17,22 @@ const CURRENT_TASK = new \WeakMap();
  * @var \WeakMap<\Throwable, array<int, \Throwable>> in the order of addition
  */
 const SUPPRESSED = new \WeakMap();
+
+/**
+ * Returns the current fiber or a stable key for {main}.
+ * Fetch the key again after suspension to avoid keeping the fiber alive on its own stack.
+ *
+ * @internal
+ * @return \Fiber<*, *, *, *>
+ */
+function fiberKey(): \Fiber
+{
+    /** @var \Fiber<*, *, *, *> */
+    static $main = new \Fiber(static fn() => null);
+
+    /** @var \Fiber<*, *, *, *> */
+    return \Fiber::getCurrent() ?? $main;
+}
 
 /**
  * @internal
