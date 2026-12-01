@@ -51,10 +51,11 @@ final class Loop
             virtualClock: new VirtualClock($start),
             queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
         );
+        $fiber = $loop->root = new \Fiber($body);
         self::$active = $loop;
 
         try {
-            $fiber = $loop->root = new \Fiber($body);
+            inheritScopedValues($fiber);
             $fiber->start();
 
             if (!$fiber->isTerminated()) {
@@ -64,6 +65,7 @@ final class Loop
             return $fiber->getReturn();
         } finally {
             try {
+                SCOPED_VALUES->offsetUnset($fiber);
                 $loop->release();
             } finally {
                 self::$active = $previous;

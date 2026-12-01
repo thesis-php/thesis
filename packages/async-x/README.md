@@ -95,6 +95,13 @@ The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellati
 Use `FiberLocal::with()` to bind a value in the calling fiber until the callback returns or throws.
 Read it with `get()`. A bound null counts as set for `isset()`. Child tasks start with the default.
 
+## Scoped values
+
+Use `ScopedValue::with($value, $fn)` to bind a value while the callback runs. Tasks and daemons
+inherit the caller’s bindings when they are created, even if the callback returns before they run.
+A nested binding applies to that callback and the tasks it starts. After it returns or throws,
+`get()` reads the previous binding or the default. A bound null counts as set for `isset()`.
+
 ## Concurrent calls
 
 Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.

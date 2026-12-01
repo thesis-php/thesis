@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Thesis\AsyncX\Cancelled;
+use Thesis\AsyncX\ScopedValue;
 
 /**
  * @internal
@@ -26,6 +27,36 @@ function fiberKey(): \Fiber
 
     /** @var \Fiber<*, *, *, *> */
     return \Fiber::getCurrent() ?? $main;
+}
+
+/**
+ * @internal
+ * @var \WeakMap<Task|\Fiber<*, *, *, *>, \WeakMap<ScopedValue<*>, mixed>>
+ */
+const SCOPED_VALUES = new \WeakMap();
+
+/**
+ * @internal
+ * @return Task|\Fiber<*, *, *, *>
+ */
+function scopedValueKey(): Task|\Fiber
+{
+    $fiber = fiberKey();
+
+    return TASKS[$fiber] ?? $fiber;
+}
+
+/**
+ * @internal
+ * @param Task|\Fiber<*, *, *, *> $target
+ */
+function inheritScopedValues(Task|\Fiber $target): void
+{
+    $bindings = SCOPED_VALUES[scopedValueKey()] ?? null;
+
+    if ($bindings !== null) {
+        SCOPED_VALUES->offsetSet($target, $bindings);
+    }
 }
 
 /**

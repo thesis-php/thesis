@@ -133,6 +133,7 @@ final class Task implements TaskI, Group
         private \Closure $body,
         private ?self $parent,
     ) {
+        inheritScopedValues($this);
         $this->loop = $parent->loop ?? Loop::get();
         $this->loop->queue($this);
     }
@@ -156,7 +157,13 @@ final class Task implements TaskI, Group
         } catch (\Throwable $error) {
             $this->recordFailure($error);
         } finally {
-            unset($tasks[fiberKey()]);
+            try {
+                SCOPED_VALUES->offsetUnset($this);
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            } finally {
+                unset($tasks[fiberKey()]);
+            }
         }
 
         $this->isBodyFinished = true;
