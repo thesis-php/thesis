@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
-use Thesis\Async\KeyedMutex;
-use Thesis\Async\LocalKeyedMutex;
-use Thesis\Async\shield;
+use Thesis\AsyncX\KeyedMutex;
+use Thesis\AsyncX\LocalKeyedMutex;
 use Thesis\Cache\Internal\Missing;
 use Time\Duration;
-use function Thesis\Async\synchronizedKey;
+use function Thesis\AsyncX\shield;
+use function Thesis\AsyncX\synchronizedKey;
 
 /**
  * A {@see Cache} that computes a missing value once for all who ask for it at the same time.
@@ -26,8 +26,8 @@ use function Thesis\Async\synchronizedKey;
  * A set() or delete() cancelled while it waits for the lock is not applied, and the computation in progress stores
  * its value. An invalidation that must happen runs under {@see shield()}.
  *
- * The lock is reentrant per fiber, not per task tree. Two ways to a deadlock (until a timeout of the callers):
- * a computation whose child task (group(), all()) touches the key the parent computes,
+ * The lock is reentrant per fiber, not per task tree. Two ways to a deadlock:
+ * a computation whose child task (async(), all()) touches the key the parent computes,
  * and two computations that nest the same two keys in opposite orders.
  *
  * The lock is a {@see KeyedMutex}: by default a {@see LocalKeyedMutex} of this object, which protects one process.

@@ -8,10 +8,10 @@ use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Time\Duration;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
 use function Thesis\Time\hours;
 use function Thesis\Time\ms;
 use function Thesis\Time\ns;
@@ -279,6 +279,7 @@ final class LocalCacheTest extends CacheContract
     {
         $cache = new LocalCache();
 
+        delay(sec(10));
         $cache->set('a', 1, sec(9_223_372_035));
         delay(hours(1000));
 
@@ -374,9 +375,9 @@ final class LocalCacheTest extends CacheContract
             }
         });
 
-        group(static function (Group $group) use ($cache) {
-            $group->spawn(static fn() => $cache->set('a', 2));
-            $group->spawn(static function () use ($cache) {
+        async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->set('a', 2));
+            $group->task(static function () use ($cache) {
                 delay(ms(1));
                 $cache->set('a', 3);
             });

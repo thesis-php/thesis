@@ -7,7 +7,7 @@ namespace Thesis\Cache;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Time\Duration;
-use function Thesis\Async\delay;
+use function Thesis\AsyncX\delay;
 use function Thesis\Time\multiply;
 use function Thesis\Time\ns;
 use function Thesis\Time\sec;

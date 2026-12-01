@@ -47,14 +47,6 @@
             "src/api.php"
         ]
     },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\AsyncX\\": "tests/"
-        },
-        "files": [
-            "tests/helpers.php"
-        ]
-    },
     "extra": {
         "branch-alias": {
             "dev-main": "0.1.x-dev"

@@ -8,7 +8,7 @@ Read before writing code that depends on the operating system or on the size of 
   `Instant`, timers), `pack('J')`, a constant above 2^31 (`0xFF_FF_FF_FF`). Its manifest has `'php-64bit' => '*'`
   in `require` with a comment on what needs it, even when a dependency already has it: the dependency may change,
   the code does not. Such code does not check `PHP_INT_SIZE`. A package that gets 64-bit only through a dependency
-  (`cache` through `async`) does not repeat it.
+  does not repeat it.
 - A package without `php-64bit` is not guaranteed on 32-bit unless its manifest has `bit32Testing: true`.
   That flag puts the package in the CI job `test-32-bit` (`PHP_VERSION=8.2 ARCH=386 make test-alone P=time`),
   and the package `AGENTS.md` says how the code stays exact on 32-bit. A change that makes such a package rely

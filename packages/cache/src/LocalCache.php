@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
-use Thesis\Async\Instant;
 use Thesis\Cache\Internal\Entry;
 use Thesis\Cache\Internal\Expiries;
 use Thesis\Cache\Internal\Expiry;
 use Time\Duration;
-use Time\TimeException;
+use function Thesis\AsyncX\now;
+use function Thesis\Time\toNs;
 
 /**
  * In-process {@see Cache}: values are kept as they are, not serialized, so an object is shared with whoever
  * gets it and a change to it is seen by every reader.
  *
- * Expiry is measured on {@see Instant}, so `virtualTime()` moves it. An expired entry is dropped when it is read
+ * Expiry is measured on the async-x clock, so `virtualTime()` moves it. An expired entry is dropped when it is read
  * or by the next set(), which first drops every entry that has expired by then. There is no timer: the cache needs
  * no owner of background work, and an expired entry that is never read waits for a set() to be freed.
  * The cache frees an entry as soon as it deletes, replaces or evicts it.
@@ -74,7 +74,7 @@ final class LocalCache implements Cache, \Countable
             return $default;
         }
 
-        if ($entry->hasExpired(Instant::now())) {
+        if ($entry->hasExpired(toNs(now()))) {
             $this->remove($entry);
 
             return $default;
@@ -90,8 +90,8 @@ final class LocalCache implements Cache, \Countable
 
     public function set(string $key, mixed $value, ?Duration $ttl = null): void
     {
-        $now = Instant::now();
-        $expiresAt = $ttl === null ? null : self::expiresAt($now, $ttl);
+        $now = toNs(now());
+        $expiresAt = $ttl === null ? null : self::expiresAt($now, toNs($ttl));
         // The entries that leave the cache are held by local variables until set() returns: the destructor
         // of a value may suspend the fiber, and another set() must not find the cache half-changed.
         $replaced = $this->entries[$key] ?? null;
@@ -141,25 +141,21 @@ final class LocalCache implements Cache, \Countable
      */
     public function count(): int
     {
-        $expired = $this->dropExpired(Instant::now());
+        $expired = $this->dropExpired(toNs(now()));
 
         return \count($this->entries);
     }
 
     /**
-     * @return Instant|false|null false if the TTL is not positive (the entry is deleted), null for no expiry
+     * @return int|false|null false if the TTL is not positive (the entry is deleted), null for no expiry
      */
-    private static function expiresAt(Instant $now, Duration $ttl): null|Instant|false
+    private static function expiresAt(int $now, int $ttl): null|int|false
     {
-        if ($ttl->negative || ($ttl->seconds === 0 && $ttl->nanoseconds === 0)) {
+        if ($ttl <= 0) {
             return false;
         }
 
-        try {
-            return $now->add($ttl);
-        } catch (TimeException) {
-            return null;
-        }
+        return $now > PHP_INT_MAX - $ttl ? null : $now + $ttl;
     }
 
     /**
@@ -236,7 +232,7 @@ final class LocalCache implements Cache, \Countable
     /**
      * @return list<Entry<V>> the dropped entries, for the caller to free once the cache is consistent
      */
-    private function dropExpired(Instant $now): array
+    private function dropExpired(int $now): array
     {
         $dropped = [];
 

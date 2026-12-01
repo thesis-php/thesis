@@ -98,7 +98,7 @@ the whole monorepo is for the final check.
 - `async`: Structured concurrency for PHP fibers with an event loop and task-tree cancellation. Requires: dispatcher, source-location, time.
 - `async-trace`: Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. Requires: async, dispatcher, formatter, source-location, time.
 - `async-x`: Experimental fiber event loop with tasks, timers, channels, locks and lazy initialization. Requires: time.
-- `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async, time.
+- `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async-x, time.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, hot-reload, http, io, logger, net, time.
 - `dispatcher`: Synchronous event dispatcher that matches events to listeners by parameter type. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions around a callable, safe when the callable suspends a fiber.

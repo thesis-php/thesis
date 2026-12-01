@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Cache\Internal;
 
-use Thesis\Async\Instant;
-
 /**
  * An entry of `LocalCache` and a node of its list in the order of use.
  *
@@ -27,15 +25,15 @@ final class Entry
 
     /**
      * @param V $value
-     * @param ?Instant $expiresAt null if the entry does not expire
+     * @param ?int $expiresAt expiry in nanoseconds, null if the entry does not expire
      */
     public function __construct(
         public readonly string $key,
         public readonly mixed $value,
-        public readonly ?Instant $expiresAt,
+        public readonly ?int $expiresAt,
     ) {}
 
-    public function hasExpired(Instant $now): bool
+    public function hasExpired(int $now): bool
     {
         return $this->expiresAt !== null && $this->expiresAt <= $now;
     }

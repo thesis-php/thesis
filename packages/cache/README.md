@@ -43,8 +43,8 @@ Requires 64-bit PHP 8.6+. No extensions.
 
 ## `Cache`
 
-A wait of `AtomicCache` and of the keyed mutex runs in the event loop of [thesis/async](https://github.com/thesis-php/async): a program starts it
-with `Thesis\Async\group()`, and a wait outside it throws `LogicException`. The examples leave it out.
+Concurrent callers use the event loop of [thesis/async-x](https://github.com/thesis-php/async-x).
+Run a group of tasks with `Thesis\AsyncX\async()`.
 
 `Cache<V>` has `get($key, $default = null)`, `set($key, $value, ?Duration $ttl = null)` and `delete($key)`.
 A TTL of `null` keeps the entry until it is deleted or evicted, zero or negative deletes it. Any positive TTL
@@ -65,7 +65,7 @@ if ($value === $missing) {
 ## `LocalCache`
 
 An in-process cache: values are kept as they are, without serialization. With a `capacity`, the least recently used
-entry is evicted. Expiry follows the clock of `thesis/async`, so tests on `virtualTime()` see entries expire.
+entry is evicted. Expiry follows the clock of `thesis/async-x`, so tests on `virtualTime()` see entries expire.
 There is no timer: an expired entry is dropped when it is read or by the next `set()`. An entry that leaves the cache
 otherwise (deleted, replaced, evicted) is freed at once. A TTL beyond the range of the clock (about 292 years)
 is no expiry. Every operation is O(1), or O(log n) for an entry with a TTL. `count($cache)` is the number
@@ -84,7 +84,7 @@ Cancellation while an invalidation waits for the lock leaves the cache unchanged
 under `shield()`:
 
 ```php
-use function Thesis\Async\shield;
+use function Thesis\AsyncX\shield;
 
 $repository->save($user);
 // Waits for a getOrCompute() of this user in progress, even if the request is cancelled meanwhile.
@@ -92,11 +92,12 @@ shield(static fn() => $users->delete("user:{$user->id}"));
 ```
 
 The lock is reentrant per fiber: a computation may call `getOrCompute()`, `set()` and `delete()` of any key,
-its own included. It is not reentrant per task tree: a child task of a computation (`group()`, `all()`) that touches
-the key of the computation waits for it forever, and so do two computations that nest the same two keys
-in opposite orders.
+its own included. It is not reentrant per task tree: a child task of a computation (`async()`, `all()`) that touches
+the same key waits for its parent to release the lock. Two computations that lock the same two keys
+in opposite orders can also deadlock. If the loop runs out of ready work, timers and watched streams,
+it throws `Thesis\AsyncX\Deadlock`.
 
-The lock is a `Thesis\Async\KeyedMutex`, in-process by default; a distributed one protects several processes.
+The lock is a `Thesis\AsyncX\KeyedMutex`, in-process by default; a distributed one protects several processes.
 
 ## `PrefixCache`
 

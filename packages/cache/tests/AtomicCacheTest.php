@@ -6,14 +6,14 @@ namespace Thesis\Cache;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
-use Thesis\Async\LocalKeyedMutex;
-use Thesis\Async\TimedOut;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\shield;
-use function Thesis\Async\timeout;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\LocalKeyedMutex;
+use Thesis\AsyncX\TimedOut;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\shield;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Cache\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -96,11 +96,11 @@ final class AtomicCacheTest extends CacheContract
             return ++$computations;
         };
 
-        $values = group(static function (Group $group) use ($cache, $compute) {
+        $values = async(static function (Group $group) use ($cache, $compute) {
             $tasks = [];
 
             for ($i = 0; $i < 5; ++$i) {
-                $tasks[] = $group->spawn(static fn() => $cache->getOrCompute('a', $compute));
+                $tasks[] = $group->task(static fn() => $cache->getOrCompute('a', $compute));
             }
 
             return array_map(static fn($task) => $task->await(), $tasks);
@@ -114,11 +114,13 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        $elapsed = Instant::elapsed(static fn() => group(static function (Group $group) use ($cache) {
+        $start = now();
+        async(static function (Group $group) use ($cache) {
             foreach (['a', 'b'] as $key) {
-                $group->spawn(static fn() => $cache->getOrCompute($key, static fn() => delay(sec(1))));
+                $group->task(static fn() => $cache->getOrCompute($key, static fn() => delay(sec(1))));
             }
-        }));
+        });
+        $elapsed = now()->sub($start);
 
         Assert::equals($elapsed, sec(1));
     }
@@ -141,12 +143,12 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        [$first, $second] = group(static function (Group $group) use ($cache) {
-            $first = $group->spawn(static fn() => thrown(static fn() => timeout(
-                duration: sec(1),
+        [$first, $second] = async(static function (Group $group) use ($cache) {
+            $first = $group->task(static fn() => thrown(static fn() => timeout(
+                limit: sec(1),
                 body: static fn() => $cache->getOrCompute('a', static fn() => delay(sec(10))),
             )));
-            $second = $group->spawn(static function () use ($cache) {
+            $second = $group->task(static function () use ($cache) {
                 delay(ms(500));
 
                 return $cache->getOrCompute('a', static fn() => 'second');
@@ -164,18 +166,18 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        $deletedAfter = group(static function (Group $group) use ($cache) {
-            $start = Instant::now();
-            $group->spawn(static fn() => $cache->getOrCompute('a', static function () {
+        $deletedAfter = async(static function (Group $group) use ($cache) {
+            $start = now();
+            $group->task(static fn() => $cache->getOrCompute('a', static function () {
                 delay(sec(1));
 
                 return 'stale';
             }));
-            $delete = $group->spawn(static function () use ($cache, $start) {
+            $delete = $group->task(static function () use ($cache, $start) {
                 delay(ms(500));
                 $cache->delete('a');
 
-                return Instant::now()->since($start);
+                return now()->sub($start);
             });
 
             return $delete->await();
@@ -189,13 +191,13 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        group(static function (Group $group) use ($cache) {
-            $group->spawn(static fn() => $cache->getOrCompute('a', static function () {
+        async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () {
                 delay(sec(1));
 
                 return 'stale';
             }));
-            $group->spawn(static function () use ($cache) {
+            $group->task(static function () use ($cache) {
                 delay(ms(500));
                 $cache->set('a', 'fresh');
             });
@@ -232,9 +234,9 @@ final class AtomicCacheTest extends CacheContract
             return ++$computations;
         };
 
-        group(static function (Group $group) use ($first, $second, $compute) {
-            $group->spawn(static fn() => $first->getOrCompute('a', $compute));
-            $group->spawn(static fn() => $second->getOrCompute('a', $compute));
+        async(static function (Group $group) use ($first, $second, $compute) {
+            $group->task(static fn() => $first->getOrCompute('a', $compute));
+            $group->task(static fn() => $second->getOrCompute('a', $compute));
         });
 
         Assert::same($computations, 1);
@@ -249,13 +251,14 @@ final class AtomicCacheTest extends CacheContract
             return 'first';
         };
 
-        $results = group(static function (Group $group) use ($cache, $compute) {
-            $first = $group->spawn(static fn() => $cache->getOrCompute('a', $compute));
-            $cancelled = $group->spawn(static fn() => thrown(static fn() => timeout(
-                duration: ms(500),
+        $results = async(static function (Group $group) use ($cache, $compute) {
+            $first = $group->task(static fn() => $cache->getOrCompute('a', $compute));
+            delay(ms(1));
+            $cancelled = $group->task(static fn() => thrown(static fn() => timeout(
+                limit: ms(500),
                 body: static fn() => $cache->getOrCompute('a', static fn() => 'cancelled'),
             )));
-            $third = $group->spawn(static fn() => $cache->getOrCompute('a', static fn() => 'third'));
+            $third = $group->task(static fn() => $cache->getOrCompute('a', static fn() => 'third'));
 
             return [$first->await(), $cancelled->await()::class, $third->await()];
         });
@@ -267,13 +270,14 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        [$failure, $value] = group(static function (Group $group) use ($cache) {
-            $failed = $group->spawn(static fn() => thrown(static fn() => $cache->getOrCompute('a', static function () {
+        [$failure, $value] = async(static function (Group $group) use ($cache) {
+            $failed = $group->task(static fn() => thrown(static fn() => $cache->getOrCompute('a', static function () {
                 delay(sec(1));
 
                 throw new \RuntimeException('Failed to compute.');
             })));
-            $waiter = $group->spawn(static fn() => $cache->getOrCompute('a', static fn() => 'waiter'));
+            delay(ms(1));
+            $waiter = $group->task(static fn() => $cache->getOrCompute('a', static fn() => 'waiter'));
 
             return [$failed->await(), $waiter->await()];
         });
@@ -312,10 +316,8 @@ final class AtomicCacheTest extends CacheContract
         $cache = new AtomicCache(new LocalCache());
 
         $exception = thrown(static fn() => timeout(
-            duration: sec(1),
-            body: static fn() => $cache->getOrCompute('a', static fn() => group(
-                static fn(Group $group) => $group->spawn(static fn() => $cache->delete('a'))->await(),
-            )),
+            limit: sec(1),
+            body: static fn() => $cache->getOrCompute('a', static fn() => async(static fn() => $cache->delete('a'))),
         ));
 
         Assert::instanceOf($exception, TimedOut::class);
@@ -325,13 +327,13 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        $deleteFailure = group(static function (Group $group) use ($cache) {
-            $group->spawn(static fn() => $cache->getOrCompute('a', static function () {
+        $deleteFailure = async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () {
                 delay(sec(1));
 
                 return 'stale';
             }));
-            $delete = $group->spawn(static function () use ($cache) {
+            $delete = $group->task(static function () use ($cache) {
                 delay(ms(250));
 
                 return thrown(static fn() => timeout(ms(500), static fn() => $cache->delete('a')));
@@ -348,13 +350,13 @@ final class AtomicCacheTest extends CacheContract
     {
         $cache = new AtomicCache(new LocalCache());
 
-        group(static function (Group $group) use ($cache) {
-            $group->spawn(static fn() => $cache->getOrCompute('a', static function () {
+        async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () {
                 delay(sec(1));
 
                 return 'stale';
             }));
-            $group->spawn(static function () use ($cache) {
+            $group->task(static function () use ($cache) {
                 delay(ms(250));
                 thrown(static fn() => timeout(ms(500), static function () use ($cache) {
                     shield(static fn() => $cache->delete('a'));
@@ -376,11 +378,13 @@ final class AtomicCacheTest extends CacheContract
             return ++$computations;
         };
 
-        $elapsed = Instant::elapsed(static fn() => group(static function (Group $group) use ($cache, $compute) {
+        $start = now();
+        async(static function (Group $group) use ($cache, $compute) {
             for ($i = 0; $i < 3; ++$i) {
-                $group->spawn(static fn() => $cache->getOrCompute('a', $compute, ZERO_DURATION));
+                $group->task(static fn() => $cache->getOrCompute('a', $compute, ZERO_DURATION));
             }
-        }));
+        });
+        $elapsed = now()->sub($start);
 
         Assert::same($computations, 3);
         Assert::equals($elapsed, sec(3));
