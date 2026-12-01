@@ -118,6 +118,8 @@ final class Task implements TaskI, Group
 
     private ?Cancelled $cancellation = null;
 
+    private bool $cancellationPropagated = false;
+
     private bool $isShielded = false;
 
     private bool $isBodyFinished = false;
@@ -177,23 +179,18 @@ final class Task implements TaskI, Group
             return;
         }
 
-        $this->cancel();
-
         $loop = Loop::get();
 
-        $inMain = \Fiber::getCurrent() === null;
-        $failure = null;
-
         while (!$this->isComplete) {
+            $suspension = new Suspension();
+
             try {
-                if ($inMain) {
-                    $loop->runUntil(fn() => $this->isComplete, $failure);
-                } else {
-                    $this->join(Main::Instance);
-                }
+                $this->cancel();
+
+                $this->join(Main::Instance, $suspension);
             } catch (\Throwable $error) {
                 // A signal handler in {main} can interrupt the join just like Fiber::throw().
-                if ($failure === $error || $loop->isReportingDeadlock($error)) {
+                if ($suspension->failedWith($error) || $loop->isReportingDeadlock($error)) {
                     throw $error;
                 }
             }
@@ -312,13 +309,13 @@ final class Task implements TaskI, Group
         }
     }
 
-    private function join(Main|self $scope): void
+    private function join(Main|self $scope, ?Suspension $suspension = null): void
     {
         if ($this->isComplete) {
             return;
         }
 
-        $suspension = new Suspension();
+        $suspension ??= new Suspension();
         $this->joinSuspensions[$suspension->id] = $suspension;
 
         try {
@@ -350,16 +347,18 @@ final class Task implements TaskI, Group
      */
     private function requestCancellation(): bool
     {
-        if ($this->cancellation !== null || $this->isComplete) {
+        if ($this->cancellationPropagated || $this->isComplete) {
             return false;
         }
 
-        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        $first = $this->cancellation === null;
+        $this->cancellation ??= $this->parent->cancellation ?? new Cancelled();
         $this->suspension?->wake();
 
         $this->children?->cancel();
+        $this->cancellationPropagated = true;
 
-        return true;
+        return $first;
     }
 
     private function finishIfComplete(): void

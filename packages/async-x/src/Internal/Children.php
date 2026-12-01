@@ -92,10 +92,10 @@ final class Children
             return;
         }
 
-        $this->daemonCancellationRequested = true;
-
         foreach ($this->daemons as $daemon) {
             $daemon->cancel();
         }
+
+        $this->daemonCancellationRequested = true;
     }
 }

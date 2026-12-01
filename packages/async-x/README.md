@@ -34,8 +34,10 @@ $result = async(static function (Group $group) {
 ```
 
 Each task receives its own group. A nested `async()` call waits for its group before the caller continues.
-If the caller is interrupted, `async()` cancels the group and joins its cleanup. If a signal handler in {main} or another
-`Fiber::throw()` interrupts this join, the caller waits for cleanup and then propagates the first interruption.
+If the caller is interrupted, `async()` cancels the group and joins its cleanup. If a signal handler in {main} interrupts cancellation,
+the caller resumes cancelling the remaining descendants. Further interruptions during the join leave the caller
+waiting for cleanup before it propagates the first interruption. When PHP force-closes the calling fiber,
+an attempt to suspend it for a join throws `FiberError`.
 Use `delay()` to suspend a task. Each child has one handle, which you can share with other callers.
 Cloning it throws `Error`. When a wait drives the loop from {main}, timers and streams also get a turn.
 

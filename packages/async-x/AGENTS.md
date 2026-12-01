@@ -51,8 +51,12 @@
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
-- If a signal in {main} or a second Fiber::throw() interrupts the join during cleanup for `async()` or `timeout()`, finish the join
-  before propagating the first interruption. A loop deadlock or a failed native poll in {main} still ends the wait.
+- If a signal in {main} interrupts cancellation, resume propagation with the same cancellation object. Mark cancellation
+  complete for a subtree after its children and daemons have been notified. Queue a wake before marking it finished so
+  a retry can still wake a waiting fiber.
+- If a signal or Fiber::throw() interrupts a cleanup join, finish the join before propagating the first interruption.
+  PHP raises FiberError when a force-closed fiber attempts to suspend. Propagate this failure immediately.
+  A loop deadlock or a failed native poll in {main} still ends the wait.
   Only the invocation driving the cleanup join can report its own native poll or watcher update failure. A handler can
   rethrow a saved exception with its original native stack trace, including one from a previous loop.
 - A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:

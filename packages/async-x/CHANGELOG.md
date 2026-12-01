@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Guard critical sections with local mutexes and semaphores, optionally per key.
 
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.
-  Callers join cleanup even after repeated interruptions in a fiber or {main}. Waiting from {main} also advances timers and I/O.
+  Cancellation and cleanup survive repeated interruptions. Waiting from {main} also advances timers and I/O.
 - Read additional unhandled task failures with `suppressed()`.
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
   `TaskCancelled` requires the original `Cancelled` as its cause.

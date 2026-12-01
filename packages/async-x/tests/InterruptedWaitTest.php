@@ -11,6 +11,7 @@ use Io\Poll\PollException;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
+use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
@@ -44,12 +45,64 @@ final class InterruptedWaitTest
         $caller->start();
         checkpoint();
         $caller->throw($error);
-        $caller->throw(new \DomainException('again'));
+        $caller->throw(thrown(\Fiber::suspend(...)));
         Assert::true($caller->isSuspended());
         $completionSuspension->suspend();
         Assert::true($caller->isTerminated());
 
         Assert::same($events, ['cleaned', $error]);
+    }
+
+    public function forceClosedCallerPropagatesTheSuspensionFailure(): void
+    {
+        self::checkForceClose(static function () {
+            $error = null;
+            $fiber = new \Fiber(static function () use (&$error) {
+                try {
+                    \Fiber::suspend();
+                } finally {
+                    try {
+                        async(static fn() => 42);
+                    } catch (\FiberError $caught) {
+                        $error = $caught;
+                    }
+                }
+            });
+            $fiber->start();
+            unset($fiber);
+            checkpoint();
+
+            return $error !== null;
+        });
+    }
+
+    public function collectingADeadlockedWorkerRejectsAsyncInFinally(): void
+    {
+        self::checkForceClose(static function () {
+            $failure = null;
+            $body = static function () use (&$failure) {
+                $mutex = new LocalMutex();
+                $lock = $mutex->acquire();
+
+                try {
+                    shield($mutex->acquire(...));
+                } finally {
+                    $lock->release();
+                    $failure = thrown(static fn() => async(static fn() => 42));
+                }
+            };
+
+            try {
+                virtualTime(static fn() => async($body));
+            } catch (Deadlock) {
+                gc_collect_cycles();
+                checkpoint();
+
+                return $failure instanceof \FiberError;
+            }
+
+            return false;
+        });
     }
 
     public function signalsInterruptingMainStillJoinCleanup(): void
@@ -76,14 +129,7 @@ final class InterruptedWaitTest
         }
 
         $cleaned = false;
-        $previous = pcntl_signal_get_handler(SIGUSR1);
-        $asyncSignals = pcntl_async_signals(true);
-
-        try {
-            pcntl_signal(SIGUSR1, static fn() => throw $errors->dequeue());
-            $signalMain = static function () {
-                posix_kill(posix_getpid(), SIGUSR1);
-            };
+        $exercise = static function (\Closure $signalMain) use ($errors, $first, &$cleaned) {
             $body = static function () use ($signalMain, &$cleaned) {
                 Loop::get()->queue($signalMain);
 
@@ -102,9 +148,102 @@ final class InterruptedWaitTest
             Assert::true($errors->isEmpty());
             Assert::true($cleaned);
             Assert::same($caught, $first);
+        };
+
+        self::withSignalHandler(static fn() => throw $errors->dequeue(), $exercise);
+    }
+
+    public function signalDuringDaemonCancellationStillJoinsEveryChild(): void
+    {
+        $queue = new
+            /**
+             * @extends \SplQueue<mixed>
+             */
+            class extends \SplQueue {
+                /**
+                 * @var ?\Closure(): void
+                 */
+                public ?\Closure $interrupt = null;
+
+                public int $wakes = 0;
+
+                public function enqueue(mixed $value): void
+                {
+                    if ($this->interrupt !== null && $value instanceof Suspension && ++$this->wakes === 3) {
+                        ($this->interrupt)();
+                    }
+
+                    parent::enqueue($value);
+                }
+            };
+
+        $class = new \ReflectionClass(Loop::class);
+        $loop = $class->newInstanceWithoutConstructor();
+        $class->getMethod('__construct')->invoke($loop, new VirtualClock(ZERO), $queue);
+        $active = $class->getProperty('active');
+        $previous = $active->getValue();
+        $active->setValue(null, $loop);
+
+        try {
+            self::withSignalHandler(
+                handler: static fn() => throw new \DomainException('during cancellation'),
+                body: static function (\Closure $signalMain) use ($queue, $loop) {
+                    $first = new \DomainException('first');
+                    $cleaned = 0;
+                    $wait = static function () use (&$cleaned) {
+                        try {
+                            delay(sec(60));
+                        } finally {
+                            shield(checkpoint(...));
+                            ++$cleaned;
+                        }
+                    };
+                    $body = static function (Group $group) use ($wait, $queue, $signalMain, $first, $loop) {
+                        $group->task($wait);
+                        $group->daemon($wait);
+                        $loop->queue(static function () use ($queue, $signalMain, $first) {
+                            $queue->interrupt = $signalMain;
+
+                            throw $first;
+                        });
+                        delay(sec(60));
+                    };
+
+                    Assert::same(thrown(static fn() => async($body)), $first);
+                    Assert::true($queue->wakes >= 3);
+                    Assert::same($cleaned, 2);
+                    Assert::equals(now(), ZERO);
+                },
+            );
+        } finally {
+            $active->setValue(null, $previous);
+        }
+    }
+
+    public function aQueuedSignalIsDisarmedWhenItsTestThrows(): void
+    {
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        $delivered = false;
+        pcntl_signal(SIGUSR1, static function () use (&$delivered) {
+            $delivered = true;
+        });
+
+        try {
+            $error = new \DomainException();
+            $caught = thrown(static fn() => self::withSignalHandler(
+                handler: static fn() => throw new \LogicException(),
+                body: static function (\Closure $signalMain) use ($error) {
+                    Loop::get()->queue($signalMain);
+
+                    throw $error;
+                },
+            ));
+            checkpoint();
+            pcntl_signal_dispatch();
+            Assert::same($caught, $error);
+            Assert::false($delivered);
         } finally {
             pcntl_signal(SIGUSR1, $previous);
-            pcntl_async_signals($asyncSignals);
         }
     }
 
@@ -203,5 +342,54 @@ final class InterruptedWaitTest
 
             Assert::true($fiber->isSuspended());
         });
+    }
+
+    /**
+     * @param \Closure(): bool $scenario
+     */
+    private static function checkForceClose(\Closure $scenario): void
+    {
+        $pid = pcntl_fork();
+
+        if ($pid === -1) {
+            throw new \RuntimeException('Could not fork the force-close test.');
+        }
+
+        if ($pid === 0) {
+            // A regression would spin in the cleanup join. Bound the child so the suite can report the failure.
+            pcntl_signal(SIGALRM, SIG_DFL);
+            pcntl_alarm(3);
+            exit($scenario() ? 0 : 1);
+        }
+
+        Assert::same(pcntl_waitpid($pid, $status), $pid);
+        \assert(\is_int($status));
+        Assert::true(pcntl_wifexited($status));
+        Assert::same(pcntl_wexitstatus($status), 0);
+    }
+
+    /**
+     * @param \Closure(): void $handler
+     * @param \Closure(\Closure(): void): void $body
+     */
+    private static function withSignalHandler(\Closure $handler, \Closure $body): void
+    {
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        $asyncSignals = pcntl_async_signals(true);
+        $active = true;
+
+        try {
+            pcntl_signal(SIGUSR1, $handler);
+            $body(static function () use (&$active) {
+                // @phpstan-ignore if.alwaysTrue (Queued calls can run after this helper returns.)
+                if ($active) {
+                    posix_kill(posix_getpid(), SIGUSR1);
+                }
+            });
+        } finally {
+            $active = false;
+            pcntl_signal(SIGUSR1, $previous);
+            pcntl_async_signals($asyncSignals);
+        }
     }
 }

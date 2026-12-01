@@ -202,25 +202,22 @@ final class Loop
 
     /**
      * @param \Closure(): bool $isFinished
-     * @param ?\Throwable $failure receives a deadlock or native poll failure from this invocation
      */
-    public function runUntil(\Closure $isFinished, ?\Throwable &$failure = null): void
+    public function runUntil(\Closure $isFinished, ?Suspension $suspension = null): void
     {
-        $failure = null;
-
         try {
             do {
                 $this->runReady();
-                $this->poll(wait: !$isFinished() && $this->queue->isEmpty(), failure: $failure);
+                $this->poll(wait: !$isFinished() && $this->queue->isEmpty(), suspension: $suspension);
             } while (!$isFinished());
         } finally {
             if ($this->pendingStreamUpdates !== []) {
-                $this->updateStreams($failure);
+                $this->updateStreams($suspension);
             }
         }
     }
 
-    private function updateStreams(?\Throwable &$failure): void
+    private function updateStreams(?Suspension $suspension): void
     {
         try {
             foreach ($this->pendingStreamUpdates as $id => $stream) {
@@ -231,7 +228,7 @@ final class Loop
 
             $this->pendingStreamUpdates = [];
         } catch (PollException $error) {
-            self::reportPollFailure($error, $failure);
+            self::reportPollFailure($error, $suspension);
         }
     }
 
@@ -308,10 +305,10 @@ final class Loop
         })->start($task, $this);
     }
 
-    private function poll(bool $wait, ?\Throwable &$failure): void
+    private function poll(bool $wait, ?Suspension $suspension): void
     {
         if ($this->pendingStreamUpdates !== []) {
-            $this->updateStreams($failure);
+            $this->updateStreams($suspension);
         }
 
         $timeout = ZERO;
@@ -322,7 +319,7 @@ final class Loop
 
             if ($deadline === null) {
                 if ($this->streams === []) {
-                    $this->reportDeadlock($failure);
+                    $this->reportDeadlock($suspension);
 
                     return;
                 }
@@ -350,7 +347,7 @@ final class Loop
                     }
                 }
             } catch (PollException $error) {
-                self::reportPollFailure($error, $failure);
+                self::reportPollFailure($error, $suspension);
             }
         }
 
@@ -361,7 +358,7 @@ final class Loop
         $this->timers->runDue($this->now());
     }
 
-    private static function reportPollFailure(PollException $error, ?\Throwable &$failure): never
+    private static function reportPollFailure(PollException $error, ?Suspension $suspension): never
     {
         // A signal handler can rethrow a saved exception while a different loop is polling.
         /** @var \WeakMap<PollException, true> $reported */
@@ -380,7 +377,8 @@ final class Loop
             && \in_array($caller['function'], ['poll', 'updateStreams'], strict: true)
         ) {
             $reported[$error] = true;
-            $failure = $error;
+
+            $suspension?->fail($error);
         }
 
         throw $error;
@@ -391,7 +389,7 @@ final class Loop
         return $this->reportedDeadlock === $error && $this->root === \Fiber::getCurrent();
     }
 
-    private function reportDeadlock(?\Throwable &$failure): void
+    private function reportDeadlock(?Suspension $suspension): void
     {
         $error = Deadlock::inLoop($this, $this->root);
 
@@ -407,7 +405,7 @@ final class Loop
             return;
         }
 
-        $failure = $error;
+        $suspension?->fail($error);
 
         throw $error;
     }

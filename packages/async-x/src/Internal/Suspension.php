@@ -29,6 +29,8 @@ final class Suspension
 
     private bool $isFinished = false;
 
+    private ?\Throwable $failure = null;
+
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
      * If unrelated code resumes the fiber while this wait is pending, the fiber yields again.
@@ -45,10 +47,26 @@ final class Suspension
 
         try {
             if ($this->fiber === null) {
-                $this->loop->runUntil(fn() => $this->isFinished);
+                $this->loop->runUntil(fn() => $this->isFinished, $this);
             } else {
                 do {
-                    \Fiber::suspend();
+                    try {
+                        \Fiber::suspend();
+                    } catch (\FiberError $error) {
+                        // PHP refuses to suspend a force-closed fiber. An injected FiberError can be retried.
+                        /** @var \WeakMap<\FiberError, true> $reported */
+                        static $reported = new \WeakMap();
+
+                        if (!isset($reported[$error])
+                            && $error->getFile() === __FILE__
+                            && ($error->getTrace()[0]['function'] ?? null) === 'suspend'
+                        ) {
+                            $reported[$error] = true;
+                            $this->fail($error);
+                        }
+
+                        throw $error;
+                    }
                     // @phpstan-ignore booleanNot.alwaysTrue (wake() can mark the wait ready in another fiber.)
                 } while (!$this->isFinished);
             }
@@ -80,10 +98,25 @@ final class Suspension
             return;
         }
 
-        $this->isFinished = true;
-
         if ($this->fiber !== null) {
             $this->loop?->queue($this);
         }
+
+        $this->isFinished = true;
+    }
+
+    /**
+     * Propagates a failure that prevents this wait from continuing.
+     */
+    public function fail(\Throwable $error): never
+    {
+        $this->failure = $error;
+
+        throw $error;
+    }
+
+    public function failedWith(\Throwable $error): bool
+    {
+        return $this->failure === $error;
     }
 }
