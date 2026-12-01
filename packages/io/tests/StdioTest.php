@@ -7,12 +7,12 @@ namespace Thesis\Io;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\Internal\SharedStream;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -24,7 +24,7 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\Async\\group(static function () {
+            Thesis\\AsyncX\\async(static function () {
                 \$in = Thesis\\Io\\stdin();
                 while ((\$bytes = \$in->read(65536)) !== null) {
                     Thesis\\Io\\stdout()->write(strtoupper(\$bytes));
@@ -40,13 +40,13 @@ final class StdioTest
         \assert(\is_resource($process) && isset($pipes[0], $pipes[1], $pipes[2]));
         $data = str_repeat('abcdefgh', 500_000);
 
-        [$stdout, $stderr] = group(static function (Group $group) use ($pipes, $data) {
+        [$stdout, $stderr] = async(static function (Group $group) use ($pipes, $data) {
             $stdin = new Stream($pipes[0]);
-            $group->spawn(static function () use ($stdin, $data) {
+            $group->task(static function () use ($stdin, $data) {
                 $stdin->write($data);
                 $stdin->close();
             });
-            $stderr = $group->spawn(static fn() => readAll(new Stream($pipes[2])));
+            $stderr = $group->task(static fn() => readAll(new Stream($pipes[2])));
 
             return [readAll(new Stream($pipes[1])), $stderr->await()];
         });
@@ -88,7 +88,7 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\Async\\group(static function () {
+            Thesis\\AsyncX\\async(static function () {
                 Thesis\\Io\\stdout()->write("used\\n");
                 \$child = proc_open(
                     [PHP_BINARY, '-r', 'echo stream_get_meta_data(STDOUT)["blocked"] ? "blocking" : "non-blocking";'],
@@ -119,8 +119,8 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\Async\\group(static function () {
-                Thesis\\Async\\timeoutOr(
+            Thesis\\AsyncX\\async(static function () {
+                Thesis\\AsyncX\\timeoutOr(
                     Thesis\\Time\\ms(100),
                     static fn() => Thesis\\Io\\stdout()->write(str_repeat('x', 10_000_000)),
                 );
@@ -147,8 +147,8 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\Async\\group(static function () {
-                Thesis\\Async\\timeoutOr(
+            Thesis\\AsyncX\\async(static function () {
+                Thesis\\AsyncX\\timeoutOr(
                     Thesis\\Time\\ms(100),
                     static fn() => Thesis\\Io\\stdout()->write(str_repeat('x', 10_000_000)),
                 );
@@ -184,9 +184,9 @@ final class StdioTest
                 );
                 proc_close($child);
             };
-            Thesis\Async\group(static function (Thesis\Async\Group $group) use ($check) {
-                $read = $group->spawn(static fn() => Thesis\Io\stdin()->read(10));
-                Thesis\Async\delay(Thesis\Time\ms(50));
+            Thesis\AsyncX\async(static function (Thesis\AsyncX\Group $group) use ($check) {
+                $read = $group->task(static fn() => Thesis\Io\stdin()->read(10));
+                Thesis\AsyncX\delay(Thesis\Time\ms(50));
                 $check();
                 $read->cancel();
             });
@@ -206,14 +206,14 @@ final class StdioTest
         $peer = new Stream($pair[1]);
 
         try {
-            timeout(sec(1), static fn() => group(static function (Group $group) use ($reader, $peer) {
-                $read = $group->spawn(static fn() => $reader->read(1));
+            timeout(sec(1), static function (Group $group) use ($reader, $peer) {
+                $read = $group->task(static fn() => $reader->read(1));
                 delay(ms(1));
                 $peer->write('x');
 
                 Assert::instanceOf(thrown(static fn() => $reader->read(1)), ConcurrentRead::class);
                 Assert::same($read->await(), 'x');
-            }));
+            });
         } finally {
             $reader->close();
             $peer->close();
@@ -223,9 +223,9 @@ final class StdioTest
     public function stdoutIsBlockingForOthersWhileAWriteWaitsForRoom(): void
     {
         $code = <<<'PHP_WRAP'
-            Thesis\Async\group(static function (Thesis\Async\Group $group) {
-                $write = $group->spawn(static fn() => Thesis\Io\stdout()->write(str_repeat('x', 10_000_000)));
-                Thesis\Async\delay(Thesis\Time\ms(50));
+            Thesis\AsyncX\async(static function (Thesis\AsyncX\Group $group) {
+                $write = $group->task(static fn() => Thesis\Io\stdout()->write(str_repeat('x', 10_000_000)));
+                Thesis\AsyncX\delay(Thesis\Time\ms(50));
                 $child = proc_open(
                     [PHP_BINARY, '-r', 'fwrite(STDERR, stream_get_meta_data(STDOUT)["blocked"] ? "blocking" : "non-blocking");'],
                     [1 => STDOUT, 2 => STDERR],

@@ -21,7 +21,7 @@
 This library provides binary I/O for PHP. Its in-memory byte buffer supports typed big-endian and
 little-endian encoding and varints. The package provides `Reader`, `Writer` and `Closer` interfaces for
 non-blocking streams over PHP resources and standard I/O. Streams wait through
-[thesis/async](https://github.com/thesis-php/async), so the task tree controls cancellation.
+[thesis/async-x](https://github.com/thesis-php/async-x), so the task tree controls cancellation.
 
 Binary protocol codecs work with a `Buffer`. Connections move bytes between the buffer and a socket.
 These tools support protocols such as AMQP, Kafka, protobuf, gRPC and NATS.
@@ -36,8 +36,9 @@ Requires 64-bit PHP 8.6+. No extensions.
 
 ## Usage
 
-Code that waits runs in the event loop of [thesis/async](https://github.com/thesis-php/async): a program starts it
-with `Thesis\Async\group()`, and a wait outside it throws `LogicException`. The examples leave it out.
+Use `Thesis\AsyncX\async()` to run concurrent stream operations. A wait from the main thread drives the event loop.
+Move stream callers and their timeouts to async-x together. A fiber managed by `thesis/async` can stay suspended
+when a stream waits for readiness or yields after a burst of operations.
 
 ### Encoding
 

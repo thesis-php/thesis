@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Io;
 
-use Thesis\Async\Cancelled;
+use Thesis\AsyncX\Cancelled;
 
 /**
  * @api
@@ -28,7 +28,7 @@ interface Reader
      * @throws ReadFailed on a read error such as a connection reset
      * @throws IoException if close() was called on this reader before the read or while the read was waiting.
      *         {@see Stream} throws {@see StreamClosed}. A thesis/net socket throws `SocketClosed`.
-     * @throws Cancelled if the scope is cancelled at a suspension point during the read
+     * @throws Cancelled if the task is cancelled at a suspension point during the read
      */
     public function read(int $max): ?string;
 }

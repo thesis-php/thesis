@@ -36,7 +36,7 @@
     "require": {
         "php": "^8.6",
         "php-64bit": "*",
-        "thesis/async": "^0.1",
+        "thesis/async-x": "^0.1",
         "thesis/time": "^0.4"
     },
     "autoload": {

@@ -74,6 +74,12 @@ Use `checkpoint()` in a loop to let other ready tasks run. A fiber yields until 
 The checkpoint checks cancellation before and after yielding.
 Inside `shield()` it still yields.
 
+For operations that often finish immediately, keep a `Pacer` per stream or other source of work.
+Call `pace()` before each operation. With `new Pacer(perTick: 16)`, the first 16 calls in a tick proceed immediately.
+Once the budget is spent, `pace()` yields once. When it resumes, it uses a slot if one is still available.
+For an operation that must return immediately, use `tryPace()`. It spends one available slot or returns false
+without yielding. Callers sharing a pacer share its budget.
+
 Use `timeout($limit, $body)` to run the body in its own task. The body receives the task's group, and
 `timeout()` returns the body's result once the task completes.
 A positive limit starts when you call `timeout()`. The event loop observes the deadline when it processes the timer.

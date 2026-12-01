@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\EventLoopPlugin;
+use Thesis\TestoPlugin\AsyncX\EventLoopPlugin;
 
 return new Manifest(
     description: 'Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.',
@@ -14,7 +14,7 @@ return new Manifest(
     require: [
         // int64 and uint64 of Buffer are a native int (pack('J')), uint32 fits in int only on 64-bit.
         'php-64bit' => '*',
-        'thesis/async' => '*',
+        'thesis/async-x' => '*',
         'thesis/time' => '*',
     ],
     requireDev: [

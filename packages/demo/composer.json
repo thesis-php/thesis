@@ -35,6 +35,7 @@
         "php": "^8.6",
         "ext-pcntl": "*",
         "thesis/async": "dev-main",
+        "thesis/async-x": "dev-main",
         "thesis/dispatcher": "dev-main",
         "thesis/exceptionally": "dev-main",
         "thesis/formatter": "dev-main",

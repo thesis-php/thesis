@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Io\Internal;
 
-use Thesis\Async\LocalMutex;
-use Thesis\Async\Pacer;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\LocalMutex;
+use Thesis\AsyncX\Pacer;
+use Thesis\AsyncX\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\Reader;
@@ -38,7 +38,6 @@ final class SharedStream implements Reader, Writer, Closer
      * fread() allocates its whole length up front, so one read is bounded whatever the caller asks for.
      */
     private const int MAX_READ = 1024 * 1024;
-    private const int OPS_PER_TICK = 16;
 
     public bool $isClosed {
         get => $this->stream === null;
@@ -67,7 +66,7 @@ final class SharedStream implements Reader, Writer, Closer
 
         $this->stream = $stream;
         $this->watcher = new StreamWatcher($stream);
-        $this->pacer = new Pacer(self::OPS_PER_TICK);
+        $this->pacer = new Pacer(perTick: 16);
         $this->writeMutex = new LocalMutex();
     }
 

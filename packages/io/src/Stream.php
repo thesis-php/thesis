@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Thesis\Io;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Pacer;
-use Thesis\Async\SendResult;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Pacer;
+use Thesis\AsyncX\SendResult;
+use Thesis\AsyncX\StreamWatcher;
 use function Thesis\Io\Internal\lastError;
 
 /**
  * {@see Reader}, {@see Writer} and {@see Closer} over a PHP stream resource owned by this process: a pipe
- * of `proc_open()`, a file, a socket without TLS. The stream is made non-blocking, and every wait is a wait of thesis/async:
- * cancelled with the current scope and bounded by `timeout()`. The stream is owned: {@see close()} closes it.
+ * of `proc_open()`, a file, a socket without TLS. The stream is made non-blocking. The current async-x task
+ * can cancel a wait or bound it with `timeout()`. The stream is owned: {@see close()} closes it.
  *
  * Several fibers may write while a read is pending. Writes never interleave.
  *
@@ -32,12 +32,6 @@ final class Stream implements Reader, Writer, Closer
      * a length from a header must not cost its size in memory before a byte has arrived.
      */
     private const int MAX_READ = 1024 * 1024;
-
-    /**
-     * Reads and writes that do not wait before one yields: a file, /dev/null or a fast peer never makes them wait,
-     * and they must not hold the event loop.
-     */
-    private const int OPS_PER_TICK = 16;
 
     public bool $isClosed {
         get => $this->stream === null;
@@ -86,7 +80,7 @@ final class Stream implements Reader, Writer, Closer
 
         $this->stream = $stream;
         $this->watcher = new StreamWatcher($stream);
-        $this->pacer = new Pacer(self::OPS_PER_TICK);
+        $this->pacer = new Pacer(perTick: 16);
     }
 
     public function read(int $max): ?string

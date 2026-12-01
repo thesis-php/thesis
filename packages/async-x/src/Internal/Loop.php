@@ -24,6 +24,11 @@ final class Loop
 {
     private const int MAX_IDLE_FIBERS = 128;
 
+    /**
+     * @var non-empty-string
+     */
+    public private(set) string $currentTick = 'a';
+
     private static ?self $active = null;
 
     public static function get(): self
@@ -207,6 +212,7 @@ final class Loop
     {
         try {
             do {
+                $this->currentTick = str_increment($this->currentTick);
                 $this->runReady();
 
                 $wait = $this->queue->isEmpty() && !$isFinished();

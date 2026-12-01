@@ -9,13 +9,13 @@ use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Lifecycle\AfterTest;
 use Testo\Test;
-use Thesis\Async\Group;
-use Thesis\Async\Task;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\Task;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -37,20 +37,20 @@ final class StreamTest
     {
         $handle = self::open('php://memory', 'w+');
         $stream = new Stream($handle);
-        timeout(sec(1), static fn() => group(static function (Group $group) use ($stream) {
-            $group->spawn(static function () use ($stream) {
+        timeout(sec(1), static function (Group $group) use ($stream) {
+            $group->task(static function () use ($stream) {
                 checkpoint();
                 $stream->write('B');
             });
 
-            $group->spawn(static function () use ($stream) {
+            $group->task(static function () use ($stream) {
                 for ($i = 0; $i < 16; ++$i) {
                     $stream->write('.');
                 }
 
                 $stream->write('A');
             });
-        }));
+        });
         rewind($handle);
 
         Assert::same(stream_get_contents($handle), str_repeat('.', 16) . 'AB');
@@ -62,10 +62,10 @@ final class StreamTest
 
         try {
             $stream = new Stream(self::open('pausing-write://test', 'w'));
-            timeout(sec(1), static fn() => group(static function (Group $group) use ($stream) {
-                $group->spawn(static fn() => $stream->write('AA'));
-                $group->spawn(static fn() => $stream->write('B'));
-            }));
+            timeout(sec(1), static function (Group $group) use ($stream) {
+                $group->task(static fn() => $stream->write('AA'));
+                $group->task(static fn() => $stream->write('B'));
+            });
 
             Assert::same(PausingWriteStream::$bytes, 'AAB');
         } finally {
@@ -125,8 +125,8 @@ final class StreamTest
     {
         [$left, $right] = self::pair();
 
-        $read = group(static function (Group $group) use ($left, $right) {
-            $read = $group->spawn(static fn() => $right->read(100));
+        $read = async(static function (Group $group) use ($left, $right) {
+            $read = $group->task(static fn() => $right->read(100));
             delay(ms(1));
             $left->write('late');
 
@@ -140,10 +140,10 @@ final class StreamTest
     {
         [$left, $right] = self::pair();
 
-        timeout(sec(1), static fn() => group(static function (Group $group) use ($left, $right) {
-            $read = $group->spawn(static fn() => $right->read(1));
+        timeout(sec(1), static function (Group $group) use ($left, $right) {
+            $read = $group->task(static fn() => $right->read(1));
             delay(ms(1));
-            Assert::false($read->isDone);
+            Assert::instanceOf(thrown(static fn() => $right->read(1)), ConcurrentRead::class);
 
             $right->write('?');
             Assert::same($left->read(1), '?');
@@ -151,7 +151,7 @@ final class StreamTest
 
             Assert::same($read->await(), 'a');
             Assert::same($right->read(1), 'b');
-        }));
+        });
     }
 
     public function writeWaitsWhileThePeerDoesNotRead(): void
@@ -159,8 +159,8 @@ final class StreamTest
         [$left, $right] = self::pair();
         $data = random_bytes(8_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $data) {
-            $group->spawn(static fn() => $left->write($data));
+        $received = async(static function (Group $group) use ($left, $right, $data) {
+            $group->task(static fn() => $left->write($data));
             $buffer = new Buffer();
             $buffer->fill($right, 8_000_000);
 
@@ -176,9 +176,9 @@ final class StreamTest
         $a = str_repeat('a', 2_000_000);
         $b = str_repeat('b', 2_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $a, $b) {
-            $group->spawn(static fn() => $left->write($a));
-            $group->spawn(static fn() => $left->write($b));
+        $received = async(static function (Group $group) use ($left, $right, $a, $b) {
+            $group->task(static fn() => $left->write($a));
+            $group->task(static fn() => $left->write($b));
             $buffer = new Buffer();
             $buffer->fill($right, 4_000_000);
 
@@ -213,8 +213,8 @@ final class StreamTest
         [$left, $right] = self::pair();
         Expect::exception(StreamClosed::class)->withMessage('The stream was closed while reading.');
 
-        group(static function (Group $group) use ($right) {
-            $group->spawn(static fn() => $right->read(1));
+        async(static function (Group $group) use ($right) {
+            $group->task(static fn() => $right->read(1));
             delay(ms(1));
             $right->close();
         });
@@ -245,13 +245,13 @@ final class StreamTest
     {
         [$left, $right] = self::pair();
 
-        $errors = timeout(sec(1), static fn() => group(static function (Group $group) use ($left) {
+        $errors = timeout(sec(1), static function (Group $group) use ($left) {
             /** @var list<Task<string>> $writes */
             $writes = [];
 
             // the first write waits for the peer holding the lock, the second one waits for the lock
             foreach (['a', 'b'] as $byte) {
-                $writes[] = $group->spawn(static function () use ($left, $byte) {
+                $writes[] = $group->task(static function () use ($left, $byte) {
                     try {
                         $left->write(str_repeat($byte, 10_000_000));
                     } catch (StreamClosed $error) {
@@ -266,7 +266,7 @@ final class StreamTest
             $left->close();
 
             return array_map(static fn(Task $write): string => $write->await(), $writes);
-        }));
+        });
 
         Assert::same($errors, ['The stream was closed while writing.', 'The stream was closed while writing.']);
         unset($right);
@@ -277,10 +277,15 @@ final class StreamTest
         [$left, $right] = self::pair();
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the stream.');
 
-        group(static function (Group $group) use ($right) {
-            $group->spawn(static fn() => $right->read(1));
-            delay(ms(1));
-            $right->read(1);
+        async(static function (Group $group) use ($right) {
+            $pending = $group->task(static fn() => $right->read(1));
+            checkpoint();
+
+            try {
+                $right->read(1);
+            } finally {
+                $pending->cancel();
+            }
         });
         unset($left);
     }
@@ -291,22 +296,22 @@ final class StreamTest
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the stream.');
 
         // without the error, the first reader would wait forever for the bytes the second has taken
-        timeout(sec(1), static fn() => group(static function (Group $group) use ($left, $right) {
-            $group->spawn(static fn() => $right->read(100));
+        timeout(sec(1), static function (Group $group) use ($left, $right) {
+            $group->task(static fn() => $right->read(100));
             delay(ms(1));
             $left->write('for the first');
             $right->read(100);
-        }));
+        });
     }
 
     public function readsThatNeverWaitStillLetOtherTasksRun(): void
     {
         $stream = new Stream(self::memory(str_repeat('x', 1000)));
 
-        $readsWhenTicked = group(static function (Group $group) use ($stream) {
+        $readsWhenTicked = async(static function (Group $group) use ($stream) {
             $done = new \stdClass();
             $done->reads = 0;
-            $ticked = $group->spawn(static fn() => $done->reads);
+            $ticked = $group->task(static fn() => $done->reads);
 
             for (; $done->reads < 1000; ++$done->reads) {
                 $stream->read(1);
@@ -322,10 +327,10 @@ final class StreamTest
     {
         $stream = new Stream(self::open('php://memory', 'w'));
 
-        $writesWhenTicked = group(static function (Group $group) use ($stream) {
+        $writesWhenTicked = async(static function (Group $group) use ($stream) {
             $done = new \stdClass();
             $done->writes = 0;
-            $ticked = $group->spawn(static fn() => $done->writes);
+            $ticked = $group->task(static fn() => $done->writes);
 
             for (; $done->writes < 1000; ++$done->writes) {
                 $stream->write('x');
@@ -363,8 +368,8 @@ final class StreamTest
     {
         [$left, $right] = self::pair();
 
-        group(static function (Group $group) use ($left, $right) {
-            $group->spawn(static fn() => $left->write(str_repeat('a', 10_000_000)));
+        async(static function (Group $group) use ($left, $right) {
+            $group->task(static fn() => $left->write(str_repeat('a', 10_000_000)));
             delay(ms(10));
 
             // waits for the write above
@@ -384,13 +389,13 @@ final class StreamTest
         [$left, $right] = self::pair();
         $a = str_repeat('a', 4_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $a) {
-            $group->spawn(static fn() => $left->write($a));
+        $received = async(static function (Group $group) use ($left, $right, $a) {
+            $group->task(static fn() => $left->write($a));
             delay(ms(1));
             $buffer = new Buffer();
             // frees room while the first write still waits, then a second write starts before it resumes
             $buffer->fill($right, 1000);
-            $group->spawn(static fn() => $left->write('BBBB'));
+            $group->task(static fn() => $left->write('BBBB'));
             delay(ms(1));
             $buffer->fill($right, 4_000_004);
 
