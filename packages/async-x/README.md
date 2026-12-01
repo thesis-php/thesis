@@ -34,7 +34,8 @@ $result = async(static function (Group $group) {
 ```
 
 Each task receives its own group. A nested `async()` call waits for its group before the caller continues.
-If the caller is interrupted, `async()` cancels the group and waits for its cleanup before propagating the error.
+If the caller is interrupted, `async()` cancels the group and joins its cleanup. If a signal handler in {main} or another
+`Fiber::throw()` interrupts this join, the caller waits for cleanup and then propagates the first interruption.
 Use `delay()` to suspend a task. Each child has one handle, which you can share with other callers.
 Cloning it throws `Error`. When a wait drives the loop from {main}, timers and streams also get a turn.
 
@@ -109,6 +110,10 @@ Nested calls on the same fiber can enter the same critical section. Children wai
 For explicit ownership, `acquire()` returns a `Lock` that any fiber can release once.
 A free permit is taken immediately. Contended permits go to waiters in arrival order.
 If cancellation interrupts a wait after a permit was reserved, the permit passes to the next waiter.
+
+A custom `Lock` runs its release callback under `shield()` in the releasing fiber. To bound a cleanup wait,
+use the underlying operation’s deadline, or check `now()` between bounded retries. A cancelled task can
+still wait under the shield, but starting a child with `timeout()` there throws `Cancelled`.
 
 ## Virtual time
 

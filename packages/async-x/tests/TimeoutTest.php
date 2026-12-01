@@ -93,6 +93,7 @@ final class TimeoutTest
         $caller->start();
         checkpoint();
         $caller->throw($error);
+        $caller->throw(new \DomainException('again'));
 
         Assert::true($caller->isSuspended());
         $completionSuspension->suspend();

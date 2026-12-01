@@ -8,6 +8,7 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -42,6 +43,29 @@ final class DeadlockTest
         }
 
         Assert::fail('Expected a deadlock.');
+    }
+
+    public function mainReportsADeadlockDuringCleanup(): void
+    {
+        $cleanup = new Suspension();
+        $body = static function () use ($cleanup) {
+            $mutex = new LocalMutex();
+            $lock = $mutex->acquire();
+
+            try {
+                $mutex->acquire();
+            } finally {
+                $lock->release();
+                shield($cleanup->suspend(...));
+            }
+        };
+
+        try {
+            Assert::instanceOf(thrown(static fn() => async($body)), Deadlock::class);
+        } finally {
+            $cleanup->wake();
+            checkpoint();
+        }
     }
 
     public function aDeadlockedShieldDoesNotKeepItsWorkerInTheTaskRegistry(): void

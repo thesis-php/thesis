@@ -48,6 +48,10 @@
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
+- If a signal in {main} or a second Fiber::throw() interrupts the join during cleanup for `async()` or `timeout()`, finish the join
+  before propagating the first interruption. A loop deadlock or a failed native poll in {main} still ends the wait.
+- A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:
+  `timeout()` starts a child, which a cancelled owner rejects even inside a shield.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   Delay and await register their suspensions directly so a suspended fiber does not retain a callback for that wait.
@@ -69,7 +73,7 @@
 - Queue the task itself for its worker. The worker takes the body out of the task when it starts, so
   keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
-  if there is room, or exits if the pool is full. The limit applies only to idle workers.
+  if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
   Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
 
 - Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.

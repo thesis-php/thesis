@@ -11,6 +11,29 @@ use function Thesis\AsyncX\Tests\thrown;
 #[Test]
 final class LocalMutexTest
 {
+    public function cancelledHolderCompletesReleaseAfterYielding(): void
+    {
+        $released = false;
+        async(static function (Group $group) use (&$released) {
+            $task = $group->task(static function () use (&$released) {
+                $lock = new Lock(static function () use (&$released) {
+                    checkpoint();
+                    $released = true;
+                });
+
+                try {
+                    checkpoint();
+                } finally {
+                    $lock->release();
+                }
+            });
+            checkpoint();
+            $task->cancel();
+        });
+
+        Assert::true($released);
+    }
+
     public function criticalSectionsDoNotInterleave(): void
     {
         $mutex = new LocalMutex();

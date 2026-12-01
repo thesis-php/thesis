@@ -19,7 +19,9 @@ final class Lock
     private readonly mixed $release;
 
     /**
-     * @param callable(): void $release returns the permit under {@see shield()}. Bound any wait with {@see timeout()}.
+     * Use the cleanup operation's deadline to bound a wait.
+     *
+     * @param callable(): void $release returns the permit under {@see shield()}
      */
     public function __construct(callable $release)
     {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
+use Io\Poll\Context;
+use Io\Poll\PollException;
+use Io\Poll\Watcher;
 use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
@@ -172,9 +175,34 @@ final class Task implements TaskI, Group
 
     private function cancelAndJoinIfRunning(): void
     {
-        if (!$this->isComplete) {
-            $this->cancel();
-            $this->join(Main::Instance);
+        if ($this->isComplete) {
+            return;
+        }
+
+        $this->cancel();
+
+        $loop = Loop::get();
+
+        while (true) {
+            $previousDeadlock = $loop->reportedDeadlock;
+
+            try {
+                $this->join(Main::Instance);
+
+                return;
+            } catch (\Throwable $error) {
+                // A signal handler in {main} can interrupt the join just like Fiber::throw().
+                if ($loop->reportedDeadlock !== $previousDeadlock && $loop->reportedDeadlock?->get() === $error) {
+                    throw $error;
+                }
+
+                if (\Fiber::getCurrent() === null
+                    && $error instanceof PollException
+                    && \in_array($error->getTrace()[0]['class'] ?? null, [Context::class, Watcher::class], strict: true)
+                ) {
+                    throw $error;
+                }
+            }
         }
     }
 

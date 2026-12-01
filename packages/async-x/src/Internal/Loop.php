@@ -73,6 +73,11 @@ final class Loop
         return new \SplQueue();
     }
 
+    /**
+     * @var ?\WeakReference<Deadlock>
+     */
+    public private(set) ?\WeakReference $reportedDeadlock = null;
+
     private Context $poll;
 
     /**
@@ -93,7 +98,7 @@ final class Loop
     private readonly TimerQueue $timers;
 
     /**
-     * @var list<\Fiber<Task|self, Task, void, mixed>>
+     * @var array<int, \Fiber<Task|self, Task, void, mixed>>
      */
     private array $idleFibers = [];
 
@@ -272,11 +277,27 @@ final class Loop
 
                 /** @var \Fiber<Task|self, Task, void, mixed> */
                 $fiber = \Fiber::getCurrent();
-                $loop->idleFibers[] = $fiber;
+                $id = spl_object_id($fiber);
+                $loop->idleFibers[$id] = $fiber;
                 unset($fiber);
 
-                /** @var Task $task */
-                $task = \Fiber::suspend();
+                try {
+                    do {
+                        unset($task);
+                        /** @var Task $task */
+                        $task = \Fiber::suspend();
+                        // @phpstan-ignore isset.offset (The loop checks out the worker before resuming it.)
+                    } while (isset($loop->idleFibers[$id]));
+
+                    // @phpstan-ignore isset.property (A virtual run can release the loop while the worker is idle.)
+                    if (!isset($loop->poll)) {
+                        return;
+                    }
+                } catch (\Throwable $error) {
+                    unset($loop->idleFibers[$id]);
+
+                    throw $error;
+                }
             }
         })->start($task, $this);
     }
@@ -333,6 +354,8 @@ final class Loop
     private function reportDeadlock(): void
     {
         $error = Deadlock::inLoop($this, $this->root);
+
+        $this->reportedDeadlock = \WeakReference::create($error);
 
         if ($this->root?->isSuspended() === true) {
             $this->root->throw($error);

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\PollException;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -39,11 +41,79 @@ final class InterruptedWaitTest
         $caller->start();
         checkpoint();
         $caller->throw($error);
+        $caller->throw(new \DomainException('again'));
         Assert::true($caller->isSuspended());
         $completionSuspension->suspend();
         Assert::true($caller->isTerminated());
 
         Assert::same($events, ['cleaned', $error]);
+    }
+
+    public function signalsInterruptingMainStillJoinCleanup(): void
+    {
+        $first = new \DomainException('first');
+        /** @var \SplQueue<\Throwable> $errors */
+        $errors = new \SplQueue();
+        $errors->enqueue($first);
+        $errors->enqueue(new PollException('second'));
+        $errors->enqueue(thrown(new Suspension()->suspend(...)));
+        $cleaned = false;
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        $asyncSignals = pcntl_async_signals(true);
+
+        try {
+            pcntl_signal(SIGUSR1, static fn() => throw $errors->dequeue());
+            $signalMain = static function () {
+                posix_kill(posix_getpid(), SIGUSR1);
+            };
+            $body = static function () use ($signalMain, &$cleaned) {
+                Loop::get()->queue($signalMain);
+
+                try {
+                    delay(sec(60));
+                } finally {
+                    Loop::get()->queue($signalMain);
+                    Loop::get()->queue($signalMain);
+                    shield(checkpoint(...));
+                    $cleaned = true;
+                }
+            };
+
+            $caught = thrown(static fn() => async($body));
+            Assert::true($errors->isEmpty());
+            Assert::true($cleaned);
+            Assert::same($caught, $first);
+        } finally {
+            pcntl_signal(SIGUSR1, $previous);
+            pcntl_async_signals($asyncSignals);
+        }
+    }
+
+    public function resumingAnIdleWorkerLeavesItAvailableForTheNextTask(): void
+    {
+        virtualTime(static function () {
+            $worker = async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException());
+            $payload = new \stdClass();
+            $reference = \WeakReference::create($payload);
+            $worker->resume($payload);
+            unset($payload);
+            Assert::null($reference->get());
+            $worker->resume();
+
+            Assert::same(async(static fn() => \Fiber::getCurrent()), $worker);
+
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $worker->throw($error)), $error);
+
+            Assert::same(async(static fn() => 42), 42);
+        });
+    }
+
+    public function resumingAWorkerAfterVirtualTimeExitsTerminatesIt(): void
+    {
+        $worker = virtualTime(static fn() => async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException()));
+        $worker->resume();
+        Assert::true($worker->isTerminated());
     }
 
     public function interruptedCheckpointCannotResumeTheNextWait(): void
