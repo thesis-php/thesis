@@ -435,9 +435,9 @@ final class Loop
         $this->streams = [];
         unset($this->poll);
 
-        foreach (CURRENT_TASK as $fiber => $task) {
+        foreach (TASKS as $fiber => $task) {
             if ($task->belongsTo($this)) {
-                CURRENT_TASK->offsetUnset($fiber);
+                TASKS->offsetUnset($fiber);
             }
         }
 

@@ -10,13 +10,7 @@ use Thesis\AsyncX\Cancelled;
  * @internal
  * @var \WeakMap<\Fiber<*, *, *, *>, Task>
  */
-const CURRENT_TASK = new \WeakMap();
-
-/**
- * @internal
- * @var \WeakMap<\Throwable, array<int, \Throwable>> in the order of addition
- */
-const SUPPRESSED = new \WeakMap();
+const TASKS = new \WeakMap();
 
 /**
  * Returns the current fiber or a stable key for {main}.
@@ -45,6 +39,12 @@ function scope(): Main|Task
 
     return $task ?? Main::Instance;
 }
+
+/**
+ * @internal
+ * @var \WeakMap<\Throwable, array<int, \Throwable>> in the order of addition
+ */
+const SUPPRESSED = new \WeakMap();
 
 /**
  * @internal

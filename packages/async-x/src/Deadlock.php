@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Loop;
-use const Thesis\AsyncX\Internal\CURRENT_TASK;
+use const Thesis\AsyncX\Internal\TASKS;
 
 /**
  * The loop has a pending wait and no work, timer or stream that can complete it.
@@ -26,7 +26,7 @@ final class Deadlock extends \LogicException
             $places[] = self::waitLocation($root);
         }
 
-        foreach (CURRENT_TASK as $fiber => $task) {
+        foreach (TASKS as $fiber => $task) {
             if ($task->belongsTo($loop) && $fiber->isSuspended()) {
                 $places[] = self::waitLocation($fiber);
             }

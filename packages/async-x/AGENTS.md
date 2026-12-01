@@ -103,7 +103,7 @@
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
   Compute the worker ID once at startup. Keep only the integer ID across suspension.
-  Use array access to register and remove the task in CURRENT_TASK. Together these changes cut the time
+  Use array access to register and remove the task in TASKS. Together these changes cut the time
   to start and join 1024 short tasks by 6.4% with CLI OPcache on PHP 8.6 aarch64.
   Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
 

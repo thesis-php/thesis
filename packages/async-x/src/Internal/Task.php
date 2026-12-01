@@ -51,7 +51,7 @@ final class Task implements TaskI, Group
     {
         $fiber = \Fiber::getCurrent();
 
-        return $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
+        return $fiber === null ? null : (TASKS[$fiber] ?? null);
     }
 
     /**
@@ -147,7 +147,7 @@ final class Task implements TaskI, Group
         $body = $this->body;
         unset($this->body);
 
-        $tasks = CURRENT_TASK;
+        $tasks = TASKS;
         $tasks[fiberKey()] = $this;
 
         try {

@@ -89,7 +89,7 @@ final class DeadlockTest
 
     public function aDeadlockedShieldDoesNotKeepItsWorkerInTheTaskRegistry(): void
     {
-        $before = \count(Internal\CURRENT_TASK);
+        $before = \count(Internal\TASKS);
 
         try {
             virtualTime(static function () {
@@ -103,7 +103,7 @@ final class DeadlockTest
                 });
             });
         } catch (Deadlock) {
-            Assert::count(Internal\CURRENT_TASK, $before);
+            Assert::count(Internal\TASKS, $before);
 
             return;
         }
