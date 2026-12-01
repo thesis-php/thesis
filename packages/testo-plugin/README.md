@@ -92,6 +92,13 @@ final class HeartbeatTest
 The lifecycle hooks of a test (`#[BeforeTest]`, `#[AfterTest]`) run on its clock, and every data set gets a clock
 of its own. A test that has the attribute in a suite with the plugin is not wrapped twice.
 
+## Testing thesis/async-x
+
+For an async-x test, import the attribute from `Thesis\TestoPlugin\AsyncX`.
+`#[EventLoop]` runs the test and its hooks in `Thesis\AsyncX\async()` on the real clock.
+`#[VirtualTime]` gives each data set a fresh async-x clock and supports replay with `THESIS_SEED`.
+For a whole suite, register `AsyncX\EventLoopPlugin` or `AsyncX\VirtualTimePlugin` from the same package.
+
 ## PHP errors
 
 PHP only prints a warning, a notice or a deprecation, and the test passes. `PhpErrorsPlugin` throws one

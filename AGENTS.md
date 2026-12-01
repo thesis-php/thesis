@@ -111,7 +111,7 @@ the whole monorepo is for the final check.
 - `phpstan-extension`: PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Find source locations and callers outside a library, including in code run by eval().
-- `testo-plugin`: Testo plugins for testing thesis/async code with real or virtual time and PHP errors as failures. Requires: async.
+- `testo-plugin`: Testo plugins for async and async-x event loops, virtual time and PHP errors as test failures. Requires: async, async-x.
 - `time`: Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks.
 
 <!-- packages:end -->

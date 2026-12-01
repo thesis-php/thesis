@@ -1,6 +1,6 @@
 {
     "name": "thesis/testo-plugin",
-    "description": "Testo plugins for testing thesis/async code with real or virtual time and PHP errors as failures.",
+    "description": "Testo plugins for async and async-x event loops, virtual time and PHP errors as test failures.",
     "keywords": [
         "php",
         "async",
@@ -35,7 +35,8 @@
         "php": "^8.6",
         "internal/container": "^1.1",
         "testo/testo": "^0.10.39",
-        "thesis/async": "^0.1"
+        "thesis/async": "^0.1",
+        "thesis/async-x": "^0.1"
     },
     "autoload": {
         "psr-4": {

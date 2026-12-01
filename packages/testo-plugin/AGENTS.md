@@ -23,8 +23,8 @@ These Testo plugins support tests for Thesis packages and applications that use 
   the levels of `exceptionally()` do not reach a fiber started inside it, and the tasks of a test are such fibers.
   It respects `error_reporting()` (`@`), which PHP keeps per fiber. The monorepo applies it to every suite
   through `plugins` of the root `testo.php`, so `PhpErrorsTest` relies on it being there.
-- The package only wires Testo to `Thesis\Async\virtualTime()` and `group()`: how the loop and the virtual clock
-  behave belongs to thesis/async and is not repeated or patched here.
+- The `AsyncX` plugins and attributes run tests on thesis/async-x. The root namespace selects thesis/async.
+  Both virtual-time interceptors share seed selection and failure reporting.
 
 ## Decisions
 

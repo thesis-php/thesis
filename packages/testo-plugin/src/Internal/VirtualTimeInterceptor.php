@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\TestoPlugin\Internal;
 
-use Testo\Common\Messenger;
-use Testo\Core\Context\TestInfo;
 use Testo\Core\Context\TestResult;
-use Testo\Core\Log\Level;
 use Testo\Pipeline\Attribute\InterceptorOptions;
-use Testo\Pipeline\Middleware\TestRunInterceptor;
 use Testo\Pipeline\Policy\ConflictPolicy;
 use function Thesis\Async\virtualTime;
 
@@ -19,66 +15,18 @@ use function Thesis\Async\virtualTime;
  * see {@see EventLoopInterceptor}.
  *
  * Each test uses its own seed to order fibers that are ready together, unless it uses the seed from
- * {@see self::SEED}. A failing test prints its seed so you can replay the order.
+ * `THESIS_SEED`. A failing test prints its seed so you can replay the order.
  *
  * One per test: registered by the plugin and by the attribute alike, it is the same class, which conflicts with itself.
  *
  * @internal
  */
 #[InterceptorOptions(order: InterceptorOptions::ORDER_ASYNC_COROUTINE, onConflict: ConflictPolicy::First)]
-final readonly class VirtualTimeInterceptor implements TestRunInterceptor
+final readonly class VirtualTimeInterceptor extends SeededVirtualTimeInterceptor
 {
-    public const string SEED = 'THESIS_SEED';
-    public const string CHANNEL = 'virtual-time';
-
-    public function __construct(
-        private Messenger $messenger,
-    ) {}
-
     #[\Override]
-    public function runTest(TestInfo $info, callable $next): TestResult
+    protected static function runOnClock(callable $body, int $seed): TestResult
     {
-        $seed = self::seed();
-
-        try {
-            /** @var TestResult */
-            $result = virtualTime(static fn(): mixed => $next($info), $seed);
-        } catch (\Throwable $error) {
-            $this->tell($seed);
-
-            throw $error;
-        }
-
-        if (!$result->status->isSuccessful()) {
-            $this->tell($seed);
-        }
-
-        return $result;
-    }
-
-    private static function seed(): int
-    {
-        $seed = getenv(self::SEED);
-
-        if ($seed === false || $seed === '') {
-            return random_int(0, PHP_INT_MAX);
-        }
-
-        $value = filter_var($seed, FILTER_VALIDATE_INT);
-
-        if ($value === false) {
-            throw new \ValueError(\sprintf('%s must be an integer, "%s" given.', self::SEED, $seed));
-        }
-
-        return $value;
-    }
-
-    private function tell(int $seed): void
-    {
-        $this->messenger->log(
-            channel: self::CHANNEL,
-            content: \sprintf('Seed %d: replay with %s=%d.', $seed, self::SEED, $seed),
-            level: Level::Warning,
-        );
+        return virtualTime($body, $seed);
     }
 }
