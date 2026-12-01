@@ -355,7 +355,7 @@ final class Loop
         unset($this->poll);
 
         foreach (CURRENT_TASK as $fiber => $task) {
-            if ($task->loop === $this) {
+            if ($task->belongsTo($this)) {
                 CURRENT_TASK->offsetUnset($fiber);
             }
         }

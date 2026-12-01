@@ -105,7 +105,7 @@ final class Task implements TaskI, Group
         return $task->outcome($caller);
     }
 
-    public private(set) ?Loop $loop;
+    private ?Loop $loop;
 
     private ?Suspension $suspension = null;
 
@@ -144,6 +144,11 @@ final class Task implements TaskI, Group
     ) {
         $this->loop = $parent->loop ?? Loop::get();
         $this->loop->queue($this);
+    }
+
+    public function belongsTo(Loop $loop): bool
+    {
+        return $this->loop === $loop;
     }
 
     public function run(): void

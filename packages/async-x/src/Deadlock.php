@@ -27,7 +27,7 @@ final class Deadlock extends \LogicException
         }
 
         foreach (CURRENT_TASK as $fiber => $task) {
-            if ($task->loop === $loop && $fiber instanceof \Fiber && $fiber->isSuspended()) {
+            if ($task->belongsTo($loop) && $fiber instanceof \Fiber && $fiber->isSuspended()) {
                 $places[] = self::waitLocation($fiber);
             }
         }
