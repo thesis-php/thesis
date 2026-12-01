@@ -8,7 +8,6 @@ use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
 use Thesis\AsyncX\TaskCancelled;
-use Thesis\AsyncX\TimedOut;
 use Time\Duration;
 use const Thesis\Time\ZERO;
 
@@ -57,10 +56,12 @@ final class Task implements TaskI, Group
 
     /**
      * @template R
+     * @template D
      * @param \Closure(Group): R $body
-     * @return R
+     * @param \Closure(?Cancelled): D $onExpiry
+     * @return R|D
      */
-    public static function timeout(Duration $limit, \Closure $body): mixed
+    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry): mixed
     {
         $task = self::start($body);
 
@@ -91,7 +92,7 @@ final class Task implements TaskI, Group
         $scope = scope();
 
         if ($expired && $task->error === null) {
-            throw new TimedOut(previous: $task->cancellation);
+            return $onExpiry($task->cancellation);
         }
 
         return $task->outcome($scope);

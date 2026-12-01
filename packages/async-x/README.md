@@ -79,6 +79,9 @@ A zero or negative limit cancels the task before its body runs. On expiry, the t
 The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
 propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
+Use `timeoutOr($limit, $body, default: $fallback)` to return a fallback after cleanup when its own deadline expires.
+The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellation still propagates.
+
 ## Concurrent calls
 
 Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.

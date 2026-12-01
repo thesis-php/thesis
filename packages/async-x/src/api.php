@@ -232,7 +232,32 @@ function checkpoint(): void
  */
 function timeout(Duration $limit, callable $body): mixed
 {
-    return Internal\Task::timeout($limit, $body(...));
+    return Internal\Task::timeout(
+        limit: $limit,
+        body: $body(...),
+        onExpiry: static fn(?Cancelled $cause) => throw new TimedOut(previous: $cause),
+    );
+}
+
+/**
+ * Like timeout(), but returns $default when its own deadline expires.
+ *
+ * @api
+ * @template T
+ * @template D
+ * @param callable(Group): T $body
+ * @param D $default
+ * @return T|D
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
+ */
+function timeoutOr(Duration $limit, callable $body, mixed $default = null): mixed
+{
+    return Internal\Task::timeout(
+        limit: $limit,
+        body: $body(...),
+        onExpiry: static fn() => $default,
+    );
 }
 
 /**

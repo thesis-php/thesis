@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Protect waits during asynchronous cleanup with `shield()`.
 - Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.
+- Return a default on deadline expiry with `timeoutOr()`.
 - Run timers on a virtual clock with `virtualTime()`. Pass `start` to set its initial time,
   use a seed to replay the order of ready work, and read the clock with `now()`.
 - Model blocking CPU work with `burnCpu()` on real or virtual time.

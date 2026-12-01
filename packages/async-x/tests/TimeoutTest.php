@@ -24,6 +24,25 @@ final class TimeoutTest
         }), 42);
     }
 
+    public function timeoutOrReturnsTheBodyResult(): void
+    {
+        Assert::same(timeoutOr(sec(1), static fn(Group $group) => $group->task(static fn() => 42)->await()), 42);
+    }
+
+    public function timeoutOrReturnsTheDefaultOnExpiry(): void
+    {
+        $body = static fn() => Assert::fail('The body ran after the deadline.');
+        Assert::same(timeoutOr(ZERO, $body), null);
+        $default = new \stdClass();
+        Assert::same(timeoutOr(ZERO, $body, default: $default), $default);
+    }
+
+    public function timeoutOrPropagatesNestedTimeout(): void
+    {
+        Expect::exception(TimedOut::class);
+        timeoutOr(sec(1), static fn() => timeout(ZERO, static fn() => 42));
+    }
+
     public function expiredLimitSkipsBody(): void
     {
         Expect::exception(TimedOut::class);

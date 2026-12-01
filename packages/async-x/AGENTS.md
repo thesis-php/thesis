@@ -48,6 +48,7 @@
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
+  Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - If a signal in {main} or a second Fiber::throw() interrupts the join during cleanup for `async()` or `timeout()`, finish the join
