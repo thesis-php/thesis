@@ -50,7 +50,7 @@ final class StreamWatcher
             return false;
         }
 
-        $wait = Suspension::cancellable();
+        $wait = new Suspension(Internal\Task::current());
         $loop = Loop::get();
 
         if ($writable) {

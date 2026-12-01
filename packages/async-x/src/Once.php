@@ -52,10 +52,11 @@ final class Once
      */
     public function await(): mixed
     {
-        Internal\Task::current()?->throwIfCancelledUnlessShielded();
+        $caller = Internal\Task::current();
+        $caller?->throwIfCancelledUnlessShielded();
 
         while ($this->running) {
-            $waiter = Suspension::cancellable();
+            $waiter = new Suspension($caller);
             $id = spl_object_id($waiter);
             $this->waiters[$id] = $waiter;
 

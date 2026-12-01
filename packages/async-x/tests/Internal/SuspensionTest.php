@@ -27,7 +27,7 @@ final class SuspensionTest
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
-                    $suspension = Suspension::cancellable();
+                    $suspension = new Suspension(Task::current());
                     $readers[$suspension] = null;
 
                     try {
@@ -62,7 +62,7 @@ final class SuspensionTest
 
     public function mainRunsTheLoopUntilItsSuspensionWakes(): void
     {
-        $suspension = new Suspension();
+        $suspension = new Suspension(null);
         $events = [];
         Loop::get()->queue(static function () use ($suspension, &$events) {
             $events[] = 'wake';
@@ -83,7 +83,7 @@ final class SuspensionTest
     public function mainFailsWhenNothingCanWakeItsSuspension(): void
     {
         Expect::exception(\LogicException::class);
-        new Suspension()->suspend();
+        new Suspension(null)->suspend();
     }
 
     public function mainAsyncReturnsInTheTickItsGroupCompletes(): void
@@ -121,7 +121,7 @@ final class SuspensionTest
                 try {
                     delay(sec(5));
                 } catch (Cancelled) {
-                    Suspension::cancellable();
+                    new Suspension(Task::current());
                     $subscribed = true;
                 }
             });
@@ -145,7 +145,7 @@ final class SuspensionTest
         Loop::get()->queue(static function () use (&$ran) {
             $ran = true;
         });
-        $suspension = Suspension::cancellable();
+        $suspension = new Suspension(null);
         $suspension->wake();
         $suspension->suspend();
 
@@ -195,7 +195,7 @@ final class SuspensionTest
         $waiters = new \SplQueue();
         $fiber = new \Fiber(static function () use ($waiters) {
             for ($i = 0; $i < 2; ++$i) {
-                $waiter = new Suspension();
+                $waiter = new Suspension(null);
                 $waiters->enqueue($waiter);
                 $waiter->suspend();
             }

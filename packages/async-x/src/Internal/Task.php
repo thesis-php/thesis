@@ -79,7 +79,7 @@ final class Task implements TaskI, Group
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join();
+            $task->join(null);
         } finally {
             if ($cancelTimer !== null) {
                 $cancelTimer();
@@ -170,7 +170,7 @@ final class Task implements TaskI, Group
     {
         if (!$this->isComplete) {
             $this->cancel();
-            $this->join();
+            $this->join(null);
         }
     }
 
@@ -267,7 +267,7 @@ final class Task implements TaskI, Group
         return new self($body, $this);
     }
 
-    private function join(?self $caller = null): void
+    private function join(?self $caller): void
     {
         if ($this->isComplete) {
             return;

@@ -52,7 +52,7 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    $suspension = Suspension::cancellable();
+    $suspension = new Suspension(Internal\Task::current());
     $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
 
     try {
@@ -77,7 +77,7 @@ function checkpoint(): void
         return;
     }
 
-    $suspension = Suspension::cancellable();
+    $suspension = new Suspension(Internal\Task::current());
     Loop::get()->queue($suspension);
     $suspension->suspend();
 }

@@ -16,14 +16,6 @@ namespace Thesis\AsyncX\Internal;
  */
 final class Suspension
 {
-    public static function cancellable(): self
-    {
-        $caller = Task::current();
-        $caller?->throwIfCancelledUnlessShielded();
-
-        return new self($caller);
-    }
-
     /**
      * @var ?\Fiber<*, *, *, *>
      */
@@ -34,8 +26,10 @@ final class Suspension
     private bool $isFinished = false;
 
     public function __construct(
-        private ?Task $caller = null,
-    ) {}
+        private ?Task $caller,
+    ) {
+        $caller?->throwIfCancelledUnlessShielded();
+    }
 
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.

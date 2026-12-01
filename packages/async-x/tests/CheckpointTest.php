@@ -50,7 +50,7 @@ final class CheckpointTest
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
         $loop = Loop::get();
-        $wait = new Suspension();
+        $wait = new Suspension(null);
         $loop->watchWritable($pair[0], $wait);
 
         $reference = \WeakReference::create($wait);

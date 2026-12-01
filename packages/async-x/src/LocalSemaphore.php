@@ -37,7 +37,7 @@ final class LocalSemaphore implements Semaphore
         if ($this->available > 0) {
             --$this->available;
         } else {
-            $waiter = Suspension::cancellable();
+            $waiter = new Suspension(Internal\Task::current());
             $id = spl_object_id($waiter);
             $this->waiters[$id] = $waiter;
             $acquired = false;
