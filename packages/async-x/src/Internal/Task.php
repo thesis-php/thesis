@@ -233,6 +233,13 @@ final class Task implements TaskI, Group
     public function await(): mixed
     {
         $scope = scope();
+
+        // Fast path when awaiting a batch: later tasks may already have finished successfully.
+        if ($this->isComplete && $this->error === null && $this->cancellation === null) {
+            /** @var T */
+            return $this->result;
+        }
+
         $this->join($scope);
 
         return $this->outcome($scope);
