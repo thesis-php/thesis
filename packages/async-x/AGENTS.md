@@ -38,6 +38,8 @@
   A completed child releases its parent. The parent's own failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
+- Combinators invoke each input without arguments. Group tasks receive a group, so wrap the input call
+  even when the callable is an internal PHP function that rejects extra arguments.
 - A task may return null. Track body completion separately from the result.
 - A zero delay yields to other ready tasks. Timer expiry queues the waiting fiber for the loop to resume.
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.

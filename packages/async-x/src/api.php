@@ -27,6 +27,138 @@ function async(callable $body): mixed
 }
 
 /**
+ * Runs the tasks concurrently and returns their results in input order.
+ * The first failure cancels the remaining tasks and waits for their cleanup.
+ *
+ * @api
+ * @template K of array-key
+ * @template T
+ * @param array<K, callable(): T> $tasks
+ * @return array<K, T>
+ */
+function all(array $tasks): array
+{
+    $handles = async(static function (Group $group) use ($tasks) {
+        $handles = [];
+
+        foreach ($tasks as $key => $task) {
+            $handles[$key] = $group->task(static function () use ($task, &$handles) {
+                try {
+                    return $task();
+                } catch (\Throwable $error) {
+                    foreach ($handles as $handle) {
+                        $handle->cancel();
+                    }
+
+                    $handles = [];
+
+                    throw $error;
+                }
+            });
+        }
+
+        return $handles;
+    });
+
+    return array_map(static fn(Task $handle) => $handle->await(), $handles);
+}
+
+/**
+ * Returns the successes and failures separately, each in input order.
+ *
+ * @api
+ * @template K of array-key
+ * @template T
+ * @param array<K, callable(): T> $tasks
+ * @return array{array<K, T>, array<K, \Throwable>}
+ */
+function allSettled(array $tasks): array
+{
+    return async(static function (Group $group) use ($tasks) {
+        $handles = [];
+
+        foreach ($tasks as $key => $task) {
+            $handles[$key] = $group->task(static fn() => $task());
+        }
+
+        $results = [];
+        $errors = [];
+
+        foreach ($handles as $key => $handle) {
+            try {
+                $results[$key] = $handle->await();
+            } catch (Cancelled $cancelled) {
+                throw $cancelled;
+            } catch (\Throwable $error) {
+                $errors[$key] = $error;
+            }
+        }
+
+        return [$results, $errors];
+    });
+}
+
+/**
+ * Returns the first success after cancelling and joining the remaining tasks.
+ * If every task fails, throws the first failure with the rest available through suppressed().
+ *
+ * @api
+ * @template T
+ * @param array<callable(): T> $tasks
+ * @return T
+ * @throws \ValueError if the input is empty
+ */
+function race(array $tasks): mixed
+{
+    if ($tasks === []) {
+        throw new \ValueError('race() needs at least 1 task, got 0.');
+    }
+
+    $winner = null;
+    $failure = null;
+
+    async(static function (Group $group) use ($tasks, &$winner, &$failure) {
+        $handles = [];
+
+        foreach ($tasks as $task) {
+            $handles[] = $group->task(static function () use ($task, &$handles, &$winner, &$failure) {
+                try {
+                    $value = $task();
+                } catch (Cancelled $cancelled) {
+                    throw $cancelled;
+                } catch (\Throwable $error) {
+                    if ($winner === null) {
+                        if ($failure === null) {
+                            $failure = $error;
+                        } else {
+                            Internal\addSuppressed($failure, $error);
+                        }
+                    }
+
+                    return;
+                }
+
+                if ($winner === null) {
+                    $winner = [$value];
+
+                    foreach ($handles as $handle) {
+                        $handle->cancel();
+                    }
+                }
+            });
+        }
+    });
+
+    if ($winner === null) {
+        \assert($failure !== null);
+
+        throw $failure;
+    }
+
+    return $winner[0];
+}
+
+/**
  * Defers cancellation of the current task at waits inside $body.
  *
  * @api

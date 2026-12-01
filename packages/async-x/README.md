@@ -79,6 +79,17 @@ A zero or negative limit cancels the task before its body runs. On expiry, the t
 The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
 propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
+## Concurrent calls
+
+Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.
+`all()` returns their values with the original keys and order. On the first failure it cancels the other tasks and joins their cleanup before throwing.
+`allSettled()` waits for every task and returns `[$results, $errors]`, each with its original keys and order.
+Caller cancellation interrupts the operation.
+
+`race()` returns the first successful value after cancelling and joining the remaining tasks. If every task fails,
+it throws the first failure in completion order. Use `suppressed()` on that exception to read the other failures.
+An empty race throws `ValueError`.
+
 ## Stream readiness
 
 Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS
