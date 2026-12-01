@@ -27,7 +27,10 @@ const SUPPRESSED = new \WeakMap();
  */
 function scope(): Main|Task
 {
-    return Task::current() ?? Main::Instance;
+    $task = Task::current();
+    $task?->throwIfCancelledUnlessShielded();
+
+    return $task ?? Main::Instance;
 }
 
 /**

@@ -37,7 +37,7 @@ function async(callable $body): mixed
  */
 function shield(callable $body): mixed
 {
-    $task = Internal\Task::current(checkCancellation: false);
+    $task = Internal\Task::current();
 
     if ($task === null) {
         return $body();

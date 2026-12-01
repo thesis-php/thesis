@@ -48,19 +48,11 @@ final class Task implements TaskI, Group
         return self::current()?->task($body) ?? new self($body, null);
     }
 
-    /**
-     * @throws Cancelled if the check is enabled and the current task is cancelled outside a shield
-     */
-    public static function current(bool $checkCancellation = true): ?self
+    public static function current(): ?self
     {
         $fiber = \Fiber::getCurrent();
-        $caller = $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
 
-        if ($checkCancellation && $caller !== null && !$caller->isShielded) {
-            $caller->throwIfCancelled();
-        }
-
-        return $caller;
+        return $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
     }
 
     /**
@@ -265,7 +257,7 @@ final class Task implements TaskI, Group
         }
 
         if ($this->cancellation !== null) {
-            self::current(checkCancellation: false)?->throwIfCancelled();
+            self::current()?->throwIfCancelled();
 
             throw new TaskCancelled($this->cancellation);
         }
@@ -311,6 +303,16 @@ final class Task implements TaskI, Group
             $scope->waitFor($suspension);
         } finally {
             unset($this->joinSuspensions[$suspension->id]);
+        }
+    }
+
+    /**
+     * @throws Cancelled if the task is cancelled outside a shield
+     */
+    public function throwIfCancelledUnlessShielded(): void
+    {
+        if (!$this->isShielded) {
+            $this->throwIfCancelled();
         }
     }
 
