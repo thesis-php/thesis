@@ -270,6 +270,8 @@ final class Loop
         }
 
         new \Fiber(static function (Task $task, self $loop) {
+            $id = spl_object_id(\Fiber::getCurrent() ?? throw new \LogicException());
+
             while (true) {
                 $task->run();
                 unset($task);
@@ -280,7 +282,6 @@ final class Loop
 
                 /** @var \Fiber<Task|self, Task, void, mixed> */
                 $fiber = \Fiber::getCurrent();
-                $id = spl_object_id($fiber);
                 $loop->idleFibers[$id] = $fiber;
                 unset($fiber);
 
