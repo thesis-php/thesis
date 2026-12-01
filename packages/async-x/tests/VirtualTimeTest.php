@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
@@ -101,7 +100,7 @@ final class VirtualTimeTest
 
             $loop = Loop::get();
             $wait = new Suspension();
-            $unwatch = $loop->watchStream($pair[0], [Event::Write], $wait->wake(...));
+            $loop->watchWritable($pair[0], $wait);
             $cancelTimer = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
 
             try {
@@ -109,7 +108,7 @@ final class VirtualTimeTest
                 Assert::equals(now(), ZERO);
             } finally {
                 $cancelTimer();
-                $unwatch();
+                $loop->unwatchStream($pair[0], $wait);
                 fclose($pair[0]);
                 fclose($pair[1]);
             }

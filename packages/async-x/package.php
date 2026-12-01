@@ -10,7 +10,7 @@ return new Manifest(
     description: 'Experimental PHP fiber event loop with tasks, timers, mutexes, semaphores and lazy initialization.',
     licenseSince: 2026,
     version: '0.1',
-    keywords: ['php', 'async', 'fibers', 'event-loop', 'timers', 'mutex', 'semaphore', 'lazy-initialization'],
+    keywords: ['php', 'async', 'fibers', 'event-loop', 'streams', 'timers', 'mutex', 'semaphore', 'lazy-initialization'],
     require: ['thesis/time' => '^0.4.1'],
     skip: [
         new RectorSkip(

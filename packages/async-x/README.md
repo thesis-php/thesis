@@ -78,6 +78,16 @@ A zero or negative limit cancels the task before its body runs. On expiry, the t
 The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
 propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
+## Stream readiness
+
+Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS
+may already have buffered data. When the operation would block, wait with `readable()` or `writable()`
+and retry. Read readiness also includes EOF. Several tasks can wait on the same stream in either direction.
+Cancelling a task interrupts its own wait. Closing one watcher ends only its own waits.
+
+Call `$watcher->close()` before `fclose($stream)`. Pending and subsequent waits return false.
+You can call `close()` more than once. A wait on a closed watcher returns immediately.
+
 ## Shared initialization
 
 Create one `Once` with a callback and share it with the callers that need its result. The first

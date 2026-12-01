@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
+use Thesis\AsyncX\Internal\Suspension;
 use const Thesis\Time\ZERO;
 
 #[Test]
@@ -49,20 +49,17 @@ final class CheckpointTest
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
-        $writes = 0;
-        $cancel = Loop::get()->watchStream($pair[0], [Event::Write], static function () use (&$writes) {
-            ++$writes;
-        });
+        $loop = Loop::get();
+        $wait = new Suspension();
+        $loop->watchWritable($pair[0], $wait);
 
         try {
             async(static fn() => null);
-            $beforeCancel = $writes;
-
-            $cancel();
-            async(static fn() => null);
-            Assert::same([$beforeCancel, $writes], [1, 1]);
+            $fiber = new \Fiber($wait->suspend(...));
+            $fiber->start();
+            Assert::true($fiber->isTerminated());
         } finally {
-            $cancel();
+            $loop->unwatchStream($pair[0], $wait);
             fclose($pair[0]);
             fclose($pair[1]);
         }

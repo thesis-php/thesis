@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Wait for stream read or write readiness with `StreamWatcher`. Closing the watcher ends its pending waits.
+
 - Guard critical sections with local mutexes and semaphores, optionally per key.
 
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.

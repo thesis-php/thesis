@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
+use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
@@ -76,18 +76,24 @@ final class DeadlockTest
             $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
             $handles = [];
+            $releasedLoop = null;
+            $wait = new Suspension();
+            $waitReference = \WeakReference::create($wait);
 
             try {
-                virtualTime(static function () use ($target, $pair, &$handles) {
+                virtualTime(static function () use ($target, $pair, $wait, &$handles, &$releasedLoop) {
                     $loop = Loop::get();
                     $handles[] = $loop->watchTimer(sec(10), $target->rewind(...));
-                    $handles[] = $loop->watchStream($pair[0], [Event::Read], $target->rewind(...));
+                    $loop->watchReadable($pair[0], $wait);
+                    $releasedLoop = $loop;
                     $loop->queue($target->rewind(...));
 
                     throw new \DomainException();
                 });
             } catch (\DomainException) {
-                unset($target);
+                unset($target, $wait);
+                Assert::instanceOf($releasedLoop, Loop::class);
+                Assert::same($waitReference->get(), null);
                 Assert::same($reference->get(), null);
                 foreach ($handles as $cancel) {
                     $cancel();

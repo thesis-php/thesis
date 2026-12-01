@@ -10,6 +10,7 @@ use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\TimerQueue;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
+use Thesis\AsyncX\Internal\Loop\WatchedStream;
 use Time\Duration;
 use function Thesis\Time\monotonicTime;
 use const Thesis\Time\ZERO;
@@ -80,9 +81,9 @@ final class Loop
     private ?\Fiber $root = null;
 
     /**
-     * @var array<int, \Closure(): void>
+     * @var array<int, WatchedStream>
      */
-    private array $streamCancellations = [];
+    private array $streams = [];
 
     private readonly TimerQueue $timers;
 
@@ -145,27 +146,38 @@ final class Loop
 
     /**
      * @param resource $stream
-     * @param non-empty-list<Event> $events
-     * @param \Closure(): void $callback
-     * @return \Closure(): void stops watching the stream
      */
-    public function watchStream(mixed $stream, array $events, \Closure $callback): \Closure
+    public function watchReadable(mixed $stream, Suspension $wait): void
     {
-        $watcher = $this->poll->add(
-            handle: new \StreamPollHandle($stream),
-            events: $events,
-            data: $callback,
-        );
-        $id = spl_object_id($watcher);
-        $cancellations = & $this->streamCancellations;
+        $this->stream($stream, Event::Read)->addReader($wait);
+    }
 
-        return $cancellations[$id] = static function () use (&$watcher, &$cancellations, $id) {
-            if ($watcher !== null) {
-                unset($cancellations[$id]);
-                $watcher->remove();
-                $watcher = null;
-            }
-        };
+    /**
+     * @param resource $stream
+     */
+    public function watchWritable(mixed $stream, Suspension $wait): void
+    {
+        $this->stream($stream, Event::Write)->addWriter($wait);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function stream(mixed $stream, Event $firstEvent): WatchedStream
+    {
+        return $this->streams[get_resource_id($stream)] ??= new WatchedStream($this->poll, $stream, $firstEvent);
+    }
+
+    /**
+     * @param resource $stream
+     */
+    public function unwatchStream(mixed $stream, Suspension $wait): void
+    {
+        $id = get_resource_id($stream);
+
+        if (isset($this->streams[$id]) && $this->streams[$id]->remove($wait)) {
+            unset($this->streams[$id]);
+        }
     }
 
     public function tick(): void
@@ -251,7 +263,7 @@ final class Loop
             $deadline = $this->timers->nextDeadline();
 
             if ($deadline === null) {
-                if ($this->streamCancellations === []) {
+                if ($this->streams === []) {
                     $this->reportDeadlock();
 
                     return;
@@ -265,12 +277,15 @@ final class Loop
             }
         }
 
-        if ($this->streamCancellations !== [] || $timeout === null || $timeout > ZERO) {
+        if ($this->streams !== [] || $timeout === null || $timeout > ZERO) {
             foreach ($this->poll->wait($timeout) as $watcher) {
                 if ($watcher->isActive()) {
                     $jump = null;
-                    /** @phpstan-ignore callable.nonCallable */
-                    $watcher->getData()();
+
+                    $id = $watcher->getData();
+                    \assert(\is_int($id) && isset($this->streams[$id]));
+
+                    $this->streams[$id]->wakeReady();
                 }
             }
         }
@@ -297,10 +312,11 @@ final class Loop
 
     private function release(): void
     {
-        foreach ($this->streamCancellations as $cancel) {
-            $cancel();
+        foreach ($this->streams as $registration) {
+            $registration->watcher->remove();
         }
 
+        $this->streams = [];
         unset($this->poll);
 
         foreach (CURRENT_TASK as $fiber => $task) {

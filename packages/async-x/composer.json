@@ -6,6 +6,7 @@
         "async",
         "fibers",
         "event-loop",
+        "streams",
         "timers",
         "mutex",
         "semaphore",
