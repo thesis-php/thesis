@@ -12,7 +12,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer` and `StreamWatcher`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal` and `StreamWatcher`. Runtime types live in `Internal`.
 - A pacer tracks the last tick and its count per loop. Tick labels advance from `a` with `str_increment()`. An integer
   would overflow after about 2.15 billion ticks on 32-bit PHP. Returning from a nested virtual loop
   preserves the outer tick's budget. A resumed caller spends a slot if one is still available.

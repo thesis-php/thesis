@@ -90,6 +90,12 @@ propagate as usual. If the caller is cancelled, it waits for cleanup before obse
 Use `timeoutOr($limit, $body, default: $fallback)` to return a fallback after cleanup when its own deadline expires.
 The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellation still propagates.
 
+## Fiber-local values
+
+Use `FiberLocal::with()` to bind a value in the calling fiber until the callback returns or throws.
+Read it with `get()`. A bound null counts as set for `isset()`. Child tasks start with the default.
+Use `fiberKey()` for per-fiber storage in a `WeakMap`. It returns a stable object in {main}.
+
 ## Concurrent calls
 
 Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.

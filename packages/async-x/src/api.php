@@ -313,6 +313,20 @@ function burnCpu(Duration $duration): void
 }
 
 /**
+ * Returns the current fiber or a stable key for {main}.
+ * Fetch the key again after suspension to avoid keeping the fiber alive on its own stack.
+ *
+ * @api
+ */
+function fiberKey(): object
+{
+    /** @var \stdClass */
+    static $main = new \stdClass();
+
+    return \Fiber::getCurrent() ?? $main;
+}
+
+/**
  * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit.
  *
  * @api
@@ -322,23 +336,22 @@ function burnCpu(Duration $duration): void
  */
 function synchronized(Semaphore $semaphore, callable $fn): mixed
 {
-    $held = Internal\HELD_LOCKS;
+    /** @var \WeakMap<Semaphore, FiberLocal<bool>> */
+    static $holders = new \WeakMap();
 
-    // Only the inner map is kept in a variable, not the fiber's key: see Internal\fiberKey().
-    // An emptied map stays for the next call in the fiber and goes away with it.
-    $locks = $held[Internal\fiberKey()] ?? null;
+    $held = $holders[$semaphore] ??= new FiberLocal(false);
 
-    if ($locks === null) {
-        /** @var \WeakMap<Semaphore, Lock> */
-        $locks = new \WeakMap();
-        $held[Internal\fiberKey()] = $locks;
-    }
-
-    if (isset($locks[$semaphore])) {
+    if ($held->get()) {
         return $fn();
     }
 
-    return Internal\holding(locks: $locks, key: $semaphore, lock: $semaphore->acquire(), fn: $fn);
+    $lock = $semaphore->acquire();
+
+    try {
+        return $held->with(true, $fn);
+    } finally {
+        $lock->release();
+    }
 }
 
 /**
@@ -351,29 +364,29 @@ function synchronized(Semaphore $semaphore, callable $fn): mixed
  */
 function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $fn): mixed
 {
-    $held = Internal\HELD_KEYED_LOCKS;
+    /** @var \WeakMap<KeyedSemaphore, FiberLocal<?\ArrayObject<array-key, true>>> */
+    static $holders = new \WeakMap();
+    $held = $holders[$semaphore] ?? null;
 
-    // As in synchronized(), the fiber's key is not kept in a variable: see Internal\fiberKey().
-    $semaphores = $held[Internal\fiberKey()] ?? null;
-
-    if ($semaphores === null) {
-        /** @var \WeakMap<KeyedSemaphore, \ArrayObject<array-key, Lock>> */
-        $semaphores = new \WeakMap();
-        $held[Internal\fiberKey()] = $semaphores;
+    if ($held === null) {
+        /** @var FiberLocal<?\ArrayObject<array-key, true>> $held */
+        $held = new FiberLocal();
+        $holders[$semaphore] = $held;
     }
 
-    // An object, not an array: the locks are added and removed after acquire() may have suspended.
-    $locks = $semaphores[$semaphore] ?? null;
+    $keys = $held->get() ?? new \ArrayObject();
 
-    if ($locks === null) {
-        /** @var \ArrayObject<array-key, Lock> */
-        $locks = new \ArrayObject();
-        $semaphores[$semaphore] = $locks;
-    }
-
-    if (isset($locks[$key])) {
+    if (isset($keys[$key])) {
         return $fn();
     }
 
-    return Internal\holding(locks: $locks, key: $key, lock: $semaphore->acquire($key), fn: $fn);
+    $lock = $semaphore->acquire($key);
+    $keys[$key] = true;
+
+    try {
+        return $held->with($keys, $fn);
+    } finally {
+        unset($keys[$key]);
+        $lock->release();
+    }
 }
