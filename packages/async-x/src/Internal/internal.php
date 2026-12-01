@@ -61,28 +61,29 @@ function addSuppressed(\Throwable $primary, \Throwable $suppressed): void
 }
 
 /**
- * Removes the oldest waiter. Advance the array cursor before deleting its entry so the next
- * dequeue starts at the next waiter, even after many entries at the front have been removed.
+ * Removes the oldest entry. Advance the array cursor before deleting the entry so the next
+ * dequeue starts at the next entry, even after many entries at the front have been removed.
  *
  * @internal
+ * @template K of array-key
  * @template T
- * @param array<int, T> $waiters
+ * @param array<K, T> $queue
  * @return T|null
  */
-function dequeueWaiter(array &$waiters): mixed
+function dequeue(array &$queue): mixed
 {
-    $id = key($waiters);
+    $key = key($queue);
 
-    if ($id === null) {
+    if ($key === null) {
         return null;
     }
 
     // @phpstan-ignore offsetAccess.notFound (key() returned the current entry.)
-    $waiter = $waiters[$id];
-    next($waiters);
-    unset($waiters[$id]);
+    $value = $queue[$key];
+    next($queue);
+    unset($queue[$key]);
 
-    return $waiter;
+    return $value;
 }
 
 /**

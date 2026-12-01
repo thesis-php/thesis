@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\ChannelWait;
-use function Thesis\AsyncX\Internal\dequeueWaiter;
+use function Thesis\AsyncX\Internal\dequeue;
 
 /**
  * A bounded queue of values from any number of senders to any number of receivers, with backpressure:
@@ -129,7 +129,7 @@ final class Channel implements \IteratorAggregate, \Countable
     {
         // A waiting receiver means the buffer is empty: a value goes to the
         // buffer only when there is no one to hand it to.
-        while (($receiver = dequeueWaiter($this->receivers)) !== null) {
+        while (($receiver = dequeue($this->receivers)) !== null) {
             if ($receiver->accept([$value])) {
                 return true;
             }
@@ -258,7 +258,7 @@ final class Channel implements \IteratorAggregate, \Countable
             $value = $buffer->dequeue();
 
             // There is room now: the first waiting sender moves its value to the buffer and goes on.
-            while (($waiting = dequeueWaiter($this->senders)) !== null) {
+            while (($waiting = dequeue($this->senders)) !== null) {
                 [$sender, $sent] = $waiting;
 
                 if ($sender->accept(null)) {
@@ -272,7 +272,7 @@ final class Channel implements \IteratorAggregate, \Countable
         }
 
         // An empty buffer with waiting senders is a rendezvous: the value is taken from the sender directly.
-        while (($waiting = dequeueWaiter($this->senders)) !== null) {
+        while (($waiting = dequeue($this->senders)) !== null) {
             [$sender, $sent] = $waiting;
 
             if ($sender->accept(null)) {

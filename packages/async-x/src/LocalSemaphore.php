@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Suspension;
-use function Thesis\AsyncX\Internal\dequeueWaiter;
+use function Thesis\AsyncX\Internal\dequeue;
 use function Thesis\AsyncX\Internal\scope;
 
 /**
@@ -63,7 +63,7 @@ final class LocalSemaphore implements Semaphore
 
     private function release(): void
     {
-        $suspension = dequeueWaiter($this->suspensions);
+        $suspension = dequeue($this->suspensions);
 
         if ($suspension !== null) {
             $suspension->wake();
