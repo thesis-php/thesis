@@ -55,6 +55,7 @@
   complete for a subtree after its children and daemons have been notified. Queue a wake before marking it finished so
   a retry can still wake a waiting fiber.
 - If a signal or Fiber::throw() interrupts a cleanup join, finish the join before propagating the first interruption.
+  Track the failure by weak reference: its trace can hold the suspension and a lock until cycle collection.
   PHP raises FiberError when a force-closed fiber attempts to suspend. Propagate this failure immediately.
   A loop deadlock or a failed native poll in {main} still ends the wait.
   Only the invocation driving the cleanup join can report its own native poll or watcher update failure. A handler can

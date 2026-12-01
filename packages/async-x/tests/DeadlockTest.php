@@ -45,6 +45,25 @@ final class DeadlockTest
         Assert::fail('Expected a deadlock.');
     }
 
+    public function caughtDeadlockReleasesTheLockInItsTrace(): void
+    {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+        \assert($previous !== false);
+
+        try {
+            $mutex = new LocalMutex();
+            $suspension = new Suspension();
+            $wait = static function (Lock $lock) use ($suspension) {
+                Assert::instanceOf(thrown($suspension->suspend(...)), Deadlock::class);
+            };
+
+            $wait($mutex->acquire());
+            Assert::true($mutex->acquire()->release());
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous);
+        }
+    }
+
     public function mainReportsADeadlockDuringCleanup(): void
     {
         $cleanup = new Suspension();

@@ -29,7 +29,10 @@ final class Suspension
 
     private bool $isFinished = false;
 
-    private ?\Throwable $failure = null;
+    /**
+     * @var ?\WeakReference<\Throwable> a strong reference would retain this wait and other arguments in the trace
+     */
+    private ?\WeakReference $failure = null;
 
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
@@ -110,13 +113,13 @@ final class Suspension
      */
     public function fail(\Throwable $error): never
     {
-        $this->failure = $error;
+        $this->failure = \WeakReference::create($error);
 
         throw $error;
     }
 
     public function failedWith(\Throwable $error): bool
     {
-        return $this->failure === $error;
+        return $this->failure?->get() === $error;
     }
 }
