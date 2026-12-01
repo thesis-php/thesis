@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Context;
+use Io\Poll\Event;
+use Io\Poll\InactiveWatcherException;
 use Io\Poll\PollException;
 use Testo\Assert;
 use Testo\Test;
@@ -57,6 +60,21 @@ final class InterruptedWaitTest
         $errors->enqueue($first);
         $errors->enqueue(new PollException('second'));
         $errors->enqueue(thrown(new Suspension()->suspend(...)));
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: 0);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+
+        try {
+            $context = new Context();
+            $watcher = $context->add(new \StreamPollHandle($pair[0]), [Event::Read]);
+            $watcher->remove();
+            $saved = thrown(static fn() => $watcher->modifyEvents([Event::Write]));
+            Assert::instanceOf($saved, InactiveWatcherException::class);
+            $errors->enqueue($saved);
+        } finally {
+            fclose($pair[0]);
+            fclose($pair[1]);
+        }
+
         $cleaned = false;
         $previous = pcntl_signal_get_handler(SIGUSR1);
         $asyncSignals = pcntl_async_signals(true);
@@ -72,6 +90,7 @@ final class InterruptedWaitTest
                 try {
                     delay(sec(60));
                 } finally {
+                    Loop::get()->queue($signalMain);
                     Loop::get()->queue($signalMain);
                     Loop::get()->queue($signalMain);
                     shield(checkpoint(...));

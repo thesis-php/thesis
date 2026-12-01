@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
-use Io\Poll\Context;
-use Io\Poll\PollException;
-use Io\Poll\Watcher;
 use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
@@ -183,23 +180,19 @@ final class Task implements TaskI, Group
 
         $loop = Loop::get();
 
-        while (true) {
-            $previousDeadlock = $loop->reportedDeadlock;
+        $inMain = \Fiber::getCurrent() === null;
+        $failure = null;
 
+        while (!$this->isComplete) {
             try {
-                $this->join(Main::Instance);
-
-                return;
+                if ($inMain) {
+                    $loop->runUntil(fn() => $this->isComplete, $failure);
+                } else {
+                    $this->join(Main::Instance);
+                }
             } catch (\Throwable $error) {
                 // A signal handler in {main} can interrupt the join just like Fiber::throw().
-                if ($loop->reportedDeadlock !== $previousDeadlock && $loop->reportedDeadlock?->get() === $error) {
-                    throw $error;
-                }
-
-                if (\Fiber::getCurrent() === null
-                    && $error instanceof PollException
-                    && \in_array($error->getTrace()[0]['class'] ?? null, [Context::class, Watcher::class], strict: true)
-                ) {
+                if ($failure === $error || $loop->isReportingDeadlock($error)) {
                     throw $error;
                 }
             }

@@ -50,6 +50,8 @@
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
 - If a signal in {main} or a second Fiber::throw() interrupts the join during cleanup for `async()` or `timeout()`, finish the join
   before propagating the first interruption. A loop deadlock or a failed native poll in {main} still ends the wait.
+  Only the invocation driving the cleanup join can report its own native poll or watcher update failure. A handler can
+  rethrow a saved exception with its original native stack trace, including one from a previous loop.
 - A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:
   `timeout()` starts a child, which a cancelled owner rejects even inside a shield.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
