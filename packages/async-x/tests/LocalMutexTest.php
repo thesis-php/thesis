@@ -11,6 +11,17 @@ use function Thesis\AsyncX\Tests\thrown;
 #[Test]
 final class LocalMutexTest
 {
+    public function releasedLockDropsItsCallback(): void
+    {
+        $semaphore = new LocalSemaphore(1);
+        $lock = $semaphore->acquire();
+        $ref = \WeakReference::create($semaphore);
+        unset($semaphore);
+        $lock->release();
+
+        Assert::null($ref->get());
+    }
+
     public function cancelledHolderCompletesReleaseAfterYielding(): void
     {
         $released = false;

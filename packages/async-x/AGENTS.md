@@ -38,8 +38,12 @@
   A completed child releases its parent. The parent's own failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
+- Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.
 - Combinators invoke each input without arguments. Group tasks receive a group, so wrap the input call
   even when the callable is an internal PHP function that rejects extra arguments.
+- A failed or cancelled task releases its body result before notifying waiters or its parent. Its destructor can
+  suspend or fail. Keep a child failure primary and attach any later destructor failure to it.
+- A released lock drops its release callback before calling it so reentry sees the lock as released.
 - A task may return null. Track body completion separately from the result.
 - A zero delay yields to other ready tasks. Timer expiry queues the waiting fiber for the loop to resume.
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
@@ -74,6 +78,8 @@
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
+- Semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
+  for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
 - A semaphore reserves the released permit for its oldest waiter. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has

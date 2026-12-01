@@ -6,11 +6,123 @@ namespace Thesis\AsyncX;
 
 use Testo\Assert;
 use Testo\Test;
+use function Thesis\AsyncX\Tests\thrown;
+use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
 #[Test]
 final class NestedAsyncTest
 {
+    public function failedAndCancelledTasksReleaseTheirBodyResults(): void
+    {
+        async(static function (Group $group) {
+            foreach ([true, false] as $cancel) {
+                $ref = null;
+                $task = $group->task(static function (Group $children) use (&$ref, $cancel) {
+                    $children->task(static function () use ($cancel) {
+                        if (!$cancel) {
+                            throw new \DomainException();
+                        }
+
+                        checkpoint();
+                    });
+
+                    $value = new \stdClass();
+                    $ref = \WeakReference::create($value);
+
+                    return $value;
+                });
+                checkpoint();
+
+                if ($cancel) {
+                    $task->cancel();
+                }
+
+                $error = thrown($task->await(...));
+                Assert::instanceOf($error, $cancel ? TaskCancelled::class : \DomainException::class);
+                \assert($ref instanceof \WeakReference);
+                Assert::null($ref->get());
+            }
+        });
+    }
+
+    public function childFailureKeepsTheDiscardedResultsDestructorFailure(): void
+    {
+        $childError = new \DomainException();
+        $releaseError = new \RuntimeException();
+
+        $caught = thrown(static fn() => async(static function (Group $group) use ($childError, $releaseError) {
+            $group->task(static fn() => throw $childError);
+
+            return new readonly class ($releaseError) {
+                public function __construct(
+                    private \RuntimeException $error,
+                ) {}
+
+                public function __destruct()
+                {
+                    throw $this->error;
+                }
+            };
+        }));
+
+        Assert::same($caught, $childError);
+        Assert::same(suppressed($caught), [$releaseError]);
+    }
+
+    public function discardedResultCanRethrowItsOwnersCancellation(): void
+    {
+        virtualTime(static fn() => async(static function (Group $group) {
+            $task = $group->task(static function () {
+                try {
+                    delay(sec(10));
+                } catch (Cancelled $cause) {
+                    return new readonly class ($cause) {
+                        public function __construct(
+                            private Cancelled $cause,
+                        ) {}
+
+                        public function __destruct()
+                        {
+                            throw $this->cause;
+                        }
+                    };
+                }
+
+                return null;
+            });
+            delay(sec(1));
+            $task->cancel();
+
+            Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
+        }));
+    }
+
+    public function awaitWaitsForTheDiscardedResultsDestructor(): void
+    {
+        virtualTime(static fn() => async(static function (Group $group) {
+            $task = $group->task(static function (Group $children) {
+                $children->task(static fn() => delay(sec(100)));
+
+                return new class {
+                    public function __destruct()
+                    {
+                        delay(sec(2));
+
+                        throw new \DomainException('release failed');
+                    }
+                };
+            });
+
+            delay(sec(1));
+            $task->cancel();
+            delay(sec(1));
+
+            Assert::instanceOf(thrown($task->await(...)), \DomainException::class);
+            Assert::equals(now(), sec(3));
+        }));
+    }
+
     public function asyncReturnsTheBodyResultAfterTheChildrenFinish(): void
     {
         $events = [];

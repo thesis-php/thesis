@@ -87,9 +87,11 @@ function allSettled(array $tasks): array
         foreach ($handles as $key => $handle) {
             try {
                 $results[$key] = $handle->await();
-            } catch (Cancelled $cancelled) {
-                throw $cancelled;
             } catch (\Throwable $error) {
+                if (Internal\Task::current()?->isCancellation($error) === true) {
+                    throw $error;
+                }
+
                 $errors[$key] = $error;
             }
         }
@@ -124,9 +126,11 @@ function race(array $tasks): mixed
             $handles[] = $group->task(static function () use ($task, &$handles, &$winner, &$failure) {
                 try {
                     $value = $task();
-                } catch (Cancelled $cancelled) {
-                    throw $cancelled;
                 } catch (\Throwable $error) {
+                    if (Internal\Task::current()?->isCancellation($error) === true) {
+                        throw $error;
+                    }
+
                     if ($winner === null) {
                         if ($failure === null) {
                             $failure = $error;

@@ -97,3 +97,28 @@ const HELD_LOCKS = new \WeakMap();
  * @var \WeakMap<object, \WeakMap<KeyedSemaphore, \ArrayObject<array-key, Lock>>>
  */
 const HELD_KEYED_LOCKS = new \WeakMap();
+
+/**
+ * Removes the oldest waiter. Advance the array cursor before deleting its entry so the next
+ * dequeue starts at the next waiter, even after many entries at the front have been removed.
+ *
+ * @internal
+ * @template T
+ * @param array<int, T> $waiters
+ * @return T|null
+ */
+function dequeueWaiter(array &$waiters): mixed
+{
+    $id = key($waiters);
+
+    if ($id === null) {
+        return null;
+    }
+
+    // @phpstan-ignore offsetAccess.notFound (key() returned the current entry.)
+    $waiter = $waiters[$id];
+    next($waiters);
+    unset($waiters[$id]);
+
+    return $waiter;
+}

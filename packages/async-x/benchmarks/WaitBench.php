@@ -9,6 +9,7 @@ use Tally\Attribute\Linear;
 use Tally\Attribute\Linearithmic;
 use Tally\Attribute\Warmup;
 use Thesis\AsyncX\Group;
+use Thesis\AsyncX\LocalSemaphore;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\checkpoint;
 use function Thesis\AsyncX\delay;
@@ -23,6 +24,21 @@ final class WaitBench
     public static function counts(): array
     {
         return ['256 waits' => [256], '1024 waits' => [1024]];
+    }
+
+    #[DataProvider('counts')]
+    #[Linear('count')]
+    public function benchSemaphoreHandover(int $count): void
+    {
+        async(static function (Group $group) use ($count) {
+            $semaphore = new LocalSemaphore(1);
+            $lock = $semaphore->acquire();
+            for ($i = 0; $i < $count; ++$i) {
+                $group->task(static fn() => $semaphore->acquire()->release());
+            }
+            checkpoint();
+            $lock->release();
+        });
     }
 
     #[DataProvider('counts')]

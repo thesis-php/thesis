@@ -14,6 +14,16 @@ use function Thesis\Time\sec;
 #[Test]
 final class CombinatorsTest
 {
+    public function combinatorsTreatAnotherTasksCancellationAsAnInputFailure(): void
+    {
+        $error = thrown(static fn() => timeout(\Thesis\Time\ZERO, static fn() => null))->getPrevious();
+        \assert($error instanceof Cancelled);
+        $tasks = [static fn() => throw $error, static fn() => 42];
+
+        Assert::same(allSettled($tasks), [[1 => 42], [0 => $error]]);
+        Assert::same(race($tasks), 42);
+    }
+
     public function preservesKeysAndCollectsThrowableValues(): void
     {
         $error = new \DomainException();

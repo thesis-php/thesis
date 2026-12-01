@@ -11,12 +11,14 @@ namespace Thesis\AsyncX;
  */
 final class Lock
 {
-    public private(set) bool $isReleased = false;
+    public bool $isReleased {
+        get => $this->release === null;
+    }
 
     /**
-     * @var callable(): void
+     * @var ?\Closure(): void
      */
-    private readonly mixed $release;
+    private ?\Closure $release;
 
     /**
      * Use the cleanup operation's deadline to bound a wait.
@@ -25,7 +27,7 @@ final class Lock
      */
     public function __construct(callable $release)
     {
-        $this->release = $release;
+        $this->release = $release(...);
     }
 
     /**
@@ -33,13 +35,15 @@ final class Lock
      */
     public function release(): bool
     {
-        if ($this->isReleased) {
+        $release = $this->release;
+
+        if ($release === null) {
             return false;
         }
 
         // Before the call: if the release fails, a retry must not return the permit twice.
-        $this->isReleased = true;
-        shield($this->release);
+        $this->release = null;
+        shield($release);
 
         return true;
     }

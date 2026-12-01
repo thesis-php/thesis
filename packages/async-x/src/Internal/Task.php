@@ -124,11 +124,7 @@ final class Task implements TaskI, Group
 
     private bool $isBodyFinished = false;
 
-    private bool $isComplete {
-        get => $this->isBodyFinished
-            && $this->children?->hasTasks !== true
-            && $this->children?->hasDaemons !== true;
-    }
+    private bool $isComplete = false;
 
     /**
      * @param \Closure(Group): T $body
@@ -157,15 +153,31 @@ final class Task implements TaskI, Group
             $this->throwIfCancelled();
             $this->result = $body($this);
         } catch (\Throwable $error) {
-            if ($error !== $this->cancellation) {
-                $this->error = $error;
-            }
+            $this->recordFailure($error);
         } finally {
             CURRENT_TASK->offsetUnset(\Fiber::getCurrent() ?? throw new \LogicException());
         }
 
         $this->isBodyFinished = true;
         $this->finishIfComplete();
+    }
+
+    public function isCancellation(\Throwable $error): bool
+    {
+        return $error === $this->cancellation;
+    }
+
+    private function recordFailure(\Throwable $error): void
+    {
+        if ($this->isCancellation($error)) {
+            return;
+        }
+
+        if ($this->error === null) {
+            $this->error = $error;
+        } else {
+            addSuppressed($this->error, $error);
+        }
     }
 
     public function cancel(): void
@@ -376,6 +388,17 @@ final class Task implements TaskI, Group
         if ($this->children !== null) {
             $this->error = $this->children->collectFailures($this->error);
         }
+
+        if ($this->error !== null || $this->cancellation !== null) {
+            try {
+                $this->result = null;
+                // @phpstan-ignore catch.neverThrown (Dropping the result can run a throwing destructor.)
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            }
+        }
+
+        $this->isComplete = true;
 
         foreach ($this->joinSuspensions as $suspension) {
             $suspension->wake();
