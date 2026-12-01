@@ -8,7 +8,7 @@
 - `Group` is the interface for starting children. `Task` is the handle for awaiting or cancelling the same task.
   A child can be an ordinary child or a daemon. The parent owns both.
 - Awaiting a task delivers its result or throws. Joining a task waits for completion.
-  A wait has a suspension. A wake signals that the wait can finish. The loop resumes the waiting fiber.
+  A wait has a suspension. Name the object $suspension. A waiter is the task or fiber that waits. A wake signals that the wait can finish. The loop resumes the waiting fiber.
 
 ## Invariants that must not be broken
 
@@ -72,8 +72,8 @@
   if there is room, or exits if the pool is full. The limit applies only to idle workers.
   Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
 
-- Internal callback parameters use `\Closure`. Public functions and `Group` methods accept `callable`
-  and convert it when passing it into the runtime.
+- Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.
+  Public functions and `Group` methods accept `callable` and convert it when the runtime requires a closure.
 
 - Only `Cancelled` escaping the callback can reopen a retryable `Once`. A nested `OnceCancelled` is a cached failure.
 
@@ -82,6 +82,9 @@
 - Compute Suspension::$id when a waiter table needs it. On PHP 8.6.0 aarch64, storing it in the constructor
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable
   socket, with no consistent speedup across socket-pair echo and child waits.
+
+- `scope()` selects the current task or Main before a wait registers. Main is shared by {main} and unmanaged fibers
+  and holds no active wait. Each suspension wakes its own caller.
 
 - Keep waiter registration explicit in tasks, Once and StreamWatcher. Only stream waits own a poll subscription
   that the stream owner must remove on close.

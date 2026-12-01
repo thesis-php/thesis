@@ -8,6 +8,7 @@ use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use Time\TimeException;
+use function Thesis\AsyncX\Internal\scope;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
 use const Thesis\Time\ZERO;
 
@@ -42,7 +43,7 @@ function shield(callable $body): mixed
         return $body();
     }
 
-    return $task->shield($body(...));
+    return $task->shield($body);
 }
 
 /**
@@ -52,13 +53,13 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    $caller = Internal\Task::current();
+    $scope = scope();
 
     $suspension = new Suspension();
     $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
 
     try {
-        Internal\Task::suspend($caller, $suspension);
+        $scope->waitFor($suspension);
     } finally {
         $cancelTimer();
     }
@@ -79,11 +80,11 @@ function checkpoint(): void
         return;
     }
 
-    $caller = Internal\Task::current();
+    $scope = scope();
 
     $suspension = new Suspension();
     Loop::get()->queue($suspension);
-    Internal\Task::suspend($caller, $suspension);
+    $scope->waitFor($suspension);
 }
 
 /**

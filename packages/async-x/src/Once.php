@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Internal\scope;
 
 /**
  * Runs a callback in its first caller and shares the result or failure with all callers.
@@ -31,7 +32,7 @@ final class Once
     /**
      * @var array<int, Suspension>
      */
-    private array $waiters = [];
+    private array $suspensions = [];
 
     /**
      * @param callable(): T $fn
@@ -52,16 +53,16 @@ final class Once
      */
     public function await(): mixed
     {
-        $caller = Internal\Task::current();
+        $scope = scope();
 
         while ($this->running) {
-            $waiter = new Suspension();
-            $this->waiters[$waiter->id] = $waiter;
+            $suspension = new Suspension();
+            $this->suspensions[$suspension->id] = $suspension;
 
             try {
-                Internal\Task::suspend($caller, $waiter);
+                $scope->waitFor($suspension);
             } finally {
-                unset($this->waiters[$waiter->id]);
+                unset($this->suspensions[$suspension->id]);
             }
         }
 
@@ -95,11 +96,11 @@ final class Once
         } finally {
             $this->running = false;
 
-            foreach ($this->waiters as $waiter) {
-                $waiter->wake();
+            foreach ($this->suspensions as $suspension) {
+                $suspension->wake();
             }
 
-            $this->waiters = [];
+            $this->suspensions = [];
         }
     }
 

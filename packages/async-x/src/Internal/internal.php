@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
+use Thesis\AsyncX\Cancelled;
 use Thesis\AsyncX\KeyedSemaphore;
 use Thesis\AsyncX\Lock;
 use Thesis\AsyncX\Semaphore;
@@ -19,6 +20,15 @@ const CURRENT_TASK = new \WeakMap();
  * @var \WeakMap<\Throwable, array<int, \Throwable>> in the order of addition
  */
 const SUPPRESSED = new \WeakMap();
+
+/**
+ * @internal
+ * @throws Cancelled if the current task is cancelled outside a shield
+ */
+function scope(): Main|Task
+{
+    return Task::current() ?? Main::Instance;
+}
 
 /**
  * @internal

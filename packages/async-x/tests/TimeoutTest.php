@@ -72,8 +72,8 @@ final class TimeoutTest
     {
         $events = [];
         $error = new \DomainException();
-        $finished = new Suspension();
-        $caller = new \Fiber(static function () use (&$events, $finished) {
+        $completionSuspension = new Suspension();
+        $caller = new \Fiber(static function () use (&$events, $completionSuspension) {
             try {
                 timeout(sec(10), static function () use (&$events) {
                     try {
@@ -87,7 +87,7 @@ final class TimeoutTest
                 $events[] = $caught;
             }
 
-            $finished->wake();
+            $completionSuspension->wake();
         });
 
         $caller->start();
@@ -95,7 +95,7 @@ final class TimeoutTest
         $caller->throw($error);
 
         Assert::true($caller->isSuspended());
-        $finished->suspend();
+        $completionSuspension->suspend();
         Assert::true($caller->isTerminated());
         Assert::same($events, ['cleaned', $error]);
     }

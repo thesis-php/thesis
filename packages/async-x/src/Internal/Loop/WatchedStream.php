@@ -40,37 +40,37 @@ final class WatchedStream
         );
     }
 
-    public function addReader(Suspension $wait): void
+    public function addReader(Suspension $suspension): void
     {
         if ($this->watcher->getWatchedEvents() === [Event::Write]) {
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
-        $this->readers[$wait->id] = $wait;
+        $this->readers[$suspension->id] = $suspension;
     }
 
-    public function addWriter(Suspension $wait): void
+    public function addWriter(Suspension $suspension): void
     {
         if ($this->watcher->getWatchedEvents() === [Event::Read]) {
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
-        $this->writers[$wait->id] = $wait;
+        $this->writers[$suspension->id] = $suspension;
     }
 
     /**
      * Returns true when a direction loses its last waiter.
      */
-    public function remove(Suspension $wait): bool
+    public function remove(Suspension $suspension): bool
     {
-        if (isset($this->readers[$wait->id])) {
-            unset($this->readers[$wait->id]);
+        if (isset($this->readers[$suspension->id])) {
+            unset($this->readers[$suspension->id]);
 
             return $this->readers === [];
         }
 
-        if (isset($this->writers[$wait->id])) {
-            unset($this->writers[$wait->id]);
+        if (isset($this->writers[$suspension->id])) {
+            unset($this->writers[$suspension->id]);
 
             return $this->writers === [];
         }
@@ -107,15 +107,15 @@ final class WatchedStream
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
 
         if ($failed || $this->watcher->hasTriggered(Event::Read)) {
-            foreach ($this->readers as $reader) {
-                $reader->wake();
+            foreach ($this->readers as $suspension) {
+                $suspension->wake();
             }
             $this->readers = [];
         }
 
         if ($failed || $this->watcher->hasTriggered(Event::Write)) {
-            foreach ($this->writers as $writer) {
-                $writer->wake();
+            foreach ($this->writers as $suspension) {
+                $suspension->wake();
             }
             $this->writers = [];
         }

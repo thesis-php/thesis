@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Internal\scope;
 
 /**
  * Owns the readiness waits on a non-blocking stream. Call close() before closing the stream.
@@ -19,7 +20,7 @@ final class StreamWatcher
     /**
      * @var array<int, array{Suspension, Loop}>
      */
-    private array $waits = [];
+    private array $registrations = [];
 
     /**
      * @param resource $stream
@@ -50,29 +51,29 @@ final class StreamWatcher
             return false;
         }
 
-        $caller = Internal\Task::current();
+        $scope = scope();
 
-        $wait = new Suspension();
+        $suspension = new Suspension();
         $loop = Loop::get();
 
         if ($writable) {
-            $loop->watchWritable($this->stream, $wait);
+            $loop->watchWritable($this->stream, $suspension);
         } else {
-            $loop->watchReadable($this->stream, $wait);
+            $loop->watchReadable($this->stream, $suspension);
         }
 
-        $this->waits[$wait->id] = [$wait, $loop];
+        $this->registrations[$suspension->id] = [$suspension, $loop];
 
         try {
-            Internal\Task::suspend($caller, $wait);
+            $scope->waitFor($suspension);
         } catch (\Throwable $error) {
             if (!$this->isClosed) {
-                $loop->unwatchStream($this->stream, $wait);
+                $loop->unwatchStream($this->stream, $suspension);
             }
 
             throw $error;
         } finally {
-            unset($this->waits[$wait->id]);
+            unset($this->registrations[$suspension->id]);
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
@@ -83,12 +84,12 @@ final class StreamWatcher
     {
         $this->isClosed = true;
 
-        foreach ($this->waits as [$wait, $loop]) {
-            $loop->unwatchStream($this->stream, $wait);
-            $wait->wake();
+        foreach ($this->registrations as [$suspension, $loop]) {
+            $loop->unwatchStream($this->stream, $suspension);
+            $suspension->wake();
         }
 
-        $this->waits = [];
+        $this->registrations = [];
     }
 
     private function __clone() {}

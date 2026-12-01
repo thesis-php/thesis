@@ -50,17 +50,17 @@ final class CheckpointTest
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
         $loop = Loop::get();
-        $wait = new Suspension();
-        $loop->watchWritable($pair[0], $wait);
+        $suspension = new Suspension();
+        $loop->watchWritable($pair[0], $suspension);
 
-        $reference = \WeakReference::create($wait);
+        $reference = \WeakReference::create($suspension);
 
         try {
             async(static fn() => null);
-            $fiber = new \Fiber($wait->suspend(...));
+            $fiber = new \Fiber($suspension->suspend(...));
             $fiber->start();
             Assert::true($fiber->isTerminated());
-            unset($fiber, $wait);
+            unset($fiber, $suspension);
             Assert::same($reference->get(), null);
         } finally {
             if (($pending = $reference->get()) !== null) {

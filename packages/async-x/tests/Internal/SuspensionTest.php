@@ -27,12 +27,12 @@ final class SuspensionTest
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
-                    $caller = Task::current();
+                    $scope = scope();
                     $suspension = new Suspension();
                     $readers[$suspension] = null;
 
                     try {
-                        Task::suspend($caller, $suspension);
+                        $scope->waitFor($suspension);
                     } finally {
                         unset($readers[$suspension]);
                     }
@@ -49,8 +49,8 @@ final class SuspensionTest
             $first->cancel();
             $messages->enqueue('hello');
 
-            foreach ($readers as $reader) {
-                $reader->wake();
+            foreach ($readers as $suspension) {
+                $suspension->wake();
             }
 
             Assert::same($second->await(), 'hello');
@@ -192,27 +192,27 @@ final class SuspensionTest
 
     public function oldCallbackCannotWakeTheNextWait(): void
     {
-        /** @var \SplQueue<Suspension> $waiters */
-        $waiters = new \SplQueue();
-        $fiber = new \Fiber(static function () use ($waiters) {
+        /** @var \SplQueue<Suspension> $suspensions */
+        $suspensions = new \SplQueue();
+        $fiber = new \Fiber(static function () use ($suspensions) {
             for ($i = 0; $i < 2; ++$i) {
-                $waiter = new Suspension();
-                $waiters->enqueue($waiter);
-                $waiter->suspend();
+                $suspension = new Suspension();
+                $suspensions->enqueue($suspension);
+                $suspension->suspend();
             }
         });
 
         $fiber->start();
-        $first = $waiters->dequeue();
-        $first->wake();
-        $first->wake();
-        Assert::true($waiters->isEmpty());
+        $firstSuspension = $suspensions->dequeue();
+        $firstSuspension->wake();
+        $firstSuspension->wake();
+        Assert::true($suspensions->isEmpty());
 
         async(static fn() => null);
-        $first->wake();
+        $firstSuspension->wake();
         Assert::true($fiber->isSuspended());
 
-        $waiters->dequeue()->wake();
+        $suspensions->dequeue()->wake();
         async(static fn() => null);
         Assert::true($fiber->isTerminated());
     }

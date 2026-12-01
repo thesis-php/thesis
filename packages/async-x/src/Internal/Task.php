@@ -23,36 +23,18 @@ use const Thesis\Time\ZERO;
 final class Task implements TaskI, Group
 {
     /**
-     * @throws Cancelled if the check is enabled and the current task is cancelled outside a shield
+     * @template R
+     * @param \Closure(Group): R $body
+     * @return R
      */
-    public static function current(bool $checkCancellation = true): ?self
+    public static function async(\Closure $body): mixed
     {
-        $fiber = \Fiber::getCurrent();
-        $caller = $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
-
-        if ($checkCancellation && $caller !== null && !$caller->isShielded) {
-            $caller->throwIfCancelled();
-        }
-
-        return $caller;
-    }
-
-    public static function suspend(?self $caller, Suspension $suspension): void
-    {
-        if ($caller === null || $caller->isShielded) {
-            $suspension->suspend();
-
-            return;
-        }
-
-        $caller->throwIfCancelled();
-        $caller->suspension = $suspension;
+        $task = self::start($body);
 
         try {
-            $suspension->suspend();
-            $caller->throwIfCancelled();
+            return $task->await();
         } finally {
-            $caller->suspension = null;
+            $task->cancelAndJoinIfRunning();
         }
     }
 
@@ -67,19 +49,18 @@ final class Task implements TaskI, Group
     }
 
     /**
-     * @template R
-     * @param \Closure(Group): R $body
-     * @return R
+     * @throws Cancelled if the check is enabled and the current task is cancelled outside a shield
      */
-    public static function async(\Closure $body): mixed
+    public static function current(bool $checkCancellation = true): ?self
     {
-        $task = self::start($body);
+        $fiber = \Fiber::getCurrent();
+        $caller = $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
 
-        try {
-            return $task->await();
-        } finally {
-            $task->cancelAndJoinIfRunning();
+        if ($checkCancellation && $caller !== null && !$caller->isShielded) {
+            $caller->throwIfCancelled();
         }
+
+        return $caller;
     }
 
     /**
@@ -106,7 +87,7 @@ final class Task implements TaskI, Group
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(null);
+            $task->join(Main::Instance);
         } finally {
             if ($cancelTimer !== null) {
                 $cancelTimer();
@@ -131,7 +112,7 @@ final class Task implements TaskI, Group
     /**
      * @var array<int, Suspension>
      */
-    private array $waiters = [];
+    private array $joinSuspensions = [];
 
     private ?Children $children = null;
 
@@ -201,16 +182,16 @@ final class Task implements TaskI, Group
     {
         if (!$this->isComplete) {
             $this->cancel();
-            $this->join(null);
+            $this->join(Main::Instance);
         }
     }
 
     /**
      * @template R
-     * @param \Closure(): R $body
+     * @param callable(): R $body
      * @return R
      */
-    public function shield(\Closure $body): mixed
+    public function shield(callable $body): mixed
     {
         $previous = $this->isShielded;
 
@@ -227,7 +208,7 @@ final class Task implements TaskI, Group
     {
         $caller = self::current();
 
-        $this->join($caller);
+        $this->join($caller ?? Main::Instance);
 
         return $this->outcome($caller);
     }
@@ -297,19 +278,38 @@ final class Task implements TaskI, Group
         return new self($body, $this);
     }
 
-    private function join(?self $caller): void
+    public function waitFor(Suspension $suspension): void
+    {
+        if ($this->isShielded) {
+            $suspension->suspend();
+
+            return;
+        }
+
+        $this->throwIfCancelled();
+        $this->suspension = $suspension;
+
+        try {
+            $suspension->suspend();
+            $this->throwIfCancelled();
+        } finally {
+            $this->suspension = null;
+        }
+    }
+
+    private function join(Main|self $scope): void
     {
         if ($this->isComplete) {
             return;
         }
 
         $suspension = new Suspension();
-        $this->waiters[$suspension->id] = $suspension;
+        $this->joinSuspensions[$suspension->id] = $suspension;
 
         try {
-            self::suspend($caller, $suspension);
+            $scope->waitFor($suspension);
         } finally {
-            unset($this->waiters[$suspension->id]);
+            unset($this->joinSuspensions[$suspension->id]);
         }
     }
 
@@ -353,7 +353,7 @@ final class Task implements TaskI, Group
             $this->error = $this->children->collectFailures($this->error);
         }
 
-        foreach ($this->waiters as $suspension) {
+        foreach ($this->joinSuspensions as $suspension) {
             $suspension->wake();
         }
 

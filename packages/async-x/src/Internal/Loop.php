@@ -152,17 +152,17 @@ final class Loop
     /**
      * @param resource $stream
      */
-    public function watchReadable(mixed $stream, Suspension $wait): void
+    public function watchReadable(mixed $stream, Suspension $suspension): void
     {
-        $this->stream($stream, Event::Read)->addReader($wait);
+        $this->stream($stream, Event::Read)->addReader($suspension);
     }
 
     /**
      * @param resource $stream
      */
-    public function watchWritable(mixed $stream, Suspension $wait): void
+    public function watchWritable(mixed $stream, Suspension $suspension): void
     {
-        $this->stream($stream, Event::Write)->addWriter($wait);
+        $this->stream($stream, Event::Write)->addWriter($suspension);
     }
 
     /**
@@ -176,13 +176,13 @@ final class Loop
     /**
      * @param resource $stream
      */
-    public function unwatchStream(mixed $stream, Suspension $wait): void
+    public function unwatchStream(mixed $stream, Suspension $suspension): void
     {
         $id = get_resource_id($stream);
 
         $registration = $this->streams[$id] ?? null;
 
-        if ($registration === null || !$registration->remove($wait)) {
+        if ($registration === null || !$registration->remove($suspension)) {
             return;
         }
 

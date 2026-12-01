@@ -77,23 +77,23 @@ final class DeadlockTest
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
             $handles = [];
             $releasedLoop = null;
-            $wait = new Suspension();
-            $waitReference = \WeakReference::create($wait);
+            $suspension = new Suspension();
+            $suspensionReference = \WeakReference::create($suspension);
 
             try {
-                virtualTime(static function () use ($target, $pair, $wait, &$handles, &$releasedLoop) {
+                virtualTime(static function () use ($target, $pair, $suspension, &$handles, &$releasedLoop) {
                     $loop = Loop::get();
                     $handles[] = $loop->watchTimer(sec(10), $target->rewind(...));
-                    $loop->watchReadable($pair[0], $wait);
+                    $loop->watchReadable($pair[0], $suspension);
                     $releasedLoop = $loop;
                     $loop->queue($target->rewind(...));
 
                     throw new \DomainException();
                 });
             } catch (\DomainException) {
-                unset($target, $wait);
+                unset($target, $suspension);
                 Assert::instanceOf($releasedLoop, Loop::class);
-                Assert::same($waitReference->get(), null);
+                Assert::same($suspensionReference->get(), null);
                 Assert::same($reference->get(), null);
                 foreach ($handles as $cancel) {
                     $cancel();

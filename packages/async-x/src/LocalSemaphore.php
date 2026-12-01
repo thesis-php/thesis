@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Internal\scope;
 
 /**
  * Grants permits in arrival order. A cancelled waiter passes its reserved permit to the next waiter.
@@ -21,7 +22,7 @@ final class LocalSemaphore implements Semaphore
     /**
      * @var array<int, Suspension>
      */
-    private array $waiters = [];
+    private array $suspensions = [];
 
     /**
      * @param positive-int $permits
@@ -37,18 +38,18 @@ final class LocalSemaphore implements Semaphore
         if ($this->available > 0) {
             --$this->available;
         } else {
-            $caller = Internal\Task::current();
+            $scope = scope();
 
-            $waiter = new Suspension();
-            $this->waiters[$waiter->id] = $waiter;
+            $suspension = new Suspension();
+            $this->suspensions[$suspension->id] = $suspension;
             $acquired = false;
 
             try {
-                Internal\Task::suspend($caller, $waiter);
+                $scope->waitFor($suspension);
                 $acquired = true;
             } finally {
-                if (\array_key_exists($waiter->id, $this->waiters)) {
-                    unset($this->waiters[$waiter->id]);
+                if (\array_key_exists($suspension->id, $this->suspensions)) {
+                    unset($this->suspensions[$suspension->id]);
                 } elseif (!$acquired) {
                     // release() handed us a permit, but cancellation interrupted the wait.
                     $this->release();
@@ -61,12 +62,12 @@ final class LocalSemaphore implements Semaphore
 
     private function release(): void
     {
-        $id = array_key_first($this->waiters);
+        $id = array_key_first($this->suspensions);
 
         if ($id !== null) {
-            $waiter = $this->waiters[$id];
-            unset($this->waiters[$id]);
-            $waiter->wake();
+            $suspension = $this->suspensions[$id];
+            unset($this->suspensions[$id]);
+            $suspension->wake();
 
             return;
         }
