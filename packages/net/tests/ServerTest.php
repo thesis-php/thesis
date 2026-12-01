@@ -7,13 +7,12 @@ namespace Thesis\Net;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\watchdog;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\defer;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
-use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class ServerTest
@@ -31,8 +30,8 @@ final class ServerTest
     {
         $server = listen('127.0.0.1', 0);
 
-        $accepted = group(static function (Group $group) use ($server) {
-            $accepted = $group->spawn($server->accept(...));
+        $accepted = async(static function (Group $group) use ($server) {
+            $accepted = $group->task($server->accept(...));
             delay(ms(10));
             $server->close();
 
@@ -56,10 +55,14 @@ final class ServerTest
     {
         $server = listen('127.0.0.1', 0);
 
-        group(static function (Group $group) use ($server) {
-            $closing = $group->spawn($server->awaitClose(...));
+        async(static function (Group $group) use ($server) {
+            $closed = false;
+            $closing = $group->task(static function () use ($server, &$closed) {
+                $server->awaitClose();
+                $closed = true;
+            });
             delay(ms(10));
-            Assert::false($closing->isDone);
+            Assert::false($closed);
 
             $server->close();
             $closing->await();
@@ -74,8 +77,8 @@ final class ServerTest
         \assert($server->address instanceof InetAddress);
         $address = $server->address;
 
-        $greetings = group(static function (Group $group) use ($server, $address) {
-            $group->spawn(static function () use ($server) {
+        $greetings = async(static function (Group $group) use ($server, $address) {
+            $group->task(static function () use ($server) {
                 while (null !== $socket = $server->accept()) {
                     $socket->write('hello ' . $socket->read(10));
                     $socket->close();
@@ -106,8 +109,8 @@ final class ServerTest
 
         // An accept that polled with the backoff of a failed accept would look at 315 ms, then at 635 ms:
         // the connection comes in the middle, where a delay in the start of the accept shifts nothing.
-        $latency = group(static function (Group $group) use ($server, $port) {
-            $accepted = $group->spawn(static function () use ($server) {
+        $latency = async(static function (Group $group) use ($server, $port) {
+            $accepted = $group->task(static function () use ($server) {
                 $server->accept();
 
                 return hrtime(true);
@@ -139,7 +142,7 @@ final class ServerTest
         $progress->accepted = [];
         $progress->acceptedWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        watchdog(ZERO_DURATION, static function () use ($progress) {
+        defer(static function () use ($progress) {
             $progress->acceptedWhenTicked = \count($progress->accepted);
         });
 
@@ -188,8 +191,8 @@ final class ServerTest
         $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
         $server = listenUnix($path);
 
-        $echo = group(static function (Group $group) use ($server, $path) {
-            $group->spawn(static function () use ($server) {
+        $echo = async(static function (Group $group) use ($server, $path) {
+            $group->task(static function () use ($server) {
                 $socket = $server->accept();
                 \assert($socket !== null);
                 $socket->write($socket->read(10) ?? throw new \LogicException('Missing echo request.'));

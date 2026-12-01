@@ -32,6 +32,7 @@ return new Manifest(
         'psr/clock' => '^1.0',
         'psr/log' => '^3.0',
         'thesis/async' => '*',
+        'thesis/async-x' => '*',
         'thesis/dispatcher' => '*',
         'thesis/net' => '*',
         'thesis/time' => '^0.4.1',

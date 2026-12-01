@@ -7,6 +7,7 @@ namespace Thesis\AsyncX\Internal\Loop;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\Watcher;
+use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 
 /**
@@ -19,14 +20,9 @@ final class WatchedStream
     public readonly Watcher $watcher;
 
     /**
-     * @var array<int, Suspension>
+     * @var array<string, array<int, Suspension|(\Closure(): void)>>
      */
-    private array $readers = [];
-
-    /**
-     * @var array<int, Suspension>
-     */
-    private array $writers = [];
+    private array $waiters = [];
 
     /**
      * @param resource $stream
@@ -40,50 +36,49 @@ final class WatchedStream
         );
     }
 
-    public function addReader(Suspension $suspension): void
+    /**
+     * @param Suspension|(\Closure(): void) $waiter
+     */
+    public function add(Event $event, Suspension|\Closure $waiter): void
     {
-        if ($this->watcher->getWatchedEvents() === [Event::Write]) {
-            $this->watcher->modifyEvents([Event::Read, Event::Write]);
+        if (!isset($this->waiters[$event->name])) {
+            $events = $this->watcher->getWatchedEvents();
+            if (!\in_array($event, $events, strict: true)) {
+                $this->watcher->modifyEvents([...$events, $event]);
+            }
         }
 
-        $this->readers[$suspension->id] = $suspension;
-    }
-
-    public function addWriter(Suspension $suspension): void
-    {
-        if ($this->watcher->getWatchedEvents() === [Event::Read]) {
-            $this->watcher->modifyEvents([Event::Read, Event::Write]);
-        }
-
-        $this->writers[$suspension->id] = $suspension;
+        $this->waiters[$event->name][spl_object_id($waiter)] = $waiter;
     }
 
     /**
-     * Returns true when a direction loses its last waiter.
+     * @param Suspension|(\Closure(): void) $waiter
      */
-    public function remove(Suspension $suspension): bool
+    public function remove(Suspension|\Closure $waiter): bool
     {
-        if (isset($this->readers[$suspension->id])) {
-            unset($this->readers[$suspension->id]);
+        $id = spl_object_id($waiter);
 
-            return $this->readers === [];
-        }
+        foreach ([Event::Read, Event::Write, Event::ReadHangUp] as $event) {
+            $direction = $event->name;
+            if (isset($this->waiters[$direction][$id])) {
+                if (\count($this->waiters[$direction]) === 1) {
+                    unset($this->waiters[$direction]);
 
-        if (isset($this->writers[$suspension->id])) {
-            unset($this->writers[$suspension->id]);
+                    return true;
+                }
 
-            return $this->writers === [];
+                unset($this->waiters[$direction][$id]);
+
+                break;
+            }
         }
 
         return false;
     }
 
-    /**
-     * Applies pending removals before polling. Returns false if the registration is now empty.
-     */
     public function update(): bool
     {
-        if ($this->readers === [] && $this->writers === []) {
+        if ($this->waiters === []) {
             if ($this->watcher->isActive()) {
                 $this->watcher->remove();
             }
@@ -91,33 +86,29 @@ final class WatchedStream
             return false;
         }
 
-        if ($this->readers === [] || $this->writers === []) {
-            $events = $this->readers === [] ? [Event::Write] : [Event::Read];
-
-            if ($this->watcher->getWatchedEvents() !== $events) {
-                $this->watcher->modifyEvents($events);
-            }
+        $events = $this->watcher->getWatchedEvents();
+        $needed = array_values(array_filter($events, fn(Event $event) => isset($this->waiters[$event->name])));
+        if ($needed !== $events) {
+            $this->watcher->modifyEvents($needed);
         }
 
         return true;
     }
 
-    public function wakeReady(): void
+    public function wakeReady(Loop $loop): void
     {
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
-
-        if ($failed || $this->watcher->hasTriggered(Event::Read)) {
-            foreach ($this->readers as $suspension) {
-                $suspension->wake();
+        foreach ($this->watcher->getWatchedEvents() as $event) {
+            if ($failed || $this->watcher->hasTriggered($event)) {
+                foreach ($this->waiters[$event->name] ?? [] as $waiter) {
+                    if ($waiter instanceof Suspension) {
+                        $waiter->wake();
+                    } else {
+                        $loop->queue($waiter);
+                    }
+                }
+                unset($this->waiters[$event->name]);
             }
-            $this->readers = [];
-        }
-
-        if ($failed || $this->watcher->hasTriggered(Event::Write)) {
-            foreach ($this->writers as $suspension) {
-                $suspension->wake();
-            }
-            $this->writers = [];
         }
     }
 }

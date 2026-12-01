@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\ReadObserver;
 use Thesis\Async\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
@@ -25,6 +24,7 @@ use Thesis\Net\SocketClosed;
 use Thesis\Time\WallClock;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\isCancelled;
+use function Thesis\AsyncX\defer;
 use function Thesis\Io\close;
 
 /**
@@ -43,7 +43,7 @@ final class Connection
      */
     public ?Task $task = null;
 
-    private ?ReadObserver $recheckOnNextRequest = null;
+    private bool $recheckOnNextRequest = false;
 
     private ?Exchange $exchange = null;
 
@@ -84,9 +84,7 @@ final class Connection
      */
     public function run(Context $context, callable $handler, string $scheme = 'http'): void
     {
-        if ($this->input instanceof Socket && $this->task !== null) {
-            $this->input->observeReadHangUp($this->probeDisconnect(...));
-        }
+        $this->recheckOnNextRequest = $this->input instanceof Socket && $this->task !== null;
 
         $headReader = new HeadReader($this->buffer, $this->input, $this->config, $scheme, $this->idle);
         $reused = false;
@@ -106,16 +104,17 @@ final class Connection
             }
 
             try {
-                $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this);
+                $exchange = $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.
                 unset($head);
-                if ($this->recheckOnNextRequest !== null) {
-                    $this->recheckOnNextRequest->recheck();
-                    $this->recheckOnNextRequest = null;
+                if ($this->recheckOnNextRequest) {
+                    $this->scheduleDisconnectProbe();
+                    $this->recheckOnNextRequest = false;
                 }
-                $canReuse = $this->exchange->run($handler, $context, $this->requestStarted, $this->requestEnded);
+                $canReuse = $exchange->run($handler, $context, $this->requestStarted, $this->requestEnded);
             } finally {
                 $this->exchange = null;
+                unset($exchange);
             }
 
             if (!$canReuse || $this->requestsRemaining === 0) {
@@ -126,13 +125,23 @@ final class Connection
         }
     }
 
-    private function probeDisconnect(ReadObserver $observer): bool
+    private function scheduleDisconnectProbe(): void
     {
+        // TLS may already have buffered bytes without another event from the kernel.
+        defer($this->probeDisconnect(...));
+    }
+
+    private function probeDisconnect(): void
+    {
+        if ($this->task === null) {
+            return;
+        }
+
         $exchange = $this->exchange;
         if ($exchange !== null && !$exchange->isBodyComplete) {
-            $exchange->onBodyComplete($observer->recheck(...));
+            $exchange->onBodyComplete($this->scheduleDisconnectProbe(...));
 
-            return false;
+            return;
         }
 
         if ($exchange !== null && $this->buffer->count() === 0) {
@@ -141,23 +150,23 @@ final class Connection
             try {
                 $bytes = $this->input->tryRead(1);
             } catch (SocketClosed) {
-                return false;
+                return;
             } catch (UnexpectedEof|ReadFailed) {
-                $this->task?->cancel();
+                $this->task->cancel();
 
-                return false;
+                return;
             }
 
             if ($bytes === null) {
-                return true;
+                $this->input->onReadHangUp($this->probeDisconnect(...));
+
+                return;
             }
 
             $this->buffer->write($bytes);
         }
 
-        $this->recheckOnNextRequest = $observer;
-
-        return false;
+        $this->recheckOnNextRequest = true;
     }
 
     public function stop(): void
@@ -173,7 +182,7 @@ final class Connection
         $this->requestsRemaining = 0;
 
         $this->task = null;
-        $this->recheckOnNextRequest = null;
+        $this->recheckOnNextRequest = false;
         close($this->input);
         $this->output->close();
     }

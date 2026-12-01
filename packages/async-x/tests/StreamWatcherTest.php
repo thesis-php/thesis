@@ -13,6 +13,120 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class StreamWatcherTest
 {
+    public function endingAVirtualRunReleasesItsReadCallback(): void
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        [$reader, $writer] = $pair;
+        $watcher = new StreamWatcher($reader);
+
+        try {
+            $reference = virtualTime(static function () use ($watcher) {
+                $message = 'Called after virtualTime() returned.';
+                $callback = static fn() => Assert::fail($message);
+                $watcher->onReadable($callback);
+
+                return \WeakReference::create($callback);
+            });
+            Assert::null($reference->get());
+
+            $called = false;
+            $watcher->onReadable(static function () use (&$called) {
+                $called = true;
+            });
+            fwrite($writer, 'x');
+            checkpoint();
+            checkpoint();
+            Assert::true($called);
+        } finally {
+            $watcher->close();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
+    public function closingTheWatcherInterruptsARetryDelay(): void
+    {
+        $stream = fopen('php://memory', 'r+');
+        \assert($stream !== false);
+        $watcher = new StreamWatcher($stream);
+        $wait = new \Fiber(static fn() => $watcher->delay(\Thesis\Time\sec(60)));
+        $wait->start();
+        $watcher->close();
+        checkpoint();
+
+        Assert::false($wait->getReturn());
+        fclose($stream);
+    }
+
+    public function readCallbackRunsOnceAndCanRearmItself(): void
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        [$reader, $writer] = $pair;
+        $watcher = new StreamWatcher($reader);
+        $calls = 0;
+        $watcher->onReadable(static function () use ($watcher, &$calls) {
+            ++$calls;
+            $watcher->onReadable(static function () use (&$calls) {
+                ++$calls;
+            });
+        });
+        fwrite($writer, 'x');
+        for ($i = 0; $i < 5; ++$i) {
+            checkpoint();
+        }
+
+        Assert::same($calls, 2);
+        $watcher->close();
+        fclose($reader);
+        fclose($writer);
+    }
+
+    public function closingOneOwnerKeepsTheOtherOwnersHangUpCallback(): void
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        [$reader, $writer] = $pair;
+        $first = new StreamWatcher($reader);
+        $second = new StreamWatcher($reader);
+
+        try {
+            $calls = 0;
+            $first->onReadable(static fn() => Assert::fail('Called after close.'));
+            $second->onReadable(static function () use (&$calls) {
+                ++$calls;
+            }, hangUpOnly: true);
+
+            $first->close();
+            stream_socket_shutdown($writer, STREAM_SHUT_WR);
+            checkpoint();
+            checkpoint();
+            Assert::same($calls, 1);
+        } finally {
+            $second->close();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
+    public function closeSuppressesAnAlreadyQueuedReadCallback(): void
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        [$reader, $writer] = $pair;
+        $watcher = new StreamWatcher($reader);
+        $watcher->onReadable(static fn() => Assert::fail('Called after close.'));
+        fwrite($writer, 'x');
+        checkpoint();
+        $watcher->close();
+        checkpoint();
+
+        Assert::same(fread($reader, 1), 'x');
+        fclose($reader);
+        fclose($writer);
+    }
+
     public function closingASignalledWriterKeepsTheNextOwnersWait(): void
     {
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);

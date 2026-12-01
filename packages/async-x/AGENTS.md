@@ -22,6 +22,10 @@
 - A pacer tracks the last tick and its count per loop. Tick labels advance from `a` with `str_increment()`. An integer
   would overflow after about 2.15 billion ticks on 32-bit PHP. Returning from a nested virtual loop
   preserves the outer tick's budget. A resumed caller spends a slot if one is still available.
+- Read observers share the poll registration with waiting fibers. Queue a ready probe so it runs after
+  the loop detaches ready waits. Closing the watcher suppresses a queued callback. Ending a virtual run releases its pending
+  callback so a surviving watcher can register again. Wake the waiters before releasing the callback on close
+  because destroying a captured object can throw.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
   On readiness, wake all waits for each triggered direction and clear them before any waiting fiber resumes. Cancellation or close can still
   win before the fiber resumes. Removing an already detached wait leaves other waits alone.

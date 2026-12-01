@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.
+- Schedule a callback with `defer()`, register a one-shot read callback with `onReadable()` and wait for peer write shutdown with `StreamWatcher`.
 
 - Limit immediate operations per event loop tick with `Pacer::pace()` and its non-suspending counterpart `tryPace()`.
 
@@ -18,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Run concurrent calls with `all()`, collect every outcome with `allSettled()`, or take the first success with `race()`.
 
-- Wait for stream read or write readiness with `StreamWatcher`. Closing the watcher ends its pending waits.
+- Wait for stream readiness or a retry delay with `StreamWatcher::readable()`, `writable()` and `delay()`.
+  Closing the watcher ends its pending waits.
 
 - Guard critical sections with local mutexes and semaphores, optionally per key.
 

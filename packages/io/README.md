@@ -36,7 +36,7 @@ Requires 64-bit PHP 8.6+. No extensions.
 
 ## Usage
 
-Use `Thesis\AsyncX\async()` to run concurrent stream operations. A wait from the main thread drives the event loop.
+Use `Thesis\AsyncX\async()` for concurrent operations on `Thesis\Io\Stream` and standard I/O. A wait from the main thread drives the event loop.
 Move stream callers and their timeouts to async-x together. A fiber managed by `thesis/async` can stay suspended
 when a stream waits for readiness or yields after a burst of operations.
 
@@ -105,7 +105,8 @@ $buffer->readVarint();
 `Reader::read(int $max)` returns from 1 to `$max` bytes. It returns `null` at the end of the stream
 and throws `ReadFailed` on a read error such as a connection reset.
 `Writer::write(string $bytes)` writes all the bytes. Both may suspend the fiber while they wait.
-A read that throws, `Cancelled` included, has taken nothing, so a `timeout()` around a read loses no bytes.
+A cancelled read consumes no bytes. Apply the timeout in the reader's event loop:
+`Stream` and standard I/O propagate `Thesis\AsyncX\Cancelled`.
 
 To copy a stream until EOF, check each read before passing the bytes to the writer:
 
@@ -124,9 +125,9 @@ arrive, `fill()` and `fillUntil()` throw `UnexpectedEof`.
 
 ```php
 use Thesis\Io\Buffer;
-use function Thesis\Net\connect;
+use Thesis\Io\Stream;
 
-$socket = connect('localhost', 5672); // thesis/net, a Reader and a Writer
+$socket = new Stream($resource); // an already connected socket resource
 $in = new Buffer();
 $out = new Buffer();
 

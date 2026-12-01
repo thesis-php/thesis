@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\Cancelled;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\StreamWatcher;
 use Thesis\Net\ConnectFailed;
 use Thesis\Net\Socket;
-use function Thesis\Async\group;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ns;
 
 /**
@@ -72,27 +73,41 @@ final readonly class Connector
      */
     private static function race(array $ips, callable $attempt): Socket|string
     {
-        /** @var Channel<Socket|non-empty-string> $outcomes room for every attempt, so that none waits to report */
+        /** @var Channel<Socket|non-empty-string|\Throwable> $outcomes room for every attempt to report */
         $outcomes = new Channel(\count($ips));
 
         // Only two attempts that connect in one tick leave a socket in the channel, and no test can time that.
         // @infection-ignore UnwrapFinally
         try {
-            return group(static function (Group $group) use ($ips, $attempt, $outcomes) {
+            return async(static function (Group $group) use ($ips, $attempt, $outcomes) {
                 $failures = [];
                 $running = 0;
                 $last = array_key_last($ips);
 
                 foreach ($ips as $i => $ip) {
-                    $group->spawn(static function () use ($attempt, $ip, $outcomes) {
-                        $outcomes->send($attempt($ip));
+                    $group->daemon(static function () use ($attempt, $ip, $outcomes) {
+                        try {
+                            $outcome = $attempt($ip);
+                        } catch (Cancelled $error) {
+                            throw $error;
+                        } catch (\Throwable $error) {
+                            $outcome = $error;
+                        }
+
+                        $outcomes->send($outcome);
                     });
                     ++$running;
 
                     while ($running > 0) {
-                        $outcome = $i === $last
-                            ? $outcomes->receive()
-                            : timeoutOr(ns(self::ATTEMPT_DELAY), $outcomes->receive(...));
+                        if ($i === $last) {
+                            $outcome = $outcomes->receive();
+                        } else {
+                            // A handoff can finish before the deadline but resume after it.
+                            $outcome = null;
+                            timeoutOr(ns(self::ATTEMPT_DELAY), static function () use ($outcomes, &$outcome) {
+                                $outcome = $outcomes->receive();
+                            });
+                        }
 
                         if ($outcome === null) {
                             break;
@@ -100,9 +115,11 @@ final readonly class Connector
 
                         --$running;
 
-                        if ($outcome instanceof Socket) {
-                            $group->cancelTasks();
+                        if ($outcome instanceof \Throwable) {
+                            throw $outcome;
+                        }
 
+                        if ($outcome instanceof Socket) {
                             return $outcome;
                         }
 

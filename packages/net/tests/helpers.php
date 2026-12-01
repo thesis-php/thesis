@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 use Testo\Assert;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\UnexpectedEof;
-use function Thesis\Async\group;
+use function Thesis\AsyncX\async;
 
 /**
  * A self-signed certificate that is its own CA, valid for $name, localhost and 127.0.0.1.
@@ -79,9 +79,9 @@ function tcpPair(string $host = '127.0.0.1'): array
     $server = listen($host, 0);
 
     try {
-        return group(static function (Group $group) use ($server) {
+        return async(static function (Group $group) use ($server) {
             \assert($server->address instanceof InetAddress);
-            $accepted = $group->spawn($server->accept(...));
+            $accepted = $group->task($server->accept(...));
             $client = connect($server->address->ip, $server->address->port);
             $accepted = $accepted->await();
             \assert($accepted !== null);
@@ -127,11 +127,11 @@ function readExactly(Socket $socket, int $length): string
  */
 function exchange(Socket $client, Socket $server, string $up, string $down): array
 {
-    return group(static function (Group $group) use ($client, $server, $up, $down) {
-        $group->spawn(static fn() => $client->write($up));
-        $group->spawn(static fn() => $server->write($down));
-        $receivedUp = $group->spawn(static fn() => $up === '' ? '' : readExactly($server, \strlen($up)));
-        $receivedDown = $group->spawn(static fn() => $down === '' ? '' : readExactly($client, \strlen($down)));
+    return async(static function (Group $group) use ($client, $server, $up, $down) {
+        $group->task(static fn() => $client->write($up));
+        $group->task(static fn() => $server->write($down));
+        $receivedUp = $group->task(static fn() => $up === '' ? '' : readExactly($server, \strlen($up)));
+        $receivedDown = $group->task(static fn() => $down === '' ? '' : readExactly($client, \strlen($down)));
 
         return [$receivedUp->await(), $receivedDown->await()];
     });

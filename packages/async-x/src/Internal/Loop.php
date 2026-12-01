@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
+use Io\Poll\Backend;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\PollException;
@@ -162,38 +163,31 @@ final class Loop
 
     /**
      * @param resource $stream
+     * @param Event::Read|Event::ReadHangUp|Event::Write $event
+     * @param Suspension|(\Closure(): void) $waiter
      */
-    public function watchReadable(mixed $stream, Suspension $suspension): void
+    public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): void
     {
-        $this->stream($stream, Event::Read)->addReader($suspension);
+        if ($event === Event::ReadHangUp && $this->poll->getBackend() !== Backend::Epoll) {
+            $event = Event::Read;
+        }
+
+        $id = get_resource_id($stream);
+        $registration = $this->streams[$id] ??= new WatchedStream($this->poll, $stream, $event);
+        $registration->add($event, $waiter);
     }
 
     /**
      * @param resource $stream
+     * @param Suspension|(\Closure(): void) $waiter
      */
-    public function watchWritable(mixed $stream, Suspension $suspension): void
-    {
-        $this->stream($stream, Event::Write)->addWriter($suspension);
-    }
-
-    /**
-     * @param resource $stream
-     */
-    private function stream(mixed $stream, Event $firstEvent): WatchedStream
-    {
-        return $this->streams[get_resource_id($stream)] ??= new WatchedStream($this->poll, $stream, $firstEvent);
-    }
-
-    /**
-     * @param resource $stream
-     */
-    public function unwatchStream(mixed $stream, Suspension $suspension): void
+    public function unwatchStream(mixed $stream, Suspension|\Closure $waiter): void
     {
         $id = get_resource_id($stream);
 
         $registration = $this->streams[$id] ?? null;
 
-        if ($registration === null || !$registration->remove($suspension)) {
+        if ($registration === null || !$registration->remove($waiter)) {
             return;
         }
 
@@ -356,7 +350,7 @@ final class Loop
                         \assert(\is_int($id) && isset($this->streams[$id]));
 
                         $registration = $this->streams[$id];
-                        $registration->wakeReady();
+                        $registration->wakeReady($this);
                         $this->pendingStreamUpdates[$id] = $registration;
                     }
                 }

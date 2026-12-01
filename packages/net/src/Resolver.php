@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Cancelled;
+use Thesis\AsyncX\Cancelled;
 
 /**
  * Turns a host name into IP addresses for {@see connect()}. An implementation must not block the event loop:

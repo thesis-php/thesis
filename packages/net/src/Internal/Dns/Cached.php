@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal\Dns;
 
-use Thesis\Async\Instant;
-
 /**
  * @internal
  */
@@ -16,6 +14,6 @@ final readonly class Cached
      */
     public function __construct(
         public array $addresses,
-        public Instant $expiresAt,
+        public int $expiresAt,
     ) {}
 }

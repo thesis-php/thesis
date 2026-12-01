@@ -123,6 +123,13 @@ Cancelling a task interrupts its own wait. Closing one watcher ends only its own
 Call `$watcher->close()` before `fclose($stream)`. Pending and subsequent waits return false.
 You can call `close()` more than once. A wait on a closed watcher returns immediately.
 
+Use `$watcher->delay($duration)` for a retry delay that ends early when the watcher closes.
+Use `readHangUp()` to wait for peer write shutdown on epoll. Other backends wake on readability.
+Use `onReadable($callback, hangUpOnly: true)` to register a one-shot callback for the same event.
+Each watcher can have one pending read callback. Watchers on the same resource can register independently.
+The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
+Use `defer($callback)` to queue a check for the next batch, including when PHP already has buffered input.
+
 ## Shared initialization
 
 Create one `Once` with a callback and share it with the callers that need its result. The first

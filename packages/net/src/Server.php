@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Backoff;
-use Thesis\Async\Deferred;
-use Thesis\Async\Pacer;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Pacer;
+use Thesis\AsyncX\StreamWatcher;
 use function Thesis\Net\Internal\address;
-use function Thesis\Time\ms;
-use function Thesis\Time\sec;
+use function Thesis\Time\ns;
 
 /**
  * {@see listen()} and {@see listenUnix()} create a listening socket.
@@ -59,9 +57,9 @@ final class Server
     private readonly Pacer $pacer;
 
     /**
-     * @var ?Deferred<null>
+     * @var ?Channel<never>
      */
-    private ?Deferred $closed = null;
+    private ?Channel $closed = null;
 
     /**
      * @param resource $stream
@@ -83,7 +81,7 @@ final class Server
      * so that an accept loop ends by itself:
      *
      *     while (null !== $socket = $server->accept()) {
-     *         $group->spawn(static fn() => handle($socket));
+     *         $group->task(static fn() => handle($socket));
      *     }
      *
      * No TLS handshake happens here, so that a slow client does not hold up the others:
@@ -92,7 +90,7 @@ final class Server
     public function accept(): ?Socket
     {
         $this->pacer->pace();
-        $backoff = null;
+        $backoff = 5 * 1_000_000;
         // As true, only the first wait would begin with the first backoff, 5 ms: too short for a test to tell.
         // @infection-ignore FalseValue
         $woken = false;
@@ -108,11 +106,12 @@ final class Server
                 // Readable, but nothing to accept: another fiber has taken it, or accept() itself fails.
                 // The process may be out of file descriptors, and retrying at once would spin.
                 $woken = false;
-                $backoff ??= new Backoff(initial: ms(5), max: sec(1), jitter: false);
 
-                if (!$this->watcher->delay($backoff->next())) {
+                if (!$this->watcher->delay(ns($backoff))) {
                     return null;
                 }
+
+                $backoff = min(1_000_000_000, $backoff * 2);
             } else {
                 // false only after close(), which ends the loop
                 $woken = $this->watcher->readable();
@@ -128,7 +127,9 @@ final class Server
     public function awaitClose(): void
     {
         if (!$this->isClosed) {
-            ($this->closed ??= new Deferred())->await();
+            foreach ($this->closed ??= new Channel(0) as $_) {
+                // Only closing the channel wakes the waiters.
+            }
         }
     }
 
@@ -152,7 +153,7 @@ final class Server
             @unlink($this->unixPath);
         }
 
-        $this->closed?->complete();
+        $this->closed?->close();
         $this->closed = null;
     }
 }

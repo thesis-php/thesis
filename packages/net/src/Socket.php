@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Pacer;
-use Thesis\Async\ReadObserver;
-use Thesis\Async\SendResult;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Pacer;
+use Thesis\AsyncX\SendResult;
+use Thesis\AsyncX\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\Reader;
@@ -20,7 +19,7 @@ use function Thesis\Net\Internal\address;
 use function Thesis\Net\Internal\lastError;
 
 /**
- * A connected stream socket: TCP or Unix, plain or TLS. Every wait is a wait of thesis/async:
+ * A connected stream socket: TCP or Unix, plain or TLS. Every wait is a wait of thesis/async-x:
  * cancelled with the current scope and bounded by `timeout()`, so no method takes a timeout.
  *
  * Several fibers may write while a read is pending. Writes never interleave.
@@ -158,18 +157,19 @@ final class Socket implements Reader, Writer, Closer
 
     /**
      * Observe possible peer shutdown without consuming any bytes. TLS and portable backends wake on readability.
-     * Return true to await another event, or false to pause. Closing the socket removes the observer.
+     * The callback runs once. Closing the socket suppresses a pending callback.
      *
-     * @param \Closure(ReadObserver): bool $probe a callback that must not suspend
+     * @param callable(): void $callback a callback that must not suspend
+     * @throws \LogicException if a callback is already pending
      * @throws SocketClosed if the socket is closed
      */
-    public function observeReadHangUp(\Closure $probe): ReadObserver
+    public function onReadHangUp(callable $callback): void
     {
         if ($this->isClosed) {
             throw new SocketClosed('Cannot observe a closed socket.');
         }
 
-        return $this->watcher->observeReadable($probe, hangUpOnly: $this->tls === null);
+        $this->watcher->onReadable($callback, hangUpOnly: $this->tls === null);
     }
 
     /**
@@ -391,8 +391,12 @@ final class Socket implements Reader, Writer, Closer
         }
 
         $this->stream = null;
-        $this->watcher->close();
-        @fclose($stream);
+
+        try {
+            $this->watcher->close();
+        } finally {
+            @fclose($stream);
+        }
     }
 
     /**

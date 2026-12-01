@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
@@ -51,7 +52,7 @@ final class CheckpointTest
 
         $loop = Loop::get();
         $suspension = new Suspension();
-        $loop->watchWritable($pair[0], $suspension);
+        $loop->watchStream($pair[0], Event::Write, $suspension);
 
         $reference = \WeakReference::create($suspension);
 

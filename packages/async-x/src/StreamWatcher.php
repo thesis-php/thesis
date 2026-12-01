@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Event;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use Time\Duration;
 use function Thesis\AsyncX\Internal\scope;
 
 /**
@@ -23,6 +25,17 @@ final class StreamWatcher
     private array $registrations = [];
 
     /**
+     * The loop owns the notification until delivery or teardown.
+     * @var ?\WeakMap<\Closure(): void, array{Loop, \Closure(): void}>
+     */
+    private ?\WeakMap $readCallbacks = null;
+
+    /**
+     * @var array<int, Suspension>
+     */
+    private array $delays = [];
+
+    /**
      * @param resource $stream
      */
     public function __construct(
@@ -34,7 +47,7 @@ final class StreamWatcher
      */
     public function readable(): bool
     {
-        return $this->wait(writable: false);
+        return $this->wait(Event::Read);
     }
 
     /**
@@ -42,10 +55,74 @@ final class StreamWatcher
      */
     public function writable(): bool
     {
-        return $this->wait(writable: true);
+        return $this->wait(Event::Write);
     }
 
-    private function wait(bool $writable): bool
+    /**
+     * Waits for peer write shutdown on epoll or readability on other backends.
+     */
+    public function readHangUp(): bool
+    {
+        return $this->wait(Event::ReadHangUp);
+    }
+
+    /**
+     * Runs the callback once, between tasks, when the stream becomes ready.
+     * @param callable(): void $callback
+     * @throws \LogicException if the watcher is closed or a callback is already pending
+     */
+    public function onReadable(callable $callback, bool $hangUpOnly = false): void
+    {
+        if ($this->isClosed || ($this->readCallbacks !== null && \count($this->readCallbacks) > 0)) {
+            throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
+        }
+
+        $loop = Loop::get();
+        $notify = $this->notifyReadable(...);
+        $loop->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
+        $this->readCallbacks ??= new \WeakMap();
+        $this->readCallbacks[$notify] = [$loop, $callback(...)];
+    }
+
+    /**
+     * Waits for a retry delay. Closing the watcher ends the wait and returns false.
+     */
+    public function delay(Duration $duration): bool
+    {
+        if ($this->isClosed) {
+            return false;
+        }
+
+        $scope = scope();
+        $suspension = new Suspension();
+        $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
+        $this->delays[$suspension->id] = $suspension;
+
+        try {
+            $scope->waitFor($suspension);
+        } finally {
+            $cancelTimer();
+            unset($this->delays[$suspension->id]);
+        }
+
+        // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
+        return !$this->isClosed;
+    }
+
+    private function notifyReadable(): void
+    {
+        foreach ($this->readCallbacks ?? [] as $notify => [, $callback]) {
+            unset($this->readCallbacks[$notify]);
+            $callback();
+
+            return;
+        }
+    }
+
+    /**
+     * @param Event::Read|Event::ReadHangUp|Event::Write $event
+     */
+    private function wait(Event $event): bool
     {
         if ($this->isClosed) {
             return false;
@@ -56,12 +133,7 @@ final class StreamWatcher
         $suspension = new Suspension();
         $loop = Loop::get();
 
-        if ($writable) {
-            $loop->watchWritable($this->stream, $suspension);
-        } else {
-            $loop->watchReadable($this->stream, $suspension);
-        }
-
+        $loop->watchStream($this->stream, $event, $suspension);
         $this->registrations[$suspension->id] = [$suspension, $loop];
 
         try {
@@ -83,13 +155,23 @@ final class StreamWatcher
     public function close(): void
     {
         $this->isClosed = true;
+        foreach ($this->delays as $delay) {
+            $delay->wake();
+        }
+        $this->delays = [];
 
-        foreach ($this->registrations as [$suspension, $loop]) {
-            $loop->unwatchStream($this->stream, $suspension);
-            $suspension->wake();
+        foreach ($this->registrations as [$waiter, $loop]) {
+            $loop->unwatchStream($this->stream, $waiter);
+            $waiter->wake();
         }
 
         $this->registrations = [];
+
+        // Releasing the callback can run a user destructor. Finish waking the waiters first.
+        foreach ($this->readCallbacks ?? [] as $notify => [$loop]) {
+            $loop->unwatchStream($this->stream, $notify);
+        }
+        $this->readCallbacks = null;
     }
 
     private function __clone() {}

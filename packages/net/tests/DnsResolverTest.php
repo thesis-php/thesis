@@ -8,12 +8,12 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\virtualTime;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
+use function Thesis\AsyncX\virtualTime;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -116,7 +116,7 @@ final class DnsResolverTest
     {
         $zone = ['db' => self::a('10.0.0.9'), 'db.cluster.test' => self::a('10.0.0.1')];
 
-        $addresses = group(static function (Group $group) use ($zone) {
+        $addresses = async(static function (Group $group) use ($zone) {
             $dns = FakeDns::start($group, $zone);
             $resolver = new DnsResolver(nameservers: [$dns->address], search: ['cluster.test']);
 
@@ -159,7 +159,7 @@ final class DnsResolverTest
     public function asksTheNextServerIfOneFailsOrIsSilent(): void
     {
         // bounded: a silent server is given the timeout of the resolver, not the default one
-        $addresses = timeout(sec(1), static fn() => group(static function (Group $group) {
+        $addresses = timeout(sec(1), static fn() => async(static function (Group $group) {
             $failing = FakeDns::start($group, ['db.test' => new Zone(rcode: 2)]);
             $silent = FakeDns::start($group, ['db.test' => new Zone(silent: true)]);
             $working = FakeDns::start($group, ['db.test' => self::a('10.0.0.1')]);
@@ -176,7 +176,7 @@ final class DnsResolverTest
 
     public function asksTheNextServerIfOneRefuses(): void
     {
-        $addresses = group(static function (Group $group) {
+        $addresses = async(static function (Group $group) {
             $working = FakeDns::start($group, ['db.test' => self::a('10.0.0.1')]);
             $resolver = new DnsResolver(nameservers: [self::closedPort(), $working->address], attempts: 1);
 
@@ -197,9 +197,9 @@ final class DnsResolverTest
             self::resolve(['big.test' => new Zone(a: ['10.0.0.1'], truncated: true)], 'big.test');
             // cancelled while it waits for the answer over UDP, then over TCP
             timeoutOr(ms(100), static fn() => self::resolve(['db.test' => new Zone(silent: true)], 'db.test'));
-            group(static function (Group $group) {
+            async(static function (Group $group) {
                 $dns = FakeDns::start($group, ['big.test' => new Zone(a: ['10.0.0.1'], truncated: true, byteByByte: true)]);
-                $resolving = $group->spawn(static fn() => new DnsResolver([$dns->address])->resolve('big.test'));
+                $resolving = $group->task(static fn() => new DnsResolver([$dns->address])->resolve('big.test'));
 
                 // the answer over TCP comes a byte at a time: once asked, the query is reading it
                 while (!\in_array('tcp big.test A', $dns->queries, strict: true)) {
@@ -222,7 +222,7 @@ final class DnsResolverTest
     #[DataSet([9, 'response code 9'])]
     public function reportsWhatTheServersSaidOnceForEveryAttempt(int $rcode, string $said): void
     {
-        [$message, $queries] = group(static function (Group $group) use ($rcode) {
+        [$message, $queries] = async(static function (Group $group) use ($rcode) {
             $failing = FakeDns::start($group, ['db.test' => new Zone(rcode: $rcode)]);
 
             try {
@@ -243,7 +243,7 @@ final class DnsResolverTest
     public function anAnswerCanExpireWhileWaitingForTheOtherFamily(): void
     {
         virtualTime(static function () {
-            timeout(sec(10), static fn() => group(static function (Group $group) {
+            timeout(sec(10), static fn() => async(static function (Group $group) {
                 $zone = new Zone(aaaa: ['fd00::1'], ttl: 1, silentA: true);
                 $dns = FakeDns::start($group, ['db.test' => $zone]);
                 $resolver = new DnsResolver([$dns->address], timeout: sec(2), attempts: 1);
@@ -260,7 +260,7 @@ final class DnsResolverTest
     {
         $zone = new Zone(a: ['10.0.0.1'], ttl: 1);
 
-        $queries = group(static function (Group $group) use ($zone) {
+        $queries = async(static function (Group $group) use ($zone) {
             $dns = FakeDns::start($group, ['db.test' => $zone]);
             $resolver = new DnsResolver([$dns->address]);
 
@@ -294,7 +294,7 @@ final class DnsResolverTest
     {
         $zone = new Zone(a: ['10.0.0.1'], ttl: 0);
 
-        $queries = group(static function (Group $group) use ($zone) {
+        $queries = async(static function (Group $group) use ($zone) {
             $dns = FakeDns::start($group, ['db.test' => $zone]);
             $resolver = new DnsResolver([$dns->address]);
             $resolver->resolve('db.test');
@@ -338,7 +338,7 @@ final class DnsResolverTest
      */
     private static function queriesAfterFillingTheCache(Zone $next): array
     {
-        return group(static function (Group $group) use ($next) {
+        return async(static function (Group $group) use ($next) {
             $zone = ['host0.test' => $next];
 
             for ($i = 1; $i <= 1024; ++$i) {
@@ -395,7 +395,7 @@ final class DnsResolverTest
      */
     private static function resolve(array $zone, string $host, array $search = [], array $hosts = []): array
     {
-        return group(static function (Group $group) use ($zone, $host, $search, $hosts) {
+        return async(static function (Group $group) use ($zone, $host, $search, $hosts) {
             $dns = FakeDns::start($group, $zone);
             $resolver = new DnsResolver(
                 nameservers: [$dns->address],

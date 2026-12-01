@@ -18,7 +18,7 @@
 
 <!-- head:end -->
 
-This library gives [thesis/async](https://github.com/thesis-php/async) non-blocking TCP and Unix sockets.
+This library gives [thesis/async-x](https://github.com/thesis-php/async-x) non-blocking TCP and Unix sockets.
 It supports TLS, asynchronous DNS and Happy Eyeballs. Clients and servers for protocols such as HTTP,
 Postgres, AMQP and NATS can use these sockets.
 
@@ -34,14 +34,13 @@ With ext-sockets, a failed connection says why (refused, unreachable).
 
 ## Usage
 
-Code that waits runs in the event loop of [thesis/async](https://github.com/thesis-php/async): a program starts it
-with `Thesis\Async\group()`, and a wait outside it throws `LogicException`. The examples leave it out.
+Use `Thesis\AsyncX\async()` for concurrent network operations. A wait in the main thread drives the event loop.
 
 ### Connecting
 
 ```php
 use Thesis\Io\Buffer;
-use function Thesis\Async\timeout;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Net\connect;
 use function Thesis\Time\sec;
 
@@ -57,7 +56,7 @@ $in->fill($socket, 7);
 `Socket` is a `Reader`, a `Writer` and a `Closer` of [thesis/io](https://github.com/thesis-php/io): a protocol encodes into a `Buffer`
 and flushes it, and fills a `Buffer` from the socket to decode.
 
-There is no timeout parameter anywhere. Every wait is a wait of thesis/async: it is cancelled with its scope,
+There is no timeout parameter anywhere. Every wait is a wait of thesis/async-x: it is cancelled with its scope,
 so `timeout()` bounds a connect, a handshake or a read like anything else, and a cancelled group stops its connections.
 
 A host name is resolved without blocking the event loop (see [DNS](#dns)). If it has several addresses, they are tried
@@ -79,9 +78,9 @@ and Nagle would hold back the last packet of every request.
   A peer that sends without a pause does not starve the process: after a few reads that found bytes at once,
   `read()` lets the other tasks run for a tick.
 - `awaitReadHangUp()` waits for possible peer shutdown in the current fiber. Local close returns false.
-- `observeReadHangUp($probe)` calls a non-blocking probe on possible peer shutdown. Confirm with `tryRead()`:
+- `onReadHangUp($probe)` calls a non-blocking probe on possible peer shutdown. Confirm with `tryRead()`:
   the stream can still contain bytes. TLS and backends without a shutdown event use read readiness.
-  Return true to watch again, or false to pause until `$observer->recheck()`. Closing the socket removes the observer.
+  The callback runs once. Register it again to wait for the next event. Closing the socket suppresses delivery.
 - `tryRead(int $max)` returns `null` when no bytes are ready and throws `UnexpectedEof` at EOF.
 - `write(string $bytes)` returns once every byte is handed to the OS. Any number of fibers may write: writes go
   one after another, never interleaved, so a frame written by one call stays whole.
@@ -134,12 +133,12 @@ A handshake that fails or is cancelled closes the socket. Nothing else may read 
 ### Servers
 
 ```php
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Net\Certificate;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Net\listen;
 use function Thesis\Time\sec;
 
@@ -150,9 +149,9 @@ $tls = new ServerTls(
 );
 
 try {
-    group(static function (Group $group) use ($server, $tls) {
+    async(static function (Group $group) use ($server, $tls) {
         while (null !== $socket = $server->accept()) {
-            $group->spawn(static function () use ($socket, $tls) {
+            $group->task(static function () use ($socket, $tls) {
                 try {
                     timeout(sec(10), static fn() => $socket->enableTls($tls));
                     handle($socket); // catches its own errors: a failure would fail the whole group
@@ -222,7 +221,7 @@ in the same event loop, without a network.
 | `listen(string $host, int $port, int $backlog = 511, bool $reusePort = false, bool $noDelay = true): Server` | TCP server on an IP address |
 | `listenUnix(string $path, int $backlog = 511): Server` | Unix server |
 | `socketPair(): array{Socket, Socket}` | two connected sockets |
-| `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `observeReadHangUp()`, `write()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
+| `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `onReadHangUp()`, `write()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
 | `Server`: `accept(): ?Socket`, `awaitClose()`, `close()`, `$address`, `$isClosed` | a listening socket |
 | `ClientTls`, `ServerTls`, `Certificate`, `TlsVersion`, `TlsInfo` | TLS |
 | `Resolver`, `DnsResolver`: `system()`, `fromFiles()` | DNS |

@@ -1,12 +1,12 @@
 # thesis/net
 
 This package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS. Every wait goes through
-thesis/async, so the task tree controls cancellation. `Socket` implements the thesis/io `Reader`, `Writer`
+thesis/async-x, so the task tree controls cancellation. `Socket` implements the thesis/io `Reader`, `Writer`
 and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
 ## Invariants that must not be broken
 
-- No method takes a timeout or a cancellation: every wait goes through a `StreamWatcher` of thesis/async.
+- No method takes a timeout or a cancellation: every wait goes through a `StreamWatcher` of thesis/async-x.
   Only DNS has timeouts of its own (`timeoutOr()` per server), because the protocol defines them.
 - A wait on a stream goes through the `StreamWatcher` of its owner, and `close()` calls `StreamWatcher::close()`
   before `fclose()`: the kernel drops a closed descriptor, and the waiting fiber would never wake up.
@@ -81,7 +81,8 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - `InetAddress::fromString()` requires brackets around IPv6 so the address and port are distinct. The internal parser
   splits PHP stream names at the last colon so it can also read unbracketed IPv6 names returned by PHP.
 - Happy Eyeballs is a group of attempts reporting to a `Channel` sized for all of them, so no attempt waits to report;
-  sockets that connect in the same tick as the winner are drained and closed in `finally`.
+  a handoff accepted before the next attempt is due survives the timeout even if the receiver resumes later.
+  Sockets that connect in the same tick as the winner are drained and closed in `finally`.
 - A value of a protocol or a file keeps its unit in the internal object that mirrors it: the TTL of
   `Internal\Dns\Response` and `DnsResolver::MAX_TTL` are seconds as on the wire, the timeout of
   `Internal\Dns\SystemConfig` is seconds as in resolv.conf. They become a `Duration` where they leave it

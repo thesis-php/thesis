@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
@@ -127,7 +128,7 @@ final class DeadlockTest
                 virtualTime(static function () use ($target, $pair, $suspension, &$handles, &$releasedLoop) {
                     $loop = Loop::get();
                     $handles[] = $loop->watchTimer(sec(10), $target->rewind(...));
-                    $loop->watchReadable($pair[0], $suspension);
+                    $loop->watchStream($pair[0], Event::Read, $suspension);
                     $releasedLoop = $loop;
                     $loop->queue($target->rewind(...));
 

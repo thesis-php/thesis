@@ -8,24 +8,71 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\watchdog;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\defer;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class SocketTest
 {
+    public function closeFinishesWhenReleasingTheReadCallbackThrows(): void
+    {
+        [$socket, $peer] = socketPair();
+        $reader = new \Fiber(static fn() => thrown(static fn() => $socket->read(1)));
+        $reader->start();
+        $failure = new \RuntimeException();
+        $socket->onReadHangUp(new readonly class ($failure) {
+            public function __construct(
+                private \RuntimeException $failure,
+            ) {}
+
+            public function __invoke(): void {}
+
+            public function __destruct()
+            {
+                throw $this->failure;
+            }
+        });
+
+        Assert::same(thrown($socket->close(...)), $failure);
+        checkpoint();
+        Assert::true($reader->isTerminated());
+        Assert::instanceOf($reader->getReturn(), SocketClosed::class);
+        Assert::instanceOf(thrown(static fn() => $peer->tryRead(1)), UnexpectedEof::class);
+    }
+
+    public function aHalfCloseWakesBothTheObserverAndTheWaitingTask(): void
+    {
+        [$left, $right] = socketPair();
+        $observed = false;
+        $left->onReadHangUp(static function () use (&$observed) {
+            $observed = true;
+        });
+
+        timeout(sec(1), static function (Group $group) use ($left, $right) {
+            $wait = $group->task($left->awaitReadHangUp(...));
+            checkpoint();
+            $right->closeWrite();
+            Assert::true($wait->await());
+            checkpoint();
+        });
+
+        Assert::true($observed);
+        Assert::null($left->read(1));
+        $left->close();
+        $right->close();
+    }
+
     public function triesAReadWithoutWaitingForData(): void
     {
         [$left, $right] = socketPair();
@@ -93,8 +140,8 @@ final class SocketTest
     {
         [$left, $right] = socketPair();
         timeout(sec(1), static function () use ($left, $right, $halfClose) {
-            group(static function (Group $group) use ($left, $halfClose) {
-                $group->spawn(static function () use ($left, $halfClose) {
+            async(static function (Group $group) use ($left, $halfClose) {
+                $group->task(static function () use ($left, $halfClose) {
                     checkpoint();
 
                     if ($halfClose) {
@@ -103,7 +150,7 @@ final class SocketTest
                         $left->write('B');
                     }
                 });
-                $group->spawn(static function () use ($left) {
+                $group->task(static function () use ($left) {
                     for ($i = 0; $i < 16; ++$i) {
                         $left->write('.');
                     }
@@ -123,9 +170,9 @@ final class SocketTest
         $a = str_repeat('a', 2_000_000);
         $b = str_repeat('b', 2_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $a, $b) {
-            $group->spawn(static fn() => $left->write($a));
-            $group->spawn(static fn() => $left->write($b));
+        $received = async(static function (Group $group) use ($left, $right, $a, $b) {
+            $group->task(static fn() => $left->write($a));
+            $group->task(static fn() => $left->write($b));
 
             return readExactly($right, 4_000_000);
         });
@@ -141,7 +188,7 @@ final class SocketTest
         $progress->reads = 0;
         $progress->readsWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        watchdog(ZERO_DURATION, static function () use ($progress) {
+        defer(static function () use ($progress) {
             $progress->readsWhenTicked = $progress->reads;
         });
 
@@ -217,10 +264,10 @@ final class SocketTest
 
         $bytes = str_repeat('a', 10_000_000);
 
-        [$first, $second] = group(static function (Group $group) use ($left, $bytes) {
-            $first = $group->spawn(static fn() => thrown(static fn() => $left->write($bytes)));
+        [$first, $second] = async(static function (Group $group) use ($left, $bytes) {
+            $first = $group->task(static fn() => thrown(static fn() => $left->write($bytes)));
             // waits for the write above
-            $second = $group->spawn(static fn() => thrown(static fn() => $left->write('b')));
+            $second = $group->task(static fn() => thrown(static fn() => $left->write('b')));
             delay(ms(10));
             $left->close();
 
@@ -238,8 +285,8 @@ final class SocketTest
         [$left, $right] = socketPair();
         Expect::exception(SocketClosed::class)->withMessage('The socket was closed while reading.');
 
-        group(static function (Group $group) use ($left) {
-            $group->spawn(static fn() => $left->read(1));
+        async(static function (Group $group) use ($left) {
+            $group->task(static fn() => $left->read(1));
             delay(ms(10));
             $left->close();
         });
@@ -251,7 +298,7 @@ final class SocketTest
         [$left, $right] = socketPair();
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the socket.');
 
-        group(static function (Group $group) use ($left) {
+        async(static function (Group $group) use ($left) {
             $group->daemon(static fn() => $left->read(1));
             delay(ms(10));
             $left->read(1);
@@ -276,8 +323,8 @@ final class SocketTest
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the socket.');
 
         // without the error, the first reader would wait forever for the bytes the second has taken
-        timeout(sec(1), static fn() => group(static function (Group $group) use ($left, $right) {
-            $group->spawn(static fn() => $right->read(100));
+        timeout(sec(1), static fn() => async(static function (Group $group) use ($left, $right) {
+            $group->task(static fn() => $right->read(100));
             delay(ms(1));
             $left->write('for the first');
             $right->read(100);
@@ -291,7 +338,7 @@ final class SocketTest
         $progress->writes = 0;
         $progress->writesWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        watchdog(ZERO_DURATION, static function () use ($progress) {
+        defer(static function () use ($progress) {
             $progress->writesWhenTicked = $progress->writes;
         });
 
@@ -321,13 +368,13 @@ final class SocketTest
         [$left, $right] = socketPair();
         $a = str_repeat('a', 4_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $a) {
-            $group->spawn(static fn() => $left->write($a));
+        $received = async(static function (Group $group) use ($left, $right, $a) {
+            $group->task(static fn() => $left->write($a));
             delay(ms(1));
             // frees room while the first write still waits, then a second write starts before it resumes
             $received = readExactly($right, 1000);
             Assert::same($left->tryWrite('x'), 0);
-            $group->spawn(static fn() => $left->write('bcde'));
+            $group->task(static fn() => $left->write('bcde'));
             delay(ms(1));
 
             return $received . readExactly($right, 4_000_004 - 1000);
@@ -350,8 +397,8 @@ final class SocketTest
     {
         [$left, $right] = socketPair();
 
-        group(static function (Group $group) use ($left, $right) {
-            $group->spawn(static fn() => $left->write(str_repeat('a', 10_000_000)));
+        async(static function (Group $group) use ($left, $right) {
+            $group->task(static fn() => $left->write(str_repeat('a', 10_000_000)));
             delay(ms(10));
 
             // waits for the write above
@@ -379,10 +426,10 @@ final class SocketTest
         [$left, $right] = socketPair();
         $bytes = str_repeat('a', 4_000_000);
 
-        $received = group(static function (Group $group) use ($left, $right, $bytes) {
-            $group->spawn(static fn() => $left->write($bytes));
+        $received = async(static function (Group $group) use ($left, $right, $bytes) {
+            $group->task(static fn() => $left->write($bytes));
             delay(ms(1));
-            $group->spawn($left->closeWrite(...));
+            $group->task($left->closeWrite(...));
 
             return readExactly($right, 4_000_000);
         });

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Instant;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\StreamWatcher;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
 use Thesis\Net\Internal\Connector;
@@ -14,11 +13,13 @@ use Thesis\Net\Internal\Dns\Message;
 use Thesis\Net\Internal\Dns\Response;
 use Thesis\Net\Internal\Dns\SystemConfig;
 use Time\Duration;
-use function Thesis\Async\allSettled;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\allSettled;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Net\Internal\asciiHost;
 use function Thesis\Net\Internal\lastError;
 use function Thesis\Time\sec;
+use function Thesis\Time\toNs;
 
 /**
  * This stub resolver follows glibc's lookup order without blocking the event loop. It checks /etc/hosts first,
@@ -129,7 +130,7 @@ final class DnsResolver implements Resolver
         $cached = $this->cache[$cacheKey] ?? null;
 
         // An entry that expires in this very nanosecond is as good as expired: no test can hit it.
-        if ($cached !== null && /* @infection-ignore GreaterThan */ $cached->expiresAt > Instant::now()) {
+        if ($cached !== null && /* @infection-ignore GreaterThan */ $cached->expiresAt > toNs(now())) {
             return $cached->addresses;
         }
 
@@ -154,7 +155,7 @@ final class DnsResolver implements Resolver
             if ($addresses !== []) {
                 \assert($expiresAt !== null);
 
-                if ($expiresAt > Instant::now()) {
+                if ($expiresAt > toNs(now())) {
                     $this->store($cacheKey, $addresses, $expiresAt);
                 }
 
@@ -197,7 +198,7 @@ final class DnsResolver implements Resolver
     /**
      * @param non-empty-string $name
      * @param Message::A|Message::AAAA $type
-     * @return array{Response, Instant} the answer and when its records expire
+     * @return array{Response, int} the answer and its expiry in nanoseconds on the loop clock
      * @throws DnsFailed if no server has answered
      */
     private function query(string $name, int $type): array
@@ -225,7 +226,9 @@ final class DnsResolver implements Resolver
                 if ($response === null) {
                     $errors[] = "{$nameserver}: timed out";
                 } elseif ($response->rcode === Message::NOERROR || $response->rcode === Message::NXDOMAIN) {
-                    return [$response, Instant::now()->add(sec(min($response->ttl, self::MAX_TTL)))];
+                    $ttl = sec(min($response->ttl, self::MAX_TTL));
+
+                    return [$response, toNs(now()->add($ttl))];
                 } else {
                     $errors[] = $nameserver . ': ' . self::rcodeName($response->rcode);
                 }
@@ -344,7 +347,7 @@ final class DnsResolver implements Resolver
      * @param non-empty-string $key the name, with a trailing dot if it was asked for as absolute
      * @param non-empty-list<non-empty-string> $addresses
      */
-    private function store(string $key, array $addresses, Instant $expiresAt): void
+    private function store(string $key, array $addresses, int $expiresAt): void
     {
         unset($this->cache[$key]);
 

@@ -7,18 +7,18 @@ namespace Thesis\Net;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
-use Thesis\Async\TimedOut;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TimedOut;
 use Thesis\Io\WriteFailed;
-use function Thesis\Async\all;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\watchdog;
+use function Thesis\AsyncX\all;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\defer;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class TlsTest
@@ -47,6 +47,23 @@ final class TlsTest
         );
 
         Assert::same($client->tls?->protocol, $server->tls?->protocol);
+    }
+
+    public function deferredProbeReadsTheRestOfATlsRecord(): void
+    {
+        [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
+        $client->write('ab');
+        Assert::same($server->read(1), 'a');
+
+        $next = null;
+        defer(static function () use ($server, &$next) {
+            $next = $server->tryRead(1);
+        });
+        checkpoint();
+
+        Assert::same($next, 'b');
+        $client->close();
+        $server->close();
     }
 
     public function transfersLargePayloadsBothWaysAtOnce(): void
@@ -141,8 +158,8 @@ final class TlsTest
         [$client, $server] = tcpPair();
         $clientTls = self::trusting('server.test', peerName: 'server.test');
 
-        $reply = group(static function (Group $group) use ($client, $server, $clientTls) {
-            $group->spawn(static function () use ($client, $clientTls) {
+        $reply = async(static function (Group $group) use ($client, $server, $clientTls) {
+            $group->task(static function () use ($client, $clientTls) {
                 $client->write("STARTTLS\n");
                 Assert::same(readExactly($client, 3), "OK\n");
                 $client->enableTls($clientTls);
@@ -177,8 +194,8 @@ final class TlsTest
         [$client, $server] = tcpPair();
         $clientTls = self::trusting('server.test', peerName: 'server.test');
 
-        group(static function (Group $group) use ($client, $server, $clientTls) {
-            $first = $group->spawn(static fn() => $client->enableTls($clientTls));
+        async(static function (Group $group) use ($client, $server, $clientTls) {
+            $first = $group->task(static fn() => $client->enableTls($clientTls));
             delay(ms(10));
 
             // Without the check the second handshake waits for good.
@@ -203,8 +220,8 @@ final class TlsTest
             ->withMessage('TLS cannot be enabled while another fiber reads or writes.')
         ;
 
-        group(static function (Group $group) use ($client) {
-            $group->spawn(static fn() => $client->read(1));
+        async(static function (Group $group) use ($client) {
+            $group->daemon(static fn() => $client->read(1));
             delay(ms(1));
             $client->enableTls(self::trusting('server.test', peerName: 'server.test'));
         });
@@ -219,8 +236,8 @@ final class TlsTest
             ->withMessage('TLS cannot be enabled while another fiber reads or writes.')
         ;
 
-        group(static function (Group $group) use ($client) {
-            $group->spawn(static fn() => $client->write(str_repeat('x', 10_000_000)));
+        async(static function (Group $group) use ($client) {
+            $group->daemon(static fn() => $client->write(str_repeat('x', 10_000_000)));
             delay(ms(10));
             $client->enableTls(self::trusting('server.test', peerName: 'server.test'));
         });
@@ -230,8 +247,8 @@ final class TlsTest
     {
         [$client, $server] = tcpPair();
 
-        group(static function (Group $group) use ($client, $server) {
-            $group->spawn(static fn() => $client->write(str_repeat('a', 10_000_000)));
+        async(static function (Group $group) use ($client, $server) {
+            $group->task(static fn() => $client->write(str_repeat('a', 10_000_000)));
             delay(ms(10));
             // cancelled while it waits for the write above
             timeoutOr(ms(10), static fn() => $client->write('b'));
@@ -261,12 +278,12 @@ final class TlsTest
     public function localCloseAfterReadinessEndsTheHandshake(): void
     {
         [$client, $peer] = tcpPair();
-        timeout(sec(1), static fn() => group(static function (Group $group) use ($client, $peer) {
-            $pending = $group->spawn(static fn() => thrown(static fn() => $client->enableTls(new ClientTls())));
-            $group->spawn(static function () use ($client, $peer) {
+        timeout(sec(1), static fn() => async(static function (Group $group) use ($client, $peer) {
+            $pending = $group->task(static fn() => thrown(static fn() => $client->enableTls(new ClientTls())));
+            $group->task(static function () use ($client, $peer) {
                 $peer->close();
                 // The poll wakes the handshake. Close locally before its fiber resumes.
-                watchdog(ZERO_DURATION, $client->close(...));
+                defer($client->close(...));
             });
 
             Assert::instanceOf($pending->await(), SocketClosed::class);
@@ -278,8 +295,8 @@ final class TlsTest
         [$client, $server] = tcpPair();
         Expect::exception(TlsFailed::class);
 
-        group(static function (Group $group) use ($client, $server) {
-            $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($client, $server) {
+            $group->task(static function () use ($server) {
                 delay(ms(10));
                 $server->close();
             });
@@ -481,8 +498,8 @@ final class TlsTest
         $port = $server->address->port;
 
         try {
-            return group(static function (Group $group) use ($server, $serverTls, $clientTls, $host, $port) {
-                $accepted = $group->spawn(static function () use ($server, $serverTls) {
+            return async(static function (Group $group) use ($server, $serverTls, $clientTls, $host, $port) {
+                $accepted = $group->task(static function () use ($server, $serverTls) {
                     $socket = $server->accept();
                     \assert($socket !== null);
 
@@ -537,8 +554,8 @@ final class TlsTest
         \assert($port > 0 && $port <= 65535);
 
         try {
-            return group(static function (Group $group) use ($server, $port, $clientTls) {
-                $group->spawn(static function () use ($server) {
+            return async(static function (Group $group) use ($server, $port, $clientTls) {
+                $group->task(static function () use ($server) {
                     // polled: a wait in stream_socket_accept() would block the event loop, the client too
                     while (true) {
                         $peer = @stream_socket_accept($server, timeout: 0);
@@ -573,8 +590,8 @@ final class TlsTest
         $address = 'tcp://' . $server->address;
 
         try {
-            return group(static function (Group $group) use ($server, $serverTls, $address) {
-                $accepted = $group->spawn(static function () use ($server, $serverTls) {
+            return async(static function (Group $group) use ($server, $serverTls, $address) {
+                $accepted = $group->task(static function () use ($server, $serverTls) {
                     $socket = $server->accept();
                     \assert($socket !== null);
                     $socket->enableTls($serverTls);
@@ -593,7 +610,7 @@ final class TlsTest
                     ]),
                 );
                 \assert($client !== false);
-                $group->spawn(static fn() => self::rawHandshake($client, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT));
+                $group->task(static fn() => self::rawHandshake($client, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT));
 
                 return $accepted->await();
             });

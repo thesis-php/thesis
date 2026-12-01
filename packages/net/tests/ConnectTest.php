@@ -8,11 +8,14 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
-use Thesis\Async\TimedOut;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TimedOut;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\burnCpu;
+use function Thesis\AsyncX\defer;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\virtualTime;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -72,6 +75,23 @@ final class ConnectTest
         connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
     }
 
+    public function keepsTheSocketHandedOffAsTheNextAttemptBecomesDue(): void
+    {
+        virtualTime(static function () {
+            $server = listen('127.0.0.1', 0);
+            \assert($server->address instanceof InetAddress);
+            // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
+            defer(static fn() => defer(static fn() => defer(static fn() => burnCpu(ms(251)))));
+            $socket = connect(
+                host: 'dual.test',
+                port: $server->address->port,
+                resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
+            );
+
+            Assert::same((string) $socket->remoteAddress, (string) $server->address);
+        });
+    }
+
     public function startsTheNextAttemptWhileThePreviousHangs(): void
     {
         [$full, $fillers] = self::hangingListener();
@@ -79,7 +99,7 @@ final class ConnectTest
         $port = $full->address->port;
 
         $server = listen('::1', $port);
-        $start = Instant::now();
+        $start = now();
 
         $socket = timeout(sec(2), static fn() => connect(
             host: 'dual.test',
@@ -88,7 +108,7 @@ final class ConnectTest
         ));
 
         Assert::same((string) $socket->remoteAddress, "[::1]:{$port}");
-        $elapsed = Instant::now()->since($start);
+        $elapsed = now()->sub($start);
         // The bound only tells the delay from an immediate second attempt.
         Assert::true($elapsed >= ms(200));
         Assert::true($elapsed < sec(1));
@@ -104,7 +124,7 @@ final class ConnectTest
         $port = $full->address->port;
         // nothing listens on [::1] at this port
         $server = listen('127.0.0.2', $port);
-        $start = Instant::now();
+        $start = now();
 
         $socket = timeout(sec(2), static fn() => connect(
             host: 'triple.test',
@@ -114,7 +134,7 @@ final class ConnectTest
 
         Assert::same((string) $socket->remoteAddress, "127.0.0.2:{$port}");
         // one delay for the address that hangs, none for the one that refuses
-        Assert::true(Instant::now()->since($start) < ms(400));
+        Assert::true(now()->sub($start) < ms(400));
         $full->close();
         $server->close();
         unset($fillers);
@@ -166,8 +186,8 @@ final class ConnectTest
         \assert($server->address instanceof InetAddress);
         $address = $server->address;
 
-        $accepted = group(static function (Group $group) use ($server, $address) {
-            $accepted = $group->spawn($server->accept(...));
+        $accepted = async(static function (Group $group) use ($server, $address) {
+            $accepted = $group->task($server->accept(...));
             connect('localhost', $address->port);
 
             return $accepted->await();

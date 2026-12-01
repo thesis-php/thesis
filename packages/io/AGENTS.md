@@ -38,8 +38,8 @@ The README documents the stream and buffer APIs and their design decisions.
   in the wrong order.
 - `fill()` and `fillUntil()` count what is missing again after every read: another fiber may read from the buffer
   while the reader waits. `fillUntil()` searches everything again once the buffer has changed meanwhile.
-- `Buffer`, `Order` and the interfaces call nothing of thesis/async-x: only streams that wait do
-  (the interfaces name `Cancelled` in their PHPDoc only).
+- `Buffer`, `Order` and the interfaces are independent of the event loop. A reader or writer propagates
+  cancellation from its own runtime. The resource and standard streams use thesis/async-x.
 - `Stream` and `SharedStream` hold the `reading` flag for the whole `read()`, including `pace()`.
   They reject an overlapping read with `ConcurrentRead` even when bytes have arrived for the pending read.
   Otherwise an overlapping read could take those bytes and leave the pending read waiting.

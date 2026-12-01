@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Group;
-use Thesis\Async\StreamWatcher;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\StreamWatcher;
 use Thesis\Io\Buffer;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\Internal\Dns\Message;
-use function Thesis\Async\delay;
+use function Thesis\AsyncX\delay;
 use function Thesis\Time\ms;
 
 /**

@@ -13,6 +13,17 @@ use const Thesis\AsyncX\Internal\SUPPRESSED;
 use const Thesis\Time\ZERO;
 
 /**
+ * Runs a non-suspending callback between tasks in the next batch of ready work.
+ *
+ * @api
+ * @param callable(): void $callback
+ */
+function defer(callable $callback): void
+{
+    Loop::get()->queue($callback(...));
+}
+
+/**
  * Runs the body with its own group and returns its result after the group finishes.
  *
  * @api
