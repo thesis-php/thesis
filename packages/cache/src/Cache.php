@@ -8,20 +8,8 @@ use Thesis\AsyncX\Cancelled;
 use Time\Duration;
 
 /**
- * A key-value store whose entries may expire.
- *
- * A remote cache may wait for I/O in any operation, so any operation may propagate {@see Cancelled}.
- * If the storage fails, the cache throws an exception specific to the cache implementation. The application
- * can wrap the cache in a decorator that hides storage failures.
- *
- * A cancelled set() or delete() of a remote cache may or may not have been applied: the request may have reached
- * the store before the cancellation.
- *
- * A key is any string: empty, binary, of any length. An implementation over a store that limits keys
- * (Memcached: 250 bytes without spaces and control characters) encodes them, never rejects.
- *
- * There is no has(): between has() and get() another fiber may delete the entry.
- * Pass a distinct default value to tell a stored null from a cache miss: `$cache->get($key, $missing) === $missing`.
+ * Stores expiring values under arbitrary string keys. Each backend reports its own storage errors.
+ * Remote operations may propagate {@see Cancelled}. A cancelled write may already have reached the store.
  *
  * @api
  * @template V
@@ -38,10 +26,7 @@ interface Cache
     public function get(string $key, mixed $default = null): mixed;
 
     /**
-     * `set()` stores $value under $key, replacing the previous value and TTL.
-     *
-     * Any positive TTL is accepted. One below the resolution of the store is rounded up to it, never down to zero;
-     * one beyond what the store can represent keeps the entry as long as the store can.
+     * Replaces the value and TTL. Round positive TTLs up to the store's resolution and cap them at its maximum.
      *
      * @param V $value
      * @param ?Duration $ttl null keeps the entry until it is deleted or evicted; zero or negative deletes it

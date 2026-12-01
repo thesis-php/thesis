@@ -7,15 +7,8 @@ namespace Thesis\Cache;
 use Time\Duration;
 
 /**
- * A {@see Cache} that adds a prefix to every key of the inner cache: several caches over one store
- * (`users:`, `orders:`) do not see each other's keys.
- *
- * The prefix is prepended as is, so end it with a separator that no other prefix of the store starts with:
- * Without a separator, `user` with the key `s1` collides with `users` with the key `1`.
- *
- * Over it, an {@see AtomicCache} locks the key without the prefix: AtomicCaches that share a distributed mutex
- * over different prefixes wait for each other on equal keys. Give each one a mutex of its own, or put the prefix
- * into the keys instead.
+ * Prepends the prefix verbatim to each key. Choose disjoint prefixes when sharing a store.
+ * An outer AtomicCache locks the unprefixed key.
  *
  * @api
  * @template V

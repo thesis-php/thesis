@@ -12,17 +12,8 @@ use function Thesis\AsyncX\now;
 use function Thesis\Time\toNs;
 
 /**
- * In-process {@see Cache}: values are kept as they are, not serialized, so an object is shared with whoever
- * gets it and a change to it is seen by every reader.
- *
- * Expiry is measured on the async-x clock, so `virtualTime()` moves it. An expired entry is dropped when it is read
- * or by the next set(), which first drops every entry that has expired by then. There is no timer: the cache needs
- * no owner of background work, and an expired entry that is never read waits for a set() to be freed.
- * The cache frees an entry as soon as it deletes, replaces or evicts it.
- * With a capacity, a set() of a new key over it evicts the least recently used entry.
- * The entry never expires if its TTL exceeds the clock's range (about 292 years).
- *
- * Never suspends: every method completes within the call, in O(1), or O(log n) for an entry with a TTL.
+ * Stores values in memory and evicts the least recently used entry at capacity.
+ * Entries expire lazily on the async-x clock. A deadline beyond its range keeps the entry indefinitely.
  *
  * @api
  * @template V
@@ -48,8 +39,7 @@ final class LocalCache implements Cache, \Countable
     private ?Entry $mostRecentlyUsed = null;
 
     /**
-     * Also holds the nodes of entries that have left the cache, until they come to the top or the heap is rebuilt
-     * from its live nodes once it holds more than twice as many as there are entries with a TTL.
+     * Dead nodes are discarded at the top or during a rebuild.
      *
      * @var Expiries<V>
      */

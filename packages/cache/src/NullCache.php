@@ -7,9 +7,7 @@ namespace Thesis\Cache;
 use Time\Duration;
 
 /**
- * A {@see Cache} that stores nothing: every get() is a miss. For turning a cache off without changing the code
- * that uses it. Under an {@see AtomicCache}, every getOrCompute() computes, and concurrent ones of a key
- * compute one after another.
+ * Discards writes and returns the supplied default on every read.
  *
  * @api
  * @template V

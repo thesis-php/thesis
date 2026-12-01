@@ -13,17 +13,7 @@ use function Thesis\Time\ns;
 use function Thesis\Time\sec;
 
 /**
- * The tests every {@see Cache} must pass. A test of an implementation extends it and creates the cache:
- *
- *     #[Test]
- *     final class RedisCacheTest extends CacheContract
- *     {
- *         protected function createCache(): Cache { return new RedisCache($this->client, prefix: uniqid()); }
- *     }
- *
- * Values are strings, so a cache that serializes (`Cache<string>` of a remote store) passes as is.
- * Test implementation-specific behavior in that cache's test class, including support for null values, object
- * identity, an exact TTL and eviction.
+ * Shared contract tests for caches with string values.
  */
 abstract class CacheContract
 {
@@ -35,8 +25,7 @@ abstract class CacheContract
     abstract protected function createCache(): Cache;
 
     /**
-     * The TTL of the tests that expire an entry. They wait twice as long, so an entry must outlive a read
-     * right after set() and be gone after two TTLs: a store that expires on ticks of a second needs at least sec(2).
+     * Expiry tests wait for two TTLs. Allow at least two seconds for stores with one-second ticks.
      */
     protected function ttl(): Duration
     {
@@ -44,9 +33,7 @@ abstract class CacheContract
     }
 
     /**
-     * Lets $duration pass for the cache. delay() fits both the virtual time of `VirtualTimePlugin` and a store
-     * on the real clock without it. Under the plugin with a store on another clock (a server), the wait has
-     * to block the process instead (`usleep()`): virtual time would end delay() at once.
+     * Override this wait when the store uses a different clock from the test.
      */
     protected function wait(Duration $duration): void
     {

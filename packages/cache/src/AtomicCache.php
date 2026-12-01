@@ -8,31 +8,11 @@ use Thesis\AsyncX\KeyedMutex;
 use Thesis\AsyncX\LocalKeyedMutex;
 use Thesis\Cache\Internal\Missing;
 use Time\Duration;
-use function Thesis\AsyncX\shield;
 use function Thesis\AsyncX\synchronizedKey;
 
 /**
- * A {@see Cache} that computes a missing value once for all who ask for it at the same time.
- *
- * The computation runs in the fiber of the caller that took the lock of the key, never in a task of its own:
- * cancelling that caller cancels the computation, releases the lock, and the next waiter computes the value itself.
- * The others are not failed by somebody else's cancellation, and the cache needs no owner of background work.
- *
- * set() and delete() take the lock of the key too: an invalidation waits for a computation in progress
- * and wins over it, instead of being overwritten by a value computed from the data before the change.
- * get() and a hit of getOrCompute() take no lock. Writes that bypass this object (to the inner cache directly)
- * lose that guarantee.
- *
- * A set() or delete() cancelled while it waits for the lock is not applied, and the computation in progress stores
- * its value. An invalidation that must happen runs under {@see shield()}.
- *
- * The lock is reentrant per fiber, not per task tree. Two ways to a deadlock:
- * a computation whose child task (async(), all()) touches the key the parent computes,
- * and two computations that nest the same two keys in opposite orders.
- *
- * The lock is a {@see KeyedMutex}: by default a {@see LocalKeyedMutex} of this object, which protects one process.
- * A distributed mutex such as Redis protects every process that shares the inner cache if all processes use
- * the same mutex.
+ * Serializes writes and cache fills per key. Reads that hit bypass the lock.
+ * The lock is reentrant within the caller's fiber. A write cancelled while waiting has no effect.
  *
  * @api
  * @template V
@@ -49,18 +29,8 @@ final readonly class AtomicCache implements Cache
     ) {}
 
     /**
-     * The value of $key, or the result of $compute stored with $ttl if there is none.
-     *
-     * A cache hit needs no lock. On a miss, this method locks $key and reads again (another caller may have stored
-     * the value meanwhile), and only then computes, so concurrent callers of one key wait for the first and get
-     * its value. A stored null is a hit.
-     *
-     * Reentrant within a fiber: $compute may call getOrCompute(), set() or delete() of any key, its own included.
-     * What it stores under its own key is then replaced by its result.
-     *
-     * A failure of $compute, or of the set() of its result, is thrown as it is to its caller and nothing is stored:
-     * the next waiter computes again. So does it with a zero or negative $ttl, which stores nothing:
-     * concurrent callers then compute one after another, slower than without the lock.
+     * Returns the cached value, including null. On a miss, calls $compute under the key's lock and stores its result
+     * with $ttl. Errors propagate to the caller. If the key stays missing, the next waiter retries.
      *
      * @param callable(string): V $compute gets the key
      * @return V
