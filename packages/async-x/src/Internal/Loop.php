@@ -85,7 +85,9 @@ final class Loop
 
     private ?Deadlock $reportedDeadlock = null;
 
-    private Context $poll;
+    private ?Context $poll = null;
+
+    private bool $isReleased = false;
 
     /**
      * @var ?\Fiber<*, *, *, *>
@@ -116,7 +118,6 @@ final class Loop
         private readonly ?VirtualClock $virtualClock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
-        $this->poll = new Context();
         $this->timers = new TimerQueue();
     }
 
@@ -168,12 +169,14 @@ final class Loop
      */
     public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): void
     {
-        if ($event === Event::ReadHangUp && $this->poll->getBackend() !== Backend::Epoll) {
+        $poll = $this->pollContext();
+
+        if ($event === Event::ReadHangUp && $poll->getBackend() !== Backend::Epoll) {
             $event = Event::Read;
         }
 
         $id = get_resource_id($stream);
-        $registration = $this->streams[$id] ??= new WatchedStream($this->poll, $stream, $event);
+        $registration = $this->streams[$id] ??= new WatchedStream($poll, $stream, $event);
         $registration->add($event, $waiter);
     }
 
@@ -283,7 +286,7 @@ final class Loop
                 $task->run();
                 unset($task);
 
-                if (!isset($loop->poll) || \count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
+                if ($loop->isReleased || \count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
                     return;
                 }
 
@@ -300,8 +303,8 @@ final class Loop
                         // @phpstan-ignore isset.offset (The loop checks out the worker before resuming it.)
                     } while (isset($loop->idleFibers[$id]));
 
-                    // @phpstan-ignore isset.property (A virtual run can release the loop while the worker is idle.)
-                    if (!isset($loop->poll)) {
+                    // @phpstan-ignore if.alwaysFalse (A virtual run can release the loop while the worker is idle.)
+                    if ($loop->isReleased) {
                         return;
                     }
                 } catch (\Throwable $error) {
@@ -311,6 +314,15 @@ final class Loop
                 }
             }
         })->start($task, $this);
+    }
+
+    private function pollContext(): Context
+    {
+        if ($this->isReleased) {
+            throw new \LogicException('The event loop has been released.');
+        }
+
+        return $this->poll ??= new Context();
     }
 
     private function poll(bool $wait, ?Suspension $suspension): void
@@ -342,7 +354,7 @@ final class Loop
 
         if ($this->streams !== [] || $timeout === null || $timeout > ZERO) {
             try {
-                foreach ($this->poll->wait($timeout) as $watcher) {
+                foreach ($this->pollContext()->wait($timeout) as $watcher) {
                     if ($watcher->isActive()) {
                         $jump = null;
 
@@ -429,7 +441,8 @@ final class Loop
         }
 
         $this->streams = [];
-        unset($this->poll);
+        $this->isReleased = true;
+        $this->poll = null;
 
         foreach (TASKS as $fiber => $task) {
             if ($task->belongsTo($this)) {

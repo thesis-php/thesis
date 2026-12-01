@@ -150,6 +150,8 @@
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
+- Create the poll context on the first stream registration or system wait. Virtual timers can advance
+  the clock without a poll context. Workers check whether the loop was released before rejoining the pool.
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
 - Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.
