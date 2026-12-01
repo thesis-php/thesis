@@ -85,6 +85,11 @@ final class Loop
      */
     private array $streams = [];
 
+    /**
+     * @var array<int, WatchedStream>
+     */
+    private array $pendingStreamUpdates = [];
+
     private readonly TimerQueue $timers;
 
     /**
@@ -175,15 +180,20 @@ final class Loop
     {
         $id = get_resource_id($stream);
 
-        if (isset($this->streams[$id]) && $this->streams[$id]->remove($wait)) {
+        $registration = $this->streams[$id] ?? null;
+
+        if ($registration === null || !$registration->remove($wait)) {
+            return;
+        }
+
+        if (!isset($this->pendingStreamUpdates[$id]) && !$registration->update()) {
             unset($this->streams[$id]);
         }
     }
 
     public function tick(): void
     {
-        $this->runReady();
-        $this->poll(wait: false);
+        $this->runUntil(static fn() => true);
     }
 
     /**
@@ -191,10 +201,27 @@ final class Loop
      */
     public function runUntil(\Closure $isFinished): void
     {
-        do {
-            $this->runReady();
-            $this->poll(wait: !$isFinished() && $this->queue->isEmpty());
-        } while (!$isFinished());
+        try {
+            do {
+                $this->runReady();
+                $this->poll(wait: !$isFinished() && $this->queue->isEmpty());
+            } while (!$isFinished());
+        } finally {
+            if ($this->pendingStreamUpdates !== []) {
+                $this->updateStreams();
+            }
+        }
+    }
+
+    private function updateStreams(): void
+    {
+        foreach ($this->pendingStreamUpdates as $id => $stream) {
+            if (!$stream->update()) {
+                unset($this->streams[$id]);
+            }
+        }
+
+        $this->pendingStreamUpdates = [];
     }
 
     private function runReady(): void
@@ -256,6 +283,10 @@ final class Loop
 
     private function poll(bool $wait): void
     {
+        if ($this->pendingStreamUpdates !== []) {
+            $this->updateStreams();
+        }
+
         $timeout = ZERO;
         $jump = null;
 
@@ -285,7 +316,9 @@ final class Loop
                     $id = $watcher->getData();
                     \assert(\is_int($id) && isset($this->streams[$id]));
 
-                    $this->streams[$id]->wakeReady();
+                    $registration = $this->streams[$id];
+                    $registration->wakeReady();
+                    $this->pendingStreamUpdates[$id] = $registration;
                 }
             }
         }
@@ -313,7 +346,9 @@ final class Loop
     private function release(): void
     {
         foreach ($this->streams as $registration) {
-            $registration->watcher->remove();
+            if ($registration->watcher->isActive()) {
+                $registration->watcher->remove();
+            }
         }
 
         $this->streams = [];

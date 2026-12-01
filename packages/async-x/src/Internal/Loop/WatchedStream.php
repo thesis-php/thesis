@@ -42,7 +42,7 @@ final class WatchedStream
 
     public function addReader(Suspension $wait): void
     {
-        if ($this->readers === [] && $this->writers !== []) {
+        if ($this->watcher->getWatchedEvents() === [Event::Write]) {
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
@@ -51,7 +51,7 @@ final class WatchedStream
 
     public function addWriter(Suspension $wait): void
     {
-        if ($this->writers === [] && $this->readers !== []) {
+        if ($this->watcher->getWatchedEvents() === [Event::Read]) {
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
@@ -59,7 +59,7 @@ final class WatchedStream
     }
 
     /**
-     * Returns true once the last wait leaves.
+     * Returns true when a direction loses its last waiter.
      */
     public function remove(Suspension $wait): bool
     {
@@ -68,32 +68,40 @@ final class WatchedStream
         if (isset($this->readers[$id])) {
             unset($this->readers[$id]);
 
-            if ($this->readers !== []) {
-                return false;
-            }
+            return $this->readers === [];
+        }
 
-            $remaining = Event::Write;
-        } elseif (isset($this->writers[$id])) {
+        if (isset($this->writers[$id])) {
             unset($this->writers[$id]);
 
-            if ($this->writers !== []) {
-                return false;
+            return $this->writers === [];
+        }
+
+        return false;
+    }
+
+    /**
+     * Applies pending removals before polling. Returns false if the registration is now empty.
+     */
+    public function update(): bool
+    {
+        if ($this->readers === [] && $this->writers === []) {
+            if ($this->watcher->isActive()) {
+                $this->watcher->remove();
             }
 
-            $remaining = Event::Read;
-        } else {
             return false;
         }
 
-        if ($this->readers === [] && $this->writers === []) {
-            $this->watcher->remove();
+        if ($this->readers === [] || $this->writers === []) {
+            $events = $this->readers === [] ? [Event::Write] : [Event::Read];
 
-            return true;
+            if ($this->watcher->getWatchedEvents() !== $events) {
+                $this->watcher->modifyEvents($events);
+            }
         }
 
-        $this->watcher->modifyEvents([$remaining]);
-
-        return false;
+        return true;
     }
 
     public function wakeReady(): void
@@ -104,12 +112,14 @@ final class WatchedStream
             foreach ($this->readers as $reader) {
                 $reader->wake();
             }
+            $this->readers = [];
         }
 
         if ($failed || $this->watcher->hasTriggered(Event::Write)) {
             foreach ($this->writers as $writer) {
                 $writer->wake();
             }
+            $this->writers = [];
         }
     }
 }

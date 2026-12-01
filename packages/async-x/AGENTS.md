@@ -13,8 +13,16 @@
 ## Invariants that must not be broken
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock` and `StreamWatcher`. Runtime types live in `Internal`.
-- Each loop owns one poll registration per stream. Modify its events only when the set of directions changes.
-  Remove the registration when the last wait leaves. A stream owner closes only its own waits.
+- Each loop owns one poll registration per stream. A stream owner closes only its own waits.
+  On readiness, wake all waits for each triggered direction and clear them before any waiting fiber resumes. Cancellation or close can still
+  win before the fiber resumes. Removing an already detached wait leaves other waits alone.
+  Apply native registration changes from a wake just before polling again or returning to the caller.
+  A resumed fiber can reuse the registration; a completed wait in {main} releases it before returning.
+  On PHP 8.6 aarch64, detaching ready waits in the loop cut wall time for 5000 socket-pair echo exchanges
+  from 28.6 to 27.1 ms, and from 35.9 to 32.7 ms with a concurrent writer wait.
+  Read the watched directions from the native watcher. Keeping a second copy as a nullable event was faster:
+  in eight paired series on PHP 8.6 aarch64, using getWatchedEvents() instead raised the median time for 5000
+  socket-pair echo exchanges from 27.3 to 29.2 ms, and from 33.4 to 34.7 ms with a concurrent writer wait.
 - A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
@@ -43,7 +51,7 @@
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   Delay and await register their suspensions directly so a suspended fiber does not retain a callback for that wait.
-  Create a cancellable suspension before subscribing to a wake. Release the subscription in `finally`.
+  Create a cancellable suspension before subscribing to a wake. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
 - In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
   added about 0.12 µs to awaiting an empty task from {main} and 408 bytes during an active {main} wait.

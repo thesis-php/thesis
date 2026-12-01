@@ -53,13 +53,19 @@ final class CheckpointTest
         $wait = new Suspension();
         $loop->watchWritable($pair[0], $wait);
 
+        $reference = \WeakReference::create($wait);
+
         try {
             async(static fn() => null);
             $fiber = new \Fiber($wait->suspend(...));
             $fiber->start();
             Assert::true($fiber->isTerminated());
+            unset($fiber, $wait);
+            Assert::same($reference->get(), null);
         } finally {
-            $loop->unwatchStream($pair[0], $wait);
+            if (($pending = $reference->get()) !== null) {
+                $loop->unwatchStream($pair[0], $pending);
+            }
             fclose($pair[0]);
             fclose($pair[1]);
         }

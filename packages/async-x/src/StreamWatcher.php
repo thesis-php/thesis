@@ -64,18 +64,19 @@ final class StreamWatcher
 
         try {
             $wait->suspend();
-        } finally {
-            // @phpstan-ignore booleanNot.alwaysTrue (close() can remove the wait while it is suspended.)
+        } catch (\Throwable $error) {
             if (!$this->isClosed) {
-                unset($this->waits[$id]);
                 $loop->unwatchStream($this->stream, $wait);
             }
+
+            throw $error;
+        } finally {
+            unset($this->waits[$id]);
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
         return !$this->isClosed;
     }
-
 
     public function close(): void
     {
