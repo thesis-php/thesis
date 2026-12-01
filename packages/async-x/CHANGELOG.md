@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Exchange values through a bounded FIFO `Channel` or use zero capacity for a rendezvous.
+
 - Run concurrent calls with `all()`, collect every outcome with `allSettled()`, or take the first success with `race()`.
 
 - Wait for stream read or write readiness with `StreamWatcher`. Closing the watcher ends its pending waits.

@@ -8,6 +8,7 @@ use Tally\Attribute\DataProvider;
 use Tally\Attribute\Linear;
 use Tally\Attribute\Linearithmic;
 use Tally\Attribute\Warmup;
+use Thesis\AsyncX\Channel;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\LocalSemaphore;
 use function Thesis\AsyncX\async;
@@ -24,6 +25,24 @@ final class WaitBench
     public static function counts(): array
     {
         return ['256 waits' => [256], '1024 waits' => [1024]];
+    }
+
+    #[DataProvider('counts')]
+    #[Linear('count')]
+    public function benchDrainWaitingSenders(int $count): void
+    {
+        async(static function (Group $group) use ($count) {
+            /** @var Channel<int> */
+            $channel = new Channel(0);
+            for ($i = 0; $i < $count; ++$i) {
+                $group->task(static fn() => $channel->send($i));
+            }
+            checkpoint();
+
+            for ($i = 0; $i < $count; ++$i) {
+                $channel->receive();
+            }
+        });
     }
 
     #[DataProvider('counts')]

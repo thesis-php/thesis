@@ -95,10 +95,10 @@ final class Suspension
      * Signals that the caller can continue. The first signal marks the wait finished and,
      * if a fiber is waiting, queues it for the event loop. Further signals have no effect.
      */
-    public function wake(): void
+    public function wake(): bool
     {
         if ($this->isFinished) {
-            return;
+            return false;
         }
 
         if ($this->fiber !== null) {
@@ -106,6 +106,8 @@ final class Suspension
         }
 
         $this->isFinished = true;
+
+        return true;
     }
 
     /**

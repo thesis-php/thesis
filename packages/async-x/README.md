@@ -131,6 +131,17 @@ A custom `Lock` runs its release callback under `shield()` in the releasing fibe
 use the underlying operation’s deadline, or check `now()` between bounded retries. A cancelled task can
 still wait under the shield, but starting a child with `timeout()` there throws `Cancelled`.
 
+## Channels
+
+A `Channel($capacity)` delivers values and serves waiting senders and receivers in FIFO order.
+`send()` waits for room and `receive()` waits for a value. With zero capacity they meet directly.
+`trySend()` returns `SendResult::Sent`, `Full` or `Closed`. `tryReceive($default)` returns its default
+when empty. Pass a distinct default if the channel carries null. `count($channel)` counts buffered values.
+
+Call `close()` to finish. Senders then get `ChannelClosed`. Receivers drain the buffer before
+`foreach` ends and `receive()` throws `ChannelClosed`. Pass an exception to `close($reason)` to
+propagate it to receivers after draining. A transfer that wins a race with cancellation completes.
+
 ## Virtual time
 
 Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero by default.

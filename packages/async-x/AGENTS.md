@@ -12,7 +12,7 @@
 
 ## Invariants that must not be broken
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock` and `StreamWatcher`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult` and `StreamWatcher`. Runtime types live in `Internal`.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
   On readiness, wake all waits for each triggered direction and clear them before any waiting fiber resumes. Cancellation or close can still
   win before the fiber resumes. Removing an already detached wait leaves other waits alone.
@@ -78,8 +78,10 @@
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
-- Semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
+- Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
+- On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
+  cancellation before the waiting fiber resumes must preserve the completed transfer.
 - A semaphore reserves the released permit for its oldest waiter. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has

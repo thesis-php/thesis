@@ -1,6 +1,6 @@
 {
     "name": "thesis/async-x",
-    "description": "Experimental PHP fiber event loop with tasks, timers, mutexes, semaphores and lazy initialization.",
+    "description": "Experimental fiber event loop with tasks, timers, channels, locks and lazy initialization.",
     "keywords": [
         "php",
         "async",
@@ -8,6 +8,7 @@
         "event-loop",
         "streams",
         "timers",
+        "channel",
         "mutex",
         "semaphore",
         "lazy-initialization"
