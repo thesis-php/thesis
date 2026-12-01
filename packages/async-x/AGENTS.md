@@ -72,15 +72,16 @@
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   After checking caller cancellation, return a completed task's successful result directly.
   On PHP 8.6 aarch64 this cut the time to start and await 1024 short tasks by 6.3% across eight paired runs.
-  Delay and await register their suspensions directly so a suspended fiber does not retain a callback for that wait.
+  Delay and await in a fiber register their suspensions directly so a suspended fiber does not retain a callback for that wait.
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
-- In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
-  added about 0.12 µs to awaiting an empty task from {main} and 408 bytes during an active {main} wait.
+- When joining a task from {main}, drive the loop until the task completes. Unmanaged fibers share Main
+  as their scope but must suspend to let the loop run. Pass the cleanup suspension to the loop so it
+  can report deadlocks and native poll failures to the join that observed them.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
-- Each wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
+- Each fiber wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
@@ -148,6 +149,8 @@
   so rebuild a large heap when cancelled entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
   The loop reads monotonic time and gives its timer queue absolute deadlines. Only virtual runs own a virtual clock.
+  Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
+  also removes cancelled entries.
   A wait adds a one-shot timer through the loop and calls the returned closure in finally.
   Cancelling a timer after it has run or been cancelled is safe.
   Release the expiry handler when the timer fires even if the body is still waiting. The timer queue cannot be cloned because

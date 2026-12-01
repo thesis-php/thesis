@@ -355,7 +355,9 @@ final class Loop
             $this->virtualClock->jumpTo($jump);
         }
 
-        $this->timers->runDue($this->now());
+        if (!$this->timers->isEmpty) {
+            $this->timers->runDue($this->now());
+        }
     }
 
     private static function reportPollFailure(PollException $error, ?Suspension $suspension): never
