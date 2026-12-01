@@ -18,7 +18,7 @@ final class InterruptedWaitTest
     {
         $events = [];
         $error = new \DomainException();
-        $finished = new Suspension(null);
+        $finished = new Suspension();
         $caller = new \Fiber(static function () use (&$events, $finished) {
             try {
                 async(static function () use (&$events) {

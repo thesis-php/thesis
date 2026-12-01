@@ -77,7 +77,7 @@ final class DeadlockTest
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
             $handles = [];
             $releasedLoop = null;
-            $wait = new Suspension(null);
+            $wait = new Suspension();
             $waitReference = \WeakReference::create($wait);
 
             try {

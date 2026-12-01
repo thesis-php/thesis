@@ -46,7 +46,7 @@ final class WatchedStream
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
-        $this->readers[spl_object_id($wait)] = $wait;
+        $this->readers[$wait->id] = $wait;
     }
 
     public function addWriter(Suspension $wait): void
@@ -55,7 +55,7 @@ final class WatchedStream
             $this->watcher->modifyEvents([Event::Read, Event::Write]);
         }
 
-        $this->writers[spl_object_id($wait)] = $wait;
+        $this->writers[$wait->id] = $wait;
     }
 
     /**
@@ -63,16 +63,14 @@ final class WatchedStream
      */
     public function remove(Suspension $wait): bool
     {
-        $id = spl_object_id($wait);
-
-        if (isset($this->readers[$id])) {
-            unset($this->readers[$id]);
+        if (isset($this->readers[$wait->id])) {
+            unset($this->readers[$wait->id]);
 
             return $this->readers === [];
         }
 
-        if (isset($this->writers[$id])) {
-            unset($this->writers[$id]);
+        if (isset($this->writers[$wait->id])) {
+            unset($this->writers[$wait->id]);
 
             return $this->writers === [];
         }

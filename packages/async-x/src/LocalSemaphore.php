@@ -37,17 +37,18 @@ final class LocalSemaphore implements Semaphore
         if ($this->available > 0) {
             --$this->available;
         } else {
-            $waiter = new Suspension(Internal\Task::current());
-            $id = spl_object_id($waiter);
-            $this->waiters[$id] = $waiter;
+            $caller = Internal\Task::current();
+
+            $waiter = new Suspension();
+            $this->waiters[$waiter->id] = $waiter;
             $acquired = false;
 
             try {
-                $waiter->suspend();
+                Internal\suspend($caller, $waiter);
                 $acquired = true;
             } finally {
-                if (\array_key_exists($id, $this->waiters)) {
-                    unset($this->waiters[$id]);
+                if (\array_key_exists($waiter->id, $this->waiters)) {
+                    unset($this->waiters[$waiter->id]);
                 } elseif (!$acquired) {
                     // release() handed us a permit, but cancellation interrupted the wait.
                     $this->release();

@@ -72,7 +72,7 @@ final class TimeoutTest
     {
         $events = [];
         $error = new \DomainException();
-        $finished = new Suspension(null);
+        $finished = new Suspension();
         $caller = new \Fiber(static function () use (&$events, $finished) {
             try {
                 timeout(sec(10), static function () use (&$events) {

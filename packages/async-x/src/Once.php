@@ -53,17 +53,15 @@ final class Once
     public function await(): mixed
     {
         $caller = Internal\Task::current();
-        $caller?->throwIfCancelledUnlessShielded();
 
         while ($this->running) {
-            $waiter = new Suspension($caller);
-            $id = spl_object_id($waiter);
-            $this->waiters[$id] = $waiter;
+            $waiter = new Suspension();
+            $this->waiters[$waiter->id] = $waiter;
 
             try {
-                $waiter->suspend();
+                Internal\suspend($caller, $waiter);
             } finally {
-                unset($this->waiters[$id]);
+                unset($this->waiters[$waiter->id]);
             }
         }
 

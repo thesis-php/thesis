@@ -36,7 +36,7 @@ function async(callable $body): mixed
  */
 function shield(callable $body): mixed
 {
-    $task = Internal\Task::current();
+    $task = Internal\Task::current(checkCancellation: false);
 
     if ($task === null) {
         return $body();
@@ -52,11 +52,13 @@ function shield(callable $body): mixed
  */
 function delay(Duration $duration): void
 {
-    $suspension = new Suspension(Internal\Task::current());
+    $caller = Internal\Task::current();
+
+    $suspension = new Suspension();
     $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
 
     try {
-        $suspension->suspend();
+        Internal\suspend($caller, $suspension);
     } finally {
         $cancelTimer();
     }
@@ -77,9 +79,11 @@ function checkpoint(): void
         return;
     }
 
-    $suspension = new Suspension(Internal\Task::current());
+    $caller = Internal\Task::current();
+
+    $suspension = new Suspension();
     Loop::get()->queue($suspension);
-    $suspension->suspend();
+    Internal\suspend($caller, $suspension);
 }
 
 /**

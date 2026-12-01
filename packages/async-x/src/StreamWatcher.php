@@ -50,7 +50,9 @@ final class StreamWatcher
             return false;
         }
 
-        $wait = new Suspension(Internal\Task::current());
+        $caller = Internal\Task::current();
+
+        $wait = new Suspension();
         $loop = Loop::get();
 
         if ($writable) {
@@ -59,11 +61,10 @@ final class StreamWatcher
             $loop->watchReadable($this->stream, $wait);
         }
 
-        $id = spl_object_id($wait);
-        $this->waits[$id] = [$wait, $loop];
+        $this->waits[$wait->id] = [$wait, $loop];
 
         try {
-            $wait->suspend();
+            Internal\suspend($caller, $wait);
         } catch (\Throwable $error) {
             if (!$this->isClosed) {
                 $loop->unwatchStream($this->stream, $wait);
@@ -71,7 +72,7 @@ final class StreamWatcher
 
             throw $error;
         } finally {
-            unset($this->waits[$id]);
+            unset($this->waits[$wait->id]);
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)

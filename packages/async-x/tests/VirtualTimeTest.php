@@ -99,7 +99,7 @@ final class VirtualTimeTest
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
             $loop = Loop::get();
-            $wait = new Suspension(null);
+            $wait = new Suspension();
             $loop->watchWritable($pair[0], $wait);
             $cancelTimer = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
 

@@ -27,11 +27,12 @@ final class SuspensionTest
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
-                    $suspension = new Suspension(Task::current());
+                    $caller = Task::current();
+                    $suspension = new Suspension();
                     $readers[$suspension] = null;
 
                     try {
-                        $suspension->suspend();
+                        suspend($caller, $suspension);
                     } finally {
                         unset($readers[$suspension]);
                     }
@@ -62,7 +63,7 @@ final class SuspensionTest
 
     public function mainRunsTheLoopUntilItsSuspensionWakes(): void
     {
-        $suspension = new Suspension(null);
+        $suspension = new Suspension();
         $events = [];
         Loop::get()->queue(static function () use ($suspension, &$events) {
             $events[] = 'wake';
@@ -83,7 +84,7 @@ final class SuspensionTest
     public function mainFailsWhenNothingCanWakeItsSuspension(): void
     {
         Expect::exception(\LogicException::class);
-        new Suspension(null)->suspend();
+        new Suspension()->suspend();
     }
 
     public function mainAsyncReturnsInTheTickItsGroupCompletes(): void
@@ -113,16 +114,16 @@ final class SuspensionTest
         });
     }
 
-    public function cancelledWaitSkipsSubscription(): void
+    public function cancelledTaskCannotContinuePastACheckpoint(): void
     {
         async(static function (Group $scope) {
-            $subscribed = false;
-            $worker = $scope->task(static function () use (&$subscribed) {
+            $continued = false;
+            $worker = $scope->task(static function () use (&$continued) {
                 try {
                     delay(sec(5));
                 } catch (Cancelled) {
-                    new Suspension(Task::current());
-                    $subscribed = true;
+                    checkpoint();
+                    $continued = true;
                 }
             });
             $scope->task($worker->cancel(...));
@@ -130,7 +131,7 @@ final class SuspensionTest
             try {
                 $worker->await();
             } catch (TaskCancelled) {
-                Assert::false($subscribed);
+                Assert::false($continued);
 
                 return;
             }
@@ -145,7 +146,7 @@ final class SuspensionTest
         Loop::get()->queue(static function () use (&$ran) {
             $ran = true;
         });
-        $suspension = new Suspension(null);
+        $suspension = new Suspension();
         $suspension->wake();
         $suspension->suspend();
 
@@ -195,7 +196,7 @@ final class SuspensionTest
         $waiters = new \SplQueue();
         $fiber = new \Fiber(static function () use ($waiters) {
             for ($i = 0; $i < 2; ++$i) {
-                $waiter = new Suspension(null);
+                $waiter = new Suspension();
                 $waiters->enqueue($waiter);
                 $waiter->suspend();
             }

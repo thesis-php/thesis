@@ -51,7 +51,7 @@
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   Delay and await register their suspensions directly so a suspended fiber does not retain a callback for that wait.
-  Create a cancellable suspension before subscribing to a wake. Release any subscription that survives a wake when the wait exits.
+  Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
 - In {main}, the loop checks completion through a callback supplied by the suspension. On PHP 8.6 aarch64 this
   added about 0.12 µs to awaiting an empty task from {main} and 408 bytes during an active {main} wait.
@@ -78,6 +78,10 @@
 - Only `Cancelled` escaping the callback can reopen a retryable `Once`. A nested `OnceCancelled` is a cached failure.
 
 ## Decisions
+
+- Compute Suspension::$id when a waiter table needs it. On PHP 8.6.0 aarch64, storing it in the constructor
+  used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable
+  socket, with no consistent speedup across socket-pair echo and child waits.
 
 - Keep waiter registration explicit in tasks, Once and StreamWatcher. Only stream waits own a poll subscription
   that the stream owner must remove on close.

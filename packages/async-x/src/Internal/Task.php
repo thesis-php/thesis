@@ -22,11 +22,19 @@ use const Thesis\Time\ZERO;
  */
 final class Task implements TaskI, Group
 {
-    public static function current(): ?self
+    /**
+     * @throws Cancelled if the check is enabled and the current task is cancelled outside a shield
+     */
+    public static function current(bool $checkCancellation = true): ?self
     {
         $fiber = \Fiber::getCurrent();
+        $caller = $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
 
-        return $fiber === null ? null : (CURRENT_TASK[$fiber] ?? null);
+        if ($checkCancellation && $caller !== null && !$caller->isShielded) {
+            $caller->throwIfCancelled();
+        }
+
+        return $caller;
     }
 
     /**
@@ -89,7 +97,6 @@ final class Task implements TaskI, Group
         }
 
         $caller = self::current();
-        $caller?->throwIfCancelledUnlessShielded();
 
         if ($expired && $task->error === null) {
             throw new TimedOut(previous: $task->cancellation);
@@ -100,7 +107,7 @@ final class Task implements TaskI, Group
 
     public private(set) ?Loop $loop;
 
-    public ?Suspension $suspension = null;
+    private ?Suspension $suspension = null;
 
     /**
      * @var array<int, Suspension>
@@ -118,7 +125,7 @@ final class Task implements TaskI, Group
 
     private ?Cancelled $cancellation = null;
 
-    public private(set) bool $isShielded = false;
+    private bool $isShielded = false;
 
     private bool $isBodyFinished = false;
 
@@ -195,7 +202,6 @@ final class Task implements TaskI, Group
     public function await(): mixed
     {
         $caller = self::current();
-        $caller?->throwIfCancelledUnlessShielded();
 
         $this->join($caller);
 
@@ -253,7 +259,7 @@ final class Task implements TaskI, Group
         }
 
         if ($this->cancellation !== null) {
-            self::current()?->throwIfCancelled();
+            self::current(checkCancellation: false)?->throwIfCancelled();
 
             throw new TaskCancelled($this->cancellation);
         }
@@ -273,21 +279,32 @@ final class Task implements TaskI, Group
             return;
         }
 
-        $suspension = new Suspension($caller);
-        $id = spl_object_id($suspension);
-        $this->waiters[$id] = $suspension;
+        $suspension = new Suspension();
+        $this->waiters[$suspension->id] = $suspension;
 
         try {
-            $suspension->suspend();
+            suspend($caller, $suspension);
         } finally {
-            unset($this->waiters[$id]);
+            unset($this->waiters[$suspension->id]);
         }
     }
 
-    public function throwIfCancelledUnlessShielded(): void
+    public function waitFor(Suspension $suspension): void
     {
-        if (!$this->isShielded) {
+        if ($this->isShielded) {
+            $suspension->suspend();
+
+            return;
+        }
+
+        $this->throwIfCancelled();
+        $this->suspension = $suspension;
+
+        try {
+            $suspension->suspend();
             $this->throwIfCancelled();
+        } finally {
+            $this->suspension = null;
         }
     }
 
