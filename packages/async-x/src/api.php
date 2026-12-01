@@ -58,7 +58,7 @@ function delay(Duration $duration): void
     $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
 
     try {
-        Internal\suspend($caller, $suspension);
+        Internal\Task::suspend($caller, $suspension);
     } finally {
         $cancelTimer();
     }
@@ -83,7 +83,7 @@ function checkpoint(): void
 
     $suspension = new Suspension();
     Loop::get()->queue($suspension);
-    Internal\suspend($caller, $suspension);
+    Internal\Task::suspend($caller, $suspension);
 }
 
 /**

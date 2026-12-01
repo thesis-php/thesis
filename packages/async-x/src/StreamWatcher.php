@@ -64,7 +64,7 @@ final class StreamWatcher
         $this->waits[$wait->id] = [$wait, $loop];
 
         try {
-            Internal\suspend($caller, $wait);
+            Internal\Task::suspend($caller, $wait);
         } catch (\Throwable $error) {
             if (!$this->isClosed) {
                 $loop->unwatchStream($this->stream, $wait);

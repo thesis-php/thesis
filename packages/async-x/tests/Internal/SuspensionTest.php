@@ -32,7 +32,7 @@ final class SuspensionTest
                     $readers[$suspension] = null;
 
                     try {
-                        suspend($caller, $suspension);
+                        Task::suspend($caller, $suspension);
                     } finally {
                         unset($readers[$suspension]);
                     }

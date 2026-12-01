@@ -44,7 +44,7 @@ final class LocalSemaphore implements Semaphore
             $acquired = false;
 
             try {
-                Internal\suspend($caller, $waiter);
+                Internal\Task::suspend($caller, $waiter);
                 $acquired = true;
             } finally {
                 if (\array_key_exists($waiter->id, $this->waiters)) {

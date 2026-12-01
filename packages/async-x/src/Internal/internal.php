@@ -23,18 +23,6 @@ const SUPPRESSED = new \WeakMap();
 /**
  * @internal
  */
-function suspend(?Task $caller, Suspension $suspension): void
-{
-    if ($caller === null) {
-        $suspension->suspend();
-    } else {
-        $caller->waitFor($suspension);
-    }
-}
-
-/**
- * @internal
- */
 function addSuppressed(\Throwable $primary, \Throwable $suppressed): void
 {
     if ($suppressed === $primary) {

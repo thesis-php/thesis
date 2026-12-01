@@ -37,6 +37,25 @@ final class Task implements TaskI, Group
         return $caller;
     }
 
+    public static function suspend(?self $caller, Suspension $suspension): void
+    {
+        if ($caller === null || $caller->isShielded) {
+            $suspension->suspend();
+
+            return;
+        }
+
+        $caller->throwIfCancelled();
+        $caller->suspension = $suspension;
+
+        try {
+            $suspension->suspend();
+            $caller->throwIfCancelled();
+        } finally {
+            $caller->suspension = null;
+        }
+    }
+
     /**
      * @template R
      * @param \Closure(Group): R $body
@@ -288,28 +307,9 @@ final class Task implements TaskI, Group
         $this->waiters[$suspension->id] = $suspension;
 
         try {
-            suspend($caller, $suspension);
+            self::suspend($caller, $suspension);
         } finally {
             unset($this->waiters[$suspension->id]);
-        }
-    }
-
-    public function waitFor(Suspension $suspension): void
-    {
-        if ($this->isShielded) {
-            $suspension->suspend();
-
-            return;
-        }
-
-        $this->throwIfCancelled();
-        $this->suspension = $suspension;
-
-        try {
-            $suspension->suspend();
-            $this->throwIfCancelled();
-        } finally {
-            $this->suspension = null;
         }
     }
 

@@ -59,7 +59,7 @@ final class Once
             $this->waiters[$waiter->id] = $waiter;
 
             try {
-                Internal\suspend($caller, $waiter);
+                Internal\Task::suspend($caller, $waiter);
             } finally {
                 unset($this->waiters[$waiter->id]);
             }
