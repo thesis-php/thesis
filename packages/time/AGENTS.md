@@ -219,6 +219,8 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
 
 ## Tests
 
+- The sleep interruption test uses a real `SIGALRM` and requires ext-pcntl. The official 32-bit image omits it.
+
 - Group function tests by purpose: factories, unit conversions, arithmetic, rounding durations,
   parsing and formatting, date and time operations, and sleep.
 

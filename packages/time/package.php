@@ -21,6 +21,7 @@ return new Manifest(
         'symfony/polyfill-php84' => '^1.34',
     ],
     requireDev: [
+        'ext-pcntl' => '*',
         'testo/assert' => '^0.1.17',
         'testo/codecov' => '^0.2.5',
         'testo/data' => '^0.1.10',
