@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Internal\scope;
 
 /**
@@ -30,9 +29,9 @@ final class Once
     private bool $running = false;
 
     /**
-     * @var array<int, Suspension>
+     * @var ?Deferred<null>
      */
-    private array $suspensions = [];
+    private ?Deferred $finished = null;
 
     /**
      * @param callable(): T $fn
@@ -53,17 +52,10 @@ final class Once
      */
     public function await(): mixed
     {
-        $scope = scope();
+        scope();
 
         while ($this->running) {
-            $suspension = new Suspension();
-            $this->suspensions[$suspension->id] = $suspension;
-
-            try {
-                $scope->waitFor($suspension);
-            } finally {
-                unset($this->suspensions[$suspension->id]);
-            }
+            ($this->finished ??= new Deferred())->await();
         }
 
         if ($this->fn === null) {
@@ -96,11 +88,8 @@ final class Once
         } finally {
             $this->running = false;
 
-            foreach ($this->suspensions as $suspension) {
-                $suspension->wake();
-            }
-
-            $this->suspensions = [];
+            $this->finished?->complete(null);
+            $this->finished = null;
         }
     }
 

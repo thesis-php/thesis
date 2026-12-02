@@ -9,6 +9,7 @@
         "streams",
         "timers",
         "channel",
+        "deferred",
         "mutex",
         "semaphore",
         "lazy-initialization"

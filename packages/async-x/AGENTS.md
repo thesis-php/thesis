@@ -21,7 +21,7 @@
   Restore the native handlers before releasing stream callbacks or dropping the signal callbacks.
   Stop cleanup and propagate the first exception.
 
-- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
   Skip the caller lookup when the bindings map is empty. On PHP 8.6 aarch64 this cut the time to start
   and join 1024 short tasks without bindings by 5.8% across ten paired runs.
@@ -138,11 +138,14 @@
 - `scope()` selects the current task or Main before a wait registers. Main is shared by {main} and unmanaged fibers
   and holds no active wait. Each suspension wakes its own caller.
 
-- Keep waiter registration explicit in tasks, Once and StreamWatcher. Only stream waits own a poll subscription
+- Keep waiter registration explicit in tasks, Deferred and StreamWatcher. Only stream waits own a poll subscription
   that the stream owner must remove on close.
 
-- Defer adding a public `Deferred` or `suspend()`. When a concrete use case calls for either,
-  raise the question of adding it.
+- Use a Deferred to wake all waiters for a single event. Once shares a fresh completion signal for each
+  contended attempt because cancellation may reopen initialization. Revisit public `suspend()` for a concrete use case.
+
+- Deferred owns its pending suspensions until completion or until the caller leaves the wait.
+  Each suspension already knows which loop to wake.
 
 - Revisit `onCancel()` when a caller needs to act on cancellation before its `finally` block runs,
   for example to close a listening socket during a shielded wait. Revisit `isCancelled()` when a caller

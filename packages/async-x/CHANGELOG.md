@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Share an externally supplied value or failure across waiters with `Deferred`.
+
 - Subscribe to Unix signals with `onSignal()`.
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
