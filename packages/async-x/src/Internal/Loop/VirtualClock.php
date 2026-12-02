@@ -26,10 +26,13 @@ final class VirtualClock implements Clock
         $this->now = $this->now->add($duration);
     }
 
-    public function waitUntil(Duration $deadline, \Closure $pollEvents): void
+    public function pollTimeout(Duration $deadline): Duration
     {
-        if (!$pollEvents(ZERO)) {
-            $this->now = max($this->now, $deadline);
-        }
+        return ZERO;
+    }
+
+    public function onIdle(Duration $deadline): void
+    {
+        $this->now = max($this->now, $deadline);
     }
 }

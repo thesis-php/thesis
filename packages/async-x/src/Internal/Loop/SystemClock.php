@@ -29,8 +29,13 @@ enum SystemClock implements Clock
         }
     }
 
-    public function waitUntil(Duration $deadline, \Closure $pollEvents): void
+    public function pollTimeout(Duration $deadline): Duration
     {
-        $pollEvents(max(ZERO, $deadline->sub(monotonicTime())));
+        return max(ZERO, $deadline->sub(monotonicTime()));
+    }
+
+    public function onIdle(Duration $deadline): void
+    {
+        // System time advances during the poll.
     }
 }

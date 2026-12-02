@@ -92,11 +92,6 @@ final class Loop
 
     private readonly Timers $timers;
 
-    /**
-     * @var ?\Closure(Duration): bool
-     */
-    private ?\Closure $pollEvents = null;
-
     private ?Context $poll = null;
 
     private ?Streams $streams = null;
@@ -249,8 +244,12 @@ final class Loop
         if (!$wait) {
             $this->pollEvents(ZERO);
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
-            $this->pollEvents ??= $this->pollEvents(...);
-            $this->clock->waitUntil($deadline, $this->pollEvents);
+            $timeout = $this->clock->pollTimeout($deadline);
+            $eventWasReady = $this->pollEvents($timeout);
+
+            if (!$eventWasReady) {
+                $this->clock->onIdle($deadline);
+            }
         } elseif ($this->hasPollWatchers) {
             $this->pollEvents(null);
         } else {
@@ -322,7 +321,6 @@ final class Loop
     private function close(): void
     {
         $this->isClosed = true;
-        $this->pollEvents = null;
 
         // Keep this first: if a later destructor throws, the process must already have its previous signal handlers
         // and async signal mode back.

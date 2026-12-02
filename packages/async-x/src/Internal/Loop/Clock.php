@@ -15,8 +15,7 @@ interface Clock
 
     public function burnCpu(Duration $duration): void;
 
-    /**
-     * @param \Closure(Duration): bool $pollEvents
-     */
-    public function waitUntil(Duration $deadline, \Closure $pollEvents): void;
+    public function pollTimeout(Duration $deadline): Duration;
+
+    public function onIdle(Duration $deadline): void;
 }

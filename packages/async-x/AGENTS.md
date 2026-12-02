@@ -179,14 +179,9 @@
   Looking up the next timer discards cancelled entries at the top. A live deadline can keep others below it,
   so rebuild a large heap when cancelled entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
-  The loop reads monotonic time and gives its timer queue absolute deadlines. The loop clock waits until a deadline by polling for events.
-  A virtual clock polls without blocking and advances only when no stream or signal was ready.
-  Read the clock directly and share the stateless system clock. Bind the private poll callback on the
-  first timer wait and clear it on close so it releases the loop. Keeping the callback costs 384 bytes.
-  Compared with creating a closure for every wait and forwarding now() through the loop, the median
-  paired time fell by 4.5% for sequential zero delays and 4.3% for virtual delays across 12 runs
-  on PHP 8.6 aarch64 with CLI OPcache. A shared static closure taking the loop as an argument took
-  3.2% longer for zero delays than the bound callback.
+  The loop gives its timer queue absolute deadlines. For a timer wait, the clock supplies the poll
+  timeout. The shared system clock gives the remaining duration. A virtual clock gives zero and
+  advances to the deadline only when the poll found no ready stream or signal.
   Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
   also removes cancelled entries.
   A non-positive delay uses the current time as its deadline and still goes through the timer queue.
