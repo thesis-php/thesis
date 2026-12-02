@@ -7,6 +7,11 @@ namespace Thesis\Time;
 use Testo\Assert;
 use Time\Duration;
 
+const OUT_OF_RANGE = \PHP_INT_SIZE === 4
+    ? 'Time\TimeException: The maximum representable range is 2_147_483_647 seconds (roughly 68 years)'
+    : 'Time\TimeException: The maximum representable range is 9_223_372_035 seconds (roughly 292 years)';
+const NOT_INT = 'Time\TimeException: The duration in this unit does not fit in int';
+
 function assertDuration(Duration $actual, int $seconds, int $nanoseconds = 0, bool $negative = false): void
 {
     Assert::same(

@@ -12,10 +12,6 @@ use Time\Duration;
 #[Test]
 final class DateTimeTest
 {
-    private const OUT_OF_RANGE = \PHP_INT_SIZE === 4
-        ? 'Time\TimeException: The maximum representable range is 2_147_483_647 seconds (roughly 68 years)'
-        : 'Time\TimeException: The maximum representable range is 9_223_372_035 seconds (roughly 292 years)';
-
     /**
      * @return iterable<string, array{string, string, string}>
      */
@@ -45,14 +41,14 @@ final class DateTimeTest
     public static function intervalsOf64Bits(): iterable
     {
         yield 'max' => ['1970-01-01 00:00:00 UTC', '2262-04-11 23:47:15.999999 UTC', '9223372035.999999000'];
-        yield 'above max' => ['1970-01-01 00:00:00 UTC', '2262-04-11 23:47:16 UTC', self::OUT_OF_RANGE];
-        yield 'below min' => ['2262-04-11 23:47:16 UTC', '1970-01-01 00:00:00 UTC', self::OUT_OF_RANGE];
+        yield 'above max' => ['1970-01-01 00:00:00 UTC', '2262-04-11 23:47:16 UTC', OUT_OF_RANGE];
+        yield 'below min' => ['2262-04-11 23:47:16 UTC', '1970-01-01 00:00:00 UTC', OUT_OF_RANGE];
         yield 'back into range by microseconds' => [
             '1970-01-01 00:00:00.5 UTC',
             '2262-04-11 23:47:16.25 UTC',
             '9223372035.750000000',
         ];
-        yield 'far beyond range' => ['@-3000000000000', '@3000000000000', self::OUT_OF_RANGE];
+        yield 'far beyond range' => ['@-3000000000000', '@3000000000000', OUT_OF_RANGE];
     }
 
     /**
@@ -64,14 +60,14 @@ final class DateTimeTest
     public static function intervalsOf32Bits(): iterable
     {
         yield 'max' => ['1970-01-01 00:00:00 UTC', '2038-01-19 03:14:07.999999 UTC', '2147483647.999999000'];
-        yield 'above max' => ['1969-12-31 23:59:59 UTC', '2038-01-19 03:14:07 UTC', self::OUT_OF_RANGE];
-        yield 'below min' => ['2038-01-19 03:14:07 UTC', '1969-12-31 23:59:59 UTC', self::OUT_OF_RANGE];
+        yield 'above max' => ['1969-12-31 23:59:59 UTC', '2038-01-19 03:14:07 UTC', OUT_OF_RANGE];
+        yield 'below min' => ['2038-01-19 03:14:07 UTC', '1969-12-31 23:59:59 UTC', OUT_OF_RANGE];
         yield 'back into range by microseconds' => [
             '1969-12-31 23:59:59.75 UTC',
             '2038-01-19 03:14:07.5 UTC',
             '2147483647.750000000',
         ];
-        yield 'far beyond range' => ['1901-12-13 20:45:52 UTC', '2038-01-19 03:14:07 UTC', self::OUT_OF_RANGE];
+        yield 'far beyond range' => ['1901-12-13 20:45:52 UTC', '2038-01-19 03:14:07 UTC', OUT_OF_RANGE];
     }
 
     #[DataProvider('intervals')]
@@ -81,6 +77,14 @@ final class DateTimeTest
             actual: outcome(static fn() => durationBetween(new \DateTimeImmutable($from), new \DateTimeImmutable($to))),
             expected: $expected,
         );
+    }
+
+    public function measuresWhatItShifted(): void
+    {
+        $time = new \DateTimeImmutable('2026-03-29 01:30:00.123456 Europe/Berlin');
+        $duration = duration(hours: 49, sec: 1.5, us: 7);
+
+        Assert::same(outcome(static fn() => durationBetween($time, shiftTime($time, $duration))), describe($duration));
     }
 
     /**
@@ -288,13 +292,5 @@ final class DateTimeTest
             ),
             expected: str_starts_with($expected, 'ValueError') ? $expected : var_export($expected, true),
         );
-    }
-
-    public function measuresWhatItShifted(): void
-    {
-        $time = new \DateTimeImmutable('2026-03-29 01:30:00.123456 Europe/Berlin');
-        $duration = duration(hours: 49, sec: 1.5, us: 7);
-
-        Assert::same(outcome(static fn() => durationBetween($time, shiftTime($time, $duration))), describe($duration));
     }
 }

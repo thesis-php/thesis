@@ -18,7 +18,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
 - 8.2.2, not 8.2: the manifest names the bug. CI runs only the latest patch of each minor, so a bound
   on a patch is checked by hand on its image (`php:8.2.0-cli-alpine`).
 - No `round()` of a float, which is wrong before 8.4: `Internal\roundHalfAwayFromZero()` is exact,
-  its docblock says why, `FunctionsTest` pins it.
+  its docblock says why, `DurationFactoriesTest` pins it.
 - `\RoundingMode` comes from `symfony/polyfill-php84` below 8.4. It is only the enum: the test that compares
   our rounding with `round()` is skipped there.
 
@@ -216,6 +216,9 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   can be matched by `func_num_args()` in every method, for a call that fails on 8.6 and in PHPStan anyway.
 
 ## Tests
+
+- Group function tests by purpose: factories, unit conversions, arithmetic, rounding durations,
+  parsing and formatting, date and time operations, and sleep.
 
 - `DurationTest` pins the class with values from PHP 8.6 and passes against both: on 8.6 by `make test P=time`,
   against the polyfill by `PHP_VERSION=8.2 make test-alone P=time` (CI: 8.2 to 8.5). `outcome()` includes
