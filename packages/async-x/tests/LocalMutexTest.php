@@ -11,6 +11,21 @@ use function Thesis\AsyncX\Tests\thrown;
 #[Test]
 final class LocalMutexTest
 {
+    public function aWaiterFromAReleasedLoopDoesNotTakeThePermit(): void
+    {
+        $mutex = new LocalMutex();
+        $lock = $mutex->acquire();
+        $waiter = new \Fiber($mutex->acquire(...));
+        virtualTime($waiter->start(...));
+
+        $lock->release();
+        $next = $mutex->acquire();
+        $error = new \DomainException();
+        Assert::same(thrown(static fn() => $waiter->throw($error)), $error);
+        Assert::instanceOf(thrown($mutex->acquire(...)), Deadlock::class);
+        Assert::true($next->release());
+    }
+
     public function releasedLockDropsItsCallback(): void
     {
         $semaphore = new LocalSemaphore(1);

@@ -50,7 +50,7 @@ final class Suspension
 
         try {
             if ($this->fiber === null) {
-                $this->loop->runUntil(fn() => $this->isFinished, $this);
+                $this->loop->runUntil(fn() => $this->isFinished);
             } else {
                 do {
                     try {
@@ -65,7 +65,7 @@ final class Suspension
                             && ($error->getTrace()[0]['function'] ?? null) === 'suspend'
                         ) {
                             $reported[$error] = true;
-                            $this->fail($error);
+                            $this->failure = \WeakReference::create($error);
                         }
 
                         throw $error;
@@ -108,16 +108,6 @@ final class Suspension
         $this->isFinished = true;
 
         return true;
-    }
-
-    /**
-     * Propagates a failure that prevents this wait from continuing.
-     */
-    public function fail(\Throwable $error): never
-    {
-        $this->failure = \WeakReference::create($error);
-
-        throw $error;
     }
 
     public function failedWith(\Throwable $error): bool

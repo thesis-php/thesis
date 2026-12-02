@@ -213,24 +213,49 @@ final class Loop
     }
 
     /**
+     * Runs at least one tick and propagates any failure to the caller.
+     *
      * @param \Closure(): bool $isFinished
      */
-    public function runUntil(\Closure $isFinished, ?Suspension $suspension = null): void
+    public function runUntil(\Closure $isFinished): void
+    {
+        $failure = $this->tryRunUntil($isFinished);
+        if ($failure !== null) {
+            throw $failure;
+        }
+    }
+
+    /**
+     * Runs at least one tick. Returns null when the condition holds, or the deadlock or native poll failure
+     * that stopped this run. Callback exceptions propagate so a cleanup join can retry after a signal handler throws.
+     *
+     * @param \Closure(): bool $isFinished
+     */
+    public function tryRunUntil(\Closure $isFinished): ?\Throwable
     {
         try {
-            do {
-                $this->currentTick = str_increment($this->currentTick);
-                $this->runReady();
+            try {
+                do {
+                    $this->currentTick = str_increment($this->currentTick);
+                    $this->runReady();
 
-                $wait = $this->queue->isEmpty() && !$isFinished();
+                    $wait = $this->queue->isEmpty() && !$isFinished();
 
-                if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
-                    $this->poll($wait, $suspension);
-                }
-            } while (!$isFinished());
-        } finally {
-            $this->flushStreams($suspension);
+                    if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
+                        $failure = $this->poll($wait);
+                        if ($failure !== null) {
+                            return $failure;
+                        }
+                    }
+                } while (!$isFinished());
+            } finally {
+                $this->streams?->flush();
+            }
+        } catch (PollException $error) {
+            return self::nativePollFailure($error);
         }
+
+        return null;
     }
 
     public function isReportingDeadlock(\Throwable $error): bool
@@ -265,9 +290,9 @@ final class Loop
         } while (--$ready > 0 && !$this->queue->isEmpty());
     }
 
-    private function poll(bool $wait, ?Suspension $suspension): void
+    private function poll(bool $wait): ?\Throwable
     {
-        $this->flushStreams($suspension);
+        $this->streams?->flush();
 
         $timeout = ZERO;
         $jump = null;
@@ -278,9 +303,7 @@ final class Loop
 
             if ($deadline === null) {
                 if (!$this->hasPollWatchers) {
-                    $this->reportDeadlock($suspension);
-
-                    return;
+                    return $this->reportDeadlock();
                 }
 
                 $timeout = null;
@@ -309,7 +332,10 @@ final class Loop
                     }
                 }
             } catch (PollException $error) {
-                self::reportPollFailure($error, $suspension);
+                $failure = self::nativePollFailure($error);
+                if ($failure !== null) {
+                    return $failure;
+                }
             }
         } elseif ($timeout !== null && $timeout > ZERO) {
             // After a signal interrupts sleep, the next tick checks the deadline again.
@@ -329,18 +355,11 @@ final class Loop
         if ($this->timers->hasEntries) {
             $this->timers->runDue($this->now());
         }
+
+        return null;
     }
 
-    private function flushStreams(?Suspension $suspension): void
-    {
-        try {
-            $this->streams?->flush();
-        } catch (PollException $error) {
-            self::reportPollFailure($error, $suspension);
-        }
-    }
-
-    private static function reportPollFailure(PollException $error, ?Suspension $suspension): void
+    private static function nativePollFailure(PollException $error): ?PollException
     {
         // A signal handler can rethrow a saved exception while a different loop is polling.
         /** @var \WeakMap<PollException, true> $reported */
@@ -367,16 +386,16 @@ final class Loop
                 && $error->getCode() === $error::ERROR_INTERRUPTED
                 && $trace[0]['function'] === 'wait'
             ) {
-                return;
+                return null;
             }
 
-            $suspension?->fail($error);
+            return $error;
         }
 
         throw $error;
     }
 
-    private function reportDeadlock(?Suspension $suspension): void
+    private function reportDeadlock(): ?Deadlock
     {
         $error = Deadlock::inLoop($this, $this->root);
 
@@ -389,12 +408,10 @@ final class Loop
                 $this->reportedDeadlock = null;
             }
 
-            return;
+            return null;
         }
 
-        $suspension?->fail($error);
-
-        throw $error;
+        return $error;
     }
 
     private function release(): void

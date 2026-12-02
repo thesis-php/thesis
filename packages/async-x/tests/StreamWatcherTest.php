@@ -13,6 +13,31 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class StreamWatcherTest
 {
+    public function keepingTheWatcherReleasesWaitersFromAnEndedLoop(): void
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $watcher = new StreamWatcher($pair[0]);
+
+        try {
+            foreach ([$watcher->readable(...), static fn() => $watcher->delay(ZERO)] as $wait) {
+                $reference = virtualTime(static function () use ($wait) {
+                    $fiber = new \Fiber($wait);
+                    $fiber->start();
+
+                    return \WeakReference::create($fiber);
+                });
+
+                gc_collect_cycles();
+                Assert::null($reference->get());
+            }
+        } finally {
+            $watcher->close();
+            fclose($pair[0]);
+            fclose($pair[1]);
+        }
+    }
+
     public function endingAVirtualRunReleasesItsReadCallback(): void
     {
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);

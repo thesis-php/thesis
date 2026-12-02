@@ -145,15 +145,19 @@ final class Task implements TaskI, Group
 
     public function run(): void
     {
-        $body = $this->body;
-        unset($this->body);
-
         $tasks = TASKS;
         $tasks[fiberKey()] = $this;
 
         try {
-            $this->throwIfCancelled();
-            $this->result = $body($this);
+            try {
+                $this->throwIfCancelled();
+                $this->result = ($this->body)($this);
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            } finally {
+                // A destructor owned by the body can suspend or fail before the task completes.
+                unset($this->body);
+            }
         } catch (\Throwable $error) {
             $this->recordFailure($error);
         } finally {
@@ -198,24 +202,35 @@ final class Task implements TaskI, Group
 
     private function cancelAndJoinIfRunning(): void
     {
-        if ($this->isComplete) {
-            return;
-        }
-
-        $loop = Loop::get();
-
         while (!$this->isComplete) {
-            $suspension = new Suspension();
+            $loop = Loop::get();
+            $suspension = \Fiber::getCurrent() === null ? null : new Suspension();
 
             try {
                 $this->cancel();
 
-                $this->join(Main::Instance, $suspension);
+                if ($this->isComplete) {
+                    return;
+                }
+
+                if ($suspension !== null) {
+                    $this->joinFromFiber(Main::Instance, $suspension);
+
+                    return;
+                }
+
+                $failure = $loop->tryRunUntil(fn() => $this->isComplete);
             } catch (\Throwable $error) {
                 // A signal handler in {main} can interrupt the join just like Fiber::throw().
-                if ($suspension->failedWith($error) || $loop->isReportingDeadlock($error)) {
+                if ($suspension?->failedWith($error) === true || $loop->isReportingDeadlock($error)) {
                     throw $error;
                 }
+
+                continue;
+            }
+
+            if ($failure !== null) {
+                throw $failure;
             }
         }
     }
@@ -339,7 +354,7 @@ final class Task implements TaskI, Group
         }
     }
 
-    private function join(Main|self $scope, ?Suspension $suspension = null): void
+    private function join(Main|self $scope): void
     {
         if ($this->isComplete) {
             return;
@@ -347,12 +362,16 @@ final class Task implements TaskI, Group
 
         // In {main}, the loop can observe completion directly. An unmanaged fiber still needs a wake.
         if ($scope === Main::Instance && \Fiber::getCurrent() === null) {
-            Loop::get()->runUntil(fn() => $this->isComplete, $suspension);
+            Loop::get()->runUntil(fn() => $this->isComplete);
 
             return;
         }
 
-        $suspension ??= new Suspension();
+        $this->joinFromFiber($scope, new Suspension());
+    }
+
+    private function joinFromFiber(Main|self $scope, Suspension $suspension): void
+    {
         $this->joinSuspensions[$suspension->id] = $suspension;
 
         try {

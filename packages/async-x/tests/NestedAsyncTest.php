@@ -13,6 +13,37 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class NestedAsyncTest
 {
+    public function awaitingAChildIncludesTheDestructionOfItsBody(): void
+    {
+        $bodyError = new \DomainException();
+        $releaseError = new \RuntimeException();
+        $caught = async(static function (Group $group) use ($bodyError, $releaseError) {
+            $child = $group->task(new readonly class ($bodyError, $releaseError) {
+                public function __construct(
+                    private \DomainException $bodyError,
+                    private \RuntimeException $releaseError,
+                ) {}
+
+                public function __invoke(): never
+                {
+                    throw $this->bodyError;
+                }
+
+                public function __destruct()
+                {
+                    checkpoint();
+
+                    throw $this->releaseError;
+                }
+            });
+
+            return thrown($child->await(...));
+        });
+
+        Assert::same($caught, $bodyError);
+        Assert::same(suppressed($caught), [$releaseError]);
+    }
+
     public function failedAndCancelledTasksReleaseTheirBodyResults(): void
     {
         async(static function (Group $group) {

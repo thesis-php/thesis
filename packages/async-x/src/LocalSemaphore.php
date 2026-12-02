@@ -21,9 +21,9 @@ final class LocalSemaphore implements Semaphore
     private int $available;
 
     /**
-     * @var array<int, Suspension>
+     * @var array<int, \Closure(): bool>
      */
-    private array $suspensions = [];
+    private array $waiters = [];
 
     /**
      * @param positive-int $permits
@@ -42,17 +42,17 @@ final class LocalSemaphore implements Semaphore
             $scope = scope();
 
             $suspension = new Suspension();
-            $this->suspensions[$suspension->id] = $suspension;
-            $acquired = false;
+            $reserved = false;
+            $this->waiters[$suspension->id] = static function () use ($suspension, &$reserved) {
+                return $reserved = $suspension->wake();
+            };
 
             try {
                 $scope->waitFor($suspension);
-                $acquired = true;
+                $reserved = false;
             } finally {
-                if (\array_key_exists($suspension->id, $this->suspensions)) {
-                    unset($this->suspensions[$suspension->id]);
-                } elseif (!$acquired) {
-                    // release() handed us a permit, but cancellation interrupted the wait.
+                unset($this->waiters[$suspension->id]);
+                if ($reserved) {
                     $this->release();
                 }
             }
@@ -63,12 +63,10 @@ final class LocalSemaphore implements Semaphore
 
     private function release(): void
     {
-        $suspension = dequeue($this->suspensions);
-
-        if ($suspension !== null) {
-            $suspension->wake();
-
-            return;
+        while (($reserve = dequeue($this->waiters)) !== null) {
+            if ($reserve()) {
+                return;
+            }
         }
 
         ++$this->available;

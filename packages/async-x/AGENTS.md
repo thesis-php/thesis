@@ -25,6 +25,7 @@
   and join 1024 short tasks without bindings by 5.8% across ten paired runs.
   Release inherited bindings when the task body or virtual-time run finishes, even if the task or root fiber is retained.
   Release task bindings in finally: PHP skips code after catch when it force-closes a suspended worker.
+  Release the body while its task and bindings are still active. Its destructor can suspend or throw.
   Record the body failure before releasing bindings so a throwing destructor becomes a suppressed failure.
 - A pacer tracks the last tick and its count per loop. Tick labels advance from `a` with `str_increment()`. An integer
   would overflow after about 2.15 billion ticks on 32-bit PHP. Returning from a nested virtual loop
@@ -33,6 +34,7 @@
   the loop detaches ready waits. Closing the watcher suppresses a queued callback. Ending a virtual run releases its pending
   callback so a surviving watcher can register again. Wake the waiters before releasing the callback on close
   because destroying a captured object can throw.
+- A StreamWatcher keeps weak references to pending waits so it can outlive their virtual loop.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
   On readiness, wake all waits for each triggered direction and clear them before any waiting fiber resumes. Cancellation or close can still
   win before the fiber resumes. Removing an already detached wait leaves other waits alone.
@@ -96,8 +98,8 @@
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
 - When joining a task from {main}, drive the loop until the task completes. Unmanaged fibers share Main
-  as their scope but must suspend to let the loop run. Pass the cleanup suspension to the loop so it
-  can report deadlocks and native poll failures to the join that observed them.
+  as their scope but must suspend to let the loop run. Ordinary waits use runUntil(). A cleanup join in {main} uses tryRunUntil()
+  to distinguish its own deadlock or native poll failure from a signal handler that interrupted the join.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.
@@ -109,14 +111,13 @@
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
 - On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
   cancellation before the waiting fiber resumes must preserve the completed transfer.
-- A semaphore reserves the released permit for its oldest waiter. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
+- A semaphore reserves the released permit for its oldest waiter whose wake succeeds. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
 - A checkpoint queues its suspension. The next ready batch marks the wait finished and resumes its fiber.
   A timer that cancels the task before that batch still wins.
-- Queue the task itself for its worker. The worker takes the body out of the task when it starts, so
-  keeping a finished task handle does not keep the callback alive.
+- Queue the task itself for its worker. Release the body before completing the task so keeping its handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
   Workers can rejoin the pool before the first poll. Releasing the loop closes the pool so workers can no longer rejoin it.

@@ -20,9 +20,9 @@ final class StreamWatcher
     public private(set) bool $isClosed = false;
 
     /**
-     * @var array<int, array{Suspension, Loop}>
+     * @var ?\WeakMap<Suspension, Loop>
      */
-    private array $registrations = [];
+    private ?\WeakMap $registrations = null;
 
     /**
      * The loop owns the notification until delivery or teardown.
@@ -31,9 +31,9 @@ final class StreamWatcher
     private ?\WeakMap $readCallbacks = null;
 
     /**
-     * @var array<int, Suspension>
+     * @var ?\WeakMap<Suspension, true>
      */
-    private array $delays = [];
+    private ?\WeakMap $delays = null;
 
     /**
      * @param resource $stream
@@ -96,13 +96,14 @@ final class StreamWatcher
         $scope = scope();
         $suspension = new Suspension();
         $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
-        $this->delays[$suspension->id] = $suspension;
+        $this->delays ??= new \WeakMap();
+        $this->delays[$suspension] = true;
 
         try {
             $scope->waitFor($suspension);
         } finally {
             $cancelTimer();
-            unset($this->delays[$suspension->id]);
+            unset($this->delays[$suspension]);
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
@@ -134,7 +135,8 @@ final class StreamWatcher
         $loop = Loop::get();
 
         $loop->watchStream($this->stream, $event, $suspension);
-        $this->registrations[$suspension->id] = [$suspension, $loop];
+        $this->registrations ??= new \WeakMap();
+        $this->registrations[$suspension] = $loop;
 
         try {
             $scope->waitFor($suspension);
@@ -145,7 +147,7 @@ final class StreamWatcher
 
             throw $error;
         } finally {
-            unset($this->registrations[$suspension->id]);
+            unset($this->registrations[$suspension]);
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
@@ -155,17 +157,17 @@ final class StreamWatcher
     public function close(): void
     {
         $this->isClosed = true;
-        foreach ($this->delays as $delay) {
+        foreach ($this->delays ?? [] as $delay => $_) {
             $delay->wake();
         }
-        $this->delays = [];
+        $this->delays = null;
 
-        foreach ($this->registrations as [$waiter, $loop]) {
+        foreach ($this->registrations ?? [] as $waiter => $loop) {
             $loop->unwatchStream($this->stream, $waiter);
             $waiter->wake();
         }
 
-        $this->registrations = [];
+        $this->registrations = null;
 
         // Releasing the callback can run a user destructor. Finish waking the waiters first.
         foreach ($this->readCallbacks ?? [] as $notify => [$loop]) {
