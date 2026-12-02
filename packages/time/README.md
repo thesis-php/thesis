@@ -348,3 +348,6 @@ writeRecords($records);
 $writeTime = $watch->lap();
 $total = $watch->elapsed();
 ```
+
+`Thesis\Time\monotonicTime()` returns a `Time\Duration` since an arbitrary origin on the same clock.
+Subtract an earlier reading from a later one to get the elapsed time.

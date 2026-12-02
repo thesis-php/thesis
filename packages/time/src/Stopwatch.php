@@ -15,7 +15,7 @@ final class Stopwatch
 {
     public static function start(): self
     {
-        return new self(self::now());
+        return new self(monotonicTime());
     }
 
     private Duration $lastLap;
@@ -31,7 +31,7 @@ final class Stopwatch
      */
     public function elapsed(): Duration
     {
-        return self::now()->sub($this->start);
+        return monotonicTime()->sub($this->start);
     }
 
     /**
@@ -39,15 +39,10 @@ final class Stopwatch
      */
     public function lap(): Duration
     {
-        $now = self::now();
+        $now = monotonicTime();
         $lap = $now->sub($this->lastLap);
         $this->lastLap = $now;
 
         return $lap;
-    }
-
-    private static function now(): Duration
-    {
-        return Duration::fromSeconds(...hrtime());
     }
 }

@@ -6,10 +6,20 @@ namespace Thesis\Time;
 
 use Testo\Assert;
 use Testo\Test;
+use Time\Duration;
 
 #[Test]
 final class ClockTest
 {
+    public function monotonicTimeReadsTheSystemMonotonicClock(): void
+    {
+        $before = Duration::fromSeconds(...hrtime());
+        $now = monotonicTime();
+        $after = Duration::fromSeconds(...hrtime());
+
+        Assert::true($before <= $now && $now <= $after);
+    }
+
     public function wallClockTellsTheCurrentTime(): void
     {
         $before = new \DateTimeImmutable();
