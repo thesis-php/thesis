@@ -19,6 +19,7 @@ use Thesis\AsyncX\Internal\Loop\WatchedStream;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
 use function Thesis\Time\monotonicTime;
+use function Thesis\Time\sleepUntilSignal;
 use const Thesis\Time\ZERO;
 
 /**
@@ -340,9 +341,7 @@ final class Loop
             }
         } elseif ($timeout !== null && $timeout > ZERO) {
             // After a signal interrupts sleep, the next tick checks the deadline again.
-            if (time_nanosleep($timeout->seconds, $timeout->nanoseconds) === false) {
-                throw new \RuntimeException('Could not wait for the next timer.');
-            }
+            sleepUntilSignal($timeout);
         }
 
         if ($this->signals?->dispatch($signalReady) === true) {

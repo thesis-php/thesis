@@ -160,7 +160,7 @@
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
 - Each loop creates its poll context on the first stream registration or signal subscription.
-  Until then, a real timer waits with time_nanosleep(). If a signal interrupts the wait, the next tick checks the deadline.
+  Until then, a real timer waits with `sleepUntilSignal()`. If a signal interrupts the wait, the next tick checks the deadline.
   Stream watchers and signal handlers share that context and are created on their first registration.
   Stream watchers apply pending changes before polling and when leaving the loop, even if a callback throws.
   The signal pipe opens on the first subscription.
