@@ -83,7 +83,8 @@ Use `timeout($limit, $body)` to run the body in its own task. The body receives 
 `timeout()` returns the body's result once the task completes.
 A positive limit starts when you call `timeout()`. The event loop observes the deadline when it processes the timer.
 A zero or negative limit cancels the task before its body runs. On expiry, the task and its descendants are cancelled.
-The caller waits for cleanup, including protected waits, before receiving `TimedOut`. A further interruption can end the cleanup wait, as in `async()`.
+The caller waits for cleanup, including protected waits, before receiving `TimedOut`.
+Its `getPrevious()` returns the `Cancelled` that the deadline delivered to the task. A further interruption can end the cleanup wait, as in `async()`.
 Errors from the body, child tasks or cleanup propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
 Use `timeoutOr($limit, $body, default: $fallback)` to return a fallback after cleanup when its own deadline expires.

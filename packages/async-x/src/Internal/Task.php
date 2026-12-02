@@ -58,16 +58,16 @@ final class Task implements TaskI, Group
      * @template R
      * @template D
      * @param \Closure(Group): R $body
-     * @param \Closure(?Cancelled): D $onExpiry
+     * @param \Closure(Cancelled): D $onExpiry
      * @return R|D
      */
     public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry): mixed
     {
         $task = self::start($body);
 
-        $expired = false;
-        $expire = static function () use ($task, &$expired) {
-            $expired = $task->requestCancellation();
+        $expiryCancellation = null;
+        $expire = static function () use ($task, &$expiryCancellation) {
+            $expiryCancellation = $task->requestCancellation();
         };
 
         $loop = Loop::get();
@@ -92,8 +92,8 @@ final class Task implements TaskI, Group
 
         $scope = scope();
 
-        if ($expired && $task->error === null) {
-            return $onExpiry($task->cancellation);
+        if ($expiryCancellation !== null && $task->error === null) {
+            return $onExpiry($expiryCancellation);
         }
 
         return $task->outcome($scope);
@@ -370,19 +370,19 @@ final class Task implements TaskI, Group
     }
 
     /**
-     * Returns true if this request cancelled the task.
+     * Returns the cancellation if this request cancelled the task.
      */
-    private function requestCancellation(): bool
+    private function requestCancellation(): ?Cancelled
     {
         if ($this->cancellation !== null || $this->isComplete) {
-            return false;
+            return null;
         }
 
         $this->cancellation = $this->parent->cancellation ?? new Cancelled();
         $this->suspension?->wake();
         $this->children?->cancel();
 
-        return true;
+        return $this->cancellation;
     }
 
     private function finishAfterTasks(): void

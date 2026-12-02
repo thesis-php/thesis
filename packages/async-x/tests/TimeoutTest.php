@@ -52,20 +52,27 @@ final class TimeoutTest
     public function deadlineCoversChildrenAndJoinsTheirCleanup(): void
     {
         $closed = false;
+        $cancellation = null;
 
         try {
-            timeout(ms(10), static function (Group $group) use (&$closed) {
-                $group->task(static function () use (&$closed) {
+            timeout(ms(10), static function (Group $group) use (&$closed, &$cancellation) {
+                $group->task(static function () use (&$closed, &$cancellation) {
                     try {
                         delay(sec(2));
+                    } catch (Cancelled $error) {
+                        $cancellation = $error;
+
+                        throw $error;
                     } finally {
                         shield(checkpoint(...));
                         $closed = true;
                     }
                 });
             });
-        } catch (TimedOut) {
+        } catch (TimedOut $error) {
             Assert::true($closed);
+            Assert::instanceOf($error->getPrevious(), Cancelled::class);
+            Assert::same($error->getPrevious(), $cancellation);
 
             return;
         }

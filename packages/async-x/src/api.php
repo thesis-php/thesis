@@ -251,7 +251,7 @@ function timeout(Duration $limit, callable $body): mixed
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
-        onExpiry: static fn(?Cancelled $cause) => throw new TimedOut(previous: $cause),
+        onExpiry: static fn(Cancelled $cause) => throw new TimedOut($cause),
     );
 }
 

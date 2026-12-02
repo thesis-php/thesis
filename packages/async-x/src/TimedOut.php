@@ -7,4 +7,13 @@ namespace Thesis\AsyncX;
 /**
  * @api
  */
-final class TimedOut extends \RuntimeException {}
+final class TimedOut extends \RuntimeException
+{
+    /**
+     * @internal
+     */
+    public function __construct(Cancelled $cancellation)
+    {
+        parent::__construct(previous: $cancellation);
+    }
+}
