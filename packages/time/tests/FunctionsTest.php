@@ -21,11 +21,25 @@ final class FunctionsTest
         : 'Time\TimeException: The maximum representable range is 9_223_372_035 seconds (roughly 292 years)';
     private const NOT_INT = 'Time\TimeException: The duration in this unit does not fit in int';
 
+    public function sleepWaitsForTheDuration(): void
+    {
+        sleep(ZERO);
+        sleep(ns(-1));
+
+        $delay = ms(5);
+        $watch = Stopwatch::start();
+        sleep($delay);
+        Assert::true($watch->elapsed() >= $delay);
+    }
+
     /**
      * @return iterable<string, array{\Closure(): mixed, string}>
      */
     public static function calls(): iterable
     {
+        yield 'sleep until signal for zero' => [static fn() => sleepUntilSignal(ZERO), '0.000000000'];
+        yield 'sleep until signal for a negative duration' => [static fn() => sleepUntilSignal(ns(-1)), '0.000000000'];
+        yield 'uninterrupted sleep' => [static fn() => sleepUntilSignal(ms(1)), '0.000000000'];
         yield 'zero duration default' => [static fn(Duration $delay = ZERO) => $delay, '0.000000000'];
         yield 'ns' => [static fn() => ns(1_500_000_001), '1.500000001'];
         yield 'negative ns' => [static fn() => ns(-1), '-0.000000001'];

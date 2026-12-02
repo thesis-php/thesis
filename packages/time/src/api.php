@@ -35,6 +35,41 @@ require_once \dirname(__DIR__) . '/polyfill/load.php';
 \define('Thesis\Time\ZERO', Duration::fromSeconds(0));
 
 /**
+ * Blocks the current thread for the duration. Zero and negative durations return immediately.
+ *
+ * @api
+ * @throws TimeException if the system cannot complete the sleep
+ */
+function sleep(Duration $duration): void
+{
+    while ($duration > ZERO) {
+        $duration = sleepUntilSignal($duration);
+    }
+}
+
+/**
+ * Blocks the current thread until the duration elapses or a signal interrupts the wait.
+ * Returns the remaining duration on interruption, or ZERO after completion or for a non-positive duration.
+ *
+ * @api
+ * @throws TimeException if the system cannot complete the sleep
+ */
+function sleepUntilSignal(Duration $duration): Duration
+{
+    if ($duration <= ZERO) {
+        return ZERO;
+    }
+
+    $remaining = time_nanosleep($duration->seconds, $duration->nanoseconds);
+
+    return match ($remaining) {
+        true => ZERO,
+        false => throw new TimeException('Unable to sleep for the requested duration'),
+        default => Duration::fromSeconds(...$remaining),
+    };
+}
+
+/**
  * Unlike Duration::fromNanoseconds(), takes a negative value.
  *
  * @api

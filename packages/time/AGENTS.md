@@ -78,6 +78,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   (`Duration\multiply()`) needs `use Thesis\Time\Duration`, a fatal error next to `use Time\Duration`.
 - No function named after a built-in (`min()`, `floor()`, `round()`): imported, it shadows the built-in
   in the whole file and ignores extra arguments. Hence `minutes()`.
+  `sleep(Duration)` is the exception. Call it as `Time\sleep($duration)` to keep PHP's `sleep(int)` available.
 
 ### What the functions take and what is left out
 

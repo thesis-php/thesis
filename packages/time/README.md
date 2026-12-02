@@ -164,6 +164,20 @@ For APIs that take float seconds, like the timeout of `stream_socket_client()`, 
 The result is the float nearest to the duration up to 104 days (2^53 nanoseconds), and at most a unit
 in the last place off above. `toNsFloat()` is for 32-bit PHP, where `toNs()` throws.
 
+### Sleeping
+
+`Thesis\Time\sleep()` blocks the current thread for the given duration. If a signal interrupts the wait,
+it sleeps for the remaining time. Zero and negative durations return immediately.
+
+```php
+use Thesis\Time;
+
+Time\sleep(Time\ms(250));
+```
+
+Use `Time\sleepUntilSignal($duration)` when a signal handler needs to wake the caller. It returns the remaining
+duration after an interruption, or `Time\ZERO` when the wait completes or the input is zero or negative.
+
 ### Passing to other APIs
 
 What to pass where a timeout or a TTL is a number, and what `0` means there: rarely "at once".
