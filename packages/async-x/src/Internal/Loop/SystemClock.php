@@ -11,8 +11,10 @@ use const Thesis\Time\ZERO;
 /**
  * @internal
  */
-final readonly class SystemClock implements Clock
+enum SystemClock implements Clock
 {
+    case Instance;
+
     public function now(): Duration
     {
         return monotonicTime();

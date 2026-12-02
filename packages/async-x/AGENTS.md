@@ -181,9 +181,12 @@
   including when a callback throws.
   The loop reads monotonic time and gives its timer queue absolute deadlines. The loop clock waits until a deadline by polling for events.
   A virtual clock polls without blocking and advances only when no stream or signal was ready.
-  Across 12 paired runs on PHP 8.6 aarch64 with CLI OPcache, extracting the clock added 40 bytes per
-  system loop. The median paired time rose by 6.8% for now(), 8.3% for sequential zero delays and
-  1.9% for batches of 1024 sleeping tasks. Peak PHP heap for a batch rose by 280 bytes.
+  Read the clock directly and share the stateless system clock. Bind the private poll callback on the
+  first timer wait and clear it on close so it releases the loop. Keeping the callback costs 384 bytes.
+  Compared with creating a closure for every wait and forwarding now() through the loop, the median
+  paired time fell by 4.5% for sequential zero delays and 4.3% for virtual delays across 12 runs
+  on PHP 8.6 aarch64 with CLI OPcache. A shared static closure taking the loop as an argument took
+  3.2% longer for zero delays than the bound callback.
   Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
   also removes cancelled entries.
   A non-positive delay uses the current time as its deadline and still goes through the timer queue.

@@ -309,7 +309,7 @@ function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO):
  */
 function now(): Duration
 {
-    return Loop::get()->now();
+    return Loop::get()->clock->now();
 }
 
 /**

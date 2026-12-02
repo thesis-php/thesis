@@ -35,7 +35,7 @@ final class Loop
     public static function get(): self
     {
         return self::$active ??= new self(
-            clock: new SystemClock(),
+            clock: SystemClock::Instance,
             queue: self::fifoQueue(),
         );
     }
@@ -92,6 +92,11 @@ final class Loop
 
     private readonly Timers $timers;
 
+    /**
+     * @var ?\Closure(Duration): bool
+     */
+    private ?\Closure $pollEvents = null;
+
     private ?Context $poll = null;
 
     private ?Streams $streams = null;
@@ -108,16 +113,11 @@ final class Loop
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
      */
     private function __construct(
-        private readonly Clock $clock,
+        public readonly Clock $clock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
         $this->timers = new Timers();
         $this->workers = new WorkerPool();
-    }
-
-    public function now(): Duration
-    {
-        return $this->clock->now();
     }
 
     public function burnCpu(Duration $duration): void
@@ -147,7 +147,7 @@ final class Loop
     {
         $this->ensureOpen();
 
-        $now = $this->now();
+        $now = $this->clock->now();
         $deadline = $duration <= ZERO ? $now : $now->add($duration);
 
         return $this->timers->add($deadline, $onExpiry);
@@ -249,7 +249,8 @@ final class Loop
         if (!$wait) {
             $this->pollEvents(ZERO);
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
-            $this->clock->waitUntil($deadline, $this->pollEvents(...));
+            $this->pollEvents ??= $this->pollEvents(...);
+            $this->clock->waitUntil($deadline, $this->pollEvents);
         } elseif ($this->hasPollWatchers) {
             $this->pollEvents(null);
         } else {
@@ -259,10 +260,13 @@ final class Loop
         }
 
         if ($this->timers->hasEntries) {
-            $this->timers->runDue($this->now());
+            $this->timers->runDue($this->clock->now());
         }
     }
 
+    /**
+     * @return bool whether a watcher was ready or a signal was dispatched
+     */
     private function pollEvents(?Duration $timeout): bool
     {
         $eventReady = false;
@@ -318,6 +322,7 @@ final class Loop
     private function close(): void
     {
         $this->isClosed = true;
+        $this->pollEvents = null;
 
         // Keep this first: if a later destructor throws, the process must already have its previous signal handlers
         // and async signal mode back.

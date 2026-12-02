@@ -82,7 +82,7 @@ final class VirtualTimeTest
     {
         $class = new \ReflectionClass(Loop::class);
         $loop = $class->newInstanceWithoutConstructor();
-        $class->getMethod('__construct')->invoke($loop, new SystemClock(), new \SplQueue());
+        $class->getMethod('__construct')->invoke($loop, SystemClock::Instance, new \SplQueue());
 
         $expired = false;
         $loop->watchTimer(ms(20), static function () use (&$expired) {
