@@ -14,7 +14,7 @@ use Thesis\AsyncX\LocalSemaphore;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\checkpoint;
 use function Thesis\AsyncX\delay;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Warmup(1)]
 final class WaitBench
@@ -88,7 +88,7 @@ final class WaitBench
     {
         async(static function (Group $group) use ($count) {
             for ($i = 0; $i < $count; ++$i) {
-                $group->task(static fn() => delay(ZERO));
+                $group->task(static fn() => delay(ZERO_DURATION));
             }
         });
     }

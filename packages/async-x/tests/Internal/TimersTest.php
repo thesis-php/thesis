@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop\Timers;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class TimersTest
@@ -23,10 +23,10 @@ final class TimersTest
         $timers = new Timers();
         $target = new \ArrayIterator([]);
         $reference = \WeakReference::create($target);
-        $timerId = $timers->add(ZERO, $target->rewind(...));
+        $timerId = $timers->add(ZERO_DURATION, $target->rewind(...));
         unset($target);
 
-        $timers->runDue(ZERO);
+        $timers->runDue(ZERO_DURATION);
         Assert::same($reference->get(), null);
         $timers->cancel($timerId);
         Assert::same($timers->nextDeadline(), null);
@@ -37,7 +37,7 @@ final class TimersTest
         $timers = new Timers();
         $timerId = $timers->add(sec(10), static fn() => Assert::fail('Cancelled timer ran.'));
 
-        $timers->add(ZERO, new readonly class ($timers, $timerId) {
+        $timers->add(ZERO_DURATION, new readonly class ($timers, $timerId) {
             public function __construct(
                 private Timers $timers,
                 private string $timerId,
@@ -66,7 +66,7 @@ final class TimersTest
             $events[] = 'next';
         });
 
-        $timerId = $timers->add(ZERO, static fn() => Assert::fail('Cancelled timer ran.'));
+        $timerId = $timers->add(ZERO_DURATION, static fn() => Assert::fail('Cancelled timer ran.'));
         $timers->cancel($timerId);
         $timers->cancel($timerId);
         $timers->runDue(sec(30));
@@ -83,7 +83,7 @@ final class TimersTest
         $noop = static fn() => null;
 
         for ($i = 0; $i < 1000; ++$i) {
-            $timers->add(ZERO, $noop);
+            $timers->add(ZERO_DURATION, $noop);
         }
 
         $error = new \DomainException();

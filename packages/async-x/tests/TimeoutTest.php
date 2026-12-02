@@ -10,7 +10,7 @@ use Testo\Test;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class TimeoutTest
@@ -32,21 +32,21 @@ final class TimeoutTest
     public function timeoutOrReturnsTheDefaultOnExpiry(): void
     {
         $body = static fn() => Assert::fail('The body ran after the deadline.');
-        Assert::same(timeoutOr(ZERO, $body), null);
+        Assert::same(timeoutOr(ZERO_DURATION, $body), null);
         $default = new \stdClass();
-        Assert::same(timeoutOr(ZERO, $body, default: $default), $default);
+        Assert::same(timeoutOr(ZERO_DURATION, $body, default: $default), $default);
     }
 
     public function timeoutOrPropagatesNestedTimeout(): void
     {
         Expect::exception(TimedOut::class);
-        timeoutOr(sec(1), static fn() => timeout(ZERO, static fn() => 42));
+        timeoutOr(sec(1), static fn() => timeout(ZERO_DURATION, static fn() => 42));
     }
 
     public function expiredLimitSkipsBody(): void
     {
         Expect::exception(TimedOut::class);
-        timeout(ZERO, static fn() => Assert::fail('The body ran after the deadline.'));
+        timeout(ZERO_DURATION, static fn() => Assert::fail('The body ran after the deadline.'));
     }
 
     public function deadlineCoversChildrenAndJoinsTheirCleanup(): void

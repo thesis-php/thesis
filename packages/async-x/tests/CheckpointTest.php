@@ -10,7 +10,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class CheckpointTest
@@ -36,7 +36,7 @@ final class CheckpointTest
 
             Expect::exception(TaskCancelled::class);
             $loop = Loop::get();
-            $timerId = $loop->watchTimer(ZERO, $worker->cancel(...));
+            $timerId = $loop->watchTimer(ZERO_DURATION, $worker->cancel(...));
 
             try {
                 $worker->await();
@@ -75,7 +75,7 @@ final class CheckpointTest
     {
         $elapsed = false;
         $background = new \Fiber(static function () use (&$elapsed) {
-            delay(ZERO);
+            delay(ZERO_DURATION);
             $elapsed = true;
         });
         $background->start();

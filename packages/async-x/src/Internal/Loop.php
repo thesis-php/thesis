@@ -18,7 +18,7 @@ use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
 use function Thesis\Time\sleepUntilSignal;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
@@ -117,7 +117,7 @@ final class Loop
 
     public function burnCpu(Duration $duration): void
     {
-        if ($duration < ZERO) {
+        if ($duration < ZERO_DURATION) {
             throw new \ValueError('burnCpu() requires a non-negative duration.');
         }
 
@@ -143,7 +143,7 @@ final class Loop
         $this->ensureOpen();
 
         $now = $this->clock->now();
-        $deadline = $duration <= ZERO ? $now : $now->add($duration);
+        $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
 
         return $this->timers->add($deadline, $onExpiry);
     }
@@ -242,7 +242,7 @@ final class Loop
         $this->streams?->flush();
 
         if (!$wait) {
-            $this->pollEvents(ZERO);
+            $this->pollEvents(ZERO_DURATION);
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
             $timeout = $this->clock->pollTimeout($deadline);
             $eventWasReady = $this->pollEvents($timeout);
@@ -278,7 +278,7 @@ final class Loop
         $signalReady = false;
         $timeout = $this->signals?->limitTimeout($timeout) ?? $timeout;
 
-        if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO)) {
+        if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO_DURATION)) {
             try {
                 $ready = $this->poll->wait($timeout);
             } catch (FailedPollWaitException $error) {
@@ -303,7 +303,7 @@ final class Loop
                     $this->streams?->wakeReady($watcher, $this);
                 }
             }
-        } elseif ($timeout !== null && $timeout > ZERO) {
+        } elseif ($timeout !== null && $timeout > ZERO_DURATION) {
             // After a signal interrupts sleep, the next tick checks the deadline again.
             sleepUntilSignal($timeout);
         }

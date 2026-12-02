@@ -14,7 +14,7 @@ use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class VirtualTimeTest
@@ -28,7 +28,7 @@ final class VirtualTimeTest
             virtualTime(static function () use ($outer, $outerId) {
                 $inner = Loop::get();
                 $fired = false;
-                $innerId = $inner->watchTimer(ZERO, static function () use (&$fired) {
+                $innerId = $inner->watchTimer(ZERO_DURATION, static function () use (&$fired) {
                     $fired = true;
                 });
                 $inner->cancel($outerId);
@@ -47,7 +47,7 @@ final class VirtualTimeTest
         $callback = static function () {};
 
         Assert::instanceOf(thrown(static fn() => $loop->queue($callback)), \LogicException::class);
-        Assert::instanceOf(thrown(static fn() => $loop->watchTimer(ZERO, $callback)), \LogicException::class);
+        Assert::instanceOf(thrown(static fn() => $loop->watchTimer(ZERO_DURATION, $callback)), \LogicException::class);
     }
 
     public function closingTheLoopMakesALateWakeIneffective(): void
@@ -139,7 +139,7 @@ final class VirtualTimeTest
 
             try {
                 virtualTime(static function () {
-                    Assert::equals(now(), ZERO);
+                    Assert::equals(now(), ZERO_DURATION);
                     delay(sec(10));
 
                     throw new \DomainException();
@@ -167,7 +167,7 @@ final class VirtualTimeTest
 
             try {
                 $suspension->suspend();
-                Assert::equals(now(), ZERO);
+                Assert::equals(now(), ZERO_DURATION);
             } finally {
                 $loop->cancel($timerId);
                 $loop->cancel($streamId);
@@ -209,7 +209,7 @@ final class VirtualTimeTest
             foreach ([0, 1] as $task) {
                 $group->task(static function () use (&$steps, $task) {
                     for ($i = 0; $i < 3; ++$i) {
-                        delay(ZERO);
+                        delay(ZERO_DURATION);
                         ++$steps[$task];
                     }
 

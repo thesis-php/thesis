@@ -11,7 +11,7 @@ use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class DeadlockTest
@@ -142,7 +142,7 @@ final class DeadlockTest
                 foreach ($handles as $cancel) {
                     $closedLoop->cancel($cancel);
                 }
-                Assert::equals(now(), ZERO);
+                Assert::equals(now(), ZERO_DURATION);
             } finally {
                 fclose($pair[0]);
                 fclose($pair[1]);

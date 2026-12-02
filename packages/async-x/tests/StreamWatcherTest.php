@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class StreamWatcherTest
@@ -20,7 +20,7 @@ final class StreamWatcherTest
         $watcher = new StreamWatcher($pair[0]);
 
         try {
-            foreach ([$watcher->readable(...), static fn() => $watcher->delay(ZERO)] as $wait) {
+            foreach ([$watcher->readable(...), static fn() => $watcher->delay(ZERO_DURATION)] as $wait) {
                 $reference = virtualTime(static function () use ($wait) {
                     $fiber = new \Fiber($wait);
                     $fiber->start();
@@ -166,7 +166,7 @@ final class StreamWatcherTest
             $firstWait->start();
 
             // Timers run after polling, before the signalled writer resumes.
-            $loop->watchTimer(ZERO, static function () use ($secondWait, $first) {
+            $loop->watchTimer(ZERO_DURATION, static function () use ($secondWait, $first) {
                 $secondWait->start();
                 $first->close();
             });
@@ -194,7 +194,7 @@ final class StreamWatcherTest
             async(static function (Group $group) use ($watcher) {
                 $worker = $group->task(static function () use ($watcher, &$worker) {
                     \assert($worker instanceof Task);
-                    Loop::get()->watchTimer(ZERO, $worker->cancel(...));
+                    Loop::get()->watchTimer(ZERO_DURATION, $worker->cancel(...));
                     $watcher->writable();
                     Assert::fail('Resumed after cancellation.');
                 });

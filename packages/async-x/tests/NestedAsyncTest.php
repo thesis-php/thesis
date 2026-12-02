@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Test;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class NestedAsyncTest
@@ -176,10 +176,10 @@ final class NestedAsyncTest
         $events = [];
         async(static function (Group $root) use (&$events) {
             $caller = $root->task(static function (Group $group) use (&$events) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
 
                 $group->task(static function () use (&$events) {
-                    delay(ZERO);
+                    delay(ZERO_DURATION);
                     $events[] = 'child finished';
                 });
             });
@@ -248,7 +248,7 @@ final class NestedAsyncTest
         $failure = new \DomainException();
         $result = async(static function (Group $group) use ($failure) {
             $child = $group->task(static fn() => throw $failure);
-            delay(ZERO);
+            delay(ZERO_DURATION);
 
             try {
                 return $child->await();

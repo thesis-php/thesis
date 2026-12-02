@@ -16,7 +16,7 @@ final class CombinatorsTest
 {
     public function combinatorsTreatAnotherTasksCancellationAsAnInputFailure(): void
     {
-        $error = thrown(static fn() => timeout(\Thesis\Time\ZERO, static fn() => null))->getPrevious();
+        $error = thrown(static fn() => timeout(\Thesis\Time\ZERO_DURATION, static fn() => null))->getPrevious();
         \assert($error instanceof Cancelled);
         $tasks = [static fn() => throw $error, static fn() => 42];
 

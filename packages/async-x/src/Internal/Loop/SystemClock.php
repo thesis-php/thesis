@@ -6,7 +6,7 @@ namespace Thesis\AsyncX\Internal\Loop;
 
 use Time\Duration;
 use function Thesis\Time\monotonicTime;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
@@ -31,7 +31,7 @@ enum SystemClock implements Clock
 
     public function pollTimeout(Duration $deadline): Duration
     {
-        return max(ZERO, $deadline->sub(monotonicTime()));
+        return max(ZERO_DURATION, $deadline->sub(monotonicTime()));
     }
 
     public function onIdle(Duration $deadline): void

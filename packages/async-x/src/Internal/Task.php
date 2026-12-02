@@ -9,7 +9,7 @@ use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
 use Thesis\AsyncX\TaskCancelled;
 use Time\Duration;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * One node per task. Its body can spawn children through Group, and its caller can await it through Task.
@@ -74,7 +74,7 @@ final class Task implements TaskI, Group
         $timerId = null;
 
         try {
-            if ($limit <= ZERO) {
+            if ($limit <= ZERO_DURATION) {
                 $expire();
             } else {
                 $timerId = $loop->watchTimer($limit, $expire);

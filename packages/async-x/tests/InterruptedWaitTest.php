@@ -12,7 +12,7 @@ use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class InterruptedWaitTest
@@ -176,7 +176,7 @@ final class InterruptedWaitTest
 
         $class = new \ReflectionClass(Loop::class);
         $loop = $class->newInstanceWithoutConstructor();
-        $class->getMethod('__construct')->invoke($loop, new VirtualClock(ZERO), $queue);
+        $class->getMethod('__construct')->invoke($loop, new VirtualClock(ZERO_DURATION), $queue);
         $active = $class->getProperty('active');
         $previous = $active->getValue();
         $active->setValue(null, $loop);
@@ -211,7 +211,7 @@ final class InterruptedWaitTest
                     Assert::same($caught, $interruption);
                     Assert::same($caught->getPrevious(), $first);
                     Assert::same($cleaned, 0);
-                    Assert::equals(now(), ZERO);
+                    Assert::equals(now(), ZERO_DURATION);
 
                     delay(sec(61));
                     Assert::same($cleaned, 2);
@@ -312,14 +312,14 @@ final class InterruptedWaitTest
     {
         $fiber = new \Fiber(static function () {
             try {
-                delay(ZERO);
+                delay(ZERO_DURATION);
             } catch (\DomainException) {
                 \Fiber::suspend();
             }
         });
         $fiber->start();
         $fiber->throw(new \DomainException());
-        delay(ZERO);
+        delay(ZERO_DURATION);
         Assert::true($fiber->isSuspended());
     }
 
@@ -339,7 +339,7 @@ final class InterruptedWaitTest
                 });
             });
             $fiber->start($target);
-            delay(ZERO);
+            delay(ZERO_DURATION);
             async(static fn() => null);
 
             Assert::true($fiber->isSuspended());

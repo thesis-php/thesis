@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class DaemonTest
@@ -22,12 +22,12 @@ final class DaemonTest
                     delay(sec(2));
                     Assert::fail('Expected daemon cancellation.');
                 } finally {
-                    shield(static fn() => delay(ZERO));
+                    shield(static fn() => delay(ZERO_DURATION));
                     $events[] = 'daemon stopped';
                 }
             });
             $group->task(static function () use (&$events) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
                 $events[] = 'child finished';
             });
             $events[] = 'body finished';
@@ -41,7 +41,7 @@ final class DaemonTest
     {
         async(static function (Group $owner) {
             $daemon = $owner->task(static fn() => $owner->daemon(static function () {
-                delay(ZERO);
+                delay(ZERO_DURATION);
 
                 return 42;
             }))->await();
@@ -69,7 +69,7 @@ final class DaemonTest
                     throw new \DomainException('cleanup failed');
                 }
             });
-            delay(ZERO);
+            delay(ZERO_DURATION);
         });
     }
 
@@ -90,7 +90,7 @@ final class DaemonTest
                     }
                 }
             });
-            delay(ZERO);
+            delay(ZERO_DURATION);
         });
 
         Assert::same($rejected, [true, true]);

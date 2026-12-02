@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal\Loop;
 
 use Time\Duration;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
@@ -28,7 +28,7 @@ final class VirtualClock implements Clock
 
     public function pollTimeout(Duration $deadline): Duration
     {
-        return ZERO;
+        return ZERO_DURATION;
     }
 
     public function onIdle(Duration $deadline): void

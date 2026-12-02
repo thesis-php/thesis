@@ -10,7 +10,7 @@ use Time\Duration;
 use Time\TimeException;
 use function Thesis\AsyncX\Internal\scope;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * Runs a non-suspending callback between tasks in the next batch of ready work.
@@ -297,7 +297,7 @@ function suppressed(\Throwable $error): array
  * @return T
  * @throws \Throwable if the body fails
  */
-function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO): mixed
+function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO_DURATION): mixed
 {
     return Loop::virtualTime($body(...), $seed, $start);
 }

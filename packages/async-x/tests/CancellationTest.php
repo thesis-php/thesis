@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Test;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class CancellationTest
@@ -30,7 +30,7 @@ final class CancellationTest
             });
 
             while ($events === []) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
             }
 
             $branch->cancel();
@@ -57,7 +57,7 @@ final class CancellationTest
                         $started = true;
                         delay(sec(2));
                     } finally {
-                        shield(static fn() => delay(ZERO));
+                        shield(static fn() => delay(ZERO_DURATION));
                         $events[] = 'child released resource';
                     }
                 });
@@ -82,7 +82,7 @@ final class CancellationTest
             });
 
             while (!$started) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
             }
 
             $parent->cancel();
@@ -115,14 +115,14 @@ final class CancellationTest
                         delay(ms(20));
                         Assert::true(hrtime(true) - $before >= 20_000_000);
                     });
-                    delay(ZERO);
+                    delay(ZERO_DURATION);
 
                     return 42;
                 });
                 Assert::same($result, 42);
 
                 try {
-                    delay(ZERO);
+                    delay(ZERO_DURATION);
                 } catch (Cancelled) {
                     return;
                 }
@@ -131,7 +131,7 @@ final class CancellationTest
             });
 
             while (!$started) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
             }
 
             $task->cancel();
@@ -151,7 +151,7 @@ final class CancellationTest
         $events = [];
         async(static function (Group $group) use (&$events) {
             $target = $group->task(static function () {
-                delay(ZERO);
+                delay(ZERO_DURATION);
 
                 return 42;
             });
@@ -175,7 +175,7 @@ final class CancellationTest
 
         async(static function (Group $root) use (&$events) {
             $target = $root->task(static function () use (&$waiter, $root) {
-                delay(ZERO);
+                delay(ZERO_DURATION);
                 /** @var Task $waiter Assigned before the loop starts the target. */
                 $root->task($waiter->cancel(...));
 
