@@ -244,26 +244,25 @@ final class Channel implements \IteratorAggregate, \Countable
     {
         $buffer = $this->buffer;
 
-        if ($buffer !== null && \count($buffer) > 0) {
-            $received = $buffer->dequeue();
-
-            // There is room now: the first waiting sender moves its value to the buffer and goes on.
-            while (($waiting = dequeue($this->senders)) !== null) {
-                [$sender, $sent] = $waiting;
-
-                if ($sender->resolve(accepted: true)) {
-                    $buffer->enqueue($sent);
-
-                    break;
-                }
-            }
-
-            $value = $received;
-
-            return true;
+        if ($buffer === null || $buffer->isEmpty()) {
+            return $this->takeFromSender($value);
         }
 
-        // An empty buffer with waiting senders is a rendezvous: the value is taken from the sender directly.
+        $received = $buffer->dequeue();
+        if ($this->takeFromSender($sent)) {
+            $buffer->enqueue($sent);
+        }
+
+        $value = $received;
+
+        return true;
+    }
+
+    /**
+     * @phpstan-assert-if-true T $value
+     */
+    private function takeFromSender(mixed &$value): bool
+    {
         while (($waiting = dequeue($this->senders)) !== null) {
             [$sender, $sent] = $waiting;
 
