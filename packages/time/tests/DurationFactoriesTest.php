@@ -17,7 +17,7 @@ final class DurationFactoriesTest
      */
     public static function calls(): iterable
     {
-        yield 'zero duration default' => [static fn(Duration $delay = ZERO) => $delay, '0.000000000'];
+        yield 'zero duration default' => [static fn(Duration $delay = ZERO_DURATION) => $delay, '0.000000000'];
         yield 'ns' => [static fn() => ns(1_500_000_001), '1.500000001'];
         yield 'negative ns' => [static fn() => ns(-1), '-0.000000001'];
         yield 'us' => [static fn() => us(1.5), '0.000001500'];

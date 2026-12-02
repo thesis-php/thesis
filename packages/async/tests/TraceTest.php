@@ -22,7 +22,7 @@ use function Thesis\Async\Tests\reaches;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Async\Trace\observe;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class TraceTest
@@ -141,7 +141,7 @@ final class TraceTest
 
         // lets the orphaned task finish
         $never->complete();
-        delay(ZERO);
+        delay(ZERO_DURATION);
     }
 
     public function tracesNoWaitOfRootScope(): void
@@ -371,7 +371,7 @@ final class TraceTest
 
     public function tracesScopeCreatedCancelled(): void
     {
-        $log = self::record(static fn() => timeoutOr(ZERO, static fn() => group(static fn() => null)));
+        $log = self::record(static fn() => timeoutOr(ZERO_DURATION, static fn() => group(static fn() => null)));
 
         Assert::same($log->lines, [
             '0 #1 timeout 0s in root',

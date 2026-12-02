@@ -20,7 +20,7 @@ final class DurationStringTest
      */
     public static function formats(): iterable
     {
-        yield '0s' => [ZERO, '0s'];
+        yield '0s' => [ZERO_DURATION, '0s'];
         yield '15ns' => [ns(15), '15ns'];
         yield '1µs' => [us(1), '1µs'];
         yield '1.5µs' => [ns(1500), '1.5µs'];

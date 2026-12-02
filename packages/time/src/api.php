@@ -32,7 +32,7 @@ use const Thesis\Time\Internal\SECONDS_PER_MINUTE;
 require_once \dirname(__DIR__) . '/polyfill/load.php';
 
 /** @api */
-\define('Thesis\Time\ZERO', Duration::fromSeconds(0));
+\define('Thesis\Time\ZERO_DURATION', Duration::fromSeconds(0));
 
 /**
  * Unlike Duration::fromNanoseconds(), takes a negative value.
@@ -381,7 +381,7 @@ function parseDuration(string $string): Duration
 {
     $negative = str_starts_with($string, '-');
     $offset = $negative || str_starts_with($string, '+') ? 1 : 0;
-    $duration = ZERO;
+    $duration = ZERO_DURATION;
 
     // Only zero has no unit.
     if (substr($string, $offset) === '0') {
@@ -536,28 +536,28 @@ function monotonicTime(): Duration
  */
 function sleep(Duration $duration): void
 {
-    while ($duration > ZERO) {
+    while ($duration > ZERO_DURATION) {
         $duration = sleepUntilSignal($duration);
     }
 }
 
 /**
  * Blocks the current thread until the duration elapses or a signal interrupts the wait.
- * Returns the remaining duration on interruption, or ZERO after completion or for a non-positive duration.
+ * Returns the remaining duration on interruption, or ZERO_DURATION after completion or for a non-positive duration.
  *
  * @api
  * @throws TimeException if the system cannot complete the sleep
  */
 function sleepUntilSignal(Duration $duration): Duration
 {
-    if ($duration <= ZERO) {
-        return ZERO;
+    if ($duration <= ZERO_DURATION) {
+        return ZERO_DURATION;
     }
 
     $remaining = time_nanosleep($duration->seconds, $duration->nanoseconds);
 
     return match ($remaining) {
-        true => ZERO,
+        true => ZERO_DURATION,
         false => throw new TimeException('Unable to sleep for the requested duration'),
         default => Duration::fromSeconds(...$remaining),
     };

@@ -13,7 +13,7 @@ final class SleepTest
 {
     public function sleepWaitsForTheDuration(): void
     {
-        sleep(ZERO);
+        sleep(ZERO_DURATION);
         sleep(ns(-1));
 
         $delay = ms(5);
@@ -27,7 +27,7 @@ final class SleepTest
      */
     public static function calls(): iterable
     {
-        yield 'sleep until signal for zero' => [static fn() => sleepUntilSignal(ZERO), '0.000000000'];
+        yield 'sleep until signal for zero' => [static fn() => sleepUntilSignal(ZERO_DURATION), '0.000000000'];
         yield 'sleep until signal for a negative duration' => [static fn() => sleepUntilSignal(ns(-1)), '0.000000000'];
         yield 'uninterrupted sleep' => [static fn() => sleepUntilSignal(ms(1)), '0.000000000'];
     }

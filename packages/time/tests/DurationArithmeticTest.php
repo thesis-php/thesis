@@ -22,7 +22,7 @@ final class DurationArithmeticTest
         yield 'multiply by float' => [static fn() => multiply(sec(1), 1.5), '1.500000000'];
         yield 'multiply by float rounds' => [static fn() => multiply(ns(3), 0.5), '0.000000002'];
         yield 'multiply by negative float' => [static fn() => multiply(sec(2), -0.25), '-0.500000000'];
-        yield 'multiply zero by min int' => [static fn() => multiply(ZERO, PHP_INT_MIN), '0.000000000'];
+        yield 'multiply zero by min int' => [static fn() => multiply(ZERO_DURATION, PHP_INT_MIN), '0.000000000'];
         yield 'multiply above max' => [static fn() => multiply(hours(500_000), 2000), OUT_OF_RANGE];
         yield 'multiply long by float' => [static fn() => multiply(sec(2_000_000_000), -1.0), '-2000000000.000000000'];
         // The product of a finite factor may overflow to INF: the result is out of range, the factor is not wrong.
@@ -34,7 +34,7 @@ final class DurationArithmeticTest
         ];
         // Not NAN, the product of zero and INF.
         yield 'multiply zero by INF' => [
-            static fn() => multiply(ZERO, INF),
+            static fn() => multiply(ZERO_DURATION, INF),
             'ValueError: A duration must be finite, INF given',
         ];
         yield 'ratio' => [static fn() => ratio(sec(30), minutes(2)), '0.25'];
@@ -43,11 +43,14 @@ final class DurationArithmeticTest
         yield 'ratio of negative' => [static fn() => ratio(ms(-1500), sec(1)), '-1.5'];
         yield 'ratio to negative' => [static fn() => ratio(ms(1500), sec(-1)), '-1.5'];
         yield 'ratio of negative to negative' => [static fn() => ratio(sec(-1), sec(-4)), '0.25'];
-        yield 'ratio of zero' => [static fn() => ratio(ZERO, sec(1)), '0.0'];
+        yield 'ratio of zero' => [static fn() => ratio(ZERO_DURATION, sec(1)), '0.0'];
         // As the division of PHP gives it.
-        yield 'ratio of zero to negative' => [static fn() => ratio(ZERO, sec(-1)), '-0.0'];
-        yield 'ratio to zero' => [static fn() => ratio(sec(1), ZERO), 'DivisionByZeroError: Division by zero'];
-        yield 'ratio of zero to zero' => [static fn() => ratio(ZERO, ZERO), 'DivisionByZeroError: Division by zero'];
+        yield 'ratio of zero to negative' => [static fn() => ratio(ZERO_DURATION, sec(-1)), '-0.0'];
+        yield 'ratio to zero' => [static fn() => ratio(sec(1), ZERO_DURATION), 'DivisionByZeroError: Division by zero'];
+        yield 'ratio of zero to zero' => [
+            static fn() => ratio(ZERO_DURATION, ZERO_DURATION),
+            'DivisionByZeroError: Division by zero',
+        ];
         // The float seconds are rounded already: 0.3 / 0.1 is 2.9999999999999996, and its floor loses an interval.
         yield 'ratio rounds once' => [static fn() => ratio(sec(0.3), sec(0.1)), '3.0'];
         yield 'ratio above 2^53 ns' => [static fn() => ratio(hours(24 * 365), hours(24)), '365.0'];
@@ -85,7 +88,7 @@ final class DurationArithmeticTest
 
     public function recognizesZero(): void
     {
-        Assert::true(isZero(ZERO));
+        Assert::true(isZero(ZERO_DURATION));
         Assert::false(isZero(ns(1)));
         Assert::false(isZero(ns(-1)));
     }

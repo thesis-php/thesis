@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `sleep()` blocks the current thread for a duration.
 - `sleepUntilSignal()` returns the remaining duration if a signal interrupts the wait.
-- `Thesis\Time\ZERO` provides a zero duration for parameter defaults and comparisons such as `$duration > ZERO`.
+- `Thesis\Time\ZERO_DURATION` provides a zero duration for parameter defaults and comparisons.
 - `monotonicTime()` returns the monotonic clock reading from PHP's `hrtime()` as a `Time\Duration`.
 - `Stopwatch::start()` measures total elapsed time with `elapsed()` and successive intervals with `lap()`.
 

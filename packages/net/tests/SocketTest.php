@@ -21,7 +21,7 @@ use function Thesis\Async\timeoutOr;
 use function Thesis\Async\Trace\watchdog;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class SocketTest
@@ -141,7 +141,7 @@ final class SocketTest
         $progress->reads = 0;
         $progress->readsWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        watchdog(ZERO, static function () use ($progress) {
+        watchdog(ZERO_DURATION, static function () use ($progress) {
             $progress->readsWhenTicked = $progress->reads;
         });
 
@@ -291,7 +291,7 @@ final class SocketTest
         $progress->writes = 0;
         $progress->writesWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        watchdog(ZERO, static function () use ($progress) {
+        watchdog(ZERO_DURATION, static function () use ($progress) {
             $progress->writesWhenTicked = $progress->writes;
         });
 

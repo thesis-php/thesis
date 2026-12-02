@@ -15,7 +15,7 @@ use function Thesis\Async\Tests\secondsSince;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Async\Tests\untilCancelled;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class TimeoutTest
@@ -65,7 +65,7 @@ final class TimeoutTest
 
     public function expiredDeadlineReturnsResultOfBodyThatDoesNotWait(): void
     {
-        Assert::equals(timeout(sec(-1), static fn() => remaining()), ZERO);
+        Assert::equals(timeout(sec(-1), static fn() => remaining()), ZERO_DURATION);
         assertNoCallbacksLeft();
     }
 

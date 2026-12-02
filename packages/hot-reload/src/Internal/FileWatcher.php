@@ -12,7 +12,7 @@ use function Thesis\Async\delay;
 use function Thesis\Async\isCancelled;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
@@ -80,7 +80,7 @@ final class FileWatcher implements Watcher
         }
 
         $remaining = $this->remainingDebounce();
-        if ($remaining === null || $remaining > ZERO) {
+        if ($remaining === null || $remaining > ZERO_DURATION) {
             return false;
         }
 

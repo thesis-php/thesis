@@ -9,7 +9,7 @@ use Testo\Test;
 use function Thesis\Async\Tests\never;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class RemainingTest
@@ -95,7 +95,7 @@ final class RemainingTest
             });
         });
 
-        Assert::equals($observed, [ZERO, false]);
+        Assert::equals($observed, [ZERO_DURATION, false]);
     }
 
     public function isGoneAfterTimeoutReturns(): void

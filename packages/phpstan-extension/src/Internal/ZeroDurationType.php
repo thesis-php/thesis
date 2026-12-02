@@ -26,7 +26,7 @@ final readonly class ZeroDurationType implements ExpressionTypeResolverExtension
     {
         if (
             !$expr instanceof ConstFetch
-            || $this->reflection->resolveConstantName($expr->name, $scope) !== 'Thesis\Time\ZERO'
+            || $this->reflection->resolveConstantName($expr->name, $scope) !== 'Thesis\Time\ZERO_DURATION'
         ) {
             return null;
         }

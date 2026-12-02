@@ -11,7 +11,7 @@ use Time\TimeException;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class InstantTest
@@ -56,7 +56,7 @@ final class InstantTest
         $later = $now->add(ms(1));
 
         Assert::true($now < $later);
-        Assert::equals($now, $now->add(ZERO));
+        Assert::equals($now, $now->add(ZERO_DURATION));
     }
 
     public function addOutOfRangeOfClockThrows(): void

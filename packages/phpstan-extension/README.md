@@ -75,4 +75,4 @@ need no extension: their generics are precise.
 
 ## thesis/time
 
-PHPStan infers `Time\Duration` for `Thesis\Time\ZERO`, including when imported with `use const`.
+PHPStan infers `Time\Duration` for `Thesis\Time\ZERO_DURATION`, including when imported with `use const`.

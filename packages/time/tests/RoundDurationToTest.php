@@ -34,7 +34,7 @@ final class RoundDurationToTest
             '90.000000000',
         ];
         yield 'roundDurationTo of zero' => [
-            static fn() => roundDurationTo(ZERO, sec(1), \RoundingMode::AwayFromZero),
+            static fn() => roundDurationTo(ZERO_DURATION, sec(1), \RoundingMode::AwayFromZero),
             '0.000000000',
         ];
         yield 'roundDurationTo of a negative' => [
@@ -115,7 +115,7 @@ final class RoundDurationToTest
             OUT_OF_RANGE,
         ];
         yield 'roundDurationTo zero' => [
-            static fn() => roundDurationTo(sec(1), ZERO, \RoundingMode::TowardsZero),
+            static fn() => roundDurationTo(sec(1), ZERO_DURATION, \RoundingMode::TowardsZero),
             'ValueError: A unit of rounding must be positive, 0s given',
         ];
         yield 'roundDurationTo a negative unit' => [
@@ -174,7 +174,7 @@ final class RoundDurationToTest
             $maxCount = (int) min(PHP_INT_MAX, MAX_SECONDS / toSecFloat($unit) / 4);
             $count = $random->getInt(0, $maxCount >> $random->getInt(0, \PHP_INT_SIZE * 8 - 2));
             $remainder = match ($random->getInt(0, 3)) {
-                0 => ZERO,
+                0 => ZERO_DURATION,
                 // A half of a unit of even nanoseconds, a half of a nanosecond less of odd ones.
                 1 => $unit->divideBy(2),
                 default => multiply($unit, $random->getInt(0, 999) / 1000),

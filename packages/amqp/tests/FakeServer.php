@@ -8,7 +8,7 @@ use Thesis\Net\InetAddress;
 use Thesis\Net\Server;
 use Time\Duration;
 use function Thesis\Net\listen;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * A broker on a free local port that does what a test tells it: each accepted connection is a {@see FakePeer}.
@@ -24,7 +24,7 @@ final readonly class FakeServer
         private Server $server,
     ) {}
 
-    public function config(bool $reconnect = false, Duration $heartbeat = ZERO): Config
+    public function config(bool $reconnect = false, Duration $heartbeat = ZERO_DURATION): Config
     {
         $address = $this->server->address;
         \assert($address instanceof InetAddress);

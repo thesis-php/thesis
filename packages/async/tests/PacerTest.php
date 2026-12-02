@@ -13,7 +13,7 @@ use function Thesis\Async\Tests\later;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Async\Tests\untilCancelled;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class PacerTest
@@ -85,7 +85,7 @@ final class PacerTest
         $pacer->pace();
         $pacer->pace();
 
-        delay(ZERO);
+        delay(ZERO_DURATION);
 
         Assert::false(self::yields(static function () use ($pacer) {
             $pacer->pace();
@@ -98,7 +98,7 @@ final class PacerTest
         $pacer = new Pacer(perTick: 1);
         $pacer->pace();
 
-        delay(ZERO);
+        delay(ZERO_DURATION);
 
         Assert::false(self::yields($pacer->pace(...)));
     }
@@ -153,7 +153,7 @@ final class PacerTest
         $pacer->pace();
         $pacer->pace();
 
-        delay(ZERO);
+        delay(ZERO_DURATION);
 
         assertNoCallbacksLeft();
     }
@@ -164,7 +164,7 @@ final class PacerTest
         $pacer->pace();
         $pacer->pace();
         // Another caller of the shared pacer, in the next tick before the yield below returns: it fills that tick.
-        later(ZERO, static function () use ($pacer) {
+        later(ZERO_DURATION, static function () use ($pacer) {
             $pacer->pace();
             $pacer->pace();
         });

@@ -16,7 +16,7 @@ use function Thesis\Time\hours;
 use function Thesis\Time\ms;
 use function Thesis\Time\ns;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class LocalCacheTest extends CacheContract
@@ -288,7 +288,7 @@ final class LocalCacheTest extends CacheContract
     public function valueOfTtlThatIsNotPositiveIsNotKept(): void
     {
         $cache = new LocalCache();
-        $reference = self::storeObject($cache, 'a', ttl: ZERO);
+        $reference = self::storeObject($cache, 'a', ttl: ZERO_DURATION);
 
         Assert::null($reference->get());
     }

@@ -28,7 +28,7 @@ use function Thesis\Async\Trace\watchdog;
 use function Thesis\AsyncTrace\Tests\thrown;
 use function Thesis\Time\sec;
 use function Thesis\Time\toNs;
-use const Thesis\Time\ZERO;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class CancellationTrackerTest
@@ -50,10 +50,12 @@ final class CancellationTrackerTest
 
     public function reportsScopesCreatedUnderCancellation(): void
     {
-        $line = __LINE__ + 1;
-        $reports = self::reports(static fn() => timeoutOr(ZERO, static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => delay(sec(5)));
-        })));
+        $line = __LINE__ + 2;
+        $reports = self::reports(
+            program: static fn() => timeoutOr(ZERO_DURATION, static fn() => group(static function (Group $group) {
+                $group->spawn(static fn() => delay(sec(5)));
+            })),
+        );
 
         $timeout = self::at('timeout 0s', $line);
         Assert::same($reports, [
@@ -65,8 +67,11 @@ final class CancellationTrackerTest
 
     public function reportsTimeoutCreatedUnderCancellation(): void
     {
-        $line = __LINE__ + 1;
-        $reports = self::reports(static fn() => timeoutOr(ZERO, static fn() => timeoutOr(sec(5), static fn() => delay(sec(1)))));
+        $wait = static fn() => delay(sec(1));
+        $line = __LINE__ + 2;
+        $reports = self::reports(
+            program: static fn() => timeoutOr(ZERO_DURATION, static fn() => timeoutOr(sec(5), $wait)),
+        );
 
         $timeout = self::at('timeout 0s', $line);
         Assert::same($reports, [
@@ -360,7 +365,7 @@ final class CancellationTrackerTest
     private static function cancelled(): Cancelled
     {
         $cancelled = null;
-        timeoutOr(ZERO, static function () use (&$cancelled) {
+        timeoutOr(ZERO_DURATION, static function () use (&$cancelled) {
             try {
                 delay(sec(1));
             } catch (Cancelled $error) {
