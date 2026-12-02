@@ -102,6 +102,12 @@ inherit the caller’s bindings when they are created, even if the callback retu
 A nested binding applies to that callback and the tasks it starts. After it returns or throws,
 `get()` reads the previous binding or the default. A bound null counts as set for `isset()`.
 
+## Unix signals
+
+Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks. The callback must return
+without suspending. Call the returned closure in the same loop to release the subscription. The last release
+restores the previous signal handler.
+
 ## Concurrent calls
 
 Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.

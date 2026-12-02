@@ -12,6 +12,13 @@
 
 ## Invariants that must not be broken
 
+- Signal callbacks run between tasks. Coalesce repeated subscriptions to the same closure and signal.
+  A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
+  Closing a loop rejects new subscriptions before dropping callbacks, since their destructors can subscribe.
+  Removing the last handler for a signal discards pending delivery to that subscription.
+  Restore the native handler before dropping the callback. If its destructor throws, the loop must still release
+  its timers and queued work.
+
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
   Skip the caller lookup when the bindings map is empty. On PHP 8.6 aarch64 this cut the time to start
@@ -150,8 +157,8 @@
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
-- Create the poll context on the first stream registration or system wait. Virtual timers can advance
-  the clock without a poll context. Workers check whether the loop was released before rejoining the pool.
+- Each loop creates one poll context and shares it with its signal handlers. The signal pipe opens on the first
+  subscription. Workers check whether the loop still holds its context before rejoining the pool.
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
 - Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.

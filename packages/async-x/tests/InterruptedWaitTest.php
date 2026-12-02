@@ -6,6 +6,7 @@ namespace Thesis\AsyncX;
 
 use Io\Poll\Context;
 use Io\Poll\Event;
+use Io\Poll\FailedPollWaitException;
 use Io\Poll\InactiveWatcherException;
 use Io\Poll\PollException;
 use Testo\Assert;
@@ -20,6 +21,23 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class InterruptedWaitTest
 {
+    public function aSignalHandlerCanThrowAnInterruptedPollErrorDuringWait(): void
+    {
+        $error = new FailedPollWaitException('from the handler', FailedPollWaitException::ERROR_INTERRUPTED);
+        $previous = pcntl_signal_get_handler(SIGALRM);
+        $async = pcntl_async_signals(true);
+
+        try {
+            pcntl_signal(SIGALRM, static fn() => throw $error);
+            pcntl_alarm(1);
+            Assert::same(thrown(static fn() => delay(sec(2))), $error);
+        } finally {
+            pcntl_alarm(0);
+            pcntl_signal(SIGALRM, $previous);
+            pcntl_async_signals($async);
+        }
+    }
+
     public function interruptedAsyncJoinsCleanupBeforePropagatingTheError(): void
     {
         $events = [];

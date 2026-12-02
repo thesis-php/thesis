@@ -38,6 +38,9 @@
         "php": "^8.6",
         "thesis/time": "^0.4.1"
     },
+    "suggest": {
+        "ext-pcntl": "To use onSignal()"
+    },
     "autoload": {
         "psr-4": {
             "Thesis\\AsyncX\\": "src/"

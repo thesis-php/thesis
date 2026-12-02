@@ -387,3 +387,39 @@ function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $f
         $lock->release();
     }
 }
+
+/**
+ * Registers a callback in the current loop. It runs between fibers and must not suspend.
+ * Multiple subscriptions to the same closure and signal call it once per delivery.
+ * Call the returned closure in the subscribing loop to remove this subscription. Repeated calls are harmless.
+ *
+ * @api
+ * @param positive-int $signal
+ * @param \Closure(int): void $handler
+ * @return \Closure(): void
+ * @throws \LogicException without ext-pcntl
+ */
+function onSignal(int $signal, \Closure $handler): \Closure
+{
+    if (!\function_exists('pcntl_signal')) {
+        throw new \LogicException('Signals need ext-pcntl.');
+    }
+
+    $loop = Loop::get();
+    $loop->onSignal($signal, $handler);
+
+    $id = spl_object_id($handler);
+
+    return static function () use (&$loop, $signal, $id) {
+        if ($loop === null) {
+            return;
+        }
+        if ($loop !== Loop::get()) {
+            throw new \LogicException('Unsubscribe from the signal in the loop that subscribed to it.');
+        }
+
+        $owner = $loop;
+        $loop = null;
+        $owner->offSignal($signal, $id);
+    };
+}

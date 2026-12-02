@@ -12,6 +12,8 @@ return new Manifest(
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'event-loop', 'streams', 'timers', 'channel', 'mutex', 'semaphore', 'lazy-initialization'],
     require: ['thesis/time' => '^0.4.1'],
+    suggest: ['ext-pcntl' => 'To use onSignal()'],
+    optional: ['ext-pcntl'],
     skip: [
         new RectorSkip(
             rule: ClassPropertyAssignToConstructorPromotionRector::class,
