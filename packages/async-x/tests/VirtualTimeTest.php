@@ -18,7 +18,29 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class VirtualTimeTest
 {
-    public function releasedLoopRejectsQueuedWorkAndTimers(): void
+    public function cancellingAnotherLoopsTimerLeavesBothRegistrationsIndependent(): void
+    {
+        $outer = Loop::get();
+        $outerId = $outer->watchTimer(sec(60), static fn() => Assert::fail('Outer timer fired.'));
+
+        try {
+            virtualTime(static function () use ($outer, $outerId) {
+                $inner = Loop::get();
+                $fired = false;
+                $innerId = $inner->watchTimer(ZERO, static function () use (&$fired) {
+                    $fired = true;
+                });
+                $inner->cancel($outerId);
+                $outer->cancel($innerId);
+                $inner->tick();
+                Assert::true($fired);
+            });
+        } finally {
+            $outer->cancel($outerId);
+        }
+    }
+
+    public function closedLoopRejectsQueuedWorkAndTimers(): void
     {
         $loop = virtualTime(Loop::get(...));
         $callback = static function () {};
@@ -27,7 +49,7 @@ final class VirtualTimeTest
         Assert::instanceOf(thrown(static fn() => $loop->watchTimer(ZERO, $callback)), \LogicException::class);
     }
 
-    public function releasingTheLoopMakesALateWakeIneffective(): void
+    public function closingTheLoopMakesALateWakeIneffective(): void
     {
         $suspension = new Suspension();
         $fiber = new \Fiber($suspension->suspend(...));
@@ -139,15 +161,15 @@ final class VirtualTimeTest
 
             $loop = Loop::get();
             $suspension = new Suspension();
-            $loop->watchStream($pair[0], Event::Write, $suspension);
-            $cancelTimer = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
+            $streamId = $loop->watchStream($pair[0], Event::Write, $suspension);
+            $timerId = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
 
             try {
                 $suspension->suspend();
                 Assert::equals(now(), ZERO);
             } finally {
-                $cancelTimer();
-                $loop->unwatchStream($pair[0], $suspension);
+                $loop->cancel($timerId);
+                $loop->cancel($streamId);
                 fclose($pair[0]);
                 fclose($pair[1]);
             }

@@ -8,15 +8,21 @@ use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\Watcher;
 use Time\Duration;
+use function Thesis\AsyncX\Internal\nextWatcherId;
 use function Thesis\Time\ms;
 
 /**
  * @internal
  */
-final class SignalHandlers
+final class Signals
 {
     /**
-     * @var array<int, array<int, array{handler: \Closure(int): void, subscriptions: int}>> by signal and handler id
+     * @var array<string, SignalHandler>
+     */
+    private array $subscriptions = [];
+
+    /**
+     * @var array<int, array<int, SignalHandler>> by signal and handler id
      */
     private array $handlers = [];
 
@@ -50,7 +56,7 @@ final class SignalHandlers
     ) {}
 
     /**
-     * Calls $handler with the signal every time the process receives it, until {@see remove()}: instead of its
+     * Calls $handler with the signal every time the process receives it, until {@see cancel()}: instead of its
      * default action or the previous `pcntl_signal()` handler. The loop restores the previous behavior
      * after the last registered handler leaves.
      * A handler is called in {main} between the fibers, so it must not wait.
@@ -58,7 +64,7 @@ final class SignalHandlers
      * @param positive-int $signal
      * @param \Closure(int): void $handler
      */
-    public function add(int $signal, \Closure $handler): void
+    public function add(int $signal, \Closure $handler): string
     {
         if (!isset($this->handlers[$signal])) {
             // First: it throws \ValueError for a number that is no signal, before anything is opened.
@@ -84,28 +90,34 @@ final class SignalHandlers
             $this->previousHandlers[$signal] = $previous;
         }
 
-        $id = spl_object_id($handler);
-        $this->handlers[$signal][$id] ??= ['handler' => $handler, 'subscriptions' => 0];
-        ++$this->handlers[$signal][$id]['subscriptions'];
+        $handlerId = spl_object_id($handler);
+        $entry = $this->handlers[$signal][$handlerId] ??= new SignalHandler($signal, $handler);
+        ++$entry->subscriptions;
+
+        $id = nextWatcherId();
+        $this->subscriptions[$id] = $entry;
+
+        return $id;
     }
 
-    /**
-     * No effect if the handler is absent.
-     *
-     * @param positive-int $signal
-     */
-    public function remove(int $signal, int $id): void
+    public function cancel(string $id): bool
     {
-        if (!isset($this->handlers[$signal][$id]) || --$this->handlers[$signal][$id]['subscriptions'] > 0) {
-            return;
+        if (!isset($this->subscriptions[$id])) {
+            return false;
+        }
+
+        $entry = $this->subscriptions[$id];
+        unset($this->subscriptions[$id]);
+        if (--$entry->subscriptions > 0) {
+            return true;
         }
 
         // Dropping the last reference can run a destructor that throws or subscribes again.
-        $handler = $this->handlers[$signal][$id]['handler'];
-        unset($this->handlers[$signal][$id]);
+        $signal = $entry->signal;
+        unset($this->handlers[$signal][spl_object_id($entry->callback)]);
 
         if (($this->handlers[$signal] ?? null) !== []) {
-            return;
+            return true;
         }
 
         unset($this->handlers[$signal], $this->caughtSignals[$signal]);
@@ -118,7 +130,9 @@ final class SignalHandlers
             $this->closePipe();
         }
 
-        unset($handler);
+        unset($entry);
+
+        return true;
     }
 
     private function openPipe(): void
@@ -200,14 +214,12 @@ final class SignalHandlers
                 continue;
             }
             unset($this->caughtSignals[$signal]);
-            foreach ($this->handlers[$signal] ?? [] as $id => $subscription) {
-                if (!isset($this->handlers[$signal][$id])) {
+            foreach ($this->handlers[$signal] ?? [] as $handlerId => $entry) {
+                if (!isset($this->handlers[$signal][$handlerId])) {
                     continue;
                 }
 
-                $handler = $subscription['handler'];
-
-                $handler($signal);
+                ($entry->callback)($signal);
             }
         }
 
@@ -220,6 +232,7 @@ final class SignalHandlers
             pcntl_signal($signal, $previous);
         }
         $this->closePipe();
+        $this->subscriptions = [];
         $this->handlers = [];
         $this->previousHandlers = [];
     }

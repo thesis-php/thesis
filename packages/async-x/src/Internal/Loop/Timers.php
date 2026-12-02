@@ -6,11 +6,12 @@ namespace Thesis\AsyncX\Internal\Loop;
 
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
+use function Thesis\AsyncX\Internal\nextWatcherId;
 
 /**
  * @internal
  */
-final class TimerQueue
+final class Timers
 {
     private const int MIN_COMPACTION_SIZE = 64;
 
@@ -19,7 +20,10 @@ final class TimerQueue
      */
     private \SplPriorityQueue $queue;
 
-    private int $activeCount = 0;
+    /**
+     * @var array<string, (\Closure(): void)|Suspension>
+     */
+    private array $handlers = [];
 
     public bool $hasEntries {
         get => !$this->queue->isEmpty();
@@ -32,26 +36,29 @@ final class TimerQueue
 
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
-     * @return \Closure(): void cancels the timer if it is still pending
      */
-    public function add(Duration $deadline, \Closure|Suspension $onExpiry): \Closure
+    public function add(Duration $deadline, \Closure|Suspension $onExpiry): string
     {
-        $timer = new Timer($deadline, $onExpiry);
+        $id = nextWatcherId();
+        $this->queue->insert(new Timer($id, $deadline), $deadline->negate());
+        $this->handlers[$id] = $onExpiry;
 
-        $this->queue->insert($timer, $deadline->negate());
-        ++$this->activeCount;
+        return $id;
+    }
 
-        return function () use ($timer) {
-            if ($timer->onExpiry !== null) {
-                --$this->activeCount;
+    public function cancel(string $id): bool
+    {
+        if (!isset($this->handlers[$id])) {
+            return false;
+        }
 
-                try {
-                    $timer->onExpiry = null;
-                } finally {
-                    $this->compactIfNeeded();
-                }
-            }
-        };
+        try {
+            unset($this->handlers[$id]);
+        } finally {
+            $this->compactIfNeeded();
+        }
+
+        return true;
     }
 
     public function nextDeadline(): ?Duration
@@ -63,12 +70,10 @@ final class TimerQueue
     {
         try {
             while (($timer = $this->nextPending()) !== null && $timer->deadline <= $now) {
-                $onExpiry = $timer->onExpiry;
-                \assert($onExpiry !== null);
-
-                $timer->onExpiry = null;
+                \assert(isset($this->handlers[$timer->id]));
+                $onExpiry = $this->handlers[$timer->id];
+                unset($this->handlers[$timer->id]);
                 $this->queue->extract();
-                --$this->activeCount;
 
                 if ($onExpiry instanceof Suspension) {
                     $onExpiry->wake();
@@ -90,10 +95,7 @@ final class TimerQueue
             /** @var Timer */
             $timer = $this->queue->extract();
 
-            if ($timer->onExpiry !== null) {
-                --$this->activeCount;
-                $timer->onExpiry = null;
-            }
+            unset($this->handlers[$timer->id]);
         }
     }
 
@@ -103,7 +105,7 @@ final class TimerQueue
             /** @var Timer */
             $timer = $this->queue->top();
 
-            if ($timer->onExpiry !== null) {
+            if (isset($this->handlers[$timer->id])) {
                 return $timer;
             }
 
@@ -116,7 +118,7 @@ final class TimerQueue
     private function compactIfNeeded(): void
     {
         // Compact when the heap exceeds the minimum size and cancelled timers outnumber active timers.
-        if ($this->queue->count() <= max(self::MIN_COMPACTION_SIZE, 2 * $this->activeCount)) {
+        if ($this->queue->count() <= max(self::MIN_COMPACTION_SIZE, 2 * \count($this->handlers))) {
             return;
         }
 
@@ -124,7 +126,7 @@ final class TimerQueue
         $this->queue = new \SplPriorityQueue();
 
         foreach ($old as $timer) {
-            if ($timer->onExpiry !== null) {
+            if (isset($this->handlers[$timer->id])) {
                 $this->queue->insert($timer, $timer->deadline->negate());
             }
         }

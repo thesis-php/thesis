@@ -20,7 +20,7 @@ final class WatchedStream
     public readonly Watcher $watcher;
 
     /**
-     * @var array<string, array<int, Suspension|(\Closure(): void)>>
+     * @var array<string, array<string, Suspension|(\Closure(): void)>>
      */
     private array $waiters = [];
 
@@ -39,7 +39,7 @@ final class WatchedStream
     /**
      * @param Suspension|(\Closure(): void) $waiter
      */
-    public function add(Event $event, Suspension|\Closure $waiter): void
+    public function add(string $id, Event $event, Suspension|\Closure $waiter): void
     {
         if (!isset($this->waiters[$event->name])) {
             $events = $this->watcher->getWatchedEvents();
@@ -48,16 +48,11 @@ final class WatchedStream
             }
         }
 
-        $this->waiters[$event->name][spl_object_id($waiter)] = $waiter;
+        $this->waiters[$event->name][$id] = $waiter;
     }
 
-    /**
-     * @param Suspension|(\Closure(): void) $waiter
-     */
-    public function remove(Suspension|\Closure $waiter): bool
+    public function remove(string $id): bool
     {
-        $id = spl_object_id($waiter);
-
         foreach ([Event::Read, Event::Write, Event::ReadHangUp] as $event) {
             $direction = $event->name;
             if (isset($this->waiters[$direction][$id])) {
@@ -95,12 +90,16 @@ final class WatchedStream
         return true;
     }
 
-    public function wakeReady(Loop $loop): void
+    /**
+     * @param array<string, int> $registrations
+     */
+    public function wakeReady(Loop $loop, array &$registrations): void
     {
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
         foreach ($this->watcher->getWatchedEvents() as $event) {
             if ($failed || $this->watcher->hasTriggered($event)) {
-                foreach ($this->waiters[$event->name] ?? [] as $waiter) {
+                foreach ($this->waiters[$event->name] ?? [] as $id => $waiter) {
+                    unset($registrations[$id]);
                     if ($waiter instanceof Suspension) {
                         $waiter->wake();
                     } else {

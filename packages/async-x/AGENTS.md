@@ -12,6 +12,8 @@
 
 ## Invariants that must not be broken
 
+- Each loop watcher returns a string ID unique across loops and registration types. Cancelling a stale ID is harmless.
+  Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
 - Signal callbacks run between tasks. Coalesce repeated subscriptions to the same closure and signal.
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
   Closing a loop rejects new subscriptions before dropping callbacks, since their destructors can subscribe.
@@ -168,8 +170,8 @@
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
 - Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.
-  Once release starts, queuing work or adding a timer throws `LogicException`.
-  Release pending stream waits and timer handlers on exit even when the caller keeps the loop or timer cancellation closures.
+  Once the loop starts closing, queuing work or adding a timer throws `LogicException`.
+  Release pending stream waits and timer handlers on exit even when the caller keeps the loop or registration IDs.
 - Unseeded loops use the native `SplQueue` directly.
 - A seed shuffles task starts, queued callbacks and ready suspensions together at the start of each batch.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
@@ -177,8 +179,8 @@
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
   a lone timer on PHP 8.6 aarch64, but added a second registration path with no consistent gain for `timeout()`.
   SPL compares priorities internally. A PHP comparator costs a call for each comparison in the heap.
-  Running or cancelling a timer clears `Timer::$onExpiry` and decrements the live count.
-  Update the count before releasing the last reference to the expiry handler. Its destructor can throw or reenter the timer queue.
+  The timer heap stores deadlines and IDs. The handler table contains only live timers.
+  Remove the handler entry before releasing its last reference. Its destructor can throw or reenter the timer queue.
   Looking up the next timer discards cancelled entries at the top. A live deadline can keep others below it,
   so rebuild a large heap when cancelled entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
@@ -186,10 +188,10 @@
   Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
   also removes cancelled entries.
   A non-positive delay uses the current time as its deadline and still goes through the timer queue.
-  A wait adds a one-shot timer through the loop and calls the returned closure in finally.
+  A wait adds a one-shot timer through the loop and cancels its ID in finally.
   Cancelling a timer after it has run or been cancelled is safe.
   Release the expiry handler when the timer fires even if the body is still waiting. The timer queue cannot be cloned because
-  its heap and active timer count belong together.
+  its heap and handlers belong together.
   Release each expiry handler before firing the next timer. A destructor can cancel that timer.
   A delay passes its suspension directly to the timer. On expiry the queue calls its `wake()` method.
   On PHP 8.6 aarch64 this saved 384 bytes per armed timer in isolation and 448 bytes per sleeping task

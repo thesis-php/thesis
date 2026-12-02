@@ -6,50 +6,48 @@ namespace Thesis\AsyncX\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop\TimerQueue;
+use Thesis\AsyncX\Internal\Loop\Timers;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
 
 #[Test]
-final class TimerQueueTest
+final class TimersTest
 {
     public function theTimerQueueCannotBeCopied(): void
     {
-        Assert::false(new \ReflectionClass(TimerQueue::class)->isCloneable());
+        Assert::false(new \ReflectionClass(Timers::class)->isCloneable());
     }
 
     public function runningATimerReleasesItsCallbackWhileTheCancelHandleIsHeld(): void
     {
-        $timers = new TimerQueue();
+        $timers = new Timers();
         $target = new \ArrayIterator([]);
         $reference = \WeakReference::create($target);
-        $cancelTimer = $timers->add(ZERO, $target->rewind(...));
+        $timerId = $timers->add(ZERO, $target->rewind(...));
         unset($target);
 
         $timers->runDue(ZERO);
         Assert::same($reference->get(), null);
-        $cancelTimer();
+        $timers->cancel($timerId);
         Assert::same($timers->nextDeadline(), null);
     }
 
     public function releasingACallbackCanCancelTheNextDueTimer(): void
     {
-        $timers = new TimerQueue();
-        $cancelTimer = $timers->add(sec(10), static fn() => Assert::fail('Cancelled timer ran.'));
+        $timers = new Timers();
+        $timerId = $timers->add(sec(10), static fn() => Assert::fail('Cancelled timer ran.'));
 
-        $timers->add(ZERO, new readonly class ($cancelTimer) {
-            /**
-             * @param \Closure(): void $cancelTimer
-             */
+        $timers->add(ZERO, new readonly class ($timers, $timerId) {
             public function __construct(
-                private \Closure $cancelTimer,
+                private Timers $timers,
+                private string $timerId,
             ) {}
 
             public function __invoke(): void {}
 
             public function __destruct()
             {
-                ($this->cancelTimer)();
+                $this->timers->cancel($this->timerId);
             }
         }->__invoke(...));
 
@@ -59,29 +57,29 @@ final class TimerQueueTest
 
     public function cancellingTheEarliestTimerLeavesTheNextOneDueFirst(): void
     {
-        $timers = new TimerQueue();
+        $timers = new Timers();
         $events = [];
-        $cancelLaterTimer = $timers->add(sec(60), static function () use (&$events) {
+        $laterId = $timers->add(sec(60), static function () use (&$events) {
             $events[] = 'later';
         });
         $timers->add(sec(20), static function () use (&$events) {
             $events[] = 'next';
         });
 
-        $cancelTimer = $timers->add(ZERO, static fn() => Assert::fail('Cancelled timer ran.'));
-        $cancelTimer();
-        $cancelTimer();
+        $timerId = $timers->add(ZERO, static fn() => Assert::fail('Cancelled timer ran.'));
+        $timers->cancel($timerId);
+        $timers->cancel($timerId);
         $timers->runDue(sec(30));
         Assert::same($events, ['next']);
         Assert::equals($timers->nextDeadline(), sec(60));
 
-        $cancelLaterTimer();
+        $timers->cancel($laterId);
         Assert::same($timers->nextDeadline(), null);
     }
 
     public function expiryReclaimsCancelledTimersEvenWhenACallbackThrows(): void
     {
-        $timers = new TimerQueue();
+        $timers = new Timers();
         $noop = static fn() => null;
 
         for ($i = 0; $i < 1000; ++$i) {
@@ -93,7 +91,7 @@ final class TimerQueueTest
         $timers->add(sec(30), $noop);
 
         for ($i = 0; $i < 1000; ++$i) {
-            $timers->add(sec(60), $noop)();
+            $timers->cancel($timers->add(sec(60), $noop));
         }
 
         try {
@@ -103,14 +101,14 @@ final class TimerQueueTest
             Assert::same($caught, $error);
         }
 
-        $queue = new \ReflectionProperty(TimerQueue::class, 'queue')->getValue($timers);
+        $queue = new \ReflectionProperty(Timers::class, 'queue')->getValue($timers);
         \assert($queue instanceof \SplPriorityQueue);
         Assert::true($queue->count() < 100);
     }
 
     public function cancelledTimersBehindALiveDeadlineAreReclaimed(): void
     {
-        $timers = new TimerQueue();
+        $timers = new Timers();
         $events = [];
         $timers->add(sec(10), static function () use (&$events) {
             $events[] = 'first';
@@ -120,10 +118,10 @@ final class TimerQueueTest
         });
 
         for ($i = 0; $i < 1000; ++$i) {
-            $timers->add(sec(20), static fn() => Assert::fail('Cancelled timer ran.'))();
+            $timers->cancel($timers->add(sec(20), static fn() => Assert::fail('Cancelled timer ran.')));
         }
 
-        $heap = new \ReflectionProperty(TimerQueue::class, 'queue')->getValue($timers);
+        $heap = new \ReflectionProperty(Timers::class, 'queue')->getValue($timers);
         \assert($heap instanceof \SplPriorityQueue);
         Assert::true($heap->count() < 100);
         $timers->runDue(sec(60));

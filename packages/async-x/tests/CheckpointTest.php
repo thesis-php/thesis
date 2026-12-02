@@ -35,12 +35,13 @@ final class CheckpointTest
             });
 
             Expect::exception(TaskCancelled::class);
-            $cancelTimer = Loop::get()->watchTimer(ZERO, $worker->cancel(...));
+            $loop = Loop::get();
+            $timerId = $loop->watchTimer(ZERO, $worker->cancel(...));
 
             try {
                 $worker->await();
             } finally {
-                $cancelTimer();
+                $loop->cancel($timerId);
             }
         });
     }
@@ -52,7 +53,7 @@ final class CheckpointTest
 
         $loop = Loop::get();
         $suspension = new Suspension();
-        $loop->watchStream($pair[0], Event::Write, $suspension);
+        $streamId = $loop->watchStream($pair[0], Event::Write, $suspension);
 
         $reference = \WeakReference::create($suspension);
 
@@ -64,9 +65,7 @@ final class CheckpointTest
             unset($fiber, $suspension);
             Assert::same($reference->get(), null);
         } finally {
-            if (($pending = $reference->get()) !== null) {
-                $loop->unwatchStream($pair[0], $pending);
-            }
+            $loop->cancel($streamId);
             fclose($pair[0]);
             fclose($pair[1]);
         }

@@ -11,9 +11,9 @@ use Io\Poll\PollException;
 use Io\Poll\Watcher;
 use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
-use Thesis\AsyncX\Internal\Loop\SignalHandlers;
-use Thesis\AsyncX\Internal\Loop\StreamWatchers;
-use Thesis\AsyncX\Internal\Loop\TimerQueue;
+use Thesis\AsyncX\Internal\Loop\Signals;
+use Thesis\AsyncX\Internal\Loop\Streams;
+use Thesis\AsyncX\Internal\Loop\Timers;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Loop\WatchedStream;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
@@ -69,7 +69,7 @@ final class Loop
         } finally {
             try {
                 SCOPED_VALUES->offsetUnset($fiber);
-                $loop->release();
+                $loop->close();
             } finally {
                 self::$active = $previous;
             }
@@ -85,28 +85,28 @@ final class Loop
         return new \SplQueue();
     }
 
-    private ?Deadlock $reportedDeadlock = null;
-
-    private ?Context $poll = null;
-
-    public private(set) bool $isReleased = false;
-
     /**
      * @var ?\Fiber<*, *, *, *>
      */
     private ?\Fiber $root = null;
 
-    private ?StreamWatchers $streams = null;
+    private readonly WorkerPool $workers;
 
-    private readonly TimerQueue $timers;
+    private readonly Timers $timers;
 
-    private ?SignalHandlers $signals = null;
+    private ?Context $poll = null;
+
+    private ?Streams $streams = null;
+
+    private ?Signals $signals = null;
+
+    private ?Deadlock $reportedDeadlock = null;
+
+    public private(set) bool $isClosed = false;
 
     private bool $hasPollWatchers {
         get => $this->streams?->isEmpty === false || $this->signals?->isEmpty === false;
     }
-
-    private readonly WorkerPool $workers;
 
     /**
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
@@ -115,7 +115,7 @@ final class Loop
         private readonly ?VirtualClock $virtualClock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
-        $this->timers = new TimerQueue();
+        $this->timers = new Timers();
         $this->workers = new WorkerPool();
     }
 
@@ -148,18 +148,18 @@ final class Loop
      */
     public function queue(Task|Suspension|\Closure $work): void
     {
-        $this->ensureActive();
+        $this->ensureOpen();
 
         $this->queue->enqueue($work);
     }
 
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
-     * @return \Closure(): void cancels the timer
+     * @return string the registration ID
      */
-    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): \Closure
+    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): string
     {
-        $this->ensureActive();
+        $this->ensureOpen();
 
         $now = $this->now();
         $deadline = $duration <= ZERO ? $now : $now->add($duration);
@@ -172,41 +172,33 @@ final class Loop
      * @param Event::Read|Event::ReadHangUp|Event::Write $event
      * @param Suspension|(\Closure(): void) $waiter
      */
-    public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): void
+    public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): string
     {
-        $this->ensureActive();
+        $this->ensureOpen();
 
-        $this->streams ??= new StreamWatchers($this->poll ??= new Context());
-        $this->streams->add($stream, $event, $waiter);
-    }
+        $this->streams ??= new Streams($this->poll ??= new Context());
 
-    /**
-     * @param resource $stream
-     * @param Suspension|(\Closure(): void) $waiter
-     */
-    public function unwatchStream(mixed $stream, Suspension|\Closure $waiter): void
-    {
-        $this->streams?->remove($stream, $waiter);
+        return $this->streams->add($stream, $event, $waiter);
     }
 
     /**
      * @param positive-int $signal
      * @param \Closure(int): void $handler
      */
-    public function watchSignal(int $signal, \Closure $handler): void
+    public function watchSignal(int $signal, \Closure $handler): string
     {
-        $this->ensureActive();
+        $this->ensureOpen();
 
-        $this->signals ??= new SignalHandlers($this->poll ??= new Context());
-        $this->signals->add($signal, $handler);
+        $this->signals ??= new Signals($this->poll ??= new Context());
+
+        return $this->signals->add($signal, $handler);
     }
 
-    /**
-     * @param positive-int $signal
-     */
-    public function unwatchSignal(int $signal, int $id): void
+    public function cancel(string $id): bool
     {
-        $this->signals?->remove($signal, $id);
+        return $this->timers->cancel($id)
+            || $this->streams?->cancel($id) === true
+            || $this->signals?->cancel($id) === true;
     }
 
     public function tick(): void
@@ -376,8 +368,8 @@ final class Loop
             && \in_array($trace[0]['class'] ?? null, [Context::class, Watcher::class], strict: true)
             && \in_array([$caller['class'] ?? null, $caller['function'] ?? null], [
                 [self::class, 'poll'],
-                [StreamWatchers::class, 'wakeReady'],
-                [StreamWatchers::class, 'flush'],
+                [Streams::class, 'wakeReady'],
+                [Streams::class, 'flush'],
             ], strict: true)
         ) {
             $reported[$error] = true;
@@ -414,9 +406,9 @@ final class Loop
         return $error;
     }
 
-    private function release(): void
+    private function close(): void
     {
-        $this->isReleased = true;
+        $this->isClosed = true;
 
         // Keep this first: if a later destructor throws, the process must already have its previous signal handlers
         // and async signal mode back.
@@ -440,10 +432,10 @@ final class Loop
         }
     }
 
-    private function ensureActive(): void
+    private function ensureOpen(): void
     {
-        if ($this->isReleased) {
-            throw new \LogicException('The event loop has been released.');
+        if ($this->isClosed) {
+            throw new \LogicException('The event loop is closed.');
         }
     }
 }

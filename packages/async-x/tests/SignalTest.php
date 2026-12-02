@@ -65,7 +65,9 @@ final class SignalTest
         $run = static function () use ($error, &$reference, &$cancel) {
             $timer = new \ArrayIterator([]);
             $reference = \WeakReference::create($timer);
-            $cancel = Loop::get()->watchTimer(sec(10), $timer->rewind(...));
+            $loop = Loop::get();
+            $id = $loop->watchTimer(sec(10), $timer->rewind(...));
+            $cancel = static fn() => $loop->cancel($id);
             onSignal(SIGUSR1, self::throwOnRelease($error));
         };
 
@@ -115,7 +117,7 @@ final class SignalTest
         });
     }
 
-    public function releasingTheLoopRejectsSubscriptionsFromDestructors(): void
+    public function closingTheLoopRejectsSubscriptionsFromDestructors(): void
     {
         $previous = pcntl_signal_get_handler(SIGUSR2);
         $async = pcntl_async_signals();

@@ -20,13 +20,13 @@ final class StreamWatcher
     public private(set) bool $isClosed = false;
 
     /**
-     * @var ?\WeakMap<Suspension, Loop>
+     * @var ?\WeakMap<Suspension, array{Loop, string}>
      */
     private ?\WeakMap $registrations = null;
 
     /**
      * The loop owns the notification until delivery or teardown.
-     * @var ?\WeakMap<\Closure(): void, array{Loop, \Closure(): void}>
+     * @var ?\WeakMap<\Closure(): void, array{Loop, string, \Closure(): void}>
      */
     private ?\WeakMap $readCallbacks = null;
 
@@ -79,9 +79,9 @@ final class StreamWatcher
 
         $loop = Loop::get();
         $notify = $this->notifyReadable(...);
-        $loop->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
+        $id = $loop->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
         $this->readCallbacks ??= new \WeakMap();
-        $this->readCallbacks[$notify] = [$loop, $callback(...)];
+        $this->readCallbacks[$notify] = [$loop, $id, $callback(...)];
     }
 
     /**
@@ -95,14 +95,15 @@ final class StreamWatcher
 
         $scope = scope();
         $suspension = new Suspension();
-        $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
+        $loop = Loop::get();
+        $timerId = $loop->watchTimer($duration, $suspension);
         $this->delays ??= new \WeakMap();
         $this->delays[$suspension] = true;
 
         try {
             $scope->waitFor($suspension);
         } finally {
-            $cancelTimer();
+            $loop->cancel($timerId);
             unset($this->delays[$suspension]);
         }
 
@@ -112,7 +113,7 @@ final class StreamWatcher
 
     private function notifyReadable(): void
     {
-        foreach ($this->readCallbacks ?? [] as $notify => [, $callback]) {
+        foreach ($this->readCallbacks ?? [] as $notify => [, , $callback]) {
             unset($this->readCallbacks[$notify]);
             $callback();
 
@@ -134,15 +135,15 @@ final class StreamWatcher
         $suspension = new Suspension();
         $loop = Loop::get();
 
-        $loop->watchStream($this->stream, $event, $suspension);
+        $id = $loop->watchStream($this->stream, $event, $suspension);
         $this->registrations ??= new \WeakMap();
-        $this->registrations[$suspension] = $loop;
+        $this->registrations[$suspension] = [$loop, $id];
 
         try {
             $scope->waitFor($suspension);
         } catch (\Throwable $error) {
             if (!$this->isClosed) {
-                $loop->unwatchStream($this->stream, $suspension);
+                $loop->cancel($id);
             }
 
             throw $error;
@@ -162,16 +163,16 @@ final class StreamWatcher
         }
         $this->delays = null;
 
-        foreach ($this->registrations ?? [] as $waiter => $loop) {
-            $loop->unwatchStream($this->stream, $waiter);
+        foreach ($this->registrations ?? [] as $waiter => [$loop, $id]) {
+            $loop->cancel($id);
             $waiter->wake();
         }
 
         $this->registrations = null;
 
         // Releasing the callback can run a user destructor. Finish waking the waiters first.
-        foreach ($this->readCallbacks ?? [] as $notify => [$loop]) {
-            $loop->unwatchStream($this->stream, $notify);
+        foreach ($this->readCallbacks ?? [] as [$loop, $id]) {
+            $loop->cancel($id);
         }
         $this->readCallbacks = null;
     }

@@ -125,3 +125,15 @@ function dequeue(array &$queue): mixed
  * @internal
  */
 const NULL_SENTINEL = new \stdClass();
+
+/**
+ * @internal
+ * @return non-empty-string
+ */
+function nextWatcherId(): string
+{
+    /** @var non-empty-string $id */
+    static $id = 'a';
+
+    return $id = str_increment($id);
+}

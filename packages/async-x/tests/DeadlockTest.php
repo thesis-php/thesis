@@ -120,27 +120,27 @@ final class DeadlockTest
             $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
             $handles = [];
-            $releasedLoop = null;
+            $closedLoop = null;
             $suspension = new Suspension();
             $suspensionReference = \WeakReference::create($suspension);
 
             try {
-                virtualTime(static function () use ($target, $pair, $suspension, &$handles, &$releasedLoop) {
+                virtualTime(static function () use ($target, $pair, $suspension, &$handles, &$closedLoop) {
                     $loop = Loop::get();
                     $handles[] = $loop->watchTimer(sec(10), $target->rewind(...));
                     $loop->watchStream($pair[0], Event::Read, $suspension);
-                    $releasedLoop = $loop;
+                    $closedLoop = $loop;
                     $loop->queue($target->rewind(...));
 
                     throw new \DomainException();
                 });
             } catch (\DomainException) {
                 unset($target, $suspension);
-                Assert::instanceOf($releasedLoop, Loop::class);
+                Assert::instanceOf($closedLoop, Loop::class);
                 Assert::same($suspensionReference->get(), null);
                 Assert::same($reference->get(), null);
                 foreach ($handles as $cancel) {
-                    $cancel();
+                    $closedLoop->cancel($cancel);
                 }
                 Assert::equals(now(), ZERO);
             } finally {

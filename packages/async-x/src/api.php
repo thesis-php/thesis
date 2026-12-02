@@ -203,12 +203,13 @@ function delay(Duration $duration): void
     $scope = scope();
 
     $suspension = new Suspension();
-    $cancelTimer = Loop::get()->watchTimer($duration, $suspension);
+    $loop = Loop::get();
+    $timerId = $loop->watchTimer($duration, $suspension);
 
     try {
         $scope->waitFor($suspension);
     } finally {
-        $cancelTimer();
+        $loop->cancel($timerId);
     }
 }
 
@@ -406,11 +407,9 @@ function onSignal(int $signal, \Closure $handler): \Closure
     }
 
     $loop = Loop::get();
-    $loop->watchSignal($signal, $handler);
+    $id = $loop->watchSignal($signal, $handler);
 
-    $id = spl_object_id($handler);
-
-    return static function () use (&$loop, $signal, $id) {
+    return static function () use (&$loop, $id) {
         if ($loop === null) {
             return;
         }
@@ -420,6 +419,6 @@ function onSignal(int $signal, \Closure $handler): \Closure
 
         $owner = $loop;
         $loop = null;
-        $owner->unwatchSignal($signal, $id);
+        $owner->cancel($id);
     };
 }
