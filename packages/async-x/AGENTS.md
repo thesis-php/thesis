@@ -112,6 +112,7 @@
 - On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
   cancellation before the waiting fiber resumes must preserve the completed transfer.
 - A semaphore reserves the released permit for its oldest waiter whose wake succeeds. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
+  Queue suspensions directly and track only the permits handed over. A closure per blocked waiter cost about 790 KiB for 1024 waiters on PHP 8.6 aarch64.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
