@@ -35,6 +35,11 @@ final class Deadlock extends \LogicException
         return new self(implode("\n", ['The loop has no work that can complete the wait.', ...$places]));
     }
 
+    private function __construct(string $message)
+    {
+        parent::__construct($message);
+    }
+
     /**
      * @param \Fiber<*, *, *, *> $fiber
      */
