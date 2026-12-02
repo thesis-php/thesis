@@ -160,7 +160,8 @@ final class Loop
     {
         $this->ensureActive();
 
-        $deadline = $this->now()->add(max($duration, ZERO));
+        $now = $this->now();
+        $deadline = $duration <= ZERO ? $now : $now->add($duration);
 
         return $this->timers->add($deadline, $onExpiry);
     }

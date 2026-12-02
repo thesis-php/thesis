@@ -184,6 +184,7 @@
   The loop reads monotonic time and gives its timer queue absolute deadlines. Only virtual runs own a virtual clock.
   Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
   also removes cancelled entries.
+  A non-positive delay uses the current time as its deadline and still goes through the timer queue.
   A wait adds a one-shot timer through the loop and calls the returned closure in finally.
   Cancelling a timer after it has run or been cancelled is safe.
   Release the expiry handler when the timer fires even if the body is still waiting. The timer queue cannot be cloned because
