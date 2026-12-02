@@ -32,10 +32,6 @@
         "php": "^8.6",
         "phpstan/phpstan": "^2.3"
     },
-    "require-dev": {
-        "thesis/async": "^0.1",
-        "thesis/time": "^0.4"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\PhpstanExtension\\": "src/"

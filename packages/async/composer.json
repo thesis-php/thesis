@@ -39,15 +39,6 @@
         "thesis/source-location": "^0.1",
         "thesis/time": "^0.4.1"
     },
-    "require-dev": {
-        "ext-pcntl": "*",
-        "ext-posix": "*",
-        "testo/assert": "^0.1.17",
-        "testo/data": "^0.1.10",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/testo-plugin": "^0.1"
-    },
     "suggest": {
         "ext-pcntl": "To use awaitSignal() and trapSignals()"
     },
@@ -60,14 +51,6 @@
             "src/Trace/api.php",
             "src/api.php",
             "src/platform.php"
-        ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Async\\": "tests/"
-        },
-        "files": [
-            "tests/helpers.php"
         ]
     },
     "extra": {

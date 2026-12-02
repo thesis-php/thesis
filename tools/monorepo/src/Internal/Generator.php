@@ -95,7 +95,7 @@ final class Generator
                 $files[$package->path . '/README.md'] = $readme;
             }
 
-            $files[$package->path . '/composer.json'] = Json::encode($generator->packageComposer($package));
+            $files[$package->path . '/composer.json'] = Json::encode($generator->packageComposer($package, dev: false));
             $files[$package->path . '/LICENSE'] = $generator->license($package->manifest->licenseSince);
             $files[$package->path . '/CONTRIBUTING.md'] = self::contributing($package);
             $files[$package->path . '/SECURITY.md'] = self::security($package);
@@ -103,6 +103,16 @@ final class Generator
         }
 
         return $files;
+    }
+
+    /**
+     * @return array<non-empty-string, mixed>
+     */
+    public static function testComposer(Monorepo $monorepo, string $dir): array
+    {
+        $package = $monorepo->packages[$dir] ?? throw new MonorepoException("Unknown package: {$dir}.");
+
+        return new self($monorepo)->packageComposer($package, dev: true);
     }
 
     /**
@@ -146,7 +156,7 @@ final class Generator
     /**
      * @return array<non-empty-string, mixed>
      */
-    private function packageComposer(Package $package): array
+    private function packageComposer(Package $package, bool $dev): array
     {
         $manifest = $package->manifest;
         $config = $this->monorepo->config;
@@ -187,7 +197,7 @@ final class Generator
                 'php' => $config->php,
                 ...$require,
             ]),
-            'require-dev' => self::sortRequire($requireDev),
+            'require-dev' => $dev ? self::sortRequire($requireDev) : [],
             'conflict' => self::sortRequire($manifest->conflict),
             'suggest' => self::sortRequire($manifest->suggest),
             'bin' => $manifest->bin,
@@ -195,10 +205,10 @@ final class Generator
                 'psr-4' => $package->hasSrc ? [$package->namespace => 'src/'] : [],
                 'files' => $package->files,
             ]),
-            'autoload-dev' => array_filter([
+            'autoload-dev' => $dev ? array_filter([
                 'psr-4' => $package->hasTests ? [$package->namespace => 'tests/'] : [],
                 'files' => $package->devFiles,
-            ]),
+            ]) : [],
             'extra' => [
                 ...$manifest->extra,
                 'branch-alias' => [Series::branch() => Series::of($package)->alias],

@@ -13,4 +13,4 @@
 
 - The entry point assembles the application with constructor calls. Rejected: a container, which would hide
   how to wire and start the Thesis components.
-- The project installs its runtime and development Thesis dependencies from `dev-main` so it shows the APIs on `main`.
+- The project installs its Thesis dependencies, including the documented hot-reload command, from `dev-main` so it shows the APIs on `main`.

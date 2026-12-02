@@ -42,14 +42,6 @@
         "thesis/io": "^0.1",
         "thesis/time": "^0.4"
     },
-    "require-dev": {
-        "ext-intl": "*",
-        "ext-sockets": "*",
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/testo-plugin": "^0.1"
-    },
     "suggest": {
         "ext-intl": "To resolve internationalized host names (Пример.test)",
         "ext-sockets": "To report why a connection failed (refused, unreachable) instead of a generic message"
@@ -61,14 +53,6 @@
         "files": [
             "src/Internal/internal.php",
             "src/api.php"
-        ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Net\\": "tests/"
-        },
-        "files": [
-            "tests/helpers.php"
         ]
     },
     "extra": {

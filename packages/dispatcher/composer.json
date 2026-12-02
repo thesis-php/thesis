@@ -31,20 +31,9 @@
         "php": "^8.4",
         "thesis/formatter": "^0.2"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/data": "^0.1.10",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\": "src/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\": "tests/"
         }
     },
     "extra": {

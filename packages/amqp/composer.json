@@ -41,28 +41,12 @@
         "thesis/net": "^0.1",
         "thesis/time": "^0.4"
     },
-    "require-dev": {
-        "ext-simplexml": "*",
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/testo-plugin": "^0.1"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\Amqp\\": "src/"
         },
         "files": [
             "src/Internal/internal.php"
-        ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Amqp\\": "tests/"
-        },
-        "files": [
-            "tests/helpers.php",
-            "codegen/generate.php"
         ]
     },
     "extra": {

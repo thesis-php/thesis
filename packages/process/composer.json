@@ -39,27 +39,10 @@
         "thesis/exceptionally": "^0.4",
         "thesis/io": "^0.1"
     },
-    "require-dev": {
-        "amphp/process": "^2.1",
-        "symfony/process": "^8.1",
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/dispatcher": "^0.4",
-        "thesis/time": "^0.4"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\": "src/"
         }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\": "tests/"
-        },
-        "files": [
-            "tests/Process/helpers.php"
-        ]
     },
     "extra": {
         "branch-alias": {

@@ -33,25 +33,12 @@
         "php": "^8.2.2",
         "symfony/polyfill-php85": "^1.32"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\": "src/"
         },
         "files": [
             "src/api.php"
-        ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\": "tests/"
-        },
-        "files": [
-            "tests/Exceptionally/helpers.php"
         ]
     },
     "extra": {

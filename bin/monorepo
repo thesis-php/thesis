@@ -8,6 +8,7 @@ use Thesis\Monorepo\Internal\Command\GitHubCommand;
 use Thesis\Monorepo\Internal\Command\ReleaseCommand;
 use Thesis\Monorepo\Internal\Command\SplitCommand;
 use Thesis\Monorepo\Internal\Command\SyncCommand;
+use Thesis\Monorepo\Internal\Command\TestComposerCommand;
 use Thesis\Monorepo\Internal\GitHub\HttpApi;
 use Thesis\Monorepo\Internal\GitHub\Repositories;
 
@@ -17,6 +18,7 @@ require $root . '/vendor/autoload.php';
 
 $application = new Application('monorepo');
 $application->addCommand(new SyncCommand($root));
+$application->addCommand(new TestComposerCommand($root));
 $application->addCommand(new GitHubCommand($root));
 // https://x-access-token:<token>@github.com/thesis-php in CI, unset to only print the splits.
 $remote = getenv('SPLIT_REMOTE');

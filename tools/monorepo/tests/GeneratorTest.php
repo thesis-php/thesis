@@ -32,9 +32,7 @@ final readonly class GeneratorTest
                 'security' => 'https://github.com/thesis-php/thesis/security/policy',
             ],
             'require' => ['php' => '^8.5', 'psr/log' => '^3.0', 'thesis/bytes' => '^0.1'],
-            'require-dev' => ['amphp/amp' => '^3.0', 'psr/clock' => '^1.1'],
             'autoload' => ['psr-4' => ['Thesis\Async\\' => 'src/']],
-            'autoload-dev' => ['psr-4' => ['Thesis\Async\\' => 'tests/']],
             'extra' => ['branch-alias' => ['dev-main' => '0.1.x-dev']],
         ]);
     }
@@ -51,7 +49,8 @@ final readonly class GeneratorTest
 
         $composer = Json::decode($files['packages/amqp/composer.json'] ?? '', 'amqp');
         Assert::same($composer['require'] ?? null, ['php' => '^8.5', 'thesis/net' => '^2.0']);
-        Assert::same($composer['require-dev'] ?? null, ['thesis/time' => '^0.3']);
+        $dev = Generator::testComposer($fixture->load(), 'amqp');
+        Assert::same($dev['require-dev'] ?? null, ['thesis/time' => '^0.3']);
         Assert::same($composer['extra'] ?? null, ['branch-alias' => ['dev-main' => '2.4.x-dev']]);
         $root = Json::decode($files['composer.json'] ?? '', 'root');
         Assert::same(
@@ -81,7 +80,8 @@ final readonly class GeneratorTest
         $files = Generator::generate($fixture->load());
 
         $project = Json::decode($files['packages/demo/composer.json'] ?? '', 'demo');
-        Assert::same($project['require-dev'] ?? null, [
+        $dev = Generator::testComposer($fixture->load(), 'demo');
+        Assert::same($dev['require-dev'] ?? null, [
             'psr/log' => '^3.1',
             'thesis/process' => 'dev-main',
             'thesis/watch' => 'dev-main',
@@ -196,7 +196,6 @@ final readonly class GeneratorTest
 
         $composer = Json::decode($files['packages/event-bus/composer.json'] ?? '', 'event-bus');
         Assert::same($composer['autoload'] ?? null, ['psr-4' => ['Thesis\\' => 'src/']]);
-        Assert::same($composer['autoload-dev'] ?? null, ['psr-4' => ['Thesis\\' => 'tests/']]);
         $root = Json::decode($files['composer.json'] ?? '', 'root');
         Assert::same($root['autoload'] ?? null, [
             'psr-4' => [
@@ -661,7 +660,8 @@ final readonly class GeneratorTest
                 'src/Task.php',
             ],
         ]);
-        Assert::same($composer['autoload-dev'] ?? null, [
+        $dev = Generator::testComposer($fixture->load(), 'async');
+        Assert::same($dev['autoload-dev'] ?? null, [
             'psr-4' => ['Thesis\Async\\' => 'tests/'],
             'files' => ['tests/helpers.php', 'codegen/generate.php'],
         ]);

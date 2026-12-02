@@ -39,25 +39,10 @@
         "thesis/io": "^0.1",
         "thesis/time": "^0.4"
     },
-    "require-dev": {
-        "monolog/monolog": "^3.0",
-        "testo/assert": "^0.1.17",
-        "testo/codecov": "^0.2.5",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\": "src/"
         }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\": "tests/"
-        },
-        "files": [
-            "tests/Logger/helpers.php"
-        ]
     },
     "extra": {
         "branch-alias": {

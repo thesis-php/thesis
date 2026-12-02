@@ -49,18 +49,6 @@
         "thesis/net": "^0.1",
         "thesis/time": "^0.4.1"
     },
-    "require-dev": {
-        "ext-openssl": "*",
-        "ext-zlib": "*",
-        "amphp/http-server": "^3.4",
-        "testo/assert": "^0.1.17",
-        "testo/codecov": "^0.2.5",
-        "testo/data": "^0.1.10",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/exceptionally": "^0.4",
-        "thesis/testo-plugin": "^0.1"
-    },
     "suggest": {
         "ext-zlib": "To compress server responses"
     },
@@ -73,15 +61,6 @@
             "src/Server/Internal/internal.php",
             "src/Server/api.php",
             "src/api.php"
-        ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Http\\": "tests/"
-        },
-        "files": [
-            "tests/Server/Internal/Http1/helpers.php",
-            "tests/helpers.php"
         ]
     },
     "extra": {

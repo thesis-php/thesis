@@ -34,25 +34,10 @@
         "thesis/async": "^0.1",
         "thesis/time": "^0.4"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/data": "^0.1.10",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29",
-        "thesis/testo-plugin": "^0.1"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\Cache\\": "src/"
         }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Cache\\": "tests/"
-        },
-        "files": [
-            "tests/helpers.php"
-        ]
     },
     "extra": {
         "branch-alias": {

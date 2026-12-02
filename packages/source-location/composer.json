@@ -32,11 +32,6 @@
         "php": "^8.4",
         "composer-runtime-api": "^2.1"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\SourceLocation\\": "src/"
@@ -45,11 +40,6 @@
             "src/Internal/internal.php",
             "src/api.php"
         ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\SourceLocation\\": "tests/"
-        }
     },
     "extra": {
         "branch-alias": {

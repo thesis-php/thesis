@@ -37,19 +37,9 @@
         "testo/testo": "^0.10.39",
         "thesis/async": "^0.1"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/test": "^0.1.8",
-        "thesis/time": "^0.4"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\TestoPlugin\\": "src/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\TestoPlugin\\": "tests/"
         }
     },
     "extra": {

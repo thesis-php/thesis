@@ -31,12 +31,6 @@
         "php": "^8.4",
         "thesis/source-location": "^0.1"
     },
-    "require-dev": {
-        "testo/assert": "^0.1.17",
-        "testo/data": "^0.1.10",
-        "testo/test": "^0.1.8",
-        "testo/testo": "^0.10.29"
-    },
     "autoload": {
         "psr-4": {
             "Thesis\\Formatter\\": "src/"
@@ -45,11 +39,6 @@
             "src/Internal/internal.php",
             "src/api.php"
         ]
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Thesis\\Formatter\\": "tests/"
-        }
     },
     "extra": {
         "branch-alias": {

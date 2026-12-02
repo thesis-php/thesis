@@ -73,6 +73,9 @@ or changing the public API of a package that others use. How the generator works
 
 ### Dependencies
 
+- Split Composer manifests contain only runtime requirements and autoload rules. For isolated tests,
+  `make test-alone` generates a Composer manifest with the dev sections directly from the package manifest
+  in the temporary copy. The generator runs on the monorepo PHP before Composer installs on the target PHP.
 - A package declares what it needs in `require` and `requireDev` of its manifest, with its own constraints.
   Which packages may depend on which is decided case by case, the tooling enforces no structure.
 - A monorepo package is required as `'thesis/async' => '*'`: the generator writes the range of the series

@@ -104,6 +104,7 @@ test-alone: var ## Run the tests of a package installed alone P= [PHP_VERSION=] 
 	rm -rf var/alone/$(P)
 	mkdir -p var/alone
 	cp -R packages/$(P) var/alone/$(P)
+	$(MAKE) test-alone-composer PHP_VERSION=
 	$(RUN) sh -c 'cd var/alone/$(P) && composer update --no-interaction --no-progress'
 ifeq ($(ARCH),386)
 	docker run --rm --platform linux/386 --user $(DOCKER_USER) --volume "$(CURDIR)":/workspace \
@@ -112,6 +113,10 @@ else
 	$(RUN) sh -c 'cd var/alone/$(P) && vendor/bin/testo --config=../../../testo-alone.php $(ARGS)'
 endif
 .PHONY: test-alone
+
+test-alone-composer: vendor
+	$(RUN) bin/monorepo test-composer "$(P)" > var/alone/$(P)/composer.json
+.PHONY: test-alone-composer
 
 # (In GitHub Actions Tally annotates the benchmarks and writes the job summary. The summary file of the runner is not
 # in the container: the report goes to var/, and the job appends it)
