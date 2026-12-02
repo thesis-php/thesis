@@ -10,6 +10,20 @@ use Testo\Test;
 #[Test]
 final class StopwatchTest
 {
+    public function restartBeginsANewTotalAndFirstLap(): void
+    {
+        $watch = Stopwatch::start();
+        $watch->lap();
+        usleep(1000);
+        $before = monotonicTime();
+        $watch->restart();
+        $elapsed = $watch->elapsed();
+        $lap = $watch->lap();
+        $window = monotonicTime()->sub($before);
+
+        Assert::true($elapsed <= $lap && $lap <= $window);
+    }
+
     public function lapsPartitionTheTotalTime(): void
     {
         $watch = Stopwatch::start();

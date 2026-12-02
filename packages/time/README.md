@@ -341,6 +341,9 @@ $clock->now = new DateTimeImmutable('2027-01-01 00:00:00 UTC');
 `Thesis\Time\Stopwatch` measures real elapsed time on the system's monotonic clock, even under virtual time.
 Each reading is a `Time\Duration`.
 
+Call `$watch->restart()` to measure again with the same stopwatch. Both the total time and the first lap
+count from that call.
+
 ```php
 $watch = Thesis\Time\Stopwatch::start();
 $records = readRecords();

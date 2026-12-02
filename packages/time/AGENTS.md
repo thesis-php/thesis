@@ -97,6 +97,8 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   `longest()`. `isZero()` stays because the fixer would make `==` a `===`.
 - No days: like the class, a duration has no calendar units. `Stopwatch` exposes only elapsed durations. It reads the clock
   through `monotonicTime()`, which uses the seconds and nanoseconds of `hrtime()` for precision on 32-bit PHP.
+  Use `Stopwatch::start()` as the single entry point. Its name makes clear when timing begins.
+  On `restart()`, one clock reading starts both the total and the first lap so the laps still partition the total.
 
 ### Arithmetic
 

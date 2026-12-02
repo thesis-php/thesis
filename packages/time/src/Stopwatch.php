@@ -15,19 +15,20 @@ final class Stopwatch
 {
     public static function start(): self
     {
-        return new self(monotonicTime());
+        return new self();
     }
+
+    private Duration $start;
 
     private Duration $lastLap;
 
-    private function __construct(
-        private readonly Duration $start,
-    ) {
-        $this->lastLap = $start;
+    private function __construct()
+    {
+        $this->restart();
     }
 
     /**
-     * Time since start(), including all laps.
+     * Time since start() or the latest restart(), including all laps.
      */
     public function elapsed(): Duration
     {
@@ -35,7 +36,7 @@ final class Stopwatch
     }
 
     /**
-     * Time since the previous lap(), or since start() for the first lap.
+     * Time since the previous lap(). The first lap starts at start() or restart().
      */
     public function lap(): Duration
     {
@@ -44,5 +45,13 @@ final class Stopwatch
         $this->lastLap = $now;
 
         return $lap;
+    }
+
+    /**
+     * Starts the total time and the first lap again from the same moment.
+     */
+    public function restart(): void
+    {
+        $this->lastLap = $this->start = monotonicTime();
     }
 }
