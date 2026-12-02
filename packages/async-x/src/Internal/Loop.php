@@ -254,9 +254,15 @@ final class Loop
         } elseif ($this->hasPollWatchers) {
             $this->pollEvents(null);
         } else {
-            $this->reportDeadlock();
+            $error = Deadlock::inLoop($this, $this->root);
 
-            return;
+            if ($this->root?->isSuspended() === true) {
+                $this->root->throw($error);
+
+                return;
+            }
+
+            throw $error;
         }
 
         if ($this->timers->hasEntries) {
@@ -306,17 +312,11 @@ final class Loop
         return $this->signals?->dispatch($signalReady) === true || $eventReady;
     }
 
-    private function reportDeadlock(): void
+    private function ensureOpen(): void
     {
-        $error = Deadlock::inLoop($this, $this->root);
-
-        if ($this->root?->isSuspended() === true) {
-            $this->root->throw($error);
-
-            return;
+        if ($this->isClosed) {
+            throw new \LogicException('The event loop is closed.');
         }
-
-        throw $error;
     }
 
     private function close(): void
@@ -343,13 +343,6 @@ final class Loop
 
         while (!$this->queue->isEmpty()) {
             $this->queue->dequeue();
-        }
-    }
-
-    private function ensureOpen(): void
-    {
-        if ($this->isClosed) {
-            throw new \LogicException('The event loop is closed.');
         }
     }
 }

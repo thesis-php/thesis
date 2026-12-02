@@ -132,7 +132,7 @@ const NULL_SENTINEL = new \stdClass();
  */
 function nextWatcherId(): string
 {
-    /** @var non-empty-string $id */
+    /** @var non-empty-string */
     static $id = 'a';
 
     return $id = str_increment($id);
