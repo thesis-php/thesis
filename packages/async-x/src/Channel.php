@@ -45,7 +45,7 @@ final class Channel implements \IteratorAggregate, \Countable
     private readonly ?\SplQueue $buffer;
 
     /**
-     * @var array<int, ChannelWait<?array{T}>> resumed with null once the channel is closed
+     * @var array<int, ChannelWait<T>>
      */
     private array $receivers = [];
 
@@ -94,13 +94,11 @@ final class Channel implements \IteratorAggregate, \Countable
         $this->senders[$id] = [$wait, $value];
 
         try {
-            $wait->await();
+            if (!$wait->await()) {
+                throw new ChannelClosed($this->reason);
+            }
         } finally {
             unset($this->senders[$id]);
-        }
-
-        if (!$wait->accepted) {
-            throw new ChannelClosed($this->reason);
         }
     }
 
@@ -130,7 +128,7 @@ final class Channel implements \IteratorAggregate, \Countable
         // A waiting receiver means the buffer is empty: a value goes to the
         // buffer only when there is no one to hand it to.
         while (($receiver = dequeue($this->receivers)) !== null) {
-            if ($receiver->accept([$value])) {
+            if ($receiver->resolve(accepted: true, value: $value)) {
                 return true;
             }
         }
@@ -155,13 +153,11 @@ final class Channel implements \IteratorAggregate, \Countable
      */
     public function receive(): mixed
     {
-        $value = $this->take() ?? $this->wait();
-
-        if ($value === null) {
+        if (!$this->take($value) && !$this->wait($value)) {
             throw $this->reason ?? new ChannelClosed();
         }
 
-        return $value[0];
+        return $value;
     }
 
     /**
@@ -179,13 +175,7 @@ final class Channel implements \IteratorAggregate, \Countable
      */
     public function tryReceive(mixed $default = null): mixed
     {
-        $value = $this->take();
-
-        if ($value !== null) {
-            return $value[0];
-        }
-
-        return $default;
+        return $this->take($value) ? $value : $default;
     }
 
     /**
@@ -212,14 +202,14 @@ final class Channel implements \IteratorAggregate, \Countable
         $this->reason = $reason;
 
         foreach ($this->senders as [$sender]) {
-            $sender->wakeClosed();
+            $sender->resolve(accepted: false);
         }
 
         $this->senders = [];
 
         // A waiting receiver means the buffer is empty, so there is nothing left for it.
         foreach ($this->receivers as $receiver) {
-            $receiver->wakeClosed();
+            $receiver->resolve(accepted: false);
         }
 
         $this->receivers = [];
@@ -238,8 +228,8 @@ final class Channel implements \IteratorAggregate, \Countable
      */
     public function getIterator(): \Generator
     {
-        while (($value = $this->take() ?? $this->wait()) !== null) {
-            yield $value[0];
+        while ($this->take($value) || $this->wait($value)) {
+            yield $value;
         }
 
         if ($this->reason !== null) {
@@ -248,57 +238,61 @@ final class Channel implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @return ?array{T} null if there is nothing to take right now
+     * @phpstan-assert-if-true T $value
      */
-    private function take(): ?array
+    private function take(mixed &$value): bool
     {
         $buffer = $this->buffer;
 
         if ($buffer !== null && \count($buffer) > 0) {
-            $value = $buffer->dequeue();
+            $received = $buffer->dequeue();
 
             // There is room now: the first waiting sender moves its value to the buffer and goes on.
             while (($waiting = dequeue($this->senders)) !== null) {
                 [$sender, $sent] = $waiting;
 
-                if ($sender->accept(null)) {
+                if ($sender->resolve(accepted: true)) {
                     $buffer->enqueue($sent);
 
                     break;
                 }
             }
 
-            return [$value];
+            $value = $received;
+
+            return true;
         }
 
         // An empty buffer with waiting senders is a rendezvous: the value is taken from the sender directly.
         while (($waiting = dequeue($this->senders)) !== null) {
             [$sender, $sent] = $waiting;
 
-            if ($sender->accept(null)) {
-                return [$sent];
+            if ($sender->resolve(accepted: true)) {
+                $value = $sent;
+
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     /**
-     * @return ?array{T} null if the channel is closed
+     * @phpstan-assert-if-true T $value
      */
-    private function wait(): ?array
+    private function wait(mixed &$value): bool
     {
         if ($this->isClosed) {
-            return null;
+            return false;
         }
 
-        /** @var ChannelWait<?array{T}> $wait */
+        /** @var ChannelWait<T> $wait */
         $wait = new ChannelWait();
         $id = spl_object_id($wait);
         $this->receivers[$id] = $wait;
 
         try {
-            return $wait->await();
+            return $wait->await($value);
         } finally {
             unset($this->receivers[$id]);
         }

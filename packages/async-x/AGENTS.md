@@ -105,6 +105,7 @@
   until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
+- A channel tracks delivery separately from the value. Both null and the shared NULL_SENTINEL object can be sent.
 - On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
   cancellation before the waiting fiber resumes must preserve the completed transfer.
 - A semaphore reserves the released permit for its oldest waiter whose wake succeeds. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.

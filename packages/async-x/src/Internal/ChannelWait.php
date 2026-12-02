@@ -14,9 +14,7 @@ final class ChannelWait
 {
     private readonly Suspension $suspension;
 
-    public private(set) bool $accepted = false;
-
-    private bool $closed = false;
+    private ?bool $accepted = null;
 
     /**
      * @var ?TValue
@@ -29,39 +27,37 @@ final class ChannelWait
     }
 
     /**
-     * @param TValue $value
+     * @param ?TValue $value
      */
-    public function accept(mixed $value): bool
+    public function resolve(bool $accepted, mixed $value = null): bool
     {
         if (!$this->suspension->wake()) {
             return false;
         }
 
         $this->value = $value;
-        $this->accepted = true;
+        $this->accepted = $accepted;
 
         return true;
     }
 
-    public function wakeClosed(): void
-    {
-        $this->closed = $this->suspension->wake();
-    }
-
     /**
-     * @return ?TValue
+     * @param-out ?TValue $value
+     * @return bool whether the channel transferred a value
      */
-    public function await(): mixed
+    public function await(mixed &$value = null): bool
     {
         try {
             scope()->waitFor($this->suspension);
         } catch (Cancelled $error) {
             // A transfer or close that woke us first has already taken effect.
-            if (!$this->accepted && !$this->closed) {
+            if ($this->accepted === null) {
                 throw $error;
             }
         }
 
-        return $this->value;
+        $value = $this->value;
+
+        return $this->accepted === true;
     }
 }

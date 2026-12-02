@@ -956,14 +956,15 @@ final class ChannelTest
         Assert::false($channel->isClosed);
     }
 
-    public function nullIsValue(): void
+    public function nullAndTheInternalSentinelAreValues(): void
     {
-        /** @var Channel<null> */
-        $channel = new Channel(1);
+        /** @var Channel<\stdClass|null> */
+        $channel = new Channel(2);
         $channel->send(null);
+        $channel->send(Internal\NULL_SENTINEL);
         $channel->close();
 
-        Assert::same(iterator_to_array($channel), [null]);
+        Assert::same(iterator_to_array($channel), [null, Internal\NULL_SENTINEL]);
     }
 
     public function channelHoldsNoWaitersAfterWaitsAreOver(): void
