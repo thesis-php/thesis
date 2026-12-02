@@ -7,15 +7,12 @@ namespace Thesis\AsyncX\Internal;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\FailedPollWaitException;
-use Io\Poll\PollException;
-use Io\Poll\Watcher;
 use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\Signals;
 use Thesis\AsyncX\Internal\Loop\Streams;
 use Thesis\AsyncX\Internal\Loop\Timers;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
-use Thesis\AsyncX\Internal\Loop\WatchedStream;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
 use function Thesis\Time\monotonicTime;
@@ -99,8 +96,6 @@ final class Loop
     private ?Streams $streams = null;
 
     private ?Signals $signals = null;
-
-    private ?Deadlock $reportedDeadlock = null;
 
     public private(set) bool $isClosed = false;
 
@@ -213,48 +208,20 @@ final class Loop
      */
     public function runUntil(\Closure $isFinished): void
     {
-        $failure = $this->tryRunUntil($isFinished);
-        if ($failure !== null) {
-            throw $failure;
-        }
-    }
-
-    /**
-     * Runs at least one tick. Returns null when the condition holds, or the deadlock or native poll failure
-     * that stopped this run. Callback exceptions propagate so a cleanup join can retry after a signal handler throws.
-     *
-     * @param \Closure(): bool $isFinished
-     */
-    public function tryRunUntil(\Closure $isFinished): ?\Throwable
-    {
         try {
-            try {
-                do {
-                    $this->currentTick = str_increment($this->currentTick);
-                    $this->runReady();
+            do {
+                $this->currentTick = str_increment($this->currentTick);
+                $this->runReady();
 
-                    $wait = $this->queue->isEmpty() && !$isFinished();
+                $wait = $this->queue->isEmpty() && !$isFinished();
 
-                    if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
-                        $failure = $this->poll($wait);
-                        if ($failure !== null) {
-                            return $failure;
-                        }
-                    }
-                } while (!$isFinished());
-            } finally {
-                $this->streams?->flush();
-            }
-        } catch (PollException $error) {
-            return self::nativePollFailure($error);
+                if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
+                    $this->poll($wait);
+                }
+            } while (!$isFinished());
+        } finally {
+            $this->streams?->flush();
         }
-
-        return null;
-    }
-
-    public function isReportingDeadlock(\Throwable $error): bool
-    {
-        return $this->reportedDeadlock === $error && $this->root === \Fiber::getCurrent();
     }
 
     private function runReady(): void
@@ -284,7 +251,7 @@ final class Loop
         } while (--$ready > 0 && !$this->queue->isEmpty());
     }
 
-    private function poll(bool $wait): ?\Throwable
+    private function poll(bool $wait): void
     {
         $this->streams?->flush();
 
@@ -297,7 +264,9 @@ final class Loop
 
             if ($deadline === null) {
                 if (!$this->hasPollWatchers) {
-                    return $this->reportDeadlock();
+                    $this->reportDeadlock();
+
+                    return;
                 }
 
                 $timeout = null;
@@ -312,23 +281,27 @@ final class Loop
 
         if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO)) {
             try {
-                foreach ($this->poll->wait($timeout) as $watcher) {
-                    if ($watcher->isActive()) {
-                        $jump = null;
-
-                        if ($this->signals?->owns($watcher) === true) {
-                            $signalReady = true;
-
-                            continue;
-                        }
-
-                        $this->streams?->wakeReady($watcher, $this);
-                    }
+                $ready = $this->poll->wait($timeout);
+            } catch (FailedPollWaitException $error) {
+                // A native signal handler can throw its own exception with the same code.
+                if ($error->getCode() !== $error::ERROR_INTERRUPTED || $error->getFile() !== __FILE__) {
+                    throw $error;
                 }
-            } catch (PollException $error) {
-                $failure = self::nativePollFailure($error);
-                if ($failure !== null) {
-                    return $failure;
+
+                $ready = [];
+            }
+
+            foreach ($ready as $watcher) {
+                if ($watcher->isActive()) {
+                    $jump = null;
+
+                    if ($this->signals?->owns($watcher) === true) {
+                        $signalReady = true;
+
+                        continue;
+                    }
+
+                    $this->streams?->wakeReady($watcher, $this);
                 }
             }
         } elseif ($timeout !== null && $timeout > ZERO) {
@@ -347,63 +320,19 @@ final class Loop
         if ($this->timers->hasEntries) {
             $this->timers->runDue($this->now());
         }
-
-        return null;
     }
 
-    private static function nativePollFailure(PollException $error): ?PollException
-    {
-        // A signal handler can rethrow a saved exception while a different loop is polling.
-        /** @var \WeakMap<PollException, true> $reported */
-        static $reported = new \WeakMap();
-
-        $trace = $error->getTrace();
-        $caller = $trace[1] ?? [];
-
-        if (($caller['class'] ?? null) === WatchedStream::class) {
-            $caller = $trace[2] ?? [];
-        }
-
-        if (!isset($reported[$error])
-            && \in_array($trace[0]['class'] ?? null, [Context::class, Watcher::class], strict: true)
-            && \in_array([$caller['class'] ?? null, $caller['function'] ?? null], [
-                [self::class, 'poll'],
-                [Streams::class, 'wakeReady'],
-                [Streams::class, 'flush'],
-            ], strict: true)
-        ) {
-            $reported[$error] = true;
-
-            if ($error instanceof FailedPollWaitException
-                && $error->getCode() === $error::ERROR_INTERRUPTED
-                && $trace[0]['function'] === 'wait'
-            ) {
-                return null;
-            }
-
-            return $error;
-        }
-
-        throw $error;
-    }
-
-    private function reportDeadlock(): ?Deadlock
+    private function reportDeadlock(): void
     {
         $error = Deadlock::inLoop($this, $this->root);
 
         if ($this->root?->isSuspended() === true) {
-            $this->reportedDeadlock = $error;
+            $this->root->throw($error);
 
-            try {
-                $this->root->throw($error);
-            } finally {
-                $this->reportedDeadlock = null;
-            }
-
-            return null;
+            return;
         }
 
-        return $error;
+        throw $error;
     }
 
     private function close(): void

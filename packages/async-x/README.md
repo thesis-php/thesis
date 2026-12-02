@@ -34,10 +34,9 @@ $result = async(static function (Group $group) {
 ```
 
 Each task receives its own group. A nested `async()` call waits for its group before the caller continues.
-If the caller is interrupted, `async()` cancels the group and joins its cleanup. If a signal handler in {main} interrupts cancellation,
-the caller resumes cancelling the remaining descendants. Further interruptions during the join leave the caller
-waiting for cleanup before it propagates the first interruption. When PHP force-closes the calling fiber,
-an attempt to suspend it for a join throws `FiberError`.
+If the caller is interrupted, `async()` cancels the group and waits for its cleanup before propagating the interruption.
+If cancellation or that wait throws, the new exception escapes immediately. Some descendants may still be running.
+When PHP force-closes the calling fiber, attempting to suspend it for cleanup throws `FiberError`.
 Use `delay()` to suspend a task. Each child has one handle, which you can share with other callers.
 Cloning it throws `Error`. When a wait drives the loop from {main}, timers and streams also get a turn.
 
@@ -84,8 +83,8 @@ Use `timeout($limit, $body)` to run the body in its own task. The body receives 
 `timeout()` returns the body's result once the task completes.
 A positive limit starts when you call `timeout()`. The event loop observes the deadline when it processes the timer.
 A zero or negative limit cancels the task before its body runs. On expiry, the task and its descendants are cancelled.
-The caller waits for cleanup, including protected waits, before receiving `TimedOut`. Errors from the body, child tasks or cleanup
-propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
+The caller waits for cleanup, including protected waits, before receiving `TimedOut`. A further interruption can end the cleanup wait, as in `async()`.
+Errors from the body, child tasks or cleanup propagate as usual. If the caller is cancelled, it waits for cleanup before observing its cancellation.
 
 Use `timeoutOr($limit, $body, default: $fallback)` to return a fallback after cleanup when its own deadline expires.
 The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellation still propagates.

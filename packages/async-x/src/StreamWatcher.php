@@ -142,9 +142,7 @@ final class StreamWatcher
         try {
             $scope->waitFor($suspension);
         } catch (\Throwable $error) {
-            if (!$this->isClosed) {
-                $loop->cancel($id);
-            }
+            $loop->cancel($id);
 
             throw $error;
         } finally {

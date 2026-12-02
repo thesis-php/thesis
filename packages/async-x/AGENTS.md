@@ -38,6 +38,9 @@
   because destroying a captured object can throw.
 - A StreamWatcher keeps weak references to pending waits so it can outlive their virtual loop.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
+  StreamWatcher cancels an interrupted wait by ID. Readiness already removes the ID on success.
+  Rejected: cancelling the ID in finally. Across eight paired runs on PHP 8.6 aarch64, the median time for
+  5000 socket-pair echo exchanges rose from 41.5 to 43.2 ms, and from 52.0 to 53.6 ms with a concurrent writer wait.
   On readiness, wake all waits for each triggered direction and clear them before any waiting fiber resumes. Cancellation or close can still
   win before the fiber resumes. Removing an already detached wait leaves other waits alone.
   Apply native registration changes from a wake just before polling again or returning to the caller.
@@ -81,15 +84,7 @@
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through
   the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
-- If a signal in {main} interrupts cancellation, resume propagation with the same cancellation object. Mark cancellation
-  complete for a subtree after its children and daemons have been notified. Queue a wake before marking it finished so
-  a retry can still wake a waiting fiber.
-- If a signal or Fiber::throw() interrupts a cleanup join, finish the join before propagating the first interruption.
-  Track the failure by weak reference: its trace can hold the suspension and a lock until cycle collection.
-  PHP raises FiberError when a force-closed fiber attempts to suspend. Propagate this failure immediately.
-  A loop deadlock or a failed native poll in {main} still ends the wait.
-  Only the invocation driving the cleanup join can report its own native poll or watcher update failure. A handler can
-  rethrow a saved exception with its original native stack trace, including one from a previous loop.
+- Cancel once and join cleanup. If either step throws, propagate the exception even if descendants are still running.
 - A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:
   `timeout()` starts a child, which a cancelled owner rejects even inside a shield.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
@@ -100,8 +95,7 @@
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
 - When joining a task from {main}, drive the loop until the task completes. Unmanaged fibers share Main
-  as their scope but must suspend to let the loop run. Ordinary waits use runUntil(). A cleanup join in {main} uses tryRunUntil()
-  to distinguish its own deadlock or native poll failure from a signal handler that interrupted the join.
+  as their scope but must suspend to let the loop run. Use runUntil() for all waits in {main}.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.

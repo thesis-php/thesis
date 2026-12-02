@@ -119,8 +119,6 @@ final class Task implements TaskI, Group
 
     private ?Cancelled $cancellation = null;
 
-    private bool $cancellationPropagated = false;
-
     private bool $isShielded = false;
 
     private bool $isBodyFinished = false;
@@ -203,37 +201,13 @@ final class Task implements TaskI, Group
 
     private function cancelAndJoinIfRunning(): void
     {
-        while (!$this->isComplete) {
-            $loop = Loop::get();
-            $suspension = \Fiber::getCurrent() === null ? null : new Suspension();
-
-            try {
-                $this->cancel();
-
-                if ($this->isComplete) {
-                    return;
-                }
-
-                if ($suspension !== null) {
-                    $this->joinFromFiber(Main::Instance, $suspension);
-
-                    return;
-                }
-
-                $failure = $loop->tryRunUntil(fn() => $this->isComplete);
-            } catch (\Throwable $error) {
-                // A signal handler in {main} can interrupt the join just like Fiber::throw().
-                if ($suspension?->failedWith($error) === true || $loop->isReportingDeadlock($error)) {
-                    throw $error;
-                }
-
-                continue;
-            }
-
-            if ($failure !== null) {
-                throw $failure;
-            }
+        if ($this->isComplete) {
+            return;
         }
+
+        $this->cancel();
+
+        $this->join(Main::Instance);
     }
 
     /**
@@ -368,11 +342,7 @@ final class Task implements TaskI, Group
             return;
         }
 
-        $this->joinFromFiber($scope, new Suspension());
-    }
-
-    private function joinFromFiber(Main|self $scope, Suspension $suspension): void
-    {
+        $suspension = new Suspension();
         $this->joinSuspensions[$suspension->id] = $suspension;
 
         try {
@@ -404,18 +374,15 @@ final class Task implements TaskI, Group
      */
     private function requestCancellation(): bool
     {
-        if ($this->cancellationPropagated || $this->isComplete) {
+        if ($this->cancellation !== null || $this->isComplete) {
             return false;
         }
 
-        $first = $this->cancellation === null;
-        $this->cancellation ??= $this->parent->cancellation ?? new Cancelled();
+        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
         $this->suspension?->wake();
-
         $this->children?->cancel();
-        $this->cancellationPropagated = true;
 
-        return $first;
+        return true;
     }
 
     private function finishAfterTasks(): void

@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Io\Poll\Context;
-use Io\Poll\Event;
 use Io\Poll\FailedPollWaitException;
-use Io\Poll\InactiveWatcherException;
-use Io\Poll\PollException;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
@@ -24,10 +20,14 @@ final class InterruptedWaitTest
     public function aSignalHandlerCanThrowAnInterruptedPollErrorDuringWait(): void
     {
         $error = new FailedPollWaitException('from the handler', FailedPollWaitException::ERROR_INTERRUPTED);
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: 0);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $watcher = new StreamWatcher($pair[0]);
         $previous = pcntl_signal_get_handler(SIGALRM);
         $async = pcntl_async_signals(true);
 
         try {
+            $watcher->onReadable(static function () {});
             pcntl_signal(SIGALRM, static fn() => throw $error);
             pcntl_alarm(1);
             Assert::same(thrown(static fn() => delay(sec(2))), $error);
@@ -35,6 +35,9 @@ final class InterruptedWaitTest
             pcntl_alarm(0);
             pcntl_signal(SIGALRM, $previous);
             pcntl_async_signals($async);
+            $watcher->close();
+            fclose($pair[0]);
+            fclose($pair[1]);
         }
     }
 
@@ -63,7 +66,6 @@ final class InterruptedWaitTest
         $caller->start();
         checkpoint();
         $caller->throw($error);
-        $caller->throw(thrown(\Fiber::suspend(...)));
         Assert::true($caller->isSuspended());
         $completionSuspension->suspend();
         Assert::true($caller->isTerminated());
@@ -123,55 +125,32 @@ final class InterruptedWaitTest
         });
     }
 
-    public function signalsInterruptingMainStillJoinCleanup(): void
+    public function secondInterruptionEscapesTheCleanupJoin(): void
     {
         $first = new \DomainException('first');
-        /** @var \SplQueue<\Throwable> $errors */
-        $errors = new \SplQueue();
-        $errors->enqueue($first);
-        $errors->enqueue(new PollException('second'));
-        $errors->enqueue(thrown(new Suspension()->suspend(...)));
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: 0);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $second = new \DomainException('second');
+        $events = [];
+        $body = static function () use ($first, $second, &$events) {
+            defer(static fn() => throw $first);
 
-        try {
-            $context = new Context();
-            $watcher = $context->add(new \StreamPollHandle($pair[0]), [Event::Read]);
-            $watcher->remove();
-            $saved = thrown(static fn() => $watcher->modifyEvents([Event::Write]));
-            Assert::instanceOf($saved, InactiveWatcherException::class);
-            $errors->enqueue($saved);
-        } finally {
-            fclose($pair[0]);
-            fclose($pair[1]);
-        }
-
-        $cleaned = false;
-        $exercise = static function (\Closure $signalMain) use ($errors, $first, &$cleaned) {
-            $body = static function () use ($signalMain, &$cleaned) {
-                Loop::get()->queue($signalMain);
-
-                try {
-                    delay(sec(60));
-                } finally {
-                    Loop::get()->queue($signalMain);
-                    Loop::get()->queue($signalMain);
-                    Loop::get()->queue($signalMain);
-                    shield(checkpoint(...));
-                    $cleaned = true;
-                }
-            };
-
-            $caught = thrown(static fn() => async($body));
-            Assert::true($errors->isEmpty());
-            Assert::true($cleaned);
-            Assert::same($caught, $first);
+            try {
+                delay(sec(60));
+            } finally {
+                defer(static fn() => throw $second);
+                shield(checkpoint(...));
+                $events[] = 'cleaned';
+            }
         };
 
-        self::withSignalHandler(static fn() => throw $errors->dequeue(), $exercise);
+        $error = thrown(static fn() => async($body));
+        Assert::same($error, $second);
+        Assert::same($error->getPrevious(), $first);
+        $events[] = 'returned';
+        checkpoint();
+        Assert::same($events, ['returned', 'cleaned']);
     }
 
-    public function signalDuringDaemonCancellationStillJoinsEveryChild(): void
+    public function signalDuringDaemonCancellationPropagatesItsException(): void
     {
         $queue = new
             /**
@@ -201,11 +180,12 @@ final class InterruptedWaitTest
         $active = $class->getProperty('active');
         $previous = $active->getValue();
         $active->setValue(null, $loop);
+        $interruption = new \DomainException('during cancellation');
 
         try {
             self::withSignalHandler(
-                handler: static fn() => throw new \DomainException('during cancellation'),
-                body: static function (\Closure $signalMain) use ($queue, $loop) {
+                handler: static fn() => throw $interruption,
+                body: static function (\Closure $signalMain) use ($queue, $loop, $interruption) {
                     $first = new \DomainException('first');
                     $cleaned = 0;
                     $wait = static function () use (&$cleaned) {
@@ -227,10 +207,14 @@ final class InterruptedWaitTest
                         delay(sec(60));
                     };
 
-                    Assert::same(thrown(static fn() => async($body)), $first);
-                    Assert::true($queue->wakes >= 3);
-                    Assert::same($cleaned, 2);
+                    $caught = thrown(static fn() => async($body));
+                    Assert::same($caught, $interruption);
+                    Assert::same($caught->getPrevious(), $first);
+                    Assert::same($cleaned, 0);
                     Assert::equals(now(), ZERO);
+
+                    delay(sec(61));
+                    Assert::same($cleaned, 2);
                 },
             );
         } finally {

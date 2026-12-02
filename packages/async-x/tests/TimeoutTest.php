@@ -87,37 +87,37 @@ final class TimeoutTest
         });
     }
 
-    public function interruptedCallerJoinsTheTaskBeforeRethrowing(): void
+    public function secondInterruptionEndsTheTimeoutCleanupJoin(): void
     {
         $events = [];
         $error = new \DomainException();
+        $second = new \DomainException('again');
         $completionSuspension = new Suspension();
         $caller = new \Fiber(static function () use (&$events, $completionSuspension) {
             try {
-                timeout(sec(10), static function () use (&$events) {
+                timeout(sec(10), static function () use (&$events, $completionSuspension) {
                     try {
                         delay(sec(10));
                     } finally {
                         shield(checkpoint(...));
                         $events[] = 'cleaned';
+                        $completionSuspension->wake();
                     }
                 });
             } catch (\DomainException $caught) {
                 $events[] = $caught;
             }
-
-            $completionSuspension->wake();
         });
 
         $caller->start();
         checkpoint();
         $caller->throw($error);
-        $caller->throw(new \DomainException('again'));
+        $caller->throw($second);
 
-        Assert::true($caller->isSuspended());
-        $completionSuspension->suspend();
         Assert::true($caller->isTerminated());
-        Assert::same($events, ['cleaned', $error]);
+        Assert::same($second->getPrevious(), $error);
+        $completionSuspension->suspend();
+        Assert::same($events, [$second, 'cleaned']);
     }
 
     public function parentCancellationJoinsCleanupBeforeReachingCaller(): void

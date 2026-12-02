@@ -30,11 +30,6 @@ final class Suspension
     private bool $isFinished = false;
 
     /**
-     * @var ?\WeakReference<\Throwable> a strong reference would retain this wait and other arguments in the trace
-     */
-    private ?\WeakReference $failure = null;
-
-    /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
      * If unrelated code resumes the fiber while this wait is pending, the fiber yields again.
      * In {main}, the caller drives the event loop until it observes isFinished.
@@ -53,23 +48,7 @@ final class Suspension
                 $this->loop->runUntil(fn() => $this->isFinished);
             } else {
                 do {
-                    try {
-                        \Fiber::suspend();
-                    } catch (\FiberError $error) {
-                        // PHP refuses to suspend a force-closed fiber. An injected FiberError can be retried.
-                        /** @var \WeakMap<\FiberError, true> $reported */
-                        static $reported = new \WeakMap();
-
-                        if (!isset($reported[$error])
-                            && $error->getFile() === __FILE__
-                            && ($error->getTrace()[0]['function'] ?? null) === 'suspend'
-                        ) {
-                            $reported[$error] = true;
-                            $this->failure = \WeakReference::create($error);
-                        }
-
-                        throw $error;
-                    }
+                    \Fiber::suspend();
                     // @phpstan-ignore booleanNot.alwaysTrue (wake() can mark the wait ready in another fiber.)
                 } while (!$this->isFinished);
             }
@@ -108,10 +87,5 @@ final class Suspension
         $this->isFinished = true;
 
         return true;
-    }
-
-    public function failedWith(\Throwable $error): bool
-    {
-        return $this->failure?->get() === $error;
     }
 }

@@ -13,7 +13,6 @@ use Thesis\AsyncX\TaskCancelled;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\checkpoint;
 use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -80,30 +79,6 @@ final class SuspensionTest
 
         async(static fn() => null);
         Assert::same($events, ['wake', 'next tick']);
-    }
-
-    public function nativeSuspendFailureBelongsOnlyToTheForceClosedWait(): void
-    {
-        $original = new Suspension();
-        $error = null;
-        $fiber = new \Fiber(static function () use ($original, &$error) {
-            try {
-                \Fiber::suspend();
-            } finally {
-                $error = thrown($original->suspend(...));
-            }
-        });
-        $fiber->start();
-        unset($fiber);
-
-        Assert::instanceOf($error, \FiberError::class);
-        Assert::true($original->failedWith($error));
-
-        $next = new Suspension();
-        $waiter = new \Fiber($next->suspend(...));
-        $waiter->start();
-        Assert::same(thrown(static fn() => $waiter->throw($error)), $error);
-        Assert::false($next->failedWith($error));
     }
 
     public function mainFailsWhenNothingCanWakeItsSuspension(): void
