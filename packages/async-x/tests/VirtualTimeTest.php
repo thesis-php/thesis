@@ -9,6 +9,7 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
+use Thesis\AsyncX\Internal\Loop\SystemClock;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\ms;
@@ -81,7 +82,7 @@ final class VirtualTimeTest
     {
         $class = new \ReflectionClass(Loop::class);
         $loop = $class->newInstanceWithoutConstructor();
-        $class->getMethod('__construct')->invoke($loop, null, new \SplQueue());
+        $class->getMethod('__construct')->invoke($loop, new SystemClock(), new \SplQueue());
 
         $expired = false;
         $loop->watchTimer(ms(20), static function () use (&$expired) {

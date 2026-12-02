@@ -5,18 +5,31 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal\Loop;
 
 use Time\Duration;
+use const Thesis\Time\ZERO;
 
 /**
  * @internal
  */
-final class VirtualClock
+final class VirtualClock implements Clock
 {
     public function __construct(
-        public private(set) Duration $now,
+        private Duration $now,
     ) {}
 
-    public function jumpTo(Duration $deadline): void
+    public function now(): Duration
     {
-        $this->now = max($this->now, $deadline);
+        return $this->now;
+    }
+
+    public function burnCpu(Duration $duration): void
+    {
+        $this->now = $this->now->add($duration);
+    }
+
+    public function waitUntil(Duration $deadline, \Closure $pollEvents): void
+    {
+        if (!$pollEvents(ZERO)) {
+            $this->now = max($this->now, $deadline);
+        }
     }
 }

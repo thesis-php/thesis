@@ -8,14 +8,15 @@ use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\FailedPollWaitException;
 use Thesis\AsyncX\Deadlock;
+use Thesis\AsyncX\Internal\Loop\Clock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\Signals;
 use Thesis\AsyncX\Internal\Loop\Streams;
+use Thesis\AsyncX\Internal\Loop\SystemClock;
 use Thesis\AsyncX\Internal\Loop\Timers;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
-use function Thesis\Time\monotonicTime;
 use function Thesis\Time\sleepUntilSignal;
 use const Thesis\Time\ZERO;
 
@@ -34,7 +35,7 @@ final class Loop
     public static function get(): self
     {
         return self::$active ??= new self(
-            virtualClock: null,
+            clock: new SystemClock(),
             queue: self::fifoQueue(),
         );
     }
@@ -48,7 +49,7 @@ final class Loop
     {
         $previous = self::$active;
         $loop = new self(
-            virtualClock: new VirtualClock($start),
+            clock: new VirtualClock($start),
             queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
         );
         $fiber = $loop->root = new \Fiber($body);
@@ -107,7 +108,7 @@ final class Loop
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
      */
     private function __construct(
-        private readonly ?VirtualClock $virtualClock,
+        private readonly Clock $clock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
         $this->timers = new Timers();
@@ -116,7 +117,7 @@ final class Loop
 
     public function now(): Duration
     {
-        return $this->virtualClock->now ?? monotonicTime();
+        return $this->clock->now();
     }
 
     public function burnCpu(Duration $duration): void
@@ -125,17 +126,7 @@ final class Loop
             throw new \ValueError('burnCpu() requires a non-negative duration.');
         }
 
-        $end = $this->now()->add($duration);
-
-        if ($this->virtualClock !== null) {
-            $this->virtualClock->jumpTo($end);
-
-            return;
-        }
-
-        while (monotonicTime() < $end) {
-            // Keep the current task on the CPU until the duration has passed.
-        }
+        $this->clock->burnCpu($duration);
     }
 
     /**
@@ -255,28 +246,27 @@ final class Loop
     {
         $this->streams?->flush();
 
-        $timeout = ZERO;
-        $jump = null;
-        $signalReady = false;
+        if (!$wait) {
+            $this->pollEvents(ZERO);
+        } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
+            $this->clock->waitUntil($deadline, $this->pollEvents(...));
+        } elseif ($this->hasPollWatchers) {
+            $this->pollEvents(null);
+        } else {
+            $this->reportDeadlock();
 
-        if ($wait) {
-            $deadline = $this->timers->nextDeadline();
-
-            if ($deadline === null) {
-                if (!$this->hasPollWatchers) {
-                    $this->reportDeadlock();
-
-                    return;
-                }
-
-                $timeout = null;
-            } elseif ($this->virtualClock !== null) {
-                $jump = $deadline;
-            } else {
-                $timeout = max(ZERO, $deadline->sub($this->now()));
-            }
+            return;
         }
 
+        if ($this->timers->hasEntries) {
+            $this->timers->runDue($this->now());
+        }
+    }
+
+    private function pollEvents(?Duration $timeout): bool
+    {
+        $eventReady = false;
+        $signalReady = false;
         $timeout = $this->signals?->limitTimeout($timeout) ?? $timeout;
 
         if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO)) {
@@ -293,7 +283,7 @@ final class Loop
 
             foreach ($ready as $watcher) {
                 if ($watcher->isActive()) {
-                    $jump = null;
+                    $eventReady = true;
 
                     if ($this->signals?->owns($watcher) === true) {
                         $signalReady = true;
@@ -309,17 +299,7 @@ final class Loop
             sleepUntilSignal($timeout);
         }
 
-        if ($this->signals?->dispatch($signalReady) === true) {
-            $jump = null;
-        }
-
-        if ($jump !== null) {
-            $this->virtualClock?->jumpTo($jump);
-        }
-
-        if ($this->timers->hasEntries) {
-            $this->timers->runDue($this->now());
-        }
+        return $this->signals?->dispatch($signalReady) === true || $eventReady;
     }
 
     private function reportDeadlock(): void
