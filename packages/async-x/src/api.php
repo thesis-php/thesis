@@ -406,7 +406,7 @@ function onSignal(int $signal, \Closure $handler): \Closure
     }
 
     $loop = Loop::get();
-    $loop->onSignal($signal, $handler);
+    $loop->watchSignal($signal, $handler);
 
     $id = spl_object_id($handler);
 
@@ -420,6 +420,6 @@ function onSignal(int $signal, \Closure $handler): \Closure
 
         $owner = $loop;
         $loop = null;
-        $owner->offSignal($signal, $id);
+        $owner->unwatchSignal($signal, $id);
     };
 }

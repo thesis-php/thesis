@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
-use Io\Poll\Backend;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\FailedPollWaitException;
@@ -13,9 +12,11 @@ use Io\Poll\Watcher;
 use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\SignalHandlers;
+use Thesis\AsyncX\Internal\Loop\StreamWatchers;
 use Thesis\AsyncX\Internal\Loop\TimerQueue;
 use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Loop\WatchedStream;
+use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
 use function Thesis\Time\monotonicTime;
 use const Thesis\Time\ZERO;
@@ -25,8 +26,6 @@ use const Thesis\Time\ZERO;
  */
 final class Loop
 {
-    private const int MAX_IDLE_FIBERS = 128;
-
     /**
      * @var non-empty-string
      */
@@ -87,31 +86,26 @@ final class Loop
 
     private ?Deadlock $reportedDeadlock = null;
 
-    private ?Context $poll;
+    private ?Context $poll = null;
+
+    public private(set) bool $isReleased = false;
 
     /**
      * @var ?\Fiber<*, *, *, *>
      */
     private ?\Fiber $root = null;
 
-    /**
-     * @var array<int, WatchedStream>
-     */
-    private array $streams = [];
-
-    /**
-     * @var array<int, WatchedStream>
-     */
-    private array $pendingStreamUpdates = [];
+    private ?StreamWatchers $streams = null;
 
     private readonly TimerQueue $timers;
 
-    private ?SignalHandlers $signals;
+    private ?SignalHandlers $signals = null;
 
-    /**
-     * @var array<int, \Fiber<Task|self, Task, void, mixed>>
-     */
-    private array $idleFibers = [];
+    private bool $hasPollWatchers {
+        get => $this->streams?->isEmpty === false || $this->signals?->isEmpty === false;
+    }
+
+    private readonly WorkerPool $workers;
 
     /**
      * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
@@ -120,9 +114,8 @@ final class Loop
         private readonly ?VirtualClock $virtualClock,
         private readonly \SplQueue|ShuffledQueue $queue,
     ) {
-        $this->poll = new Context();
-        $this->signals = new SignalHandlers($this->poll);
         $this->timers = new TimerQueue();
+        $this->workers = new WorkerPool();
     }
 
     public function now(): Duration
@@ -154,6 +147,8 @@ final class Loop
      */
     public function queue(Task|Suspension|\Closure $work): void
     {
+        $this->ensureActive();
+
         $this->queue->enqueue($work);
     }
 
@@ -163,7 +158,11 @@ final class Loop
      */
     public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): \Closure
     {
-        return $this->timers->add($this->now()->add(max($duration, ZERO)), $onExpiry);
+        $this->ensureActive();
+
+        $deadline = $this->now()->add(max($duration, ZERO));
+
+        return $this->timers->add($deadline, $onExpiry);
     }
 
     /**
@@ -173,15 +172,10 @@ final class Loop
      */
     public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): void
     {
-        $poll = $this->pollContext();
+        $this->ensureActive();
 
-        if ($event === Event::ReadHangUp && $poll->getBackend() !== Backend::Epoll) {
-            $event = Event::Read;
-        }
-
-        $id = get_resource_id($stream);
-        $registration = $this->streams[$id] ??= new WatchedStream($poll, $stream, $event);
-        $registration->add($event, $waiter);
+        $this->streams ??= new StreamWatchers($this->poll ??= new Context());
+        $this->streams->add($stream, $event, $waiter);
     }
 
     /**
@@ -190,33 +184,25 @@ final class Loop
      */
     public function unwatchStream(mixed $stream, Suspension|\Closure $waiter): void
     {
-        $id = get_resource_id($stream);
-
-        $registration = $this->streams[$id] ?? null;
-
-        if ($registration === null || !$registration->remove($waiter)) {
-            return;
-        }
-
-        if (!isset($this->pendingStreamUpdates[$id]) && !$registration->update()) {
-            unset($this->streams[$id]);
-        }
+        $this->streams?->remove($stream, $waiter);
     }
 
     /**
      * @param positive-int $signal
      * @param \Closure(int): void $handler
      */
-    public function onSignal(int $signal, \Closure $handler): void
+    public function watchSignal(int $signal, \Closure $handler): void
     {
-        $signals = $this->signals ?? throw new \LogicException('The event loop has been released.');
-        $signals->add($signal, $handler);
+        $this->ensureActive();
+
+        $this->signals ??= new SignalHandlers($this->poll ??= new Context());
+        $this->signals->add($signal, $handler);
     }
 
     /**
      * @param positive-int $signal
      */
-    public function offSignal(int $signal, int $id): void
+    public function unwatchSignal(int $signal, int $id): void
     {
         $this->signals?->remove($signal, $id);
     }
@@ -238,35 +224,18 @@ final class Loop
 
                 $wait = $this->queue->isEmpty() && !$isFinished();
 
-                if ($wait
-                    || $this->signals?->watcher !== null
-                    || $this->streams !== []
-                    || !$this->timers->isEmpty
-                    || $this->pendingStreamUpdates !== []
-                ) {
+                if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
                     $this->poll($wait, $suspension);
                 }
             } while (!$isFinished());
         } finally {
-            if ($this->pendingStreamUpdates !== []) {
-                $this->updateStreams($suspension);
-            }
+            $this->flushStreams($suspension);
         }
     }
 
-    private function updateStreams(?Suspension $suspension): void
+    public function isReportingDeadlock(\Throwable $error): bool
     {
-        try {
-            foreach ($this->pendingStreamUpdates as $id => $stream) {
-                if (!$stream->update()) {
-                    unset($this->streams[$id]);
-                }
-            }
-
-            $this->pendingStreamUpdates = [];
-        } catch (PollException $error) {
-            self::reportPollFailure($error, $suspension);
-        }
+        return $this->reportedDeadlock === $error && $this->root === \Fiber::getCurrent();
     }
 
     private function runReady(): void
@@ -285,7 +254,7 @@ final class Loop
             $work = $this->queue->dequeue();
 
             if ($work instanceof Task) {
-                $this->runTask($work);
+                $this->workers->run($work);
             } elseif ($work instanceof Suspension) {
                 $work->resumeFiber();
             } else {
@@ -296,63 +265,9 @@ final class Loop
         } while (--$ready > 0 && !$this->queue->isEmpty());
     }
 
-    private function runTask(Task $task): void
-    {
-        $fiber = array_pop($this->idleFibers);
-
-        if ($fiber !== null) {
-            $fiber->resume($task);
-
-            return;
-        }
-
-        new \Fiber(static function (Task $task, self $loop) {
-            $id = spl_object_id(\Fiber::getCurrent() ?? throw new \LogicException());
-
-            while (true) {
-                $task->run();
-                unset($task);
-
-                if ($loop->poll === null || \count($loop->idleFibers) >= self::MAX_IDLE_FIBERS) {
-                    return;
-                }
-
-                /** @var \Fiber<Task|self, Task, void, mixed> */
-                $fiber = \Fiber::getCurrent();
-                $loop->idleFibers[$id] = $fiber;
-                unset($fiber);
-
-                try {
-                    do {
-                        unset($task);
-                        /** @var Task $task */
-                        $task = \Fiber::suspend();
-                        // @phpstan-ignore isset.offset (The loop checks out the worker before resuming it.)
-                    } while (isset($loop->idleFibers[$id]));
-
-                    // @phpstan-ignore identical.alwaysFalse (A virtual run can release the loop while the worker is idle.)
-                    if ($loop->poll === null) {
-                        return;
-                    }
-                } catch (\Throwable $error) {
-                    unset($loop->idleFibers[$id]);
-
-                    throw $error;
-                }
-            }
-        })->start($task, $this);
-    }
-
-    private function pollContext(): Context
-    {
-        return $this->poll ?? throw new \LogicException('The event loop has been released.');
-    }
-
     private function poll(bool $wait, ?Suspension $suspension): void
     {
-        if ($this->pendingStreamUpdates !== []) {
-            $this->updateStreams($suspension);
-        }
+        $this->flushStreams($suspension);
 
         $timeout = ZERO;
         $jump = null;
@@ -362,7 +277,7 @@ final class Loop
             $deadline = $this->timers->nextDeadline();
 
             if ($deadline === null) {
-                if ($this->streams === [] && $this->signals?->watcher === null) {
+                if (!$this->hasPollWatchers) {
                     $this->reportDeadlock($suspension);
 
                     return;
@@ -376,32 +291,30 @@ final class Loop
             }
         }
 
-        if ($this->signals?->watcher !== null) {
-            $timeout = SignalHandlers::limitTimeout($timeout);
-        }
+        $timeout = $this->signals?->limitTimeout($timeout) ?? $timeout;
 
-        if ($this->signals?->watcher !== null || $this->streams !== [] || $timeout === null || $timeout > ZERO) {
+        if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO)) {
             try {
-                foreach ($this->pollContext()->wait($timeout) as $watcher) {
+                foreach ($this->poll->wait($timeout) as $watcher) {
                     if ($watcher->isActive()) {
                         $jump = null;
 
-                        if ($watcher === $this->signals?->watcher) {
+                        if ($this->signals?->owns($watcher) === true) {
                             $signalReady = true;
 
                             continue;
                         }
 
-                        $id = $watcher->getData();
-                        \assert(\is_int($id) && isset($this->streams[$id]));
-
-                        $registration = $this->streams[$id];
-                        $registration->wakeReady($this);
-                        $this->pendingStreamUpdates[$id] = $registration;
+                        $this->streams?->wakeReady($watcher, $this);
                     }
                 }
             } catch (PollException $error) {
                 self::reportPollFailure($error, $suspension);
+            }
+        } elseif ($timeout !== null && $timeout > ZERO) {
+            // After a signal interrupts sleep, the next tick checks the deadline again.
+            if (time_nanosleep($timeout->seconds, $timeout->nanoseconds) === false) {
+                throw new \RuntimeException('Could not wait for the next timer.');
             }
         }
 
@@ -413,8 +326,17 @@ final class Loop
             $this->virtualClock?->jumpTo($jump);
         }
 
-        if (!$this->timers->isEmpty) {
+        if ($this->timers->hasEntries) {
             $this->timers->runDue($this->now());
+        }
+    }
+
+    private function flushStreams(?Suspension $suspension): void
+    {
+        try {
+            $this->streams?->flush();
+        } catch (PollException $error) {
+            self::reportPollFailure($error, $suspension);
         }
     }
 
@@ -433,8 +355,11 @@ final class Loop
 
         if (!isset($reported[$error])
             && \in_array($trace[0]['class'] ?? null, [Context::class, Watcher::class], strict: true)
-            && ($caller['class'] ?? null) === self::class
-            && \in_array($caller['function'], ['poll', 'updateStreams'], strict: true)
+            && \in_array([$caller['class'] ?? null, $caller['function'] ?? null], [
+                [self::class, 'poll'],
+                [StreamWatchers::class, 'wakeReady'],
+                [StreamWatchers::class, 'flush'],
+            ], strict: true)
         ) {
             $reported[$error] = true;
 
@@ -449,11 +374,6 @@ final class Loop
         }
 
         throw $error;
-    }
-
-    public function isReportingDeadlock(\Throwable $error): bool
-    {
-        return $this->reportedDeadlock === $error && $this->root === \Fiber::getCurrent();
     }
 
     private function reportDeadlock(?Suspension $suspension): void
@@ -479,35 +399,34 @@ final class Loop
 
     private function release(): void
     {
-        foreach ($this->streams as $registration) {
-            if ($registration->watcher->isActive()) {
-                $registration->watcher->remove();
+        $this->isReleased = true;
+
+        // Keep this first: if a later destructor throws, the process must already have its previous signal handlers
+        // and async signal mode back.
+        $this->signals?->clear();
+        $this->signals = null;
+        $this->workers->close();
+        $this->streams?->clear();
+        $this->streams = null;
+        $this->poll = null;
+        $this->timers->clear();
+        $this->root = null;
+
+        foreach (TASKS as $fiber => $task) {
+            if ($task->belongsTo($this)) {
+                TASKS->offsetUnset($fiber);
             }
         }
 
-        $signals = $this->signals;
-        $this->signals = null;
-        $this->poll = null;
+        while (!$this->queue->isEmpty()) {
+            $this->queue->dequeue();
+        }
+    }
 
-        try {
-            $signals?->clear();
-        } finally {
-            $this->streams = [];
-
-            foreach (TASKS as $fiber => $task) {
-                if ($task->belongsTo($this)) {
-                    TASKS->offsetUnset($fiber);
-                }
-            }
-
-            $this->timers->clear();
-
-            while (!$this->queue->isEmpty()) {
-                $this->queue->dequeue();
-            }
-
-            $this->idleFibers = [];
-            $this->root = null;
+    private function ensureActive(): void
+    {
+        if ($this->isReleased) {
+            throw new \LogicException('The event loop has been released.');
         }
     }
 }

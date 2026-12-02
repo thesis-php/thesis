@@ -21,8 +21,8 @@ final class TimerQueue
 
     private int $activeCount = 0;
 
-    public bool $isEmpty {
-        get => $this->queue->isEmpty();
+    public bool $hasEntries {
+        get => !$this->queue->isEmpty();
     }
 
     public function __construct()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
@@ -31,7 +32,32 @@ final class SignalTest
         }
     }
 
-    public function aThrowingSignalDestructorStillReleasesVirtualTimers(): void
+    public function aThrowingStreamDestructorStillRestoresSignals(): void
+    {
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        $async = pcntl_async_signals(false);
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $error = new \DomainException();
+
+        try {
+            $run = static function () use ($pair, $error) {
+                onSignal(SIGUSR1, static function () {});
+                Loop::get()->watchStream($pair[0], Event::Read, self::throwOnRelease($error));
+            };
+
+            Assert::same(thrown(static fn() => virtualTime($run)), $error);
+            Assert::same(pcntl_signal_get_handler(SIGUSR1), $previous);
+            Assert::false(pcntl_async_signals());
+        } finally {
+            pcntl_signal(SIGUSR1, $previous);
+            pcntl_async_signals($async);
+            fclose($pair[0]);
+            fclose($pair[1]);
+        }
+    }
+
+    public function aThrowingSignalDestructorStopsCleanupBeforeTimers(): void
     {
         $error = new \DomainException();
         $reference = null;
@@ -45,9 +71,10 @@ final class SignalTest
 
         Assert::same(thrown(static fn() => virtualTime($run)), $error);
         \assert($reference !== null);
-        Assert::null($reference->get());
+        Assert::instanceOf($reference->get(), \ArrayIterator::class);
         \assert($cancel !== null);
         $cancel();
+        Assert::null($reference->get());
     }
 
     public function keepingTheReleaseClosureDoesNotRetainTheHandler(): void

@@ -10,6 +10,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO;
@@ -17,6 +18,24 @@ use const Thesis\Time\ZERO;
 #[Test]
 final class VirtualTimeTest
 {
+    public function releasedLoopRejectsQueuedWorkAndTimers(): void
+    {
+        $loop = virtualTime(Loop::get(...));
+        $callback = static function () {};
+
+        Assert::instanceOf(thrown(static fn() => $loop->queue($callback)), \LogicException::class);
+        Assert::instanceOf(thrown(static fn() => $loop->watchTimer(ZERO, $callback)), \LogicException::class);
+    }
+
+    public function releasingTheLoopMakesALateWakeIneffective(): void
+    {
+        $suspension = new Suspension();
+        $fiber = new \Fiber($suspension->suspend(...));
+        virtualTime($fiber->start(...));
+
+        Assert::false($suspension->wake());
+    }
+
     public function burningCpuPassesTheDeadlineBeforeTheLoopRunsItsTimer(): void
     {
         virtualTime(static function () {
@@ -34,6 +53,25 @@ final class VirtualTimeTest
                 Assert::equals(now(), sec(2));
             }
         });
+    }
+
+    public function firstRealTimerWaitsWithoutSpinning(): void
+    {
+        $class = new \ReflectionClass(Loop::class);
+        $loop = $class->newInstanceWithoutConstructor();
+        $class->getMethod('__construct')->invoke($loop, null, new \SplQueue());
+
+        $expired = false;
+        $loop->watchTimer(ms(20), static function () use (&$expired) {
+            $expired = true;
+        });
+        $loop->runUntil(static function () use (&$expired, $loop) {
+            // Allow early returns from the kernel wait, but stop a loop that spins.
+            return $expired || $loop->currentTick === 'z';
+        });
+
+        Assert::true($expired);
+        Assert::same($class->getProperty('poll')->getValue($loop), null);
     }
 
     public function burningCpuTakesRealTimeOutsideVirtualTime(): void

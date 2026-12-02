@@ -97,7 +97,7 @@ final class Suspension
      */
     public function wake(): bool
     {
-        if ($this->isFinished) {
+        if ($this->isFinished || $this->loop?->isReleased === true) {
             return false;
         }
 

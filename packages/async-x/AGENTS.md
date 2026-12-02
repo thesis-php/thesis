@@ -16,8 +16,8 @@
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
   Closing a loop rejects new subscriptions before dropping callbacks, since their destructors can subscribe.
   Removing the last handler for a signal discards pending delivery to that subscription.
-  Restore the native handler before dropping the callback. If its destructor throws, the loop must still release
-  its timers and queued work.
+  Restore the native handlers before releasing stream callbacks or dropping the signal callbacks.
+  Stop cleanup and propagate the first exception.
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Once` `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
@@ -119,10 +119,11 @@
   keeping a finished task handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
+  Workers can rejoin the pool before the first poll. Releasing the loop closes the pool so workers can no longer rejoin it.
   Compute the worker ID once at startup. Keep only the integer ID across suspension.
   Use array access to register and remove the task in TASKS. Together these changes cut the time
   to start and join 1024 short tasks by 6.4% with CLI OPcache on PHP 8.6 aarch64.
-  Use a static worker closure and pass the loop at startup so all fibers can share the entry point.
+  Use a static worker closure and pass the worker pool at startup so all fibers can share the entry point.
 
 - Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.
   Public functions and `Group` methods accept `callable` and convert it when the runtime requires a closure.
@@ -149,7 +150,7 @@
   needs to choose what to do after cancellation. If it only needs to throw without yielding, consider
   a public `throwIfCancelled()` that respects `shield()`.
 
-- Rejected: a ready queue of callbacks only. On PHP 8.6 aarch64 a closure calling `runTask($task)`
+- Rejected: a ready queue of callbacks only. On PHP 8.6 aarch64 a closure to start each task
   added 776 bytes per queued task and `$suspension->resumeFiber(...)` added 384 bytes per queued wake.
   In batches of 128, the median paired time rose by 16% for empty tasks and 25% for wakes.
 
@@ -157,11 +158,15 @@
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
-- Each loop creates one poll context and shares it with its signal handlers. The signal pipe opens on the first
-  subscription. Workers check whether the loop still holds its context before rejoining the pool.
+- Each loop creates its poll context on the first stream registration or signal subscription.
+  Until then, a real timer waits with time_nanosleep(). If a signal interrupts the wait, the next tick checks the deadline.
+  Stream watchers and signal handlers share that context and are created on their first registration.
+  Stream watchers apply pending changes before polling and when leaving the loop, even if a callback throws.
+  The signal pipe opens on the first subscription.
 - Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
   and a suspension wakes on the loop where it waited, even during a nested run.
 - Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.
+  Once release starts, queuing work or adding a timer throws `LogicException`.
   Release pending stream waits and timer handlers on exit even when the caller keeps the loop or timer cancellation closures.
 - Unseeded loops use the native `SplQueue` directly.
 - A seed shuffles task starts, queued callbacks and ready suspensions together at the start of each batch.

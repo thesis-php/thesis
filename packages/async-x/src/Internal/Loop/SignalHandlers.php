@@ -39,7 +39,11 @@ final class SignalHandlers
      */
     private ?array $pipe = null;
 
-    public private(set) ?Watcher $watcher = null;
+    private ?Watcher $watcher = null;
+
+    public bool $isEmpty {
+        get => $this->watcher === null;
+    }
 
     public function __construct(
         private readonly Context $poll,
@@ -173,6 +177,11 @@ final class SignalHandlers
         }
     }
 
+    public function owns(Watcher $watcher): bool
+    {
+        return $this->watcher === $watcher;
+    }
+
     public function dispatch(bool $ready): bool
     {
         if (!$ready && $this->caughtSignals === []) {
@@ -215,8 +224,12 @@ final class SignalHandlers
         $this->previousHandlers = [];
     }
 
-    public static function limitTimeout(?Duration $timeout): Duration
+    public function limitTimeout(?Duration $timeout): ?Duration
     {
+        if ($this->isEmpty) {
+            return $timeout;
+        }
+
         // PHP can defer a signal received immediately before entering the kernel wait.
         /** @var Duration $gap */
         static $gap = ms(100);
