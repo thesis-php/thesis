@@ -145,7 +145,7 @@ final class Channel
     ) {
         $this->callMutex = new LocalMutex();
         $this->writeMutex = new LocalMutex();
-        /** @var ScopedValue<?Deferred<null>> $transaction */
+        /** @var ScopedValue<?Deferred<null>> */
         $transaction = new ScopedValue(null);
         $this->transaction = $transaction;
         $this->confirms = new Confirms();
@@ -351,7 +351,7 @@ final class Channel
             throw new \LogicException("A consumer with tag \"{$tag}\" already exists on channel {$this->id}.");
         }
 
-        /** @var AsyncChannel<Delivery> $deliveries */
+        /** @var AsyncChannel<Delivery> */
         $deliveries = new AsyncChannel(PHP_INT_MAX);
         $consumer = $this->consumers[$tag] = new ConsumerState($deliveries, $noAck);
 
@@ -463,11 +463,11 @@ final class Channel
     {
         $this->ensureOpen();
 
-        /** @var \SplQueue<array{Publish, Deferred<null>}> $pending */
+        /** @var \SplQueue<array{Publish, Deferred<null>}> */
         $pending = new \SplQueue();
-        /** @var list<Publish> $nacked */
+        /** @var list<Publish> */
         $nacked = [];
-        /** @var list<Publish> $returned */
+        /** @var list<Publish> */
         $returned = [];
         // Other failures propagate: then the fate of the rest is unknown.
         $awaitUntil = static function (int $window) use ($pending, &$nacked, &$returned) {
@@ -484,7 +484,7 @@ final class Channel
             }
         };
         $buffer = new Buffer();
-        /** @var list<array{Publish, ?string}> $chunk with the return id of a mandatory message */
+        /** @var list<array{Publish, ?string}> with the return id of a mandatory message */
         $chunk = [];
 
         foreach ($publishes as $publish) {
@@ -567,7 +567,7 @@ final class Channel
             throw new \LogicException('AMQP transactions cannot be nested on one channel.');
         }
 
-        /** @var Deferred<null> $transaction */
+        /** @var Deferred<null> */
         $transaction = $this->activeTransaction = new Deferred();
         $lock->release();
 

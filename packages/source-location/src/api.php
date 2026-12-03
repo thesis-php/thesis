@@ -40,7 +40,7 @@ function caller(array $skip, int $limit = 20): ?Caller
             }
         }
 
-        /** @var non-empty-string $function the engine names every function it calls */
+        /** @var non-empty-string the engine names every function it calls */
         $function = $frame['function'];
 
         return new Caller(Location::of($file, $line), callee($function, $frame['class'] ?? null));

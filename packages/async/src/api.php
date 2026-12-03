@@ -87,7 +87,7 @@ function all(array $tasks): array
  */
 function allSettled(array $tasks): array
 {
-    /** @var array{array<K, T>, array<K, \Throwable>} $settled */
+    /** @var array{array<K, T>, array<K, \Throwable>} */
     $settled = async(static function (Group $group) use ($tasks) {
         $handles = [];
 
@@ -450,7 +450,7 @@ function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $f
     $held = $holders[$semaphore] ?? null;
 
     if ($held === null) {
-        /** @var FiberLocal<array<array-key, true>> $held */
+        /** @var FiberLocal<array<array-key, true>> */
         $held = new FiberLocal([]);
         $holders[$semaphore] = $held;
     }

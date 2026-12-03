@@ -28,7 +28,7 @@ const LIMIT = 16;
 
 function limit(): int
 {
-    /** @var positive-int $limit */
+    /** @var positive-int */
     $limit = LIMIT;
 
     return $limit;

@@ -73,7 +73,7 @@ final readonly class Connector
      */
     private static function race(array $ips, callable $attempt): Socket|string
     {
-        /** @var Channel<Socket|non-empty-string|\Throwable> $outcomes room for every attempt to report */
+        /** @var Channel<Socket|non-empty-string|\Throwable> room for every attempt to report */
         $outcomes = new Channel(\count($ips));
 
         // Only two attempts that connect in one tick leave a socket in the channel, and no test can time that.

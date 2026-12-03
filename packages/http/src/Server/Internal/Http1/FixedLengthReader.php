@@ -74,7 +74,7 @@ final class FixedLengthReader extends StreamingBody
             );
         }
 
-        /** @var non-negative-int $remaining a reader gives at most the bytes it is asked for */
+        /** @var non-negative-int a reader gives at most the bytes it is asked for */
         $remaining = $this->remaining - \strlen($bytes);
         $this->remaining = $remaining;
 

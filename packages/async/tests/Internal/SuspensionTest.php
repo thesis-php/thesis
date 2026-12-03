@@ -70,9 +70,9 @@ final class SuspensionTest
     public function aCancelledReaderLeavesTheQueuedMessageForTheOtherReader(): void
     {
         async(static function (Group $scope) {
-            /** @var \SplObjectStorage<Suspension, null> $readers */
+            /** @var \SplObjectStorage<Suspension, null> */
             $readers = new \SplObjectStorage();
-            /** @var \SplQueue<string> $messages */
+            /** @var \SplQueue<string> */
             $messages = new \SplQueue();
             $receive = static function () use ($readers, $messages) {
                 while ($messages->isEmpty()) {
@@ -232,7 +232,7 @@ final class SuspensionTest
 
     public function oldCallbackCannotWakeTheNextWait(): void
     {
-        /** @var \SplQueue<Suspension> $suspensions */
+        /** @var \SplQueue<Suspension> */
         $suspensions = new \SplQueue();
         $fiber = new \Fiber(static function () use ($suspensions) {
             for ($i = 0; $i < 2; ++$i) {

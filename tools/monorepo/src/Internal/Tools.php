@@ -24,7 +24,7 @@ final class Tools
     public static function of(Monorepo $monorepo): self
     {
         // The tools have no manifests: a tool has a suite when it has tests.
-        /** @var list<non-empty-string>|false $toolTests */
+        /** @var list<non-empty-string>|false */
         $toolTests = glob($monorepo->root . '/tools/*/tests', GLOB_ONLYDIR);
         \assert($toolTests !== false);
         $tools = new self($monorepo, $toolTests);

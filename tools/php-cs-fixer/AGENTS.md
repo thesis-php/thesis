@@ -34,3 +34,9 @@ PHP CS Fixer classifies namespace constants as `other` in `phpdoc_line_span`
 (PHP-CS-Fixer/PHP-CS-Fixer#9962). Setting `other` to `multi` would also expand inline annotations.
 The custom fixer uses the same multiline formatter for namespace constants, including those with attributes.
 Remove it once the upstream fixer handles namespace constants with its `const` setting.
+
+## Thesis/local_var_phpdoc
+
+An unnamed `@var` applies to the variable assigned by the next statement. Match the name after the full type:
+a callable type can itself contain named parameters. Keep the name when removing it would make a description
+starting with a variable read as the annotated variable instead.

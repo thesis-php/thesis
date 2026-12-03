@@ -63,7 +63,7 @@ final class CancellationTest
                 return $consume->consumerTag;
             });
 
-            /** @var Deferred<Consumer> $result */
+            /** @var Deferred<Consumer> */
             $result = new Deferred();
             $failure = thrown(static fn() => timeout(ms(10), static fn() => $result->complete($channel->consume('q'))));
             Assert::instanceOf($failure, TimedOut::class);
@@ -86,7 +86,7 @@ final class CancellationTest
                 $peer->sendContent($id, new BasicGetOk(1, false, '', 'q', 0), 'got');
             });
 
-            /** @var Deferred<?Delivery> $result */
+            /** @var Deferred<?Delivery> */
             $result = new Deferred();
             $failure = thrown(static fn() => timeout(ms(10), static fn() => $result->complete($channel->get('q'))));
             Assert::instanceOf($failure, TimedOut::class);

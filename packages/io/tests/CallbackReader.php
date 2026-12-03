@@ -45,7 +45,7 @@ final class CallbackReader implements Reader
             return null;
         }
 
-        /** @var non-empty-string $bytes */
+        /** @var non-empty-string */
         $bytes = substr($this->data, 0, min($max, $this->chunkSize));
         $this->data = substr($this->data, \strlen($bytes));
 

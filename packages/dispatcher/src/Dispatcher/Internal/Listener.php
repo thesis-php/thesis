@@ -22,7 +22,7 @@ final readonly class Listener
      */
     private static function of(callable $listener): self
     {
-        /** @var \Closure(object, Dispatcher): void $fn the parameter of the event is checked below */
+        /** @var \Closure(object, Dispatcher): void the parameter of the event is checked below */
         $fn = \Closure::fromCallable($listener);
         $function = new \ReflectionFunction($fn);
         $parameters = $function->getParameters();

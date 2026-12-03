@@ -45,9 +45,9 @@ final class ServerTest
             "POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n",
         ] as $wire) {
             timeout(sec(2), static fn() => async(static function (Group $group) use ($wire) {
-                /** @var Deferred<null> $entered */
+                /** @var Deferred<null> */
                 $entered = new Deferred();
-                /** @var Deferred<Event\RequestEnded> $ended */
+                /** @var Deferred<Event\RequestEnded> */
                 $ended = new Deferred();
                 $payload = null;
                 $server = new Server(
@@ -129,7 +129,7 @@ final class ServerTest
     public function keepsAPipelinedRequestSentWhileTheHandlerWaits(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<null> $entered */
+            /** @var Deferred<null> */
             $entered = new Deferred();
             $server = new Server(
                 config: new Config(0),
@@ -267,9 +267,9 @@ final class ServerTest
     public function aClientThatStopsReadingExpiresAtTheWriteDeadline(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<\Throwable> $failure */
+            /** @var Deferred<\Throwable> */
             $failure = new Deferred();
-            /** @var Deferred<Event\RequestEnded> $exchange */
+            /** @var Deferred<Event\RequestEnded> */
             $exchange = new Deferred();
             $onFinish = static function (Event\RequestEnded $event) use ($exchange) {
                 $exchange->complete($event);
@@ -305,9 +305,9 @@ final class ServerTest
     public function drainsAnActiveResponseWhenTheListenerClosesAtCapacity(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<Context> $entered */
+            /** @var Deferred<Context> */
             $entered = new Deferred();
-            /** @var Deferred<null> $release */
+            /** @var Deferred<null> */
             $release = new Deferred();
             $server = new Server(
                 config: new Config(endpoints: [
@@ -334,7 +334,7 @@ final class ServerTest
                 Assert::same((string) $client->localAddress, (string) $context->remoteAddress);
                 Assert::null($context->tls);
 
-                /** @var Deferred<null> $waiting */
+                /** @var Deferred<null> */
                 $waiting = new Deferred();
                 $stopped = $group->task(static function () use ($server, $waiting) {
                     $waiting->complete(null);
@@ -368,9 +368,9 @@ final class ServerTest
     public function cancelsAStalledHandlerWhenShutdownExpires(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<null> $entered */
+            /** @var Deferred<null> */
             $entered = new Deferred();
-            /** @var Deferred<int> $forced */
+            /** @var Deferred<int> */
             $forced = new Deferred();
             $onStop = static function (Event\ServerStopped $event) use ($forced) {
                 $forced->complete($event->forcedConnections);
@@ -407,11 +407,11 @@ final class ServerTest
     public function waitsForCapacityBeforeStartingAnotherConnection(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<null> $entered */
+            /** @var Deferred<null> */
             $entered = new Deferred();
-            /** @var Deferred<null> $release */
+            /** @var Deferred<null> */
             $release = new Deferred();
-            /** @var Deferred<null> $next */
+            /** @var Deferred<null> */
             $next = new Deferred();
             $server = new Server(
                 config: new Config(new InetAddress('127.0.0.1', 0), maxConnections: 1),
@@ -452,10 +452,10 @@ final class ServerTest
     public function observesHandlerFailuresAndAcceptsAnotherConnection(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<\Throwable> $failure */
+            /** @var Deferred<\Throwable> */
             $failure = new Deferred();
             $error = new \RuntimeException('Handler failed.');
-            /** @var Deferred<Event\RequestEnded> $exchange */
+            /** @var Deferred<Event\RequestEnded> */
             $exchange = new Deferred();
             $onFinish = static function (Event\RequestEnded $event) use ($exchange) {
                 if ($event->request->uri->getRawPath() === '/fail') {
@@ -594,9 +594,9 @@ final class ServerTest
             $certificate = new Certificate($file);
 
             timeout(sec(2), static fn() => async(static function (Group $group) use ($certificate) {
-                /** @var Deferred<array{?string, ?string}> $received */
+                /** @var Deferred<array{?string, ?string}> */
                 $received = new Deferred();
-                /** @var Deferred<\Throwable> $failure */
+                /** @var Deferred<\Throwable> */
                 $failure = new Deferred();
                 $tls = new ServerTls(certificate: $certificate, alpnProtocols: ['http/1.1', 'h2']);
                 $observe = static function (Event\TlsHandshakeFailed $event) use ($failure) {

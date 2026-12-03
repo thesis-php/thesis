@@ -293,7 +293,7 @@ final class CombinatorsTest
 
     public function handlesEmptyInput(): void
     {
-        /** @var list<callable(): int> $tasks */
+        /** @var list<callable(): int> */
         $tasks = [];
         Assert::same(all($tasks), []);
         Assert::same(allSettled($tasks), [[], []]);

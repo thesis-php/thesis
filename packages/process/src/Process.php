@@ -45,7 +45,7 @@ final class Process
         ?string $cwd = null,
         ?array $env = null,
     ): self {
-        /** @var Deferred<self> $started */
+        /** @var Deferred<self> */
         $started = new Deferred();
         $launch = static fn() => self::open($command, $descriptors, $cwd, $env);
         /** @var \Closure(): void $collect */

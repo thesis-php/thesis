@@ -42,7 +42,7 @@ final class WorkerPool
                 $pool->idleFibers[] = $fiber;
                 unset($fiber);
 
-                /** @var Task $task */
+                /** @var Task */
                 $task = \Fiber::suspend();
             }
         })->start($task, $this);

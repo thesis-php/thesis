@@ -246,7 +246,7 @@ final class StreamTest
         [$left, $right] = self::pair();
 
         $errors = timeout(sec(1), static function (Group $group) use ($left) {
-            /** @var list<Task<string>> $writes */
+            /** @var list<Task<string>> */
             $writes = [];
 
             // the first write waits for the peer holding the lock, the second one waits for the lock

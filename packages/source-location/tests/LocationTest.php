@@ -54,7 +54,7 @@ final class LocationTest
 
     public function locatesFunctionDeclaredInEval(): void
     {
-        /** @var \Closure $closure */
+        /** @var \Closure */
         $closure = eval('return eval("return static fn() => null;");');
 
         Assert::equals(Location::ofFunction(new \ReflectionFunction($closure)), new Location(__FILE__, __LINE__ - 2));

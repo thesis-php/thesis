@@ -17,7 +17,7 @@ use function Thesis\Formatter\formatValue;
 function className(string $class): string
 {
     if (preg_match('/^(.+)@anonymous\x00([^\x00-\x1F\x7F]+):([1-9]\d*)\$[0-9a-f]+$/D', $class, $matches) === 1) {
-        /** @var positive-int $line */
+        /** @var positive-int */
         $line = (int) $matches[3];
 
         return name($matches[1]) . '@' . Location::of($matches[2], $line);

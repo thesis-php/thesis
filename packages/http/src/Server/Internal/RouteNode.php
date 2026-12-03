@@ -197,7 +197,7 @@ final class RouteNode
                 $methods[] = Method::HEAD;
             }
 
-            /** @var non-empty-list<string> $allowedMethods */
+            /** @var non-empty-list<string> */
             $allowedMethods = array_map(strval(...), $methods);
 
             return new MethodNotAllowed($allowedMethods);

@@ -18,7 +18,7 @@ final class ChannelTest
     {
         $received = null;
         Tests\assertGroupCancelled(static function (Group $group) use (&$received) {
-            /** @var Channel<string> $channel */
+            /** @var Channel<string> */
             $channel = new Channel(0);
             $first = $group->task($channel->receive(...));
             $second = $group->task(static function () use ($channel, &$received) {
@@ -36,7 +36,7 @@ final class ChannelTest
     public function bufferedSenderKeepsItsTurnAndCloseDrainsNull(): void
     {
         async(static function (Group $group) {
-            /** @var Channel<?int> $channel */
+            /** @var Channel<?int> */
             $channel = new Channel(1);
             $channel->send(1);
             $group->task(static fn() => $channel->send(null));

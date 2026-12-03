@@ -114,7 +114,7 @@ final class Router
                 return new RouteMatch($route, $request->method);
             }
 
-            /** @var non-empty-list<string> $methods */
+            /** @var non-empty-list<string> */
             $methods = array_map(strval(...), array_keys($routes));
 
             return new MethodNotAllowed($methods);

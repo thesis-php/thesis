@@ -188,7 +188,7 @@ final class LocalCacheTest extends CacheContract
         $random = new Randomizer(new Mt19937(seed: 42));
         $capacity = 4;
         $cache = new LocalCache($capacity);
-        /** @var array<string, int> $model in the order of use, the least recently used first */
+        /** @var array<string, int> in the order of use, the least recently used first */
         $model = [];
 
         for ($i = 0; $i < 10_000; ++$i) {

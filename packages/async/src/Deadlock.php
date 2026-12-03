@@ -22,7 +22,7 @@ final class Deadlock extends \LogicException
 
         foreach (TASKS as $fiber => $_) {
             if ($fiber->isSuspended()) {
-                /** @var list<array{file?: string, line?: int}> $trace */
+                /** @var list<array{file?: string, line?: int}> */
                 $trace = new \ReflectionFiber($fiber)->getTrace(DEBUG_BACKTRACE_IGNORE_ARGS);
                 $places[] = self::waitLocation($trace);
             }

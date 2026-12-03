@@ -83,7 +83,7 @@ final class BlockingDetectorTest
 
     public function namesScopeItHasNotSeenByItsId(): void
     {
-        /** @var list<string> $reports */
+        /** @var list<string> */
         $reports = [];
         $listener = static function (BlockingRun $report) use (&$reports) {
             $reports[] = (string) $report;
@@ -99,7 +99,7 @@ final class BlockingDetectorTest
 
     public function givesStructuredReport(): void
     {
-        /** @var list<BlockingRun> $reports */
+        /** @var list<BlockingRun> */
         $reports = [];
         $listener = static function (BlockingRun $report) use (&$reports) {
             $reports[] = $report;
@@ -143,7 +143,7 @@ final class BlockingDetectorTest
      */
     private static function reports(callable $program): array
     {
-        /** @var list<string> $reports */
+        /** @var list<string> */
         $reports = [];
         $listener = static function (BlockingRun $report) use (&$reports) {
             $reports[] = (string) $report;

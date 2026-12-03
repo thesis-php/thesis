@@ -25,9 +25,9 @@ final class Location
         // the lazy (.+?) of /s takes any prefix, so the leftmost match starts at the beginning anyway
         // @infection-ignore PregMatchRemoveCaret
         if (preg_match("/^(.+?)\\(([1-9]\\d*)\\) : eval\\(\\)'d code/s", $file, $matches) === 1) {
-            /** @var non-empty-string $evalFile */
+            /** @var non-empty-string */
             $evalFile = $matches[1];
-            /** @var positive-int $evalLine */
+            /** @var positive-int */
             $evalLine = (int) $matches[2];
 
             return new self($evalFile, $evalLine);

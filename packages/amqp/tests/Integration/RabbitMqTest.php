@@ -180,7 +180,7 @@ final class RabbitMqTest
         withRabbitMq(static function (Client $client, Group $group) {
             $channel = $client->channel();
             $queue = $channel->queueDeclare(exclusive: true)->name;
-            /** @var Deferred<null> $started */
+            /** @var Deferred<null> */
             $started = new Deferred();
             $first = $group->task(static fn() => thrown(static fn() => $channel->transactional(
                 static function () use ($channel, $queue, $started) {

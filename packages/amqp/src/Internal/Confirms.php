@@ -76,7 +76,7 @@ final class Confirms
 
         foreach ($publishes as [$publish, $returnId]) {
             $tag = ++$this->lastTag;
-            /** @var Deferred<null> $confirm */
+            /** @var Deferred<null> */
             $confirm = new Deferred();
             $this->unconfirmed[$tag] = $confirm;
             $confirms[] = [$publish, $confirm];

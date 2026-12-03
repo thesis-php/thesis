@@ -123,7 +123,7 @@ final class SocketDeadlines
                     continue;
                 }
 
-                /** @var int $key the queue still holds $first */
+                /** @var int the queue still holds $first */
                 $key = array_key_first($this->waiting);
                 unset($this->waiting[$key]);
                 $first[1]->close();

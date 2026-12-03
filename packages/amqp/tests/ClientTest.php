@@ -321,9 +321,9 @@ final class ClientTest
     public function channelWaitDuringReconnectEndsWithTheOwnerGroup(): void
     {
         timeout(sec(3), static fn() => async(static function (Group $outer) {
-            /** @var Deferred<Client> $ready */
+            /** @var Deferred<Client> */
             $ready = new Deferred();
-            /** @var Deferred<null> $exit */
+            /** @var Deferred<null> */
             $exit = new Deferred();
             $owner = $outer->task(static fn() => async(static function (Group $inner) use ($ready, $exit) {
                 $server = FakeServer::listen();

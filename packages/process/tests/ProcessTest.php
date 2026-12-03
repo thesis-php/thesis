@@ -276,7 +276,7 @@ final class ProcessTest
         Expect::exception(TaskCancelled::class);
 
         async(static function (Group $group) {
-            /** @var Channel<Group> $owners */
+            /** @var Channel<Group> */
             $owners = new Channel(capacity: 0);
             $task = $group->task(static function (Group $owner) use ($owners) {
                 $owners->send($owner);
@@ -293,9 +293,9 @@ final class ProcessTest
         Expect::exception(TaskCancelled::class);
 
         timeout(sec(2), static function (Group $root) {
-            /** @var Deferred<Group> $ready */
+            /** @var Deferred<Group> */
             $ready = new Deferred();
-            /** @var Deferred<null> $finish */
+            /** @var Deferred<null> */
             $finish = new Deferred();
             $root->task(static function (Group $owner) use ($ready, $finish) {
                 $ready->complete($owner);

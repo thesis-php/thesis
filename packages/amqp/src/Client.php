@@ -100,7 +100,7 @@ final class Client implements Service
             throw new \LogicException('The client has already started.');
         }
 
-        /** @var Deferred<Task<void>|null> $supervisor */
+        /** @var Deferred<Task<void>|null> */
         $supervisor = new Deferred();
         $this->supervisor = $supervisor;
 

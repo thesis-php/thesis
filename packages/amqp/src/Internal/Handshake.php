@@ -113,13 +113,13 @@ final class Handshake
         ));
 
         $tune = $this->expect(ConnectionTune::class);
-        /** @var int<0, 65535> $channelMax */
+        /** @var int<0, 65535> */
         $channelMax = self::negotiate($this->config->channelMax, $tune->channelMax);
-        /** @var int<0, 4294967295> $frameMax */
+        /** @var int<0, 4294967295> */
         $frameMax = self::negotiate($this->config->frameMax, $tune->frameMax);
         // Rounded up: a heartbeat under a second must not become 0, which takes the interval of the server.
         $seconds = toSec($this->config->heartbeat, \RoundingMode::PositiveInfinity);
-        /** @var int<0, 65535> $heartbeat */
+        /** @var int<0, 65535> */
         $heartbeat = self::negotiate(min(0xFFFF, max(0, $seconds)), $tune->heartbeat);
         $tuneOk = new ConnectionTuneOk($channelMax, $frameMax, $heartbeat);
         $this->send($tuneOk);

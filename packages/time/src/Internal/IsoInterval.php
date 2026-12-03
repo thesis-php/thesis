@@ -233,7 +233,7 @@ final class IsoInterval
          *     non-negative-int,
          *     non-negative-int,
          *     non-negative-int,
-         * } $numbers the token matches the format
+         * } the token matches the format
          */
         $numbers = sscanf($token, 'P%4d-%2d-%2dT%2d:%2d:%2d');
         [$this->years, $this->months, $this->days, $this->hours, $this->minutes, $this->seconds] = $numbers;

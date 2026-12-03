@@ -24,7 +24,7 @@ final class FileWatcherTest
 
         try {
             virtualTime(static fn() => async(static function (Group $group) use ($file) {
-                /** @var Channel<true> $reload */
+                /** @var Channel<true> */
                 $reload = new Channel(capacity: 2);
                 $watcher = new FileWatcher([$file], ms(350), $reload);
                 $watcher->run($group);
@@ -68,7 +68,7 @@ final class FileWatcherTest
 
         try {
             virtualTime(static fn() => async(static function (Group $group) use ($file) {
-                /** @var Channel<true> $reload */
+                /** @var Channel<true> */
                 $reload = new Channel(capacity: 2);
                 $watcher = new FileWatcher([$file], ms(50), $reload);
                 $watcher->run($group);
@@ -99,7 +99,7 @@ final class FileWatcherTest
 
         try {
             virtualTime(static fn() => async(static function (Group $group) use ($file) {
-                /** @var Channel<true> $reload */
+                /** @var Channel<true> */
                 $reload = new Channel(capacity: 1);
                 $watcher = new FileWatcher([$file], ZERO_DURATION, $reload);
                 $watcher->run($group);

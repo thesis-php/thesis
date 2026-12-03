@@ -199,7 +199,7 @@ final class SignalTest
 
     public function keepingTheReleaseClosureDoesNotRetainTheHandler(): void
     {
-        /** @var \ArrayObject<int, int> $object */
+        /** @var \ArrayObject<int, int> */
         $object = new \ArrayObject();
         $handler = $object->offsetUnset(...);
         $reference = \WeakReference::create($object);

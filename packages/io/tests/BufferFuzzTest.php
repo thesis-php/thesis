@@ -58,9 +58,9 @@ final class BufferFuzzTest
         $referenceReader = new FuzzReader($source, $readerSeed);
         $writer = new RecordingWriter();
         $referenceWriter = new RecordingWriter();
-        /** @var list<array{int, int}> $marks pairs of marks of the buffer and of the reference */
+        /** @var list<array{int, int}> pairs of marks of the buffer and of the reference */
         $marks = [];
-        /** @var list<array{Buffer, ReferenceBuffer}> $slices */
+        /** @var list<array{Buffer, ReferenceBuffer}> */
         $slices = [];
         $steps = $random->getInt(1, 60);
 
@@ -189,7 +189,7 @@ final class BufferFuzzTest
             ];
         }
 
-        /** @var array<string, \Closure(Buffer|ReferenceBuffer, Reader, Writer): mixed> $ops */
+        /** @var array<string, \Closure(Buffer|ReferenceBuffer, Reader, Writer): mixed> */
         $ops = [
             'read' => static fn(Buffer|ReferenceBuffer $x) => $x->read($length),
             'skip' => static fn(Buffer|ReferenceBuffer $x) => $x->skip($length),

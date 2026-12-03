@@ -86,7 +86,7 @@ final class Channel implements \IteratorAggregate, \Countable
             return;
         }
 
-        /** @var ChannelWait<null> $wait */
+        /** @var ChannelWait<null> */
         $wait = new ChannelWait();
         $id = spl_object_id($wait);
         $this->senders[$id] = [$wait, $value];
@@ -284,7 +284,7 @@ final class Channel implements \IteratorAggregate, \Countable
             return false;
         }
 
-        /** @var ChannelWait<T> $wait */
+        /** @var ChannelWait<T> */
         $wait = new ChannelWait();
         $id = spl_object_id($wait);
         $this->receivers[$id] = $wait;

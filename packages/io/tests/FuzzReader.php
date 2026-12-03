@@ -27,7 +27,7 @@ final class FuzzReader implements Reader
             return null;
         }
 
-        /** @var non-empty-string $bytes */
+        /** @var non-empty-string */
         $bytes = substr($this->data, 0, min($max, $this->random->getInt(1, 97)));
         $this->data = substr($this->data, \strlen($bytes));
 

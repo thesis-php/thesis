@@ -68,7 +68,7 @@ final class Signals
     {
         if (!isset($this->handlers[$signal])) {
             // First: it throws \ValueError for a number that is no signal, before anything is opened.
-            /** @var callable|int $previous */
+            /** @var callable|int */
             $previous = pcntl_signal_get_handler($signal);
 
             if ($this->handlers === []) {
@@ -140,7 +140,7 @@ final class Signals
     private function openPipe(): void
     {
         error_clear_last();
-        /** @var array{resource, resource}|false $pipe */
+        /** @var array{resource, resource}|false */
         $pipe = @stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
 
         if ($pipe === false) {

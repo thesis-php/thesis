@@ -81,7 +81,7 @@ function address(string $host, int $defaultPort): array
         throw new \InvalidArgumentException("The port of the host \"{$host}\" is greater than 65535.");
     }
 
-    /** @var non-empty-string $name */
+    /** @var non-empty-string */
     $name = $parts[1];
 
     return [$name, $port];

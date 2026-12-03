@@ -80,7 +80,7 @@ final class ScriptedReader implements Reader, Closer
             return null;
         }
 
-        /** @var non-empty-string $bytes */
+        /** @var non-empty-string */
         $bytes = substr($this->bytes, 0, min($max, $this->chunkSize));
         $this->bytes = substr($this->bytes, \strlen($bytes));
 

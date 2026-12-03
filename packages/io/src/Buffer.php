@@ -254,7 +254,7 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 4;
 
-        /** @var array{1: non-negative-int} $value */
+        /** @var array{1: non-negative-int} */
         $value = unpack($this->u32, $this->bytes, $offset);
 
         // sign extension, as in readInt8()
@@ -275,7 +275,7 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 4;
 
-        /** @var array{1: int<0, 4294967295>} $value */
+        /** @var array{1: int<0, 4294967295>} */
         $value = unpack($this->u32, $this->bytes, $offset);
 
         return $value[1];
@@ -293,7 +293,7 @@ final class Buffer implements \Countable
         }
 
         $this->offset = $offset + 8;
-        /** @var array{1: int} $value */
+        /** @var array{1: int} */
         $value = unpack($this->u64, $this->bytes, $offset);
 
         return $value[1];
@@ -312,7 +312,7 @@ final class Buffer implements \Countable
             throw $this->eof(8);
         }
 
-        /** @var array{1: int} $value */
+        /** @var array{1: int} */
         $value = unpack($this->u64, $this->bytes, $offset);
 
         if ($value[1] < 0) {
@@ -337,7 +337,7 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 4;
 
-        /** @var array{1: float} $value */
+        /** @var array{1: float} */
         $value = unpack($this->f32, $this->bytes, $offset);
 
         return $value[1];
@@ -356,7 +356,7 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 8;
 
-        /** @var array{1: float} $value */
+        /** @var array{1: float} */
         $value = unpack($this->f64, $this->bytes, $offset);
 
         return $value[1];

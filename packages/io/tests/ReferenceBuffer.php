@@ -119,7 +119,7 @@ final class ReferenceBuffer
     public function readFloat(): float
     {
         $bytes = $this->ordered($this->take(4));
-        /** @var array{1: float} $v */
+        /** @var array{1: float} */
         $v = unpack('G', $bytes);
 
         return $v[1];
@@ -128,7 +128,7 @@ final class ReferenceBuffer
     public function readDouble(): float
     {
         $bytes = $this->ordered($this->take(8));
-        /** @var array{1: float} $v */
+        /** @var array{1: float} */
         $v = unpack('E', $bytes);
 
         return $v[1];
@@ -287,7 +287,7 @@ final class ReferenceBuffer
     public function fill(Reader $reader, int $length): void
     {
         while (\strlen($this->bytes) < $length) {
-            /** @var positive-int $max */
+            /** @var positive-int */
             $max = max($length - \strlen($this->bytes), $this->chunkSize);
             $this->bytes .= $reader->read($max) ?? throw new UnexpectedEof();
         }
@@ -314,7 +314,7 @@ final class ReferenceBuffer
                 break;
             }
 
-            /** @var positive-int $max */
+            /** @var positive-int */
             $max = min($this->chunkSize, $maxLength - \strlen($this->bytes));
             $this->bytes .= $reader->read($max) ?? throw new UnexpectedEof();
         }

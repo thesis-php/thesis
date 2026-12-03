@@ -266,7 +266,7 @@ final class Connection
             $ensureOpen();
 
             if (!isset($this->blockedChannels[$channel])) {
-                /** @var Deferred<null> $waiter */
+                /** @var Deferred<null> */
                 $waiter = new Deferred();
                 $this->blockedChannels[$channel] = $waiter;
             }
@@ -333,7 +333,7 @@ final class Connection
             return;
         }
 
-        /** @var Deferred<null> $closeOk */
+        /** @var Deferred<null> */
         $closeOk = new Deferred();
         $this->closeOk = $closeOk;
 

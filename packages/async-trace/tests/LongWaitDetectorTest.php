@@ -191,7 +191,7 @@ final class LongWaitDetectorTest
     public function reportsAtOnceWaitOverdueWhenItSeesIt(): void
     {
         $line = __LINE__ + 12;
-        /** @var list<string> $reports */
+        /** @var list<string> */
         $reports = [];
         $listener = static function (LongWait $report) use (&$reports) {
             $reports[] = (string) $report;
@@ -212,7 +212,7 @@ final class LongWaitDetectorTest
 
     public function namesScopeItHasNotSeenByItsId(): void
     {
-        /** @var list<string> $reports */
+        /** @var list<string> */
         $reports = [];
         $listener = static function (LongWait $report) use (&$reports) {
             $reports[] = (string) $report;
@@ -227,7 +227,7 @@ final class LongWaitDetectorTest
 
     public function givesStructuredReport(): void
     {
-        /** @var list<LongWait> $reports */
+        /** @var list<LongWait> */
         $reports = [];
         $listener = static function (LongWait $report) use (&$reports) {
             $reports[] = $report;
@@ -295,7 +295,7 @@ final class LongWaitDetectorTest
      */
     private static function reports(callable $program): array
     {
-        /** @var list<string> $reports */
+        /** @var list<string> */
         $reports = [];
         $start = now();
         $listener = static function (LongWait $report) use (&$reports, $start) {
