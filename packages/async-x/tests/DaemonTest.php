@@ -52,8 +52,8 @@ final class DaemonTest
             $owner->task($work);
             $owner->daemon($work);
             checkpoint();
-            $owner->cancelTasks();
-            $owner->cancelTasks();
+            $owner->cancelChildren();
+            $owner->cancelChildren();
             checkpoint();
 
             return 42;
@@ -66,25 +66,25 @@ final class DaemonTest
     public function laterTasksAndDaemonsRunUntilTheNextCancellation(): void
     {
         async(static function (Group $owner) {
-            $owner->cancelTasks();
+            $owner->cancelChildren();
             $first = $owner->task(static fn() => 1);
-            $owner->cancelTasks();
+            $owner->cancelChildren();
             Assert::instanceOf(Tests\thrown($first->await(...)), TaskCancelled::class);
 
             foreach ([$owner->task(...), $owner->daemon(...)] as $start) {
                 Assert::same($start(static fn() => 42)->await(), 42);
                 $child = $start(static fn() => 2);
-                $owner->cancelTasks();
+                $owner->cancelChildren();
                 Assert::instanceOf(Tests\thrown($child->await(...)), TaskCancelled::class);
             }
         });
     }
 
-    public function ownerShutdownCancelsDaemonsAddedAfterCancelTasks(): void
+    public function ownerShutdownCancelsDaemonsAddedAfterCancelChildren(): void
     {
         $daemon = async(static function (Group $owner) {
             $owner->daemon(static fn() => 1);
-            $owner->cancelTasks();
+            $owner->cancelChildren();
 
             return $owner->daemon(static fn() => 2);
         });

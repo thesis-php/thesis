@@ -59,8 +59,8 @@ It returns a list in completion order, or an empty list for an error with no add
 A nested task's error can have its own suppressed failures. When walking them recursively, track visited
 exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
 
-Call `$group->cancelTasks()` to request cancellation of the group's current child tasks and daemons.
-The owner can continue and start new children. A later `cancelTasks()` cancels those children too.
+Call `$group->cancelChildren()` to request cancellation of the group's current child tasks and daemons.
+The owner can continue and start new children. A later `cancelChildren()` cancels those children too.
 
 Call `$task->cancel()` to request cancellation of a task and its descendants. The call returns immediately.
 A task cancelled before it starts skips its body. A cancelled owner throws `Cancelled` when it tries to start a child.

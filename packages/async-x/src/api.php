@@ -56,7 +56,7 @@ function all(array $tasks): array
                 try {
                     return $task();
                 } catch (\Throwable $error) {
-                    $group->cancelTasks();
+                    $group->cancelChildren();
 
                     throw $error;
                 }

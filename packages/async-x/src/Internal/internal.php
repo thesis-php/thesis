@@ -206,7 +206,7 @@ function some(string $function, int $count, array $tasks): array
                     }
 
                     if (--$possibleSuccesses < $count) {
-                        $group->cancelTasks();
+                        $group->cancelChildren();
                     }
 
                     return;
@@ -219,7 +219,7 @@ function some(string $function, int $count, array $tasks): array
                 $results[$key] = $value;
 
                 if (\count($results) === $count) {
-                    $group->cancelTasks();
+                    $group->cancelChildren();
                 }
             });
         }

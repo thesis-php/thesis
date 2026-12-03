@@ -76,7 +76,7 @@
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.
-- Group::cancelTasks() cancels the current children and daemons. The owner can start more work afterwards.
+- Group::cancelChildren() cancels the current children and daemons. The owner can start more work afterwards.
   Registering a new daemon must allow cancellation again, including at owner shutdown.
 - Workers in each() and map() serialize iterator access because a generator can suspend while producing an item.
   Release the previous item before pulling the next one because its destructor can suspend.

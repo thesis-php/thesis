@@ -93,7 +93,7 @@ final class Workers
                 --$this->busy;
             }
         } catch (\Throwable $error) {
-            $this->group->cancelTasks();
+            $this->group->cancelChildren();
 
             throw $error;
         }

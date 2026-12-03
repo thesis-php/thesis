@@ -35,5 +35,5 @@ interface Group
      * Requests cancellation of all current child tasks and daemons.
      * The owner can continue and start new children.
      */
-    public function cancelTasks(): void;
+    public function cancelChildren(): void;
 }
