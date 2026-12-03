@@ -41,6 +41,18 @@ final class MessageTest
         Assert::same($request->query->all('tag'), ['a', 'b']);
     }
 
+    public function acceptsEmptyQueryParameterNames(): void
+    {
+        $query = Query::parse('=one&=two');
+        Assert::same($query->get(''), 'one');
+        Assert::same($query->all(''), ['one', 'two']);
+        Assert::same(new Query(['' => ['one', 'two']])->toString(), $query->toString());
+
+        $updated = $query->with('', 'three')->withAdded('', 'four');
+        Assert::same($updated->toString(), '=three&=four');
+        Assert::null($updated->without('')->get(''));
+    }
+
     public function jsonResponseEncodesValuesAndSetsTheMediaType(): void
     {
         $response = Response::json(['id' => 42], status: Status::CREATED);

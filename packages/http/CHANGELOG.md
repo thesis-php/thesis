@@ -45,7 +45,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Supply headers and string body trailers as arrays, request URIs as strings, and queries as encoded strings or parameter arrays.
 - Append field lines with `Response::withAddedHeaders()`.
-- Append or remove query parameters with `Query::withAdded()` and `without()`.
+- Append or remove query parameters with `Query::withAdded()` and `without()`. Parameter names may be empty.
 
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
 - Set a JSON body with `withJson()` and take and decode it with `takeJson()` on requests and responses. Both methods enable `JSON_THROW_ON_ERROR` with any supplied flags.

@@ -17,6 +17,9 @@
   of a package is guaranteed to be free there. A package with several peers (`async`, `io`, `time`) keeps them
   in its namespace. How the manifest declares it is in `manifests.md`.
 - In a union of primitive types and a class, put the primitive types first (`string|array|Query`).
+- In a keyed collection, `get($key)` may return null for a missing key. If a key can hold several values,
+  `all($key)` returns them in order and returns an empty list for a missing key.
+  When null is a stored value, `get($key, $default)` lets callers distinguish it from a missing key.
 - PHPStan (`level: max`, strict rules) is part of the contract. A constraint expressed in a PHPDoc type
   (`non-empty-array`, `positive-int`, ...) needs no runtime guard and no test for violating it.
   Don't flag "PHPDoc isn't enforced at runtime" in reviews: tighten the type instead.
