@@ -147,8 +147,7 @@ Use `defer($callback)` to queue a check for the next batch, including when PHP a
 ## Deferred results
 
 Share a `Deferred` when a producer will supply a result later. Call `complete($value)` or
-`fail($error)` once. The first completion returns true and sets `$isDone`. Later completions
-return false. Every `await()` receives the same value or throws the same error.
+`fail($error)` once. The first completion sets `$isDone`. Completing the deferred again throws `LogicException`. Every `await()` receives the same value or throws the same error.
 Cancelling a waiter ends only its own wait. Even a completed result checks caller cancellation.
 Passing `Cancelled` to `fail()` throws `ValueError`.
 

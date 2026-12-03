@@ -40,9 +40,9 @@ final class DeferredTest
             Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
 
             Assert::false($deferred->isDone);
-            Assert::true($deferred->complete('ready'));
+            $deferred->complete('ready');
             Assert::true($deferred->isDone);
-            Assert::false($deferred->fail(new \RuntimeException()));
+            Assert::instanceOf(thrown(static fn() => $deferred->fail(new \RuntimeException())), \LogicException::class);
             Assert::same($first->await(), 'ready');
             Assert::same($second->await(), 'ready');
             Assert::same($deferred->await(), 'ready');
@@ -56,11 +56,11 @@ final class DeferredTest
         $error = new \RuntimeException();
         Assert::instanceOf(thrown(static fn() => $deferred->fail(new Cancelled())), \ValueError::class);
         defer(static function () use ($deferred, $error) {
-            Assert::true($deferred->fail($error));
+            $deferred->fail($error);
         });
 
         Assert::same(thrown($deferred->await(...)), $error);
-        Assert::false($deferred->complete(null));
+        Assert::instanceOf(thrown(static fn() => $deferred->complete(null)), \LogicException::class);
         Assert::same(thrown($deferred->await(...)), $error);
     }
 }

@@ -31,38 +31,34 @@ final class Deferred
 
     /**
      * @param T $value
-     * @return bool whether this call completed the deferred
+     * @throws \LogicException if the deferred is already complete
      */
-    public function complete(mixed $value): bool
+    public function complete(mixed $value): void
     {
         if ($this->isDone) {
-            return false;
+            throw new \LogicException('The deferred is already complete.');
         }
 
         $this->value = $value;
         $this->finish();
-
-        return true;
     }
 
     /**
-     * @return bool whether this call completed the deferred
+     * @throws \LogicException if the deferred is already complete
      * @throws \ValueError if $error is Cancelled, which belongs to the cancelled task
      */
-    public function fail(\Throwable $error): bool
+    public function fail(\Throwable $error): void
     {
         if ($error instanceof Cancelled) {
             throw new \ValueError('A deferred cannot deliver Cancelled to other tasks.');
         }
 
         if ($this->isDone) {
-            return false;
+            throw new \LogicException('The deferred is already complete.');
         }
 
         $this->error = $error;
         $this->finish();
-
-        return true;
     }
 
     /**

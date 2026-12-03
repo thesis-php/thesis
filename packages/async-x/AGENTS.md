@@ -151,6 +151,7 @@
 - Use a Deferred to wake all waiters for a single event. Once shares a fresh completion signal for each
   contended attempt because cancellation may reopen initialization. Revisit public `suspend()` for a concrete use case.
 
+- A producer completes its Deferred exactly once. Duplicate completion is a programming error.
 - Deferred owns its pending suspensions until completion or until the caller leaves the wait.
 
 - Revisit `onCancel()` when a caller needs to act on cancellation before its `finally` block runs,
