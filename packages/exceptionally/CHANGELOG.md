@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
 ### Changed
 
 - The package now requires PHP 8.2.2+ instead of 64-bit PHP 8.5+.
