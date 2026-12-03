@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The package was rewritten on Thesis Async and Process in the monorepo.
+The package was rewritten on Thesis Async X and Process in the monorepo.
 
 ### Added
 

@@ -3,15 +3,15 @@
 
 declare(strict_types=1);
 
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
-use Thesis\Async\SignalTrap;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\SignalTrap;
 use Thesis\HotReload\Internal\FileWatcher;
 use Thesis\HotReload\Internal\NullWatcher;
 use Thesis\HotReload\Internal\Supervisor;
 use Time\TimeException;
-use function Thesis\Async\group;
-use function Thesis\Async\trapSignals;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\trapSignals;
 use function Thesis\Time\ms;
 use function Thesis\Time\parseDuration;
 
@@ -79,16 +79,20 @@ $reload = new Channel(capacity: 1);
 $watcher = $paths === [] ? new NullWatcher() : new FileWatcher($paths, $debounce, $reload);
 $supervisor = new Supervisor($command, $reload, $watcher);
 trapSignals([SIGHUP, SIGINT, SIGTERM, SIGQUIT], static function (SignalTrap $signals) use ($supervisor) {
-    group(static function (Group $group) use ($supervisor, $signals) {
-        $supervisor->start($group);
-        while (($signal = $signals->receive()) === SIGHUP) {
-            $supervisor->reload();
-        }
-        // A terminal sends interrupt and quit to the whole foreground group, even with redirected stdio.
-        if ($signal !== SIGTERM && ($terminal = @fopen('/dev/tty', 'r')) !== false) {
-            fclose($terminal);
-            $signal = null;
-        }
-        $supervisor->stop($signal);
+    async(static function (Group $group) use ($signals, $supervisor) {
+        $group->daemon(static function () use ($signals, $supervisor) {
+            while (($signal = $signals->receive()) === SIGHUP) {
+                $supervisor->reload();
+            }
+
+            // The terminal already signalled the worker, even when stdio is redirected.
+            if ($signal !== SIGTERM && ($terminal = @fopen('/dev/tty', 'r')) !== false) {
+                fclose($terminal);
+                $signal = null;
+            }
+            $supervisor->stop($signal);
+        });
+
+        $supervisor->run($group);
     });
 });

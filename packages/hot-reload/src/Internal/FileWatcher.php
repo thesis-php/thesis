@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\HotReload\Internal;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Group;
 use Time\Duration;
-use function Thesis\Async\delay;
-use function Thesis\Async\isCancelled;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\now;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Time\ZERO_DURATION;
@@ -24,7 +23,7 @@ final class FileWatcher implements Watcher
      */
     private array $snapshot = [];
 
-    private ?Instant $changedAt = null;
+    private ?Duration $changedAt = null;
 
     /**
      * @param list<string> $paths
@@ -44,14 +43,31 @@ final class FileWatcher implements Watcher
     {
         $group->daemon(function () {
             $interval = ms(200);
+            $wait = $interval;
 
-            while (!isCancelled()) {
-                $remaining = $this->remainingDebounce();
-                delay($remaining === null ? $interval : min($remaining, $interval));
-
-                if ($this->poll()) {
-                    $this->reload->trySend(true);
+            while (!$this->reload->isClosed) {
+                delay($wait);
+                $current = $this->scan();
+                $now = now();
+                if ($current !== $this->snapshot) {
+                    $this->snapshot = $current;
+                    $this->changedAt = $now;
                 }
+
+                $wait = $interval;
+                if ($this->changedAt === null) {
+                    continue;
+                }
+
+                $remaining = $this->debounce->sub($now->sub($this->changedAt));
+                if ($remaining > ZERO_DURATION) {
+                    $wait = min($remaining, $interval);
+
+                    continue;
+                }
+
+                $this->changedAt = null;
+                $this->reload->trySend(true);
             }
         });
     }
@@ -64,29 +80,6 @@ final class FileWatcher implements Watcher
     {
         $this->snapshot = $this->scan();
         $this->changedAt = null;
-    }
-
-    private function remainingDebounce(): ?Duration
-    {
-        return $this->changedAt === null ? null : $this->debounce->sub(Instant::now()->since($this->changedAt));
-    }
-
-    private function poll(): bool
-    {
-        $current = $this->scan();
-        if ($current !== $this->snapshot) {
-            $this->snapshot = $current;
-            $this->changedAt = Instant::now();
-        }
-
-        $remaining = $this->remainingDebounce();
-        if ($remaining === null || $remaining > ZERO_DURATION) {
-            return false;
-        }
-
-        $this->changedAt = null;
-
-        return true;
     }
 
     /**

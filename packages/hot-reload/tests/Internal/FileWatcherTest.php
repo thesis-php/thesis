@@ -6,11 +6,11 @@ namespace Thesis\HotReload\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\virtualTime;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\virtualTime;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Time\ZERO_DURATION;
@@ -23,7 +23,7 @@ final class FileWatcherTest
         $file = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'thesis-hot-reload-'));
 
         try {
-            virtualTime(static fn() => group(static function (Group $group) use ($file) {
+            virtualTime(static fn() => async(static function (Group $group) use ($file) {
                 /** @var Channel<true> $reload */
                 $reload = new Channel(capacity: 2);
                 $watcher = new FileWatcher([$file], ms(350), $reload);
@@ -67,7 +67,7 @@ final class FileWatcherTest
         $file = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'thesis-hot-reload-'));
 
         try {
-            virtualTime(static fn() => group(static function (Group $group) use ($file) {
+            virtualTime(static fn() => async(static function (Group $group) use ($file) {
                 /** @var Channel<true> $reload */
                 $reload = new Channel(capacity: 2);
                 $watcher = new FileWatcher([$file], ms(50), $reload);
@@ -98,7 +98,7 @@ final class FileWatcherTest
         $file = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'thesis-hot-reload-'));
 
         try {
-            virtualTime(static fn() => group(static function (Group $group) use ($file) {
+            virtualTime(static fn() => async(static function (Group $group) use ($file) {
                 /** @var Channel<true> $reload */
                 $reload = new Channel(capacity: 1);
                 $watcher = new FileWatcher([$file], ZERO_DURATION, $reload);

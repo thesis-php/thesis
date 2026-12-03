@@ -6,14 +6,14 @@ namespace Thesis\HotReload;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\Buffer;
 use Thesis\Io\Stream;
 use Thesis\Process;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -85,7 +85,7 @@ final class HotReloadTest
         };
 
         try {
-            group(static function () use ($terminal, $readLine, $process) {
+            async(static function () use ($terminal, $readLine, $process) {
                 Assert::same(timeout(sec(5), $readLine), 'ready');
                 $terminal->write("\x03");
                 Assert::string(timeout(sec(5), $readLine))->contains('stopping');
@@ -301,7 +301,7 @@ final class HotReloadTest
         $stream = new Stream($parent);
         $binary = \dirname(__DIR__) . '/bin/hot-reload';
 
-        group(static function (Group $group) use ($binary, $arguments, $stream, $child, $test) {
+        async(static function (Group $group) use ($binary, $arguments, $stream, $child, $test) {
             try {
                 $supervisor = Process::start(
                     group: $group,

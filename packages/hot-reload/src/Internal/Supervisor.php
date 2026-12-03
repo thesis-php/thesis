@@ -4,29 +4,20 @@ declare(strict_types=1);
 
 namespace Thesis\HotReload\Internal;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
-use Thesis\Async\Service;
-use Thesis\Async\Task;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Group;
 use Thesis\Process;
 use Thesis\Process\ProcessException;
-use function Thesis\Async\group;
-use function Thesis\Async\onCancel;
-use function Thesis\Async\shield;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\shield;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Io\stderr;
 use function Thesis\Time\sec;
 
 /**
  * @internal
  */
-final class Supervisor implements Service
+final class Supervisor
 {
-    /**
-     * @var ?Task<void>
-     */
-    private ?Task $task = null;
-
     private ?int $stopSignal = SIGTERM;
 
     /**
@@ -44,32 +35,17 @@ final class Supervisor implements Service
         $this->reload->trySend(true);
     }
 
-    public function start(Group $group): void
+    public function stop(?int $signal): void
     {
-        if ($this->task !== null) {
-            throw new \LogicException('The supervisor has already started.');
-        }
-
-        $this->task = $group->daemon(function () {
-            onCancel($this->reload->close(...));
-
-            // Keep the worker's owner alive until graceful shutdown has reaped the worker.
-            shield(fn() => group($this->supervise(...)));
-        });
-        $this->reload();
-    }
-
-    public function stop(?int $signal = SIGTERM): void
-    {
-        if ($this->task !== null) {
+        if (!$this->reload->isClosed) {
             $this->stopSignal = $signal;
             $this->reload->close();
-            $this->task->await();
         }
     }
 
-    private function supervise(Group $group): void
+    public function run(Group $group): void
     {
+        $this->reload();
         $this->watcher->run($group);
         stderr()->write('Supervisor ' . getmypid() . " is listening for SIGHUP.\n");
 
@@ -98,7 +74,7 @@ final class Supervisor implements Service
                 }
 
                 // Reporting the exit independently lets the same signal receiver survive every worker.
-                $group->spawn(static function () use ($worker) {
+                $group->task(static function () use ($worker) {
                     $status = $worker->wait();
                     $result = $status->signal === null ? "code {$status->code}" : "signal {$status->signal}";
                     stderr()->write("Process {$worker->pid} exited with {$result}.\n");
