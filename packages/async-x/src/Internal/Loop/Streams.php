@@ -105,17 +105,4 @@ final class Streams
 
         $this->pendingUpdates = [];
     }
-
-    public function clear(): void
-    {
-        foreach ($this->streams as $registration) {
-            if ($registration->watcher->isActive()) {
-                $registration->watcher->remove();
-            }
-        }
-
-        $this->pendingUpdates = [];
-        $this->registrations = [];
-        $this->streams = [];
-    }
 }

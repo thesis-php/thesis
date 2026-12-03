@@ -89,16 +89,6 @@ final class Timers
         }
     }
 
-    public function clear(): void
-    {
-        while (!$this->queue->isEmpty()) {
-            /** @var Timer */
-            $timer = $this->queue->extract();
-
-            unset($this->handlers[$timer->id]);
-        }
-    }
-
     private function nextPending(): ?Timer
     {
         while (!$this->queue->isEmpty()) {

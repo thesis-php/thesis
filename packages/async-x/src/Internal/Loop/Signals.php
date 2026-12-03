@@ -226,17 +226,6 @@ final class Signals
         return true;
     }
 
-    public function clear(): void
-    {
-        foreach ($this->previousHandlers as $signal => $previous) {
-            pcntl_signal($signal, $previous);
-        }
-        $this->closePipe();
-        $this->subscriptions = [];
-        $this->handlers = [];
-        $this->previousHandlers = [];
-    }
-
     public function limitTimeout(?Duration $timeout): ?Duration
     {
         if ($this->isEmpty) {

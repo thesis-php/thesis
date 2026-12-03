@@ -17,7 +17,7 @@ use Thesis\AsyncX\Internal\Suspension;
  */
 final class WatchedStream
 {
-    public readonly Watcher $watcher;
+    private readonly Watcher $watcher;
 
     /**
      * @var array<string, array<string, Suspension|(\Closure(): void)>>

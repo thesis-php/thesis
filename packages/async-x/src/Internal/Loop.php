@@ -16,7 +16,6 @@ use Thesis\AsyncX\Internal\Loop\Streams;
 use Thesis\AsyncX\Internal\Loop\Timers;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
-use function Thesis\Time\sleepUntilSignal;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -41,14 +40,14 @@ final class Loop
 
     private readonly Timers $timers;
 
-    private ?Context $poll = null;
+    private readonly Context $poll;
 
-    private ?Streams $streams = null;
+    private readonly Streams $streams;
 
-    private ?Signals $signals = null;
+    private readonly Signals $signals;
 
     private bool $hasPollWatchers {
-        get => $this->streams?->isEmpty === false || $this->signals?->isEmpty === false;
+        get => !$this->streams->isEmpty || !$this->signals->isEmpty;
     }
 
     private readonly Clock $clock;
@@ -63,6 +62,9 @@ final class Loop
     private function __construct()
     {
         $this->clock = new Clock();
+        $this->poll = new Context();
+        $this->signals = new Signals($this->poll);
+        $this->streams = new Streams($this->poll);
         $this->queue = new \SplQueue();
         $this->timers = new Timers();
         $this->workers = new WorkerPool();
@@ -109,8 +111,6 @@ final class Loop
      */
     public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): string
     {
-        $this->streams ??= new Streams($this->poll ??= new Context());
-
         return $this->streams->add($stream, $event, $waiter);
     }
 
@@ -120,16 +120,12 @@ final class Loop
      */
     public function watchSignal(int $signal, \Closure $handler): string
     {
-        $this->signals ??= new Signals($this->poll ??= new Context());
-
         return $this->signals->add($signal, $handler);
     }
 
     public function cancel(string $id): bool
     {
-        return $this->timers->cancel($id)
-            || $this->streams?->cancel($id) === true
-            || $this->signals?->cancel($id) === true;
+        return $this->timers->cancel($id) || $this->streams->cancel($id) || $this->signals->cancel($id);
     }
 
     public function tick(): void
@@ -156,7 +152,7 @@ final class Loop
                 }
             } while (!$isFinished());
         } finally {
-            $this->streams?->flush();
+            $this->streams->flush();
         }
     }
 
@@ -225,7 +221,7 @@ final class Loop
 
     private function poll(bool $wait): void
     {
-        $this->streams?->flush();
+        $this->streams->flush();
 
         if (!$wait) {
             $this->pollEvents(ZERO_DURATION);
@@ -253,41 +249,37 @@ final class Loop
      */
     private function pollEvents(?Duration $timeout): bool
     {
-        $eventReady = false;
-        $signalReady = false;
-        $timeout = $this->signals?->limitTimeout($timeout) ?? $timeout;
-
-        if ($this->poll !== null && ($this->hasPollWatchers || $timeout === null || $timeout > ZERO_DURATION)) {
-            try {
-                $ready = $this->poll->wait($timeout);
-            } catch (FailedPollWaitException $error) {
-                // A native signal handler can throw its own exception with the same code.
-                if ($error->getCode() !== $error::ERROR_INTERRUPTED || $error->getFile() !== __FILE__) {
-                    throw $error;
-                }
-
-                $ready = [];
-            }
-
-            foreach ($ready as $watcher) {
-                if ($watcher->isActive()) {
-                    $eventReady = true;
-
-                    if ($this->signals?->owns($watcher) === true) {
-                        $signalReady = true;
-
-                        continue;
-                    }
-
-                    $this->streams?->wakeReady($watcher, $this);
-                }
-            }
-        } elseif ($timeout !== null && $timeout > ZERO_DURATION) {
-            // After a signal interrupts sleep, the next tick checks the deadline again.
-            sleepUntilSignal($timeout);
+        if ($timeout !== null && $timeout <= ZERO_DURATION && !$this->hasPollWatchers) {
+            return false;
         }
 
-        return $this->signals?->dispatch($signalReady) === true || $eventReady;
+        try {
+            $ready = $this->poll->wait($this->signals->limitTimeout($timeout));
+        } catch (FailedPollWaitException $error) {
+            if ($error->getCode() !== $error::ERROR_INTERRUPTED) {
+                throw $error;
+            }
+
+            $ready = [];
+        }
+
+        $eventReady = false;
+        $signalReady = false;
+        foreach ($ready as $watcher) {
+            if ($watcher->isActive()) {
+                $eventReady = true;
+
+                if ($this->signals->owns($watcher)) {
+                    $signalReady = true;
+
+                    continue;
+                }
+
+                $this->streams->wakeReady($watcher, $this);
+            }
+        }
+
+        return $this->signals->dispatch($signalReady) || $eventReady;
     }
 
     private function advanceTickId(): void

@@ -25,6 +25,8 @@
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
   Removing the last handler for a signal discards pending delivery to that subscription.
   Restore the native handler before dropping the last signal callback: its destructor can throw.
+  Treat ERROR_INTERRUPTED from a poll wait as an interruption. A native signal handler can throw the same
+  exception, and the loop handles it the same way.
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
@@ -158,9 +160,8 @@
   this saved 2.05 MiB of PHP memory after 1024 tasks slept together on PHP 8.6 aarch64.
   In a separate run, 80 batches of 256 tasks that each yielded once took 139 ms with 128 idle workers
   and 49 ms with 256.
-- Each loop creates its poll context on the first stream registration or signal subscription.
-  Until then, a real timer waits with `sleepUntilSignal()`. If a signal interrupts the wait, the next tick checks the deadline.
-  Stream watchers and signal handlers share that context and are created on their first registration.
+- The loop creates one poll context for streams, signals and real timer waits. A timer can wait on the context
+  with no watchers. If a signal interrupts the wait, the next tick checks the deadline.
   Stream watchers apply pending changes before polling and when leaving the loop, even if a callback throws.
   The signal pipe opens on the first subscription.
 - The internal LOOP constant is a lazy proxy for the single Loop that drives all runs.

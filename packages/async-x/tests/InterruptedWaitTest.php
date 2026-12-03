@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Io\Poll\FailedPollWaitException;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\AsyncX\Internal\Suspension;
@@ -16,30 +15,6 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class InterruptedWaitTest
 {
-    public function aSignalHandlerCanThrowAnInterruptedPollErrorDuringWait(): void
-    {
-        $error = new FailedPollWaitException('from the handler', FailedPollWaitException::ERROR_INTERRUPTED);
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: 0);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        $watcher = new StreamWatcher($pair[0]);
-        $previous = pcntl_signal_get_handler(SIGALRM);
-        $async = pcntl_async_signals(true);
-
-        try {
-            $watcher->onReadable(static function () {});
-            pcntl_signal(SIGALRM, static fn() => throw $error);
-            pcntl_alarm(1);
-            Assert::same(thrown(static fn() => delay(sec(2))), $error);
-        } finally {
-            pcntl_alarm(0);
-            pcntl_signal(SIGALRM, $previous);
-            pcntl_async_signals($async);
-            $watcher->close();
-            fclose($pair[0]);
-            fclose($pair[1]);
-        }
-    }
-
     public function interruptedAsyncJoinsCleanupBeforePropagatingTheError(): void
     {
         $events = [];
