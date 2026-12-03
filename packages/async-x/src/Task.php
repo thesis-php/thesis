@@ -12,6 +12,11 @@ namespace Thesis\AsyncX;
 interface Task
 {
     /**
+     * True once the body and all descendants have finished, including after failure or cancellation.
+     */
+    public bool $isDone { get; }
+
+    /**
      * Requests cancellation of this task and its descendants.
      */
     public function cancel(): void;

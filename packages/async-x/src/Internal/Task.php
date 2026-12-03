@@ -127,7 +127,7 @@ final class Task implements TaskI, Group, Scope
 
     private bool $isBodyFinished = false;
 
-    private bool $isComplete = false;
+    public private(set) bool $isDone = false;
 
     /**
      * @param \Closure(Group): T $body
@@ -209,7 +209,7 @@ final class Task implements TaskI, Group, Scope
 
     private function cancelAndJoinIfRunning(): void
     {
-        if ($this->isComplete) {
+        if ($this->isDone) {
             return;
         }
 
@@ -241,7 +241,7 @@ final class Task implements TaskI, Group, Scope
         $scope = scope();
 
         // Fast path when awaiting a batch: later tasks may already have finished successfully.
-        if ($this->isComplete && $this->error === null && $this->cancellation === null) {
+        if ($this->isDone && $this->error === null && $this->cancellation === null) {
             /** @var T */
             return $this->result;
         }
@@ -299,7 +299,7 @@ final class Task implements TaskI, Group, Scope
      */
     private function startChild(\Closure $body): self
     {
-        if ($this->isComplete) {
+        if ($this->isDone) {
             throw new \LogicException('The group has finished.');
         }
 
@@ -340,12 +340,12 @@ final class Task implements TaskI, Group, Scope
 
     private function join(Scope $scope): void
     {
-        if ($this->isComplete) {
+        if ($this->isDone) {
             return;
         }
 
         if (\Fiber::getCurrent() === null) {
-            LOOP->runUntil(fn() => $this->isComplete);
+            LOOP->runUntil(fn() => $this->isDone);
 
             return;
         }
@@ -382,7 +382,7 @@ final class Task implements TaskI, Group, Scope
      */
     private function requestCancellation(): ?Cancelled
     {
-        if ($this->cancellation !== null || $this->isComplete) {
+        if ($this->cancellation !== null || $this->isDone) {
             return null;
         }
 
@@ -415,7 +415,7 @@ final class Task implements TaskI, Group, Scope
             }
         }
 
-        $this->isComplete = true;
+        $this->isDone = true;
 
         foreach ($this->joinSuspensions as $suspension) {
             $suspension->wake();

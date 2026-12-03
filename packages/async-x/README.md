@@ -42,6 +42,7 @@ If the caller is interrupted, `async()` cancels the group and waits for its clea
 If cancellation or that wait throws, the new exception escapes immediately. Some descendants may still be running.
 When PHP force-closes the calling fiber, attempting to suspend it for cleanup throws `FiberError`.
 Use `delay()` to suspend a task. Each child has one handle, which you can share with other callers.
+Read `$task->isDone` to check without waiting whether its body and all descendants have finished.
 Cloning it throws `Error`. When a wait drives the loop from {main}, timers and streams also get a turn.
 
 Use `$group->daemon($body)` to start background work. It returns a task you can await.
