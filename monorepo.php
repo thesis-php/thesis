@@ -58,7 +58,7 @@ return new Config(
         'testo/testo' => '^0.10.29',
     ],
     autoloadDev: [
-        'Thesis\AsyncX\Benchmarks\\' => 'packages/async-x/benchmarks/',
+        'Thesis\Async\Benchmarks\\' => 'packages/async/benchmarks/',
         'Thesis\Http\Benchmarks\\' => 'packages/http/benchmarks/',
         'Thesis\Monorepo\\' => 'tools/monorepo/src/',
         'Thesis\Monorepo\Tests\\' => 'tools/monorepo/tests/',

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\AsyncX\Pacer;
+use Thesis\Async\Pacer;
 use Thesis\Http\Server\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
@@ -14,7 +14,7 @@ use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
 use Time\Duration;
-use function Thesis\AsyncX\throwIfCancelled;
+use function Thesis\Async\throwIfCancelled;
 use const Thesis\Time\ZERO_DURATION;
 
 /**

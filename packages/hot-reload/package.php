@@ -12,7 +12,7 @@ return new Manifest(
     require: [
         'composer-runtime-api' => '^2.2', // The vendor-bin proxy supplies $_composer_autoload_path.
         'ext-pcntl' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/exceptionally' => '*',
         'thesis/io' => '*',
         'thesis/process' => '*',

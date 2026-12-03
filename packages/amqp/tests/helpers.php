@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Testo\Assert;
-use Thesis\AsyncX\Group;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\shield;
-use function Thesis\AsyncX\timeout;
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+use function Thesis\Async\shield;
+use function Thesis\Async\timeout;
 use function Thesis\Time\sec;
 
 /**

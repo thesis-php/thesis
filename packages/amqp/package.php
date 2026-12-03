@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\AsyncX\EventLoopPlugin;
+use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects.',
@@ -16,7 +16,7 @@ return new Manifest(
         'php-64bit' => '*',
         'ext-filter' => '*',
         'ext-uri' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/io' => '*',
         'thesis/net' => '*',
         'thesis/time' => '*',

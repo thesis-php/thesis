@@ -6,22 +6,22 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Deadlock;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Event\TaskBodyEnded;
-use Thesis\AsyncX\Event\TaskCancellationRequested;
-use Thesis\AsyncX\Event\TaskStarted;
-use Thesis\AsyncX\Event\TaskSuspended;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Deadlock;
+use Thesis\Async\Deferred;
+use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskCancellationRequested;
+use Thesis\Async\Event\TaskStarted;
+use Thesis\Async\Event\TaskSuspended;
+use Thesis\Async\Group;
 use Thesis\Dispatcher;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\block;
-use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\observe;
-use function Thesis\AsyncX\timeout;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\async;
+use function Thesis\Async\block;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
+use function Thesis\Async\observe;
+use function Thesis\Async\timeout;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use function Thesis\Time\toNs;
@@ -111,7 +111,7 @@ final class LongWaitDetectorTest
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at("task 'fetch'", $line) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '5: #2 ' . self::at("task 'fetch'", $line) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line),
         ]);
     }
@@ -140,9 +140,9 @@ final class LongWaitDetectorTest
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at("task 'first'", $line) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '5: #2 ' . self::at("task 'first'", $line) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line),
-            '7: #3 ' . self::at("task 'second'", $line + 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '7: #3 ' . self::at("task 'second'", $line + 1) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line + 3),
         ]);
     }
@@ -158,9 +158,9 @@ final class LongWaitDetectorTest
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '5: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line),
-            '11: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '11: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line + 1),
         ]);
     }
@@ -183,7 +183,7 @@ final class LongWaitDetectorTest
         }));
 
         Assert::same($reports, [
-            '5: #1 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
+            '5: #1 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
             . self::file($line + 1),
         ]);
     }
@@ -206,7 +206,7 @@ final class LongWaitDetectorTest
         }));
 
         Assert::same($reports, [
-            '#2 ' . self::at('task', $line) . ' has been waiting 2s in Thesis\AsyncX\delay() at ' . self::file($line),
+            '#2 ' . self::at('task', $line) . ' has been waiting 2s in Thesis\Async\delay() at ' . self::file($line),
         ]);
     }
 

@@ -197,12 +197,12 @@ $router = new Router([$files->route('/static')]);
 ### Streaming echo
 
 ```php
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Http\Request;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server;
-use function Thesis\AsyncX\awaitShutdownSignal;
-use function Thesis\AsyncX\async;
+use function Thesis\Async\awaitShutdownSignal;
+use function Thesis\Async\async;
 
 $server = new Server(
     config: new Config(8080),
@@ -287,7 +287,7 @@ Stopping the server closes all listeners before waiting for active exchanges und
 
 Call `$server->stop()` outside request handlers to stop accepting clients and wait for shutdown.
 The server closes idle sockets and lets active handlers
-and response writers finish until the shutdown deadline. Cancelling the owning async-x group also cancels its active handlers and closes their sockets.
+and response writers finish until the shutdown deadline. Cancelling the owning async group also cancels its active handlers and closes their sockets.
 The example uses ext-pcntl and handles SIGINT and SIGTERM by closing the listener.
 
 If the handler throws

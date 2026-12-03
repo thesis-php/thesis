@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\AsyncX\Cancelled;
+use Thesis\Async\Cancelled;
 use Thesis\Http\Body;
 use Thesis\Http\FileBody;
 use Thesis\Http\Method;

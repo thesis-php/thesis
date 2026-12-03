@@ -6,11 +6,11 @@ namespace Thesis\HotReload\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Group;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\virtualTime;
+use Thesis\Async\Channel;
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\virtualTime;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Time\ZERO_DURATION;

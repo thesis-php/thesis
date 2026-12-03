@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 The package moved to the [Thesis monorepo](https://github.com/thesis-php/thesis) and is written anew
-on [thesis/async-x](https://github.com/thesis-php/async-x), [thesis/io](https://github.com/thesis-php/io)
+on [thesis/async](https://github.com/thesis-php/async), [thesis/io](https://github.com/thesis-php/io)
 and [thesis/net](https://github.com/thesis-php/net): the API of 1.x is gone, see `README.md`.
 
 ### Changed

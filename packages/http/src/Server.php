@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Psr\Clock\ClockInterface;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\Service;
-use Thesis\AsyncX\Task;
+use Thesis\Async\Group;
+use Thesis\Async\Service;
+use Thesis\Async\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
@@ -19,10 +19,10 @@ use Thesis\Http\Server\UnixEndpoint;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
 use Thesis\Time\WallClock;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\shield;
+use function Thesis\Async\async;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\now;
+use function Thesis\Async\shield;
 use function Thesis\Net\listen;
 use function Thesis\Net\listenUnix;
 

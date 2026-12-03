@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\AsyncX\Cancelled;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Cancelled;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
@@ -20,10 +20,10 @@ use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\Net\TlsFailed;
 use Time\Duration;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\timeout;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\async;
+use function Thesis\Async\now;
+use function Thesis\Async\timeout;
+use function Thesis\Async\timeoutOr;
 use const Thesis\Time\ZERO_DURATION;
 
 /**

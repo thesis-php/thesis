@@ -18,7 +18,7 @@
 
 <!-- head:end -->
 
-Trace [thesis/async-x](https://github.com/thesis-php/async-x) tasks to a stream, collect a text log,
+Trace [thesis/async](https://github.com/thesis-php/async) tasks to a stream, collect a text log,
 or report cancellations, blocking code and long waits. Requires 64-bit PHP 8.6+.
 
 ```shell
@@ -27,10 +27,10 @@ composer require thesis/async-trace
 
 ```php
 use Thesis\AsyncTrace\NdjsonWriter;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Dispatcher;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\observe;
+use function Thesis\Async\async;
+use function Thesis\Async\observe;
 
 $writer = new NdjsonWriter(STDERR);
 observe(new Dispatcher([$writer]), static fn() => async(static function (Group $group) use ($fetch) {
@@ -43,7 +43,7 @@ observe(new Dispatcher([$writer]), static fn() => async(static function (Group $
 `NdjsonWriter` writes one header and one JSON object per task event. Give it a blocking stream.
 It writes synchronously, counts unwritten lines in `$lost` and substitutes invalid UTF-8.
 Pass a PSR clock as its second argument to control the header timestamp. Wrap the observation in
-`Thesis\AsyncX\virtualTime()` to use virtual time for the events.
+`Thesis\Async\virtualTime()` to use virtual time for the events.
 
 `TextLog` collects lines in `$lines` for tests and short programs. Each line starts with exact seconds
 since the first event and the task ID, for example `0.125 #1 resumed`. The following examples show the text after the ID.
@@ -52,7 +52,7 @@ since the first event and the task ID, for example `0.125 #1 resumed`. The follo
 |---|---|
 | Created | `task 'fetch user' (timeout 2s) in #1`, `daemon in #1`, `task in root` |
 | Started | `started` |
-| Suspended | `suspended in Thesis\AsyncX\delay`; a join adds `waiting for #2` |
+| Suspended | `suspended in Thesis\Async\delay`; a join adds `waiting for #2` |
 | Resumed | `resumed` |
 | Cancellation requested | `cancel requested: Handle by #1`, `cancel requested: Deadline` |
 | Body ended | `body ended`, `body ended with RuntimeException` |
@@ -86,7 +86,7 @@ observe($dispatcher, static fn() => async($main));
   and human-readable `reason`. A failure during cleanup produces a failed task outcome.
 - `BlockingDetector` emits `BlockingRun` when a task runs **longer than** its threshold between starting
   or resuming and its next suspension or body completion. The report includes `from`, `to` and `duration`.
-  Joining children after the body ends is outside that interval. Use `Thesis\AsyncX\block()` to simulate
+  Joining children after the body ends is outside that interval. Use `Thesis\Async\block()` to simulate
   blocking work on a virtual clock. A run that never yields or returns cannot emit a report.
 - `LongWaitDetector` emits one `LongWait` while a suspension is still pending. Its watchdog runs between
   tasks on the loop clock and does not keep a deadlocked program alive. Resuming or detaching cancels the
@@ -116,6 +116,6 @@ that event, starting at zero. Each `id` identifies a task in the observation.
 
 A location contains the full `file` path and `line`. A caller also contains `callee`. An error contains
 `class`, `message`, `file` and `line`. Absent metadata is JSON null. A task can finish its body successfully
-and later fail because a child failed. Return values are unavailable in async-x task events.
+and later fail because a child failed. Return values are unavailable in async task events.
 
 Version 1 described scopes of thesis/async. Readers should select the schema using the header version.

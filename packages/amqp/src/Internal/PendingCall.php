@@ -6,8 +6,8 @@ namespace Thesis\Amqp\Internal;
 
 use Thesis\Amqp\Delivery;
 use Thesis\Amqp\Internal\Protocol\Method;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Lock;
+use Thesis\Async\Deferred;
+use Thesis\Async\Lock;
 
 /**
  * A synchronous method of a channel that waits for its reply. It holds the lock of the channel's calls until the reply

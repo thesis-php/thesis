@@ -11,7 +11,7 @@ return new Manifest(
     keywords: ['php', 'async', 'demo', 'http', 'http-server', 'https', 'logging'],
     require: [
         'ext-pcntl' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/dispatcher' => '*',
         'thesis/exceptionally' => '*',
         'thesis/hot-reload' => '*',

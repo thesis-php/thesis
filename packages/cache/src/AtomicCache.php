@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
-use Thesis\AsyncX\KeyedMutex;
-use Thesis\AsyncX\LocalKeyedMutex;
+use Thesis\Async\KeyedMutex;
+use Thesis\Async\LocalKeyedMutex;
 use Thesis\Cache\Internal\Missing;
 use Time\Duration;
-use function Thesis\AsyncX\synchronizedKey;
+use function Thesis\Async\synchronizedKey;
 
 /**
  * Serializes writes and cache fills per key. Reads that hit bypass the lock.

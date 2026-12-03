@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncTrace\Tests;
 
 use Testo\Assert;
-use Thesis\AsyncX\Event\TaskEvent;
+use Thesis\Async\Event\TaskEvent;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 
@@ -27,7 +27,7 @@ function unheardEvents(Subscriber $subscriber): array
     $unheard = [];
 
     foreach (explode('|', $matches[1]) as $name) {
-        $class = 'Thesis\AsyncX\Event\\' . $name;
+        $class = 'Thesis\Async\Event\\' . $name;
 
         if (!class_exists($class) || !$dispatcher->listens($class)) {
             $unheard[] = $class;

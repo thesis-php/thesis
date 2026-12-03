@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Logger;
 
-use Thesis\AsyncX\FiberLocal;
+use Thesis\Async\FiberLocal;
 use Thesis\Io\Writer;
 use Thesis\Logger\Formatter\Json;
 

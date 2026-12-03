@@ -18,7 +18,7 @@
 
 <!-- head:end -->
 
-This library gives [thesis/async-x](https://github.com/thesis-php/async-x) non-blocking TCP and Unix sockets.
+This library gives [thesis/async](https://github.com/thesis-php/async) non-blocking TCP and Unix sockets.
 It supports TLS, asynchronous DNS and Happy Eyeballs. Clients and servers for protocols such as HTTP,
 Postgres, AMQP and NATS can use these sockets.
 
@@ -34,13 +34,13 @@ With ext-sockets, a failed connection says why (refused, unreachable).
 
 ## Usage
 
-Use `Thesis\AsyncX\async()` for concurrent network operations. A wait in the main thread drives the event loop.
+Use `Thesis\Async\async()` for concurrent network operations. A wait in the main thread drives the event loop.
 
 ### Connecting
 
 ```php
 use Thesis\Io\Buffer;
-use function Thesis\AsyncX\timeout;
+use function Thesis\Async\timeout;
 use function Thesis\Net\connect;
 use function Thesis\Time\sec;
 
@@ -56,7 +56,7 @@ $in->fill($socket, 7);
 `Socket` is a `Reader`, a `Writer` and a `Closer` of [thesis/io](https://github.com/thesis-php/io): a protocol encodes into a `Buffer`
 and flushes it, and fills a `Buffer` from the socket to decode.
 
-There is no timeout parameter anywhere. Every wait is a wait of thesis/async-x: it is cancelled with its scope,
+There is no timeout parameter anywhere. Every wait is a wait of thesis/async: it is cancelled with its scope,
 so `timeout()` bounds a connect, a handshake or a read like anything else, and a cancelled group stops its connections.
 
 A host name is resolved without blocking the event loop (see [DNS](#dns)). If it has several addresses, they are tried
@@ -133,12 +133,12 @@ A handshake that fails or is cancelled closes the socket. Nothing else may read 
 ### Servers
 
 ```php
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Net\Certificate;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\timeout;
+use function Thesis\Async\async;
+use function Thesis\Async\timeout;
 use function Thesis\Net\listen;
 use function Thesis\Time\sec;
 

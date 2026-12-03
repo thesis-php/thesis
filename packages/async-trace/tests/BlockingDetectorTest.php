@@ -6,16 +6,16 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Event\TaskCancellationRequested;
-use Thesis\AsyncX\Event\TaskStarted;
-use Thesis\AsyncX\Event\TaskSuspended;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Event\TaskCancellationRequested;
+use Thesis\Async\Event\TaskStarted;
+use Thesis\Async\Event\TaskSuspended;
+use Thesis\Async\Group;
 use Thesis\Dispatcher;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\block;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\observe;
+use function Thesis\Async\async;
+use function Thesis\Async\block;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
+use function Thesis\Async\observe;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use function Thesis\Time\toNs;
@@ -35,8 +35,8 @@ final class BlockingDetectorTest
         }));
 
         Assert::same($reports, [
-            '#2 ' . self::at("task 'work'", $line) . ' has run 0.12s without a wait: from Thesis\AsyncX\delay() at '
-            . self::file($line + 1) . ' to Thesis\AsyncX\delay() at ' . self::file($line + 3),
+            '#2 ' . self::at("task 'work'", $line) . ' has run 0.12s without a wait: from Thesis\Async\delay() at '
+            . self::file($line + 1) . ' to Thesis\Async\delay() at ' . self::file($line + 3),
         ]);
     }
 
@@ -76,7 +76,7 @@ final class BlockingDetectorTest
         }));
 
         Assert::same($reports, [
-            '#1 ' . self::at('task', $line - 1) . ' has run 0.1s without a wait: from Thesis\AsyncX\delay() at '
+            '#1 ' . self::at('task', $line - 1) . ' has run 0.1s without a wait: from Thesis\Async\delay() at '
             . self::file($line + 1) . ' to the end of the task body',
         ]);
     }

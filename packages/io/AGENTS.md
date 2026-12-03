@@ -3,8 +3,7 @@
 `Buffer` supports typed big-endian and little-endian encoding and varints. The package defines `Reader`,
 `Writer` and `Closer` interfaces. `StringReader` reads a string in memory. `Stream` wraps a
 non-blocking PHP resource, while `stdin()`, `stdout()` and `stderr()` expose the standard streams.
-Streams wait through thesis/async-x. A fiber on the thesis/async loop can hang when a stream waits or yields:
-the old loop cannot drive async-x watchers or checkpoints.
+Streams wait through thesis/async.
 The README documents the stream and buffer APIs and their design decisions.
 
 ## Invariants that must not be broken
@@ -39,7 +38,7 @@ The README documents the stream and buffer APIs and their design decisions.
 - `fill()` and `fillUntil()` count what is missing again after every read: another fiber may read from the buffer
   while the reader waits. `fillUntil()` searches everything again once the buffer has changed meanwhile.
 - `Buffer`, `Order` and the interfaces are independent of the event loop. A reader or writer propagates
-  cancellation from its own runtime. The resource and standard streams use thesis/async-x.
+  cancellation from its own runtime. The resource and standard streams use thesis/async.
 - `Stream` and `SharedStream` hold the `reading` flag for the whole `read()`, including `pace()`.
   They reject an overlapping read with `ConcurrentRead` even when bytes have arrived for the pending read.
   Otherwise an overlapping read could take those bytes and leave the pending read waiting.
@@ -66,15 +65,15 @@ The README documents the stream and buffer APIs and their design decisions.
 
 ## Decisions
 
-- io may wait through thesis/async-x: stdio and streams of processes need it, and putting them elsewhere
+- io may wait through thesis/async: stdio and streams of processes need it, and putting them elsewhere
   would split the streams of the ecosystem over packages. Rejected: an io without an event loop for synchronous users
-  of `Buffer` (a protobuf codec in FPM); async-x and time are pure PHP and cost them only files in `vendor/`.
+  of `Buffer` (a protobuf codec in FPM); async and time are pure PHP and cost them only files in `vendor/`.
 - `Stream` is non-blocking, not a blocking adapter beside a non-blocking one: in a fiber a blocking read holds
   every other task. Sockets stay in thesis/net: TLS, addresses and half-close are theirs.
 - No zlib streams and no in-memory pipe until HTTP needs them (`Content-Encoding`, a request body that the parser
   writes and the handler reads). Nobody else does: WebSocket permessage-deflate is raw deflate per message
   on `deflate_add()`, MongoDB compresses whole messages, protocol tests use `socketPair()` of thesis/net,
-  values between fibers go through `Channel` of thesis/async-x.
+  values between fibers go through `Channel` of thesis/async.
 - stdio is functions with a `static` stream, typed `Reader&Closer` and `Writer&Closer`: its class is internal.
   Rejected: constants (`const STDOUT = new Stream(...)`):
   a constant initializer cannot call `fopen()` for a duplicate, it runs when its file loads (for every process

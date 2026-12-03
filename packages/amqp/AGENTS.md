@@ -1,13 +1,13 @@
 # thesis/amqp
 
-AMQP 0.9.1 client for RabbitMQ. Uses `net` (the socket), `io` (`Buffer` codes every frame), `async-x` (every wait,
+AMQP 0.9.1 client for RabbitMQ. Uses `net` (the socket), `io` (`Buffer` codes every frame), `async` (every wait,
 the group of `Client::start()`, `agents/services.md`) and `time`.
 The API and the guarantees are in `README.md`.
 
 ## Invariants that must not be broken
 
 - The reader (`Connection::run()`) never waits for the application and never runs user code: a delivery goes
-  into an unbounded `AsyncX\Channel` (`trySend()`), a reply completes a `Deferred`. A reader that waited
+  into an unbounded `Async\Channel` (`trySend()`), a reply completes a `Deferred`. A reader that waited
   on a slow consumer would stop heartbeats, confirms and every other channel of the connection. It writes only
   the replies the protocol requires (close-ok, cancel-ok, flow-ok); a `ConnectionClosed` of such a write
   is caught in `run()`, which never throws.
@@ -37,7 +37,7 @@ The API and the guarantees are in `README.md`.
 - Calls whose effect outlives a cancelled caller run under `shield()`: channel open, `consume()` (a consumer
   nobody reads), `get()` (a delivery nobody acks), `confirmSelect()`/`txSelect()` (a mode the channel does not know
   of) and the rollback of `transactional()`. A failed rollback does not replace the exception of the callable.
-  An expired async-x timeout waits for the shielded call to finish and then throws `TimedOut`.
+  An expired async timeout waits for the shielded call to finish and then throws `TimedOut`.
 - Heartbeats cost no clock read per frame: the reader and the writer set flags, a daemon checks them every half
   of the interval. 4 silent halves (2 intervals) close the connection, as RabbitMQ does on its side.
   The silence is checked before a heartbeat is written, and none is written while another write waits:

@@ -34,7 +34,7 @@
         "php": "^8.6",
         "ext-pcntl": "*",
         "composer-runtime-api": "^2.2",
-        "thesis/async-x": "^0.1",
+        "thesis/async": "^0.1",
         "thesis/exceptionally": "^0.4",
         "thesis/io": "^0.1",
         "thesis/process": "^0.1",

@@ -16,7 +16,7 @@ return new Manifest(
         'phpstan/phpstan' => '^2.3',
     ],
     requireDev: [
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/time' => '*',
     ],
     skip: [

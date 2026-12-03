@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Amqp;
 
-use Thesis\AsyncX\Channel as AsyncChannel;
-use Thesis\AsyncX\ChannelClosed as AsyncChannelClosed;
+use Thesis\Async\Channel as AsyncChannel;
+use Thesis\Async\ChannelClosed as AsyncChannelClosed;
 use Time\Duration;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\timeoutOr;
 
 /**
  * The deliveries of a consumer, started by {@see Channel::consume()}. Iterate it, in one fiber or in many:

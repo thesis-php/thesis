@@ -13,9 +13,9 @@ use Thesis\Amqp\Internal\Protocol\BasicGetOk;
 use Thesis\Amqp\Internal\Protocol\BasicPublish;
 use Thesis\Amqp\Internal\Protocol\ConnectionClose;
 use Thesis\Amqp\Internal\Protocol\ConnectionCloseOk;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Io\Buffer;
-use function Thesis\AsyncX\async;
+use function Thesis\Async\async;
 
 /**
  * What the reader makes of the frames of the server.

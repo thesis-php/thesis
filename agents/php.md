@@ -46,7 +46,7 @@ is not here: the tools fix the code anyway. The rules of tests are in `tests.md`
   a code of a protocol, a string, an implementation of an open interface, `mixed`.
 - No return types on closures and arrow functions: `static fn() => new X()`, not `static fn(): X => new X()`.
   The exception is a closure whose type PHPStan cannot infer through a generic parameter without it
-  (nested `callable(): T`, `ScopedValue::with()` in a `group()` in the tests of thesis/async).
+  (nested `callable(): T`, `ScopedValue::with()` in an `async()` body in the tests of thesis/async).
 - A path to a parent directory is `dirname(__DIR__)` or `dirname(__DIR__, 2)`, never `__DIR__.'/..'`:
   a path without `..` reads well in errors and can be compared as a string with other paths.
 - Prefer language features and standard library APIs of the target PHP over older equivalents and userland packages:

@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
+use Thesis\Async\Event\ObserverDetached;
+use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Event\TaskEnded;
+use Thesis\Async\Event\TaskResumed;
+use Thesis\Async\Event\TaskSuspended;
 use Thesis\AsyncTrace\Internal\Describe;
 use Thesis\AsyncTrace\Internal\Wait;
-use Thesis\AsyncX\Event\ObserverDetached;
-use Thesis\AsyncX\Event\TaskCreated;
-use Thesis\AsyncX\Event\TaskEnded;
-use Thesis\AsyncX\Event\TaskResumed;
-use Thesis\AsyncX\Event\TaskSuspended;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 use Time\Duration;
 use Time\TimeException;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\timer;
+use function Thesis\Async\now;
+use function Thesis\Async\timer;
 use const Thesis\Time\ZERO_DURATION;
 
 /**

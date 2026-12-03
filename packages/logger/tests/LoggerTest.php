@@ -24,7 +24,7 @@ use Thesis\Logger\StreamHandler;
 use Thesis\Logger\Stub\CallbackFormatter;
 use Thesis\Logger\Stub\RecordingWriter;
 use Thesis\Time\FrozenClock;
-use function Thesis\AsyncX\async;
+use function Thesis\Async\async;
 use function Thesis\Logger\thrown;
 
 #[Test]

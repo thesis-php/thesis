@@ -26,7 +26,7 @@ final readonly class AllSettledReturnType implements DynamicFunctionReturnTypeEx
     #[\Override]
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
-        return $functionReflection->getName() === 'Thesis\AsyncX\allSettled';
+        return $functionReflection->getName() === 'Thesis\Async\allSettled';
     }
 
     #[\Override]

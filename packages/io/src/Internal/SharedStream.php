@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Io\Internal;
 
-use Thesis\AsyncX\LocalMutex;
-use Thesis\AsyncX\Pacer;
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\LocalMutex;
+use Thesis\Async\Pacer;
+use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\Reader;

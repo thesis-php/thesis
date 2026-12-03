@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
-use Thesis\AsyncX\Cancelled;
+use Thesis\Async\Cancelled;
 use Time\Duration;
 
 /**

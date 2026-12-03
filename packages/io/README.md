@@ -21,7 +21,7 @@
 This library provides binary I/O for PHP. Its in-memory byte buffer supports typed big-endian and
 little-endian encoding and varints. The package provides `Reader`, `Writer` and `Closer` interfaces for
 non-blocking streams over PHP resources and standard I/O. Streams wait through
-[thesis/async-x](https://github.com/thesis-php/async-x), so the task tree controls cancellation.
+[thesis/async](https://github.com/thesis-php/async), so the task tree controls cancellation.
 
 Binary protocol codecs work with a `Buffer`. Connections move bytes between the buffer and a socket.
 These tools support protocols such as AMQP, Kafka, protobuf, gRPC and NATS.
@@ -36,9 +36,7 @@ Requires 64-bit PHP 8.6+. No extensions.
 
 ## Usage
 
-Use `Thesis\AsyncX\async()` for concurrent operations on `Thesis\Io\Stream` and standard I/O. A wait from the main thread drives the event loop.
-Move stream callers and their timeouts to async-x together. A fiber managed by `thesis/async` can stay suspended
-when a stream waits for readiness or yields after a burst of operations.
+Use `Thesis\Async\async()` for concurrent operations on `Thesis\Io\Stream` and standard I/O. A wait from the main thread drives the event loop.
 
 ### Encoding
 
@@ -106,7 +104,7 @@ $buffer->readVarint();
 and throws `ReadFailed` on a read error such as a connection reset.
 `Writer::write(string $bytes)` writes all the bytes. Both may suspend the fiber while they wait.
 A cancelled read consumes no bytes. Apply the timeout in the reader's event loop:
-`Stream` and standard I/O propagate `Thesis\AsyncX\Cancelled`.
+`Stream` and standard I/O propagate `Thesis\Async\Cancelled`.
 
 To copy a stream until EOF, check each read before passing the bytes to the writer:
 

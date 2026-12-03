@@ -1,0 +1,491 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Async\Internal;
+
+use Thesis\Async\Cancelled;
+use Thesis\Async\Event\CancelCause;
+use Thesis\Async\Group;
+use Thesis\Async\Task as TaskI;
+use Thesis\Async\TaskCancelled;
+use Time\Duration;
+use const Thesis\Time\ZERO_DURATION;
+
+/**
+ * One node per task. Its body can spawn children through Group, and its caller can await it through Task.
+ *
+ * @internal
+ *
+ * @template-covariant T = mixed
+ * @implements TaskI<T>
+ */
+final class Task implements TaskI, Group, Scope
+{
+    /**
+     * @template R
+     * @param \Closure(Group): R $body
+     * @return R
+     */
+    public static function async(\Closure $body, ?string $name = null): mixed
+    {
+        $task = self::start($body, $name);
+
+        try {
+            return $task->await();
+        } finally {
+            $task->cancelAndJoinIfRunning();
+        }
+    }
+
+    /**
+     * @template R
+     * @param \Closure(Group): R $body
+     * @return self<R>
+     */
+    private static function start(\Closure $body, ?string $name, ?Duration $limit = null): self
+    {
+        return self::current()?->startChild($body, false, $name, $limit) ?? new self($body, null, false, $name, $limit);
+    }
+
+    public static function current(): ?self
+    {
+        $fiber = \Fiber::getCurrent();
+
+        return $fiber === null ? null : (TASKS[$fiber] ?? null);
+    }
+
+    /**
+     * @template R
+     * @template D
+     * @param \Closure(Group): R $body
+     * @param \Closure(Cancelled): D $onExpiry
+     * @return R|D
+     */
+    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $name = null): mixed
+    {
+        $task = self::start($body, $name, $limit);
+
+        $expiryCancellation = null;
+        $expire = static function () use ($task, &$expiryCancellation) {
+            $expiryCancellation = $task->requestCancellation(CancelCause::Deadline, null);
+        };
+
+        $timerId = null;
+
+        try {
+            if ($limit <= ZERO_DURATION) {
+                $expire();
+            } else {
+                $deadline = LOOP->now()->add($limit);
+                if ($task->deadline === null || $deadline < $task->deadline) {
+                    $task->deadline = $deadline;
+                }
+
+                $timerId = LOOP->scheduleAt($deadline, $expire);
+            }
+
+            // Cancellation already reaches this child through its owner. Only completion should wake the join.
+            $task->join(Main::Instance, $task->parent !== null);
+        } finally {
+            if ($timerId !== null) {
+                LOOP->cancel($timerId);
+            }
+
+            $task->cancelAndJoinIfRunning();
+        }
+
+        $scope = scope();
+
+        if ($expiryCancellation !== null && $task->error === null) {
+            return $onExpiry($expiryCancellation);
+        }
+
+        return $task->outcome($scope);
+    }
+
+    private ?Duration $deadline;
+
+    private ?Suspension $suspension = null;
+
+    /**
+     * @var array<int|'parent', Suspension>
+     */
+    private array $joinSuspensions = [];
+
+    private ?Children $children = null;
+
+    /**
+     * @var T|null
+     */
+    private mixed $result = null;
+
+    public private(set) ?\Throwable $error = null;
+
+    private ?Cancelled $cancellation = null;
+
+    private ?self $failureWaiter = null;
+
+    private bool $reportedToParent = false;
+
+    private bool $isShielded = false;
+
+    private bool $isBodyFinished = false;
+
+    public private(set) bool $isDone = false;
+
+    /**
+     * @param \Closure(Group): T $body
+     */
+    private function __construct(
+        private \Closure $body,
+        private ?self $parent,
+        bool $daemon,
+        ?string $name,
+        ?Duration $limit,
+    ) {
+        $this->deadline = $parent?->deadline;
+        inheritScopedValues($this);
+        LOOP->queue($this);
+        Tracer::$active?->taskCreated($this, $parent, $daemon, $name, $limit);
+    }
+
+    public function remaining(): ?Duration
+    {
+        if ($this->deadline === null || $this->isShielded) {
+            return null;
+        }
+
+        return max(ZERO_DURATION, $this->deadline->sub(LOOP->now()));
+    }
+
+    public function run(): void
+    {
+        $tasks = TASKS;
+        $tasks[fiberKey()] = $this;
+        Tracer::$active?->taskStarted($this);
+
+        try {
+            try {
+                $this->throwIfCancelled();
+                $this->result = ($this->body)($this);
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            } finally {
+                // A destructor owned by the body can suspend or fail before the task completes.
+                unset($this->body);
+            }
+        } catch (\Throwable $error) {
+            $this->recordFailure($error);
+        } finally {
+            try {
+                SCOPED_VALUES->offsetUnset($this);
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            } finally {
+                unset($tasks[fiberKey()]);
+            }
+        }
+
+        $this->isBodyFinished = true;
+        Tracer::$active?->taskBodyEnded($this, $this->error);
+
+        if ($this->children?->hasTasks !== true) {
+            $this->finishAfterTasks();
+        }
+    }
+
+    public function isCancellation(\Throwable $error): bool
+    {
+        return $error === $this->cancellation;
+    }
+
+    private function recordFailure(\Throwable $error): void
+    {
+        if ($this->isCancellation($error)) {
+            return;
+        }
+
+        if ($this->error === null) {
+            $this->error = $error;
+            $this->reportFailureToParent();
+        } else {
+            $this->error = combineFailures($this->error, $error);
+        }
+    }
+
+    private function reportFailureToParent(): void
+    {
+        if ($this->parent === null || $this->reportedToParent) {
+            return;
+        }
+
+        if (isset($this->joinSuspensions['parent'])) {
+            $this->failureWaiter = $this->parent;
+
+            return;
+        }
+
+        $this->cancelParentOnFailure($this->parent);
+    }
+
+    private function cancelParentOnFailure(self $parent): void
+    {
+        $this->reportedToParent = true;
+        $parent->requestCancellation(CancelCause::ChildFailure, $this);
+        $parent->reportFailureToParent();
+    }
+
+    public function cancel(): void
+    {
+        $this->requestCancellation(CancelCause::Handle, self::current());
+    }
+
+    public function cancelChildren(): void
+    {
+        $this->children?->cancel(CancelCause::CancelChildren, self::current());
+    }
+
+    private function cancelAndJoinIfRunning(): void
+    {
+        if ($this->isDone) {
+            return;
+        }
+
+        $this->cancel();
+
+        $this->join(Main::Instance);
+    }
+
+    /**
+     * @template R
+     * @param callable(): R $body
+     * @return R
+     */
+    public function shield(callable $body): mixed
+    {
+        $previous = $this->isShielded;
+
+        $this->isShielded = true;
+
+        try {
+            return $body();
+        } finally {
+            $this->isShielded = $previous;
+        }
+    }
+
+    public function await(): mixed
+    {
+        $scope = scope();
+
+        // Fast path when awaiting a batch: later tasks may already have finished successfully.
+        if ($this->isDone && $this->error === null && $this->cancellation === null) {
+            /** @var T */
+            return $this->result;
+        }
+
+        $this->join($scope, $scope === $this->parent);
+
+        return $this->outcome($scope);
+    }
+
+    /**
+     * @return T
+     */
+    private function outcome(Scope $scope): mixed
+    {
+        $error = $this->error;
+
+        if ($error !== null) {
+            if (!$this->reportedToParent && $scope instanceof self) {
+                $scope->children?->acknowledgeFailure($this);
+            }
+
+            throw $error;
+        }
+
+        if ($this->cancellation !== null) {
+            throw new TaskCancelled($this->cancellation);
+        }
+
+        /** @var T */
+        return $this->result;
+    }
+
+    public function task(callable $body, ?string $name = null): self
+    {
+        return $this->startChild($body(...), false, $name);
+    }
+
+    public function daemon(callable $body, ?string $name = null): self
+    {
+        return $this->startChild($body(...), true, $name);
+    }
+
+    /**
+     * @template R
+     * @param \Closure(Group): R $body
+     * @return self<R>
+     */
+    private function startChild(\Closure $body, bool $daemon, ?string $name, ?Duration $limit = null): self
+    {
+        if ($this->isDone) {
+            throw new \LogicException('The group has finished.');
+        }
+
+        if ($this->cancellation !== null) {
+            self::current()?->throwIfCancelled();
+
+            throw new TaskCancelled($this->cancellation);
+        }
+
+        if ($this->isBodyFinished && $this->children?->hasTasks !== true) {
+            throw new \LogicException(
+                'Cannot start a child after the group body and all non-daemon children have finished.',
+            );
+        }
+
+        $child = new self($body, $this, $daemon, $name, $limit);
+        $this->children ??= new Children();
+        $this->children->add($child, $daemon);
+
+        return $child;
+    }
+
+    #[\Override]
+    public function waitFor(Suspension $suspension): void
+    {
+        if ($this->isShielded) {
+            $suspension->suspend();
+
+            return;
+        }
+
+        $this->throwIfCancelled();
+        $this->suspension = $suspension;
+
+        try {
+            $suspension->suspend();
+            $this->throwIfCancelled();
+        } finally {
+            $this->suspension = null;
+        }
+    }
+
+    private function join(Scope $scope, bool $awaitedByParent = false): void
+    {
+        if ($this->isDone) {
+            return;
+        }
+
+        if (\Fiber::getCurrent() === null) {
+            LOOP->runUntil(fn() => $this->isDone);
+
+            return;
+        }
+
+        $suspension = new Suspension(Tracer::$active === null ? null : $this);
+        $key = $awaitedByParent ? 'parent' : $suspension->id;
+        $this->joinSuspensions[$key] = $suspension;
+
+        try {
+            $scope->waitFor($suspension);
+            if ($awaitedByParent && $scope === Main::Instance) {
+                // A deadline joins through cleanup even if its caller has been cancelled.
+                $this->failureWaiter?->throwIfCancelledUnlessShielded();
+            }
+        } catch (\Throwable $error) {
+            if ($awaitedByParent && $this->failureWaiter !== null) {
+                $this->cancelParentOnFailure($this->failureWaiter);
+            }
+
+            throw $error;
+        } finally {
+            if ($awaitedByParent) {
+                $this->failureWaiter = null;
+            }
+
+            unset($this->joinSuspensions[$key]);
+        }
+    }
+
+    /**
+     * @throws Cancelled if the task is cancelled outside a shield
+     */
+    public function throwIfCancelledUnlessShielded(): void
+    {
+        if (!$this->isShielded) {
+            $this->throwIfCancelled();
+        }
+    }
+
+    private function throwIfCancelled(): void
+    {
+        if ($this->cancellation !== null) {
+            throw $this->cancellation;
+        }
+    }
+
+    /**
+     * Returns the cancellation if this request cancelled the task.
+     */
+    public function requestCancellation(CancelCause $cause, ?self $by): ?Cancelled
+    {
+        if ($this->cancellation !== null || $this->isDone) {
+            return null;
+        }
+
+        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        Tracer::$active?->taskCancellationRequested($this, $cause, $by);
+        $this->suspension?->wake();
+        $this->children?->cancel(CancelCause::Parent, $this);
+
+        return $this->cancellation;
+    }
+
+    private function finishAfterTasks(): void
+    {
+        if ($this->children?->hasDaemons === true) {
+            $this->children->cancelDaemons(CancelCause::DaemonsAfterTasks, $this);
+
+            return;
+        }
+
+        if ($this->children !== null) {
+            $this->error = $this->children->collectFailures($this->error);
+            $this->children = null;
+        }
+
+        if ($this->error !== null || $this->cancellation !== null) {
+            try {
+                $this->result = null;
+                // @phpstan-ignore catch.neverThrown (Dropping the result can run a throwing destructor.)
+            } catch (\Throwable $error) {
+                $this->recordFailure($error);
+            }
+        }
+
+        $this->isDone = true;
+        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $this->error);
+
+        foreach ($this->joinSuspensions as $suspension) {
+            $suspension->wake();
+        }
+
+        $this->parent?->onChildFinished($this);
+        $this->parent = null;
+    }
+
+    private function onChildFinished(self $child): void
+    {
+        \assert($this->children !== null);
+        $this->children->remove($child);
+
+        if ($this->isBodyFinished && !$this->children->hasTasks) {
+            $this->finishAfterTasks();
+        }
+    }
+
+    private function __clone() {}
+}

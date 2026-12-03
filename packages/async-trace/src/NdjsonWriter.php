@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Thesis\AsyncTrace;
 
 use Psr\Clock\ClockInterface;
-use Thesis\AsyncX\Event\TaskBodyEnded;
-use Thesis\AsyncX\Event\TaskCancellationRequested;
-use Thesis\AsyncX\Event\TaskCreated;
-use Thesis\AsyncX\Event\TaskEnded;
-use Thesis\AsyncX\Event\TaskEvent;
-use Thesis\AsyncX\Event\TaskResumed;
-use Thesis\AsyncX\Event\TaskStarted;
-use Thesis\AsyncX\Event\TaskSuspended;
+use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskCancellationRequested;
+use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Event\TaskEnded;
+use Thesis\Async\Event\TaskEvent;
+use Thesis\Async\Event\TaskResumed;
+use Thesis\Async\Event\TaskStarted;
+use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher\Subscriber;
 use Thesis\SourceLocation\Caller;
 use Thesis\SourceLocation\Location;
@@ -21,7 +21,7 @@ use Time\Duration;
 use function Thesis\Time\toNs;
 
 /**
- * Writes every event of `Thesis\AsyncX\Event` to a stream as a line of JSON: `new Dispatcher([$writer])`.
+ * Writes every event of `Thesis\Async\Event` to a stream as a line of JSON: `new Dispatcher([$writer])`.
  * A header line `{"format":"thesis/async-trace","version":2,"start":...}` goes before the first event.
  * The values, the errors and the tasks are formatted at once, nothing of an event is kept.
  *

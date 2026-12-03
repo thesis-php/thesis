@@ -10,7 +10,7 @@ use Thesis\Amqp\Message;
 use Thesis\Amqp\MessageReturned;
 use Thesis\Amqp\PublishNacked;
 use Thesis\Amqp\ReplyCode;
-use Thesis\AsyncX\Deferred;
+use Thesis\Async\Deferred;
 
 /**
  * The publisher confirms of a channel: the delivery tags of the publishes, the confirms that wait for the broker

@@ -8,12 +8,12 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Group;
-use Thesis\TestoPlugin\AsyncX\VirtualTime;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\timeout;
-use function Thesis\AsyncX\timeoutOr;
+use Thesis\Async\Group;
+use Thesis\TestoPlugin\VirtualTime;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 

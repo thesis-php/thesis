@@ -6,18 +6,18 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Event\CancelCause;
-use Thesis\AsyncX\Event\TaskBodyEnded;
-use Thesis\AsyncX\Event\TaskResumed;
-use Thesis\AsyncX\Event\TaskStarted;
-use Thesis\AsyncX\Event\TaskSuspended;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Event\CancelCause;
+use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskResumed;
+use Thesis\Async\Event\TaskStarted;
+use Thesis\Async\Event\TaskSuspended;
+use Thesis\Async\Group;
 use Thesis\Dispatcher;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\observe;
+use function Thesis\Async\timeoutOr;
 use function Thesis\AsyncTrace\Tests\thrown;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\observe;
-use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\sec;
 
 #[Test]

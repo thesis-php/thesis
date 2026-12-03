@@ -11,7 +11,7 @@ return new Manifest(
     keywords: ['php', 'async', 'fibers', 'process', 'subprocess', 'workers', 'ipc', 'unix'],
     require: [
         'ext-pcntl' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/exceptionally' => '*',
         'thesis/io' => '*',
     ],

@@ -17,15 +17,15 @@ use Thesis\Amqp\Internal\Protocol\ConnectionUpdateSecretOk;
 use Thesis\Amqp\Internal\Protocol\Method;
 use Thesis\Amqp\Internal\Protocol\ProtocolError;
 use Thesis\Amqp\ReplyCode;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\LocalMutex;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
+use Thesis\Async\LocalMutex;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
 use Thesis\Net\Socket;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\synchronized;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\synchronized;
 use function Thesis\Time\ms;
 
 /**

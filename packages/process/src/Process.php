@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Thesis;
 
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\TaskCancelled;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Process\ExitStatus;
 use Thesis\Process\Internal\Descriptors;
 use Thesis\Process\ProcessException;
-use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\onSignal;
-use function Thesis\AsyncX\shield;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\onSignal;
+use function Thesis\Async\shield;
 
 /**
  * A direct child owned by a group. Ending the group kills and reaps a child that is still running.

@@ -24,7 +24,7 @@ This package defines the cache interface, provides an in-process cache and prote
   `set()` never throws for a TTL and never loses the old value on a failure.
 - A numeric string key becomes an int as an array key: `LocalCache` takes keys from `Entry::$key`, never from
   the array, and the contract tests `'1'`, `'01'` and `'-1'`.
-- Time is taken from `Thesis\AsyncX\now()`, never from `hrtime()` or a wall clock: virtual time must move it.
+- Time is taken from `Thesis\Async\now()`, never from `hrtime()` or a wall clock: virtual time must move it.
 - `AtomicCache` computes in the fiber of the caller that holds the lock of the key (`synchronizedKey()`,
   reentrant per fiber), so a cancellation reaches only that caller and the computation it started.
   A child task of the computation does not hold the lock: it deadlocks on the key, documented and tested.

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Amqp\Internal;
 
 use Thesis\Amqp\Delivery;
-use Thesis\AsyncX\Channel;
+use Thesis\Async\Channel;
 
 /**
  * What a channel keeps of one of its consumers: the deliveries that wait to be taken and whether they need no ack.

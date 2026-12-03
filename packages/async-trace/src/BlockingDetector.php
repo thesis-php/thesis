@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
+use Thesis\Async\Event\ObserverDetached;
+use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Event\TaskEvent;
+use Thesis\Async\Event\TaskResumed;
+use Thesis\Async\Event\TaskStarted;
+use Thesis\Async\Event\TaskSuspended;
 use Thesis\AsyncTrace\Internal\Describe;
 use Thesis\AsyncTrace\Internal\Run;
-use Thesis\AsyncX\Event\ObserverDetached;
-use Thesis\AsyncX\Event\TaskBodyEnded;
-use Thesis\AsyncX\Event\TaskCreated;
-use Thesis\AsyncX\Event\TaskEvent;
-use Thesis\AsyncX\Event\TaskResumed;
-use Thesis\AsyncX\Event\TaskStarted;
-use Thesis\AsyncX\Event\TaskSuspended;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 use Time\Duration;

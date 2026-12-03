@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Http\Request;
 use Thesis\Http\Server\RouteMatch;
 use Time\Duration;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\async;
+use function Thesis\Async\timeoutOr;
 use const Thesis\Time\ZERO_DURATION;
 
 /**

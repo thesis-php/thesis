@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace\Internal;
 
-use Thesis\AsyncX\Event\TaskCreated;
+use Thesis\Async\Event\TaskCreated;
 use function Thesis\Formatter\formatValue;
 
 /**

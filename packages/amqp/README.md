@@ -17,7 +17,7 @@
 
 <!-- head:end -->
 
-This AMQP 0.9.1 client connects to RabbitMQ through [thesis/async-x](https://github.com/thesis-php/async-x).
+This AMQP 0.9.1 client connects to RabbitMQ through [thesis/async](https://github.com/thesis-php/async).
 Publishers can wait for the broker to confirm messages, and consumers can iterate over deliveries.
 The client reconnects with a backoff.
 
@@ -31,8 +31,8 @@ composer require thesis/amqp
 
 ## Usage
 
-Code that waits runs in the event loop of [thesis/async-x](https://github.com/thesis-php/async-x): a program starts it
-with `Thesis\AsyncX\async()`. The examples leave it out.
+Code that waits runs in the event loop of [thesis/async](https://github.com/thesis-php/async): a program starts it
+with `Thesis\Async\async()`. The examples leave it out.
 
 ### Connecting
 
@@ -42,10 +42,10 @@ in the calling fiber, then the reader, the heartbeats and the reconnects run as 
 ```php
 use Thesis\Amqp\Client;
 use Thesis\Amqp\Config;
-use Thesis\AsyncX\Group;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\shield;
-use function Thesis\AsyncX\timeout;
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+use function Thesis\Async\shield;
+use function Thesis\Async\timeout;
 use function Thesis\Time\sec;
 
 $client = new Client(Config::fromUri('amqp://guest:guest@localhost:5672/'));

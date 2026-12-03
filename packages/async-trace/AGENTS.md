@@ -1,11 +1,11 @@
 # thesis/async-trace
 
-The tools around `observe()` of thesis/async-x. thesis/async-x keeps only the events, everything built on them
+The tools around `observe()` of thesis/async. thesis/async keeps only the events, everything built on them
 lives here. The format is described in `README.md`.
 
 ## Invariants that must not be broken
 
-- A listener only observes (`observe()` of thesis/async-x): `NdjsonWriter` and `TextLog` never throw (a failed write
+- A listener only observes (`observe()` of thesis/async): `NdjsonWriter` and `TextLog` never throw (a failed write
   is counted in `$lost`), never suspend (a synchronous `fwrite()`, no thesis/io), and keep nothing of an event but
   the first event's loop timestamp. Format errors and task metadata in the listener.
   A tool (`CancellationTracker`) keeps only strings, numbers and `Duration`s, and only of live tasks: a process that
@@ -17,9 +17,9 @@ lives here. The format is described in `README.md`.
   of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
   (an arbitrary monotonic origin). The wall clock is read once, for `start` of the header,
   from the injected `ClockInterface`, so a test fixes it.
-- A writer of the events (`NdjsonWriter`, `TextLog`) has a listener for every event class of `Thesis\AsyncX\Event`,
-  never one of `TaskEvent`: an event added to async-x in a minor reaches an older async-trace, and the dispatcher
-  does not route it to methods of other classes (`takesNoEventOfNewerAsyncItDoesNotKnow`). A new event of async-x
+- A writer of the events (`NdjsonWriter`, `TextLog`) has a listener for every event class of `Thesis\Async\Event`,
+  never one of `TaskEvent`: an event added to async in a minor reaches an older async-trace, and the dispatcher
+  does not route it to methods of other classes (`takesNoEventOfNewerAsyncItDoesNotKnow`). A new event of async
   gets its method here in the same change: `unheardEvents()` of `tests/helpers.php` reads the `@phpstan-sealed`
   list of `TaskEvent` (PHPStan keeps it complete), and `listensToEveryEventOfAsync` of each writer fails on a class
   the dispatcher does not route to it.
@@ -41,8 +41,8 @@ lives here. The format is described in `README.md`.
 
 ## Decisions
 
-- One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async-x alone.
-  Rejected: the writer inside thesis/async-x (the tools would have to move out later anyway, and async-x keeps only
+- One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.
+  Rejected: the writer inside thesis/async (the tools would have to move out later anyway, and async keeps only
   the events), `thesis/trace` (it reads as tracing in general, like OpenTelemetry).
 - A header line carries the format, the version and the wall-clock start, the events carry no version.
   Rejected: `"v":1` on every line. It lengthens every line to repeat the version of the header line.
@@ -51,7 +51,7 @@ lives here. The format is described in `README.md`.
   and the dispatcher routes by the type. The price: an event that the listener does not know is not written,
   and a missing method is found by a test, not by PHPStan. Rejected: `__invoke(Event)` with a `match`
   over the sealed `TaskEvent`, PHPStan would point at a missing arm, but an older async-trace would throw
-  `UnhandledMatchError` on a newer event of async-x; a `default` that skips it hides a missing arm from PHPStan
+  `UnhandledMatchError` on a newer event of async; a `default` that skips it hides a missing arm from PHPStan
   (`php.md`). Rejected: `__invoke()` of the union of the known events with a `match`, the same routing
   as the methods with seven classes in one signature.
   Rejected: a fallback listener of `TaskEvent`, it would get the known events too and write them twice.

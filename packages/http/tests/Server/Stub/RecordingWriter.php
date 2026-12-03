@@ -6,7 +6,7 @@ namespace Thesis\Http\Server\Stub;
 
 use Thesis\Io\Writer;
 use Time\Duration;
-use function Thesis\AsyncX\delay;
+use function Thesis\Async\delay;
 
 final class RecordingWriter implements Writer
 {

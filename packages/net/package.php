@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\AsyncX\EventLoopPlugin;
+use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree.',
@@ -15,7 +15,7 @@ return new Manifest(
         'php-64bit' => '*',
         'ext-filter' => '*',
         'ext-openssl' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/io' => '*',
         'thesis/time' => '*',
     ],

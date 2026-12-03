@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\AsyncX\VirtualTimePlugin;
+use Thesis\TestoPlugin\VirtualTimePlugin;
 
 return new Manifest(
     description: 'Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex.',
@@ -13,7 +13,7 @@ return new Manifest(
     require: [
         // LocalCache stores expiry times in integer nanoseconds.
         'php-64bit' => '*',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/time' => '*',
     ],
     requireDev: [

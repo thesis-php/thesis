@@ -13,12 +13,12 @@ use Thesis\Amqp\Message;
 use Thesis\Amqp\MessageReturned;
 use Thesis\Amqp\Publish;
 use Thesis\Amqp\ReplyCode;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
 use function Thesis\Amqp\thrown;
 use function Thesis\Amqp\withRabbitMq;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\timeout;
+use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 

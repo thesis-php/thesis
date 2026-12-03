@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\AsyncX\Cancelled;
+use Thesis\Async\Cancelled;
 use Thesis\Net\Internal\Connector;
 use function Thesis\Net\Internal\lastError;
 

@@ -9,8 +9,8 @@ use Time\Duration;
 
 /**
  * Code of a scope has run longer than the threshold without giving up control, and no other task has run meanwhile:
- * `#2 task 'work' at /app/src/main.php:8 has run 0.12s without a wait: from Thesis\AsyncX\delay()
- * at /app/src/main.php:9 to Thesis\AsyncX\Channel::receive() at /app/src/main.php:14`.
+ * `#2 task 'work' at /app/src/main.php:8 has run 0.12s without a wait: from Thesis\Async\delay()
+ * at /app/src/main.php:9 to Thesis\Async\Channel::receive() at /app/src/main.php:14`.
  *
  * @api
  */
@@ -21,7 +21,7 @@ final readonly class BlockingRun implements Report
      * @param non-empty-string $what the scope and where it is created: `task 'work' at /app/src/main.php:8`
      * @param Duration $at when the run has begun
      * @param non-empty-string $from where the run has begun: the wait it has woken up from,
-     *     `Thesis\AsyncX\delay() at /app/src/main.php:9`, or `the start of the task`
+     *     `Thesis\Async\delay() at /app/src/main.php:9`, or `the start of the task`
      * @param non-empty-string $to where it has given up control: the next wait or the end of the task body
      */
     public function __construct(

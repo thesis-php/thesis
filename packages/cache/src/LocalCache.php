@@ -8,12 +8,12 @@ use Thesis\Cache\Internal\Entry;
 use Thesis\Cache\Internal\Expiries;
 use Thesis\Cache\Internal\Expiry;
 use Time\Duration;
-use function Thesis\AsyncX\now;
+use function Thesis\Async\now;
 use function Thesis\Time\toNs;
 
 /**
  * Stores values in memory and evicts the least recently used entry at capacity.
- * Entries expire lazily on the async-x clock. A deadline beyond its range keeps the entry indefinitely.
+ * Entries expire lazily on the async clock. A deadline beyond its range keeps the entry indefinitely.
  *
  * @api
  * @template V

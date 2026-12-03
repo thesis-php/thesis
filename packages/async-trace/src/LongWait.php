@@ -9,7 +9,7 @@ use Time\Duration;
 
 /**
  * Code of a scope has been waiting for the threshold, and still waits:
- * `#2 task 'fetch' at /app/src/main.php:12 has been waiting 5s in Thesis\AsyncX\Channel::receive()
+ * `#2 task 'fetch' at /app/src/main.php:12 has been waiting 5s in Thesis\Async\Channel::receive()
  * at /app/src/main.php:14`.
  *
  * @api
@@ -22,7 +22,7 @@ final readonly class LongWait implements Report
      * @param Duration $at when the wait has begun
      * @param Duration $duration how long it has waited when reported: the threshold, or a hair more
      *     on the real clock
-     * @param non-empty-string $wait the call that waits: `Thesis\AsyncX\Channel::receive() at /app/src/main.php:14`
+     * @param non-empty-string $wait the call that waits: `Thesis\Async\Channel::receive() at /app/src/main.php:14`
      */
     public function __construct(
         public int $scope,

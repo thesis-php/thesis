@@ -30,8 +30,8 @@ Requires PHP 8.6+.
 
 ## The event loop and virtual time
 
-For an async test, import the attribute from `Thesis\TestoPlugin\AsyncX`.
-`#[EventLoop]` runs the test and its hooks in `Thesis\AsyncX\async()` on the real clock.
+For an async test, import the attribute from `Thesis\TestoPlugin`.
+`#[EventLoop]` runs the test and its hooks in `Thesis\Async\async()` on the real clock.
 `#[VirtualTime]` starts at the current async loop time and supports replay with `THESIS_SEED`.
 Capture `$start = now()` before the operation and compare `now()->sub($start)` with the expected duration.
 Tests in the same process share the loop. A deferred callback left by one test can run during the next test.

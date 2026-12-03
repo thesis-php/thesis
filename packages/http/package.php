@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\AsyncX\EventLoopPlugin;
+use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Asynchronous HTTP/1 server with routing and streamed bodies.',
@@ -31,7 +31,7 @@ return new Manifest(
         'league/mime-type-detection' => '^1.16',
         'psr/clock' => '^1.0',
         'psr/log' => '^3.0',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/dispatcher' => '*',
         'thesis/net' => '*',
         'thesis/time' => '^0.4.1',

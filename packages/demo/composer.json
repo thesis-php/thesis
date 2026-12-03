@@ -34,7 +34,7 @@
     "require": {
         "php": "^8.6",
         "ext-pcntl": "*",
-        "thesis/async-x": "dev-main",
+        "thesis/async": "dev-main",
         "thesis/dispatcher": "dev-main",
         "thesis/exceptionally": "dev-main",
         "thesis/formatter": "dev-main",

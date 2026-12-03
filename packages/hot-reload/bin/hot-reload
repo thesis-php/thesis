@@ -3,15 +3,15 @@
 
 declare(strict_types=1);
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\SignalTrap;
+use Thesis\Async\Channel;
+use Thesis\Async\Group;
+use Thesis\Async\SignalTrap;
 use Thesis\HotReload\Internal\FileWatcher;
 use Thesis\HotReload\Internal\NullWatcher;
 use Thesis\HotReload\Internal\Supervisor;
 use Time\TimeException;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\trapSignals;
+use function Thesis\Async\async;
+use function Thesis\Async\trapSignals;
 use function Thesis\Time\ms;
 use function Thesis\Time\parseDuration;
 

@@ -5,7 +5,7 @@ includes:
 parameters:
     level: max
     dynamicConstantNames:
-        Thesis\AsyncX\Internal\LOOP: Thesis\AsyncX\Internal\Loop
+        Thesis\Async\Internal\LOOP: Thesis\Async\Internal\Loop
     paths:
         - bin/monorepo
         - .php-cs-fixer.php
@@ -45,7 +45,7 @@ services:
     -
         class: Thesis\PhpStanRules\AsyncClockRule
         arguments:
-            sourceDirectory: packages/async-x/src
+            sourceDirectory: packages/async/src
         tags: [phpstan.rules.rule]
     -
         class: Thesis\PhpStanRules\AsyncClockRule

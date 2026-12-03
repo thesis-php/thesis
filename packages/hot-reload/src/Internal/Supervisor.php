@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\HotReload\Internal;
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Channel;
+use Thesis\Async\Group;
 use Thesis\Process;
 use Thesis\Process\ProcessException;
-use function Thesis\AsyncX\shield;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\shield;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Io\stderr;
 use function Thesis\Time\sec;
 

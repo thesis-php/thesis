@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Thesis\Io;
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Pacer;
-use Thesis\AsyncX\SendResult;
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\Channel;
+use Thesis\Async\Pacer;
+use Thesis\Async\SendResult;
+use Thesis\Async\StreamWatcher;
 use function Thesis\Io\Internal\lastError;
 
 /**
  * {@see Reader}, {@see Writer} and {@see Closer} over a PHP stream resource owned by this process: a pipe
- * of `proc_open()`, a file, a socket without TLS. The stream is made non-blocking. The current async-x task
+ * of `proc_open()`, a file, a socket without TLS. The stream is made non-blocking. The current async task
  * can cancel a wait or bound it with `timeout()`. The stream is owned: {@see close()} closes it.
  *
  * Several fibers may write while a read is pending. Writes never interleave.

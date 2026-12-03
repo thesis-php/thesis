@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Socket waits, connection attempts, DNS lookups and cancellation use `thesis/async-x`.
+- Socket waits, connection attempts, DNS lookups and cancellation use `thesis/async`.
 
 - Register a callback for possible peer shutdown with `Socket::onReadHangUp()`.
 

@@ -611,7 +611,7 @@ Revisit them if a profile shows a different workload or a PHP upgrade changes th
   Against `7eaf938`, three HTTP Arena H1 mix pairs changed throughput by −1.6%, +33.2% and −44.3%.
   The two arms had 30–33% relative standard deviation. Neither the mix nor chunked POST showed a repeatable gain.
 
-## Streamed request bodies on async-x
+## Streamed request bodies on async
 
 A local TCP client uploaded 24 sequential 8 MiB bodies in 64 KiB writes. The handler consumed
 4 KiB per read. Another client sent short GETs continuously, one at a time. Both clients and the

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Pacer;
-use Thesis\AsyncX\SendResult;
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\Channel;
+use Thesis\Async\Pacer;
+use Thesis\Async\SendResult;
+use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\Reader;
@@ -19,7 +19,7 @@ use function Thesis\Net\Internal\address;
 use function Thesis\Net\Internal\lastError;
 
 /**
- * A connected stream socket: TCP or Unix, plain or TLS. Every wait is a wait of thesis/async-x:
+ * A connected stream socket: TCP or Unix, plain or TLS. Every wait is a wait of thesis/async:
  * cancelled with the current scope and bounded by `timeout()`, so no method takes a timeout.
  *
  * Several fibers may write while a read is pending. Writes never interleave.

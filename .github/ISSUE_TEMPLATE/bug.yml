@@ -8,8 +8,8 @@ body:
       label: Package
       options:
         - thesis/amqp
+        - thesis/async
         - thesis/async-trace
-        - thesis/async-x
         - thesis/cache
         - thesis/demo
         - thesis/dispatcher

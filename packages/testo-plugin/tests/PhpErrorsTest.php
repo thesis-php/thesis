@@ -7,9 +7,8 @@ namespace Thesis\TestoPlugin;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Group;
-use Thesis\TestoPlugin\AsyncX\EventLoop;
-use function Thesis\AsyncX\async;
+use Thesis\Async\Group;
+use function Thesis\Async\async;
 
 /**
  * PhpErrorsPlugin is in testo.php of the monorepo for every suite, this one too.

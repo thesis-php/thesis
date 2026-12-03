@@ -15,7 +15,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
-- Run the HTTP server on `thesis/async-x`. Pass a `Thesis\AsyncX\Group` to `Server::start()`.
+- Run the HTTP server on `thesis/async`. Pass a `Thesis\Async\Group` to `Server::start()`.
 
 - Server handlers receive a non-cloneable `Request` with read-only metadata.
 

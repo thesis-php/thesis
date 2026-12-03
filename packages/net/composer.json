@@ -38,7 +38,7 @@
         "php-64bit": "*",
         "ext-filter": "*",
         "ext-openssl": "*",
-        "thesis/async-x": "^0.1",
+        "thesis/async": "^0.1",
         "thesis/io": "^0.1",
         "thesis/time": "^0.4"
     },

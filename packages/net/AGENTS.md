@@ -1,12 +1,12 @@
 # thesis/net
 
 This package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS. Every wait goes through
-thesis/async-x, so the task tree controls cancellation. `Socket` implements the thesis/io `Reader`, `Writer`
+thesis/async, so the task tree controls cancellation. `Socket` implements the thesis/io `Reader`, `Writer`
 and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
 ## Invariants that must not be broken
 
-- No method takes a timeout or a cancellation: every wait goes through a `StreamWatcher` of thesis/async-x.
+- No method takes a timeout or a cancellation: every wait goes through a `StreamWatcher` of thesis/async.
   Only DNS has timeouts of its own (`timeoutOr()` per server), because the protocol defines them.
 - A wait on a stream goes through the `StreamWatcher` of its owner, and `close()` calls `StreamWatcher::close()`
   before `fclose()`: the kernel drops a closed descriptor, and the waiting fiber would never wake up.

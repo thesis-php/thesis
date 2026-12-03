@@ -7,12 +7,12 @@ namespace Thesis\Io;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Io\Internal\SharedStream;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\timeout;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -24,7 +24,7 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\AsyncX\\async(static function () {
+            Thesis\\Async\\async(static function () {
                 \$in = Thesis\\Io\\stdin();
                 while ((\$bytes = \$in->read(65536)) !== null) {
                     Thesis\\Io\\stdout()->write(strtoupper(\$bytes));
@@ -88,7 +88,7 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\AsyncX\\async(static function () {
+            Thesis\\Async\\async(static function () {
                 Thesis\\Io\\stdout()->write("used\\n");
                 \$child = proc_open(
                     [PHP_BINARY, '-r', 'echo stream_get_meta_data(STDOUT)["blocked"] ? "blocking" : "non-blocking";'],
@@ -119,8 +119,8 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\AsyncX\\async(static function () {
-                Thesis\\AsyncX\\timeoutOr(
+            Thesis\\Async\\async(static function () {
+                Thesis\\Async\\timeoutOr(
                     Thesis\\Time\\ms(100),
                     static fn() => Thesis\\Io\\stdout()->write(str_repeat('x', 10_000_000)),
                 );
@@ -147,8 +147,8 @@ final class StdioTest
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
         $code = <<<PHP
             require '{$autoload}';
-            Thesis\\AsyncX\\async(static function () {
-                Thesis\\AsyncX\\timeoutOr(
+            Thesis\\Async\\async(static function () {
+                Thesis\\Async\\timeoutOr(
                     Thesis\\Time\\ms(100),
                     static fn() => Thesis\\Io\\stdout()->write(str_repeat('x', 10_000_000)),
                 );
@@ -184,9 +184,9 @@ final class StdioTest
                 );
                 proc_close($child);
             };
-            Thesis\AsyncX\async(static function (Thesis\AsyncX\Group $group) use ($check) {
+            Thesis\Async\async(static function (Thesis\Async\Group $group) use ($check) {
                 $read = $group->task(static fn() => Thesis\Io\stdin()->read(10));
-                Thesis\AsyncX\delay(Thesis\Time\ms(50));
+                Thesis\Async\delay(Thesis\Time\ms(50));
                 $check();
                 $read->cancel();
             });
@@ -223,9 +223,9 @@ final class StdioTest
     public function stdoutIsBlockingForOthersWhileAWriteWaitsForRoom(): void
     {
         $code = <<<'PHP_WRAP'
-            Thesis\AsyncX\async(static function (Thesis\AsyncX\Group $group) {
+            Thesis\Async\async(static function (Thesis\Async\Group $group) {
                 $write = $group->task(static fn() => Thesis\Io\stdout()->write(str_repeat('x', 10_000_000)));
-                Thesis\AsyncX\delay(Thesis\Time\ms(50));
+                Thesis\Async\delay(Thesis\Time\ms(50));
                 $child = proc_open(
                     [PHP_BINARY, '-r', 'fwrite(STDERR, stream_get_meta_data(STDOUT)["blocked"] ? "blocking" : "non-blocking");'],
                     [1 => STDOUT, 2 => STDERR],

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
+use Thesis\Async\Event\CancelCause;
+use Thesis\Async\Event\ObserverDetached;
+use Thesis\Async\Event\Outcome;
+use Thesis\Async\Event\TaskCancellationRequested;
+use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Event\TaskEnded;
 use Thesis\AsyncTrace\Internal\Describe;
-use Thesis\AsyncX\Event\CancelCause;
-use Thesis\AsyncX\Event\ObserverDetached;
-use Thesis\AsyncX\Event\Outcome;
-use Thesis\AsyncX\Event\TaskCancellationRequested;
-use Thesis\AsyncX\Event\TaskCreated;
-use Thesis\AsyncX\Event\TaskEnded;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 

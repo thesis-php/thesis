@@ -31,7 +31,7 @@ These Testo plugins support tests for Thesis packages and applications that use 
 ## Decisions
 
 - One package for all Testo integration of thesis: a plugin for another package goes here too. Rejected:
-  the plugin in `tests/` of thesis/async-x (users could not install it), in `src/` of thesis/async-x (every user
+  the plugin in `tests/` of thesis/async (users could not install it), in `src/` of thesis/async (every user
   of async would depend on Testo).
 - Named `testo-plugin`: the tool, then its own word for an extension, so the name says what the package is
   and still fits once it grows. Rejected: `testo` (reads as Testo itself or its fork), a feature name like

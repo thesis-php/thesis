@@ -19,12 +19,12 @@ use Thesis\Amqp\Internal\Protocol\ExchangeDeclare;
 use Thesis\Amqp\Internal\Protocol\ExchangeDeclareOk;
 use Thesis\Amqp\Internal\Protocol\QueueDeclare;
 use Thesis\Amqp\Internal\Protocol\QueueDeclareOk;
-use Thesis\AsyncX\Deferred;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\TimedOut;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\timeout;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
+use Thesis\Async\TimedOut;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 
 /**

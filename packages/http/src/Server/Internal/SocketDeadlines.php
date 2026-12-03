@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Time\Duration;
-use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
 
 /**
  * Socket operations with the same timeout expire in the order they began.

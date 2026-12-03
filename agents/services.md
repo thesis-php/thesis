@@ -12,7 +12,7 @@ Read before designing a service that owns background work in a group.
 - Call `stop()` while the group can run the tasks needed for shutdown. Run disposers under `shield()` and
   `timeout()` before returning from the group body. A successful `stop()` joins the service’s background work.
   Call it from outside that work before stopping its dependencies.
-- A script wraps the service in `group()`. An application gets the group from its container.
+- A script wraps the service in `async()`. An application gets the group from its container.
   The library depends on `thesis/async` for this lifecycle.
 - A container starts a service with a hook on its declaration
   (`->onStart(static fn(Client $client, Group $group) => $client->start($group))`) or with autoconfiguration by type.
@@ -34,7 +34,7 @@ $client->start($group);        // handshake in the calling fiber, then $group->d
 - `stop()` works while the daemons are still alive: a graceful close is a protocol exchange (`connection.close`
   and `close-ok`) that needs the reader. Stopping a consumer closes its source (`basic.cancel` closes the channel
   of deliveries, the consumer's `foreach` ends) instead of cancelling it.
-- Reconnects live inside the client's daemon, as a loop with a backoff (`Async\Backoff`).
+- Reconnects live inside the client's daemon, as a loop with a backoff.
 - A failed start allows a retry. After a successful start, use a new instance to start again, even after `stop()`.
 
 ## Decisions

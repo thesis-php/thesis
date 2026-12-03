@@ -7,11 +7,11 @@ namespace Thesis\Net;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Group;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\queue;
-use function Thesis\AsyncX\timeoutOr;
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\queue;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
 
 #[Test]

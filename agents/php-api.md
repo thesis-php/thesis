@@ -3,7 +3,7 @@
 - A Thesis API can restrict how callers use it. When an edge case complicates the implementation or slows
   common calls, first ask what the caller needs and whether an existing API already covers it. If it does,
   document the restriction and the supported way to meet that need in the package README.
-  For example, async-x supports calling `queue()` from an `onSignal()` callback, which runs between tasks.
+  For example, async supports calling `queue()` from an `onSignal()` callback, which runs between tasks.
   Calling `queue()` directly from a `pcntl_signal()` handler is unsupported: it could interrupt a queue update.
   This lets the loop use an ordinary FIFO without handling reentrant writes during that update.
 - Every top-level symbol (class, interface, trait, enum, function, constant) in `src/` is marked either `@api`

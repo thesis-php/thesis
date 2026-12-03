@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Pacer;
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\Channel;
+use Thesis\Async\Pacer;
+use Thesis\Async\StreamWatcher;
 use function Thesis\Net\Internal\address;
 use function Thesis\Time\ns;
 

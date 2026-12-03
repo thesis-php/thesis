@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\AsyncX\Cancelled;
+use Thesis\Async\Cancelled;
 use Thesis\Dispatcher;
 use Thesis\Http\Body;
 use Thesis\Http\Method;
@@ -21,7 +21,7 @@ use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
-use function Thesis\AsyncX\now;
+use function Thesis\Async\now;
 use const Thesis\Http\EMPTY_BODY;
 
 /**

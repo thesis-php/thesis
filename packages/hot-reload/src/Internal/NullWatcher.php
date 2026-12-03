@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\HotReload\Internal;
 
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 
 /**
  * @internal

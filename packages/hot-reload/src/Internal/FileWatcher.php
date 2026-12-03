@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\HotReload\Internal;
 
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Channel;
+use Thesis\Async\Group;
 use Time\Duration;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
 use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Time\ZERO_DURATION;

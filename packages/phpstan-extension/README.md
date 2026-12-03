@@ -35,14 +35,14 @@ includes:
 
 Requires PHPStan 2.3+.
 
-## thesis/async-x
+## thesis/async
 
 `all()` and `allSettled()` of an array shape of callables return the shape of their results, a type per key:
 
 ```php
 use function PHPStan\Testing\assertType;
-use function Thesis\AsyncX\all;
-use function Thesis\AsyncX\allSettled;
+use function Thesis\Async\all;
+use function Thesis\Async\allSettled;
 
 $report = all([
     'sales' => loadSales(...),
@@ -60,7 +60,7 @@ assertType('array{sales?: Throwable, costs?: Throwable}', $errors);
 a non-empty array a non-empty one.
 
 ```php
-use function Thesis\AsyncX\map;
+use function Thesis\Async\map;
 
 /** @var non-empty-list<string> $urls */
 assertType('non-empty-list<Response>', map($urls, 10, fetch(...)));

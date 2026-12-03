@@ -13,7 +13,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Io\StringReader;
-use function Thesis\AsyncX\async;
+use function Thesis\Async\async;
 use function Thesis\Http\serverContext;
 
 #[Warmup(1)]

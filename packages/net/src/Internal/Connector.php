@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal;
 
-use Thesis\AsyncX\Cancelled;
-use Thesis\AsyncX\Channel;
-use Thesis\AsyncX\Group;
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\Cancelled;
+use Thesis\Async\Channel;
+use Thesis\Async\Group;
+use Thesis\Async\StreamWatcher;
 use Thesis\Net\ConnectFailed;
 use Thesis\Net\Socket;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\async;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ns;
 
 /**

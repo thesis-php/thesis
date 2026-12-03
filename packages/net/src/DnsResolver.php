@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\AsyncX\StreamWatcher;
+use Thesis\Async\StreamWatcher;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
 use Thesis\Net\Internal\Connector;
@@ -13,9 +13,9 @@ use Thesis\Net\Internal\Dns\Message;
 use Thesis\Net\Internal\Dns\Response;
 use Thesis\Net\Internal\Dns\SystemConfig;
 use Time\Duration;
-use function Thesis\AsyncX\allSettled;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\timeoutOr;
+use function Thesis\Async\allSettled;
+use function Thesis\Async\now;
+use function Thesis\Async\timeoutOr;
 use function Thesis\Net\Internal\asciiHost;
 use function Thesis\Net\Internal\lastError;
 use function Thesis\Time\sec;

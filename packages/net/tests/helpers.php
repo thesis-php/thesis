@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 use Testo\Assert;
-use Thesis\AsyncX\Group;
+use Thesis\Async\Group;
 use Thesis\Io\UnexpectedEof;
-use function Thesis\AsyncX\async;
+use function Thesis\Async\async;
 
 /**
  * A self-signed certificate that is its own CA, valid for $name, localhost and 127.0.0.1.

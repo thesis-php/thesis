@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Io;
 
-use function Thesis\AsyncX\checkpoint;
+use function Thesis\Async\checkpoint;
 
 /**
  * A stream wrapper whose write yields after taking one byte.

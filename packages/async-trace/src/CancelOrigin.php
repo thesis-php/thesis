@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
-use Thesis\AsyncX\Event\CancelCause;
+use Thesis\Async\Event\CancelCause;
 use Time\Duration;
 
 /**

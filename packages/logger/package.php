@@ -12,7 +12,7 @@ return new Manifest(
     require: [
         'psr/clock' => '^1.0',
         'psr/log' => '^3.0',
-        'thesis/async-x' => '*',
+        'thesis/async' => '*',
         'thesis/io' => '*',
         'thesis/time' => '*',
     ],

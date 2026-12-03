@@ -6,14 +6,14 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Event\TaskEvent;
-use Thesis\AsyncX\Event\TaskSuspended;
+use Thesis\Async\Event\TaskEvent;
+use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
+use function Thesis\Async\observe;
+use function Thesis\Async\timeoutOr;
 use function Thesis\AsyncTrace\Tests\unheardEvents;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\observe;
-use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -27,7 +27,7 @@ final class TextLogTest
         Assert::same($log->lines, [
             "0 #1 task 'fetch user' (timeout 0.125s) in root",
             '0 #1 started',
-            '0 #1 suspended in Thesis\AsyncX\delay',
+            '0 #1 suspended in Thesis\Async\delay',
             '0.125 #1 cancel requested: Deadline',
             '0.125 #1 resumed',
             '0.125 #1 body ended',

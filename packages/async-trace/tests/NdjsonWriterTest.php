@@ -6,17 +6,17 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Event\TaskBodyEnded;
-use Thesis\AsyncX\Event\TaskEvent;
+use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskEvent;
 use Thesis\Dispatcher;
 use Thesis\Time\FrozenClock;
+use function Thesis\Async\async;
+use function Thesis\Async\delay;
+use function Thesis\Async\now;
+use function Thesis\Async\observe;
+use function Thesis\Async\timeoutOr;
 use function Thesis\AsyncTrace\Tests\thrown;
 use function Thesis\AsyncTrace\Tests\unheardEvents;
-use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\delay;
-use function Thesis\AsyncX\now;
-use function Thesis\AsyncX\observe;
-use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -44,7 +44,7 @@ final class NdjsonWriterTest
                 'event' => 'TaskSuspended',
                 'id' => 1,
                 'at' => 0,
-                'caller' => ['callee' => 'Thesis\AsyncX\delay', 'file' => __FILE__, 'line' => $line],
+                'caller' => ['callee' => 'Thesis\Async\delay', 'file' => __FILE__, 'line' => $line],
                 'target' => null,
             ],
             ['event' => 'TaskResumed', 'id' => 1, 'at' => 1_000_000_000],
