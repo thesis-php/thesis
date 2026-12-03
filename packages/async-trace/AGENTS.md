@@ -5,6 +5,8 @@ lives here. The format is described in `README.md`.
 
 ## Invariants that must not be broken
 
+- The browser viewer in `viewer/` opens from disk. Its scripts, styles, fonts and demo data are local.
+  Build it with `make -C packages/async-trace/viewer build`, then open `viewer/index.html`.
 - A listener only observes (`observe()` of thesis/async): `NdjsonWriter` and `TextLog` never throw (a failed write
   is counted in `$lost`), never suspend (a synchronous `fwrite()`, no thesis/io), and keep nothing of an event but
   the first event's loop timestamp. Format errors and task metadata in the listener.
