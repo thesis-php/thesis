@@ -33,6 +33,8 @@ is not here: the tools fix the code anyway. The rules of tests are in `tests.md`
   The bound of a binary type is hex (`0xFFFF`, `0xFF_FF_FF_FF`, `-0x80_00_00_00`). A bare literal stays where
   the number itself is the meaning: a count (`10_000` messages), a limit or a code of a protocol (`65_535` bytes
   of a datagram, `PIPE_BUF` 4096, a port), a bound with no simpler form (`MAX_SECONDS` of `Time\Duration`).
+- Name constants in `UPPER_SNAKE_CASE` by default. Public DSL directives may use `camelCase` (`doNotAutowire`).
+  Use `ClassCase` for enum cases and their aliases (`Order::Network` is an alias for `Order::Big`).
 - A number is named by a constant when it repeats with one meaning (`SECONDS_PER_HOUR`) or nothing at its place
   says what it is. It stays a literal where the line already names it: a default of a named parameter
   (`$heartbeat ?? sec(60)`), a variable (`$defaultPort = ... 5672`), a field on the same line (the flags
