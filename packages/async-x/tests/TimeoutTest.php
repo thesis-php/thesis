@@ -15,6 +15,22 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class TimeoutTest
 {
+    public function readsTheNearestDeadline(): void
+    {
+        virtualTime(static function () {
+            Assert::same(remaining(), null);
+            timeoutOr(sec(5), static function (Group $group) {
+                delay(sec(2));
+                Assert::equals($group->task(remaining(...))->await(), sec(3));
+                Assert::equals(timeoutOr(sec(10), remaining(...)), sec(3));
+                Assert::equals(timeout(sec(1), remaining(...)), sec(1));
+                Assert::same(shield(remaining(...)), null);
+                block(sec(4));
+                Assert::equals(remaining(), ZERO_DURATION);
+            });
+        });
+    }
+
     public function returnsTheBodyResult(): void
     {
         Assert::same(timeout(sec(1), static function () {
@@ -71,6 +87,7 @@ final class TimeoutTest
             });
         } catch (TimedOut $error) {
             Assert::true($closed);
+            Assert::equals($error->timeout, ms(10));
             Assert::instanceOf($error->getPrevious(), Cancelled::class);
             Assert::same($error->getPrevious(), $cancellation);
 

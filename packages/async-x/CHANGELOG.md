@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
+
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
 - Subscribe to Unix signals with `onSignal()`.

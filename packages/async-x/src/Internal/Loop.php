@@ -101,6 +101,14 @@ final class Loop
         $now = $this->clock->now;
         $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
 
+        return $this->watchDeadline($deadline, $onExpiry);
+    }
+
+    /**
+     * @param (\Closure(): void)|Suspension $onExpiry
+     */
+    public function watchDeadline(Duration $deadline, \Closure|Suspension $onExpiry): string
+    {
         return $this->timers->add($deadline, $onExpiry);
     }
 

@@ -86,6 +86,7 @@
   recognize its own cancellation by object identity when its body throws.
   A cancelled group rejects new children before registering or scheduling them.
   A cancelled child contributes only real failures, including cleanup errors, to its parent.
+- Children inherit the nearest deadline from their owner. A shield hides it only from the shielded task.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
   Register the caller's suspension with the child only. Owner cancellation already reaches the child through

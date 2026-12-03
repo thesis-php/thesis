@@ -76,7 +76,12 @@ final class Task implements TaskI, Group, Scope
             if ($limit <= ZERO_DURATION) {
                 $expire();
             } else {
-                $timerId = LOOP->watchTimer($limit, $expire);
+                $deadline = LOOP->now()->add($limit);
+                if ($task->deadline === null || $deadline < $task->deadline) {
+                    $task->deadline = $deadline;
+                }
+
+                $timerId = LOOP->watchDeadline($deadline, $expire);
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
@@ -97,6 +102,8 @@ final class Task implements TaskI, Group, Scope
 
         return $task->outcome($scope);
     }
+
+    private ?Duration $deadline;
 
     private ?Suspension $suspension = null;
 
@@ -129,8 +136,18 @@ final class Task implements TaskI, Group, Scope
         private \Closure $body,
         private ?self $parent,
     ) {
+        $this->deadline = $parent?->deadline;
         inheritScopedValues($this);
         LOOP->queue($this);
+    }
+
+    public function remaining(): ?Duration
+    {
+        if ($this->deadline === null || $this->isShielded) {
+            return null;
+        }
+
+        return max(ZERO_DURATION, $this->deadline->sub(LOOP->now()));
     }
 
     public function run(): void

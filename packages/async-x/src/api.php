@@ -249,8 +249,19 @@ function timeout(Duration $limit, callable $body): mixed
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
-        onExpiry: static fn(Cancelled $cause) => throw new TimedOut($cause),
+        onExpiry: static fn(Cancelled $cause) => throw new TimedOut($limit, $cause),
     );
+}
+
+/**
+ * Returns the time left until the current task's nearest deadline, or zero after expiry.
+ * Returns null outside a deadline or while the current task is shielded.
+ *
+ * @api
+ */
+function remaining(): ?Duration
+{
+    return Internal\Task::current()?->remaining();
 }
 
 /**
