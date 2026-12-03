@@ -5,11 +5,26 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Thesis\AsyncX\Internal\Suspension;
+use Thesis\Dispatcher;
 use Time\Duration;
 use Time\TimeException;
 use function Thesis\AsyncX\Internal\scope;
 use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
+
+/**
+ * Observes tasks across the loop until the callback returns.
+ * Listeners must not throw, suspend or change the task tree.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $fn
+ * @return T
+ */
+function observe(Dispatcher $dispatcher, callable $fn): mixed
+{
+    return Internal\Tracer::observe($dispatcher, $fn);
+}
 
 /**
  * Runs a non-suspending callback between tasks in the next batch of ready work.
@@ -31,9 +46,9 @@ function defer(callable $callback): void
  * @return T
  * @throws \Throwable if the body or an unhandled child task fails
  */
-function async(callable $body): mixed
+function async(callable $body, ?string $name = null): mixed
 {
-    return Internal\Task::async($body(...));
+    return Internal\Task::async($body(...), $name);
 }
 
 /**
@@ -60,7 +75,7 @@ function all(array $tasks): array
 
                     throw $error;
                 }
-            });
+            }, name: (string) $key);
         }
 
         return $handles;
@@ -84,7 +99,7 @@ function allSettled(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static fn() => $task());
+            $handles[$key] = $group->task(static fn() => $task(), name: (string) $key);
         }
 
         $results = [];
@@ -264,12 +279,13 @@ function checkpoint(): void
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
  */
-function timeout(Duration $limit, callable $body): mixed
+function timeout(Duration $limit, callable $body, ?string $name = null): mixed
 {
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
         onExpiry: static fn(Cancelled $cause) => throw new TimedOut($limit, $cause),
+        name: $name,
     );
 }
 
@@ -296,12 +312,13 @@ function remaining(): ?Duration
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
  */
-function timeoutOr(Duration $limit, callable $body, mixed $default = null): mixed
+function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $name = null): mixed
 {
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
         onExpiry: static fn() => $default,
+        name: $name,
     );
 }
 

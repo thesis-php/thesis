@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX\Internal;
 
+use Thesis\AsyncX\Event\CancelCause;
+
 /**
  * @internal
  */
@@ -82,7 +84,7 @@ final class Children
         return $primary;
     }
 
-    public function cancel(): void
+    public function cancel(CancelCause $cause, ?Task $by): void
     {
         if ($this->isCancellationRequested) {
             return;
@@ -91,20 +93,20 @@ final class Children
         $this->isCancellationRequested = true;
 
         foreach ($this->tasks as $task) {
-            $task->cancel();
+            $task->requestCancellation($cause, $by);
         }
 
-        $this->cancelDaemons();
+        $this->cancelDaemons($cause, $by);
     }
 
-    public function cancelDaemons(): void
+    public function cancelDaemons(CancelCause $cause, ?Task $by): void
     {
         if ($this->daemonCancellationRequested) {
             return;
         }
 
         foreach ($this->daemons as $daemon) {
-            $daemon->cancel();
+            $daemon->requestCancellation($cause, $by);
         }
 
         $this->daemonCancellationRequested = true;

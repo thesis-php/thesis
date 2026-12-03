@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\AsyncX\Internal;
+
+use Thesis\AsyncX\Event\CancelCause;
+use Thesis\AsyncX\Event\ObserverDetached;
+use Thesis\AsyncX\Event\Outcome;
+use Thesis\AsyncX\Event\TaskBodyEnded;
+use Thesis\AsyncX\Event\TaskCancellationRequested;
+use Thesis\AsyncX\Event\TaskCreated;
+use Thesis\AsyncX\Event\TaskEnded;
+use Thesis\AsyncX\Event\TaskEvent;
+use Thesis\AsyncX\Event\TaskResumed;
+use Thesis\AsyncX\Event\TaskStarted;
+use Thesis\AsyncX\Event\TaskSuspended;
+use Thesis\Dispatcher;
+use Time\Duration;
+use function Thesis\SourceLocation\caller;
+
+/**
+ * @internal
+ */
+final class Tracer
+{
+    public static ?self $active = null;
+
+    /**
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function observe(Dispatcher $dispatcher, callable $fn): mixed
+    {
+        $tracer = self::$active ??= new self();
+        $tracer->dispatchers[] = $dispatcher;
+        $key = array_key_last($tracer->dispatchers);
+        $tracer->refreshDispatchers();
+
+        try {
+            return $fn();
+        } finally {
+            $tracer->detach($key, $dispatcher);
+        }
+    }
+
+    /**
+     * @var array<int, Dispatcher>
+     */
+    private array $dispatchers = [];
+
+    private ?Dispatcher $onTaskCreated = null;
+
+    private ?Dispatcher $onTaskStarted = null;
+
+    private ?Dispatcher $onTaskSuspended = null;
+
+    private ?Dispatcher $onTaskResumed = null;
+
+    private ?Dispatcher $onTaskCancellationRequested = null;
+
+    private ?Dispatcher $onTaskBodyEnded = null;
+
+    private ?Dispatcher $onTaskEnded = null;
+
+    /**
+     * @var \WeakMap<Task, positive-int>
+     */
+    private readonly \WeakMap $ids;
+
+    /**
+     * @var non-negative-int
+     */
+    private int $lastId = 0;
+
+    private function __construct()
+    {
+        $this->ids = new \WeakMap();
+    }
+
+    /**
+     * Observations may end in any order: their calls run in different fibers.
+     */
+    private function detach(int $key, Dispatcher $dispatcher): void
+    {
+        unset($this->dispatchers[$key]);
+        $this->refreshDispatchers();
+
+        if ($this->dispatchers === [] && self::$active === $this) {
+            self::$active = null;
+        }
+
+        if (!\in_array($dispatcher, $this->dispatchers, true)) {
+            $dispatcher->for(ObserverDetached::class)?->dispatch(new ObserverDetached());
+        }
+    }
+
+    public function taskCreated(Task $task, ?Task $parent, bool $daemon, ?string $name, ?Duration $limit): void
+    {
+        if ($this->onTaskCreated === null) {
+            return;
+        }
+
+        $parentId = $parent === null ? null : $this->id($parent);
+        $id = $this->id($task);
+
+        $this->onTaskCreated->dispatch(new TaskCreated(
+            id: $id,
+            at: LOOP->now(),
+            parent: $parentId,
+            daemon: $daemon,
+            name: $name,
+            limit: $limit,
+            location: caller([\dirname(__DIR__)], 32)?->location,
+        ));
+    }
+
+    public function taskStarted(Task $task): void
+    {
+        $this->onTaskStarted?->dispatch(new TaskStarted(
+            id: $this->id($task),
+            at: LOOP->now(),
+        ));
+    }
+
+    public function taskSuspended(?Task $target): void
+    {
+        if ($this->onTaskSuspended === null || ($task = Task::current()) === null) {
+            return;
+        }
+
+        $this->onTaskSuspended->dispatch(new TaskSuspended(
+            id: $this->id($task),
+            at: LOOP->now(),
+            caller: caller([\dirname(__DIR__)], 32),
+            target: $target === null ? null : $this->id($target),
+        ));
+    }
+
+    public function taskResumed(): void
+    {
+        if ($this->onTaskResumed === null || ($task = Task::current()) === null) {
+            return;
+        }
+
+        $this->onTaskResumed->dispatch(new TaskResumed(
+            id: $this->id($task),
+            at: LOOP->now(),
+        ));
+    }
+
+    public function taskCancellationRequested(Task $task, CancelCause $cause, ?Task $by): void
+    {
+        $this->onTaskCancellationRequested?->dispatch(new TaskCancellationRequested(
+            id: $this->id($task),
+            at: LOOP->now(),
+            cause: $cause,
+            by: $by === null ? null : $this->id($by),
+        ));
+    }
+
+    public function taskBodyEnded(Task $task, ?\Throwable $error): void
+    {
+        $this->onTaskBodyEnded?->dispatch(new TaskBodyEnded(
+            id: $this->id($task),
+            at: LOOP->now(),
+            error: $error,
+        ));
+    }
+
+    public function taskEnded(Task $task, bool $cancelled, ?\Throwable $error): void
+    {
+        $this->onTaskEnded?->dispatch(new TaskEnded(
+            id: $this->id($task),
+            at: LOOP->now(),
+            outcome: match (true) {
+                $error !== null => Outcome::Failed,
+                $cancelled => Outcome::Cancelled,
+                default => Outcome::Returned,
+            },
+            error: $error,
+        ));
+    }
+
+    /**
+     * @return positive-int
+     */
+    private function id(Task $task): int
+    {
+        return $this->ids[$task] ??= ++$this->lastId;
+    }
+
+    private function refreshDispatchers(): void
+    {
+        $this->onTaskCreated = $this->collect(TaskCreated::class);
+        $this->onTaskStarted = $this->collect(TaskStarted::class);
+        $this->onTaskSuspended = $this->collect(TaskSuspended::class);
+        $this->onTaskResumed = $this->collect(TaskResumed::class);
+        $this->onTaskCancellationRequested = $this->collect(TaskCancellationRequested::class);
+        $this->onTaskBodyEnded = $this->collect(TaskBodyEnded::class);
+        $this->onTaskEnded = $this->collect(TaskEnded::class);
+    }
+
+    /**
+     * @param class-string<TaskEvent> $class
+     */
+    private function collect(string $class): ?Dispatcher
+    {
+        $targets = [];
+
+        foreach ($this->dispatchers as $dispatcher) {
+            if ($dispatcher->for($class) !== null) {
+                $targets[] = $dispatcher;
+            }
+        }
+
+        return match (\count($targets)) {
+            0 => null,
+            1 => $targets[0],
+            default => new Dispatcher(array_map(
+                static fn(Dispatcher $target) => $target->dispatch(...),
+                $targets,
+            )),
+        };
+    }
+}

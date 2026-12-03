@@ -7,7 +7,7 @@ use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Experimental fiber event loop with tasks, timers, channels, locks and lazy initialization.',
+    description: 'Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization.',
     licenseSince: 2026,
     version: '0.1',
     keywords: [
@@ -15,6 +15,7 @@ return new Manifest(
         'async',
         'fibers',
         'event-loop',
+        'tracing',
         'streams',
         'signals',
         'timers',
@@ -24,7 +25,7 @@ return new Manifest(
         'semaphore',
         'lazy-initialization',
     ],
-    require: ['thesis/time' => '^0.4.1'],
+    require: ['thesis/dispatcher' => '*', 'thesis/source-location' => '*', 'thesis/time' => '^0.4.1'],
     suggest: ['ext-pcntl' => 'To subscribe to Unix signals'],
     optional: ['ext-pcntl'],
     skip: [

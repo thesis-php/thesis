@@ -221,7 +221,7 @@ function some(string $function, int $count, array $tasks): array
                 if (\count($results) === $count) {
                     $group->cancelChildren();
                 }
-            });
+            }, name: (string) $key);
         }
     });
 

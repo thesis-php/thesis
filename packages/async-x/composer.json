@@ -1,11 +1,12 @@
 {
     "name": "thesis/async-x",
-    "description": "Experimental fiber event loop with tasks, timers, channels, locks and lazy initialization.",
+    "description": "Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization.",
     "keywords": [
         "php",
         "async",
         "fibers",
         "event-loop",
+        "tracing",
         "streams",
         "signals",
         "timers",
@@ -38,6 +39,8 @@
     },
     "require": {
         "php": "^8.6",
+        "thesis/dispatcher": "^0.4",
+        "thesis/source-location": "^0.1",
         "thesis/time": "^0.4.1"
     },
     "suggest": {

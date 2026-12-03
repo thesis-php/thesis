@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Name tasks and observe their lifecycle, waits and cancellation with `observe()`.
+
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 
 - Cancel a group’s current children and daemons with `Group::cancelChildren()` while its body continues.

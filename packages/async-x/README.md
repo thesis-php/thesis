@@ -251,3 +251,42 @@ For the same sequence of ready work, the same seed replays the order.
 
 The schedule applies to the whole loop until the body returns or throws. Calling `randomizeSchedule()`
 while another call is active throws `LogicException`.
+
+## Observing tasks
+
+Wrap the program in `observe($dispatcher, $fn)` to receive events from every task on the loop while
+`$fn` runs. The call returns its result or propagates its exception.
+
+```php
+use Thesis\AsyncX\Event\TaskCreated;
+use Thesis\Dispatcher;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\observe;
+
+$dispatcher = new Dispatcher([
+    static function (TaskCreated $event) { echo "#{$event->id} {$event->name}\n"; },
+]);
+observe($dispatcher, static fn() => async($main, name: 'main'));
+```
+
+Give a task a name with `async()`, `Group::task()`, `Group::daemon()`, `timeout()` or `timeoutOr()`.
+The default is null. Tasks created for entries of `all()`, `allSettled()`, `some()` and `race()`
+take the array key as a string. Workers of `each()` and `map()` process multiple entries and have no name.
+
+Every `Event\TaskEvent` carries the task's sequential ID and the loop time, including under virtual time.
+
+| Event | Meaning |
+|---|---|
+| `TaskCreated` | The task was queued. Includes its owner ID (null for a root), daemon flag, name, timeout limit and creation location. |
+| `TaskStarted` | The task first runs, before its cancellation check. |
+| `TaskSuspended` | The task yields its fiber. Includes the caller and, for a join, the target task ID. |
+| `TaskResumed` | The task gets its fiber back. An already satisfied wait emits neither wait event. |
+| `TaskCancellationRequested` | The first request to cancel this task, with its cause and source task ID when available. |
+| `TaskBodyEnded` | The body and its cleanup finished. Includes their error, if any. Children may still run. |
+| `TaskEnded` | All children finished. Includes the final outcome and the error on failure. |
+
+Overlapping observations share IDs. A listener attached mid-run can see a task whose creation it missed.
+Attaching the same dispatcher twice delivers each event twice until one observation ends.
+Its last observation sends `Event\ObserverDetached`. The next observation starts numbering at 1
+once all dispatchers have detached. Waiting in the main program outside a task emits no wait events.
+Listeners run synchronously and must not throw, suspend or change the task tree.

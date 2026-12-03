@@ -27,6 +27,10 @@ final class Suspension
 
     private bool $isFinished = false;
 
+    public function __construct(
+        private ?Task $target = null,
+    ) {}
+
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
      * In {main}, the caller drives the event loop until it observes isFinished.
@@ -43,7 +47,14 @@ final class Suspension
             if ($this->fiber === null) {
                 LOOP->runUntil(fn() => $this->isFinished);
             } else {
-                \Fiber::suspend();
+                Tracer::$active?->taskSuspended($this->target);
+                $this->target = null;
+
+                try {
+                    \Fiber::suspend();
+                } finally {
+                    Tracer::$active?->taskResumed();
+                }
             }
         } finally {
             $this->isFinished = true;

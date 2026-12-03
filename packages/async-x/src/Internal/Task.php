@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncX\Internal;
 
 use Thesis\AsyncX\Cancelled;
+use Thesis\AsyncX\Event\CancelCause;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\Task as TaskI;
 use Thesis\AsyncX\TaskCancelled;
@@ -26,9 +27,9 @@ final class Task implements TaskI, Group, Scope
      * @param \Closure(Group): R $body
      * @return R
      */
-    public static function async(\Closure $body): mixed
+    public static function async(\Closure $body, ?string $name = null): mixed
     {
-        $task = self::start($body);
+        $task = self::start($body, $name);
 
         try {
             return $task->await();
@@ -42,9 +43,9 @@ final class Task implements TaskI, Group, Scope
      * @param \Closure(Group): R $body
      * @return self<R>
      */
-    private static function start(\Closure $body): self
+    private static function start(\Closure $body, ?string $name, ?Duration $limit = null): self
     {
-        return self::current()?->task($body) ?? new self($body, null);
+        return self::current()?->addTask($body, $name, $limit) ?? new self($body, null, false, $name, $limit);
     }
 
     public static function current(): ?self
@@ -61,13 +62,13 @@ final class Task implements TaskI, Group, Scope
      * @param \Closure(Cancelled): D $onExpiry
      * @return R|D
      */
-    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry): mixed
+    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $name = null): mixed
     {
-        $task = self::start($body);
+        $task = self::start($body, $name, $limit);
 
         $expiryCancellation = null;
         $expire = static function () use ($task, &$expiryCancellation) {
-            $expiryCancellation = $task->requestCancellation();
+            $expiryCancellation = $task->requestCancellation(CancelCause::Deadline, null);
         };
 
         $timerId = null;
@@ -135,10 +136,14 @@ final class Task implements TaskI, Group, Scope
     private function __construct(
         private \Closure $body,
         private ?self $parent,
+        bool $daemon,
+        ?string $name,
+        ?Duration $limit,
     ) {
         $this->deadline = $parent?->deadline;
         inheritScopedValues($this);
         LOOP->queue($this);
+        Tracer::$active?->taskCreated($this, $parent, $daemon, $name, $limit);
     }
 
     public function remaining(): ?Duration
@@ -154,6 +159,7 @@ final class Task implements TaskI, Group, Scope
     {
         $tasks = TASKS;
         $tasks[fiberKey()] = $this;
+        Tracer::$active?->taskStarted($this);
 
         try {
             try {
@@ -178,6 +184,7 @@ final class Task implements TaskI, Group, Scope
         }
 
         $this->isBodyFinished = true;
+        Tracer::$active?->taskBodyEnded($this, $this->error);
 
         if ($this->children?->hasTasks !== true) {
             $this->finishAfterTasks();
@@ -204,12 +211,12 @@ final class Task implements TaskI, Group, Scope
 
     public function cancel(): void
     {
-        $this->requestCancellation();
+        $this->requestCancellation(CancelCause::Handle, self::current());
     }
 
     public function cancelChildren(): void
     {
-        $this->children?->cancel();
+        $this->children?->cancel(CancelCause::CancelChildren, self::current());
     }
 
     private function cancelAndJoinIfRunning(): void
@@ -279,18 +286,28 @@ final class Task implements TaskI, Group, Scope
         return $this->result;
     }
 
-    public function task(callable $body): self
+    public function task(callable $body, ?string $name = null): self
     {
-        $task = $this->startChild($body(...));
+        return $this->addTask($body(...), $name, null);
+    }
+
+    /**
+     * @template R
+     * @param \Closure(Group): R $body
+     * @return self<R>
+     */
+    private function addTask(\Closure $body, ?string $name, ?Duration $limit): self
+    {
+        $task = $this->startChild($body, false, $name, $limit);
         $this->children ??= new Children();
         $this->children->addTask($task);
 
         return $task;
     }
 
-    public function daemon(callable $body): self
+    public function daemon(callable $body, ?string $name = null): self
     {
-        $daemon = $this->startChild($body(...));
+        $daemon = $this->startChild($body(...), true, $name, null);
         $this->children ??= new Children();
         $this->children->addDaemon($daemon);
 
@@ -302,7 +319,7 @@ final class Task implements TaskI, Group, Scope
      * @param \Closure(Group): R $body
      * @return self<R>
      */
-    private function startChild(\Closure $body): self
+    private function startChild(\Closure $body, bool $daemon, ?string $name, ?Duration $limit): self
     {
         if ($this->isDone) {
             throw new \LogicException('The group has finished.');
@@ -320,7 +337,7 @@ final class Task implements TaskI, Group, Scope
             );
         }
 
-        return new self($body, $this);
+        return new self($body, $this, $daemon, $name, $limit);
     }
 
     #[\Override]
@@ -355,7 +372,7 @@ final class Task implements TaskI, Group, Scope
             return;
         }
 
-        $suspension = new Suspension();
+        $suspension = new Suspension(Tracer::$active === null ? null : $this);
         $this->joinSuspensions[$suspension->id] = $suspension;
 
         try {
@@ -385,15 +402,16 @@ final class Task implements TaskI, Group, Scope
     /**
      * Returns the cancellation if this request cancelled the task.
      */
-    private function requestCancellation(): ?Cancelled
+    public function requestCancellation(CancelCause $cause, ?self $by): ?Cancelled
     {
         if ($this->cancellation !== null || $this->isDone) {
             return null;
         }
 
         $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();
-        $this->children?->cancel();
+        $this->children?->cancel(CancelCause::Parent, $this);
 
         return $this->cancellation;
     }
@@ -401,7 +419,7 @@ final class Task implements TaskI, Group, Scope
     private function finishAfterTasks(): void
     {
         if ($this->children?->hasDaemons === true) {
-            $this->children->cancelDaemons();
+            $this->children->cancelDaemons(CancelCause::DaemonsAfterTasks, $this);
 
             return;
         }
@@ -421,6 +439,7 @@ final class Task implements TaskI, Group, Scope
         }
 
         $this->isDone = true;
+        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $this->error);
 
         foreach ($this->joinSuspensions as $suspension) {
             $suspension->wake();

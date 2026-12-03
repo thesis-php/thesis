@@ -17,7 +17,7 @@ interface Group
      * @throws TaskCancelled if the group is still finishing after cancellation and the caller is active
      * @throws \LogicException if the group has finished or is stopping its daemons
      */
-    public function task(callable $body): Task;
+    public function task(callable $body, ?string $name = null): Task;
 
     /**
      * Starts a child cancelled when the group body and its ordinary children finish.
@@ -29,7 +29,7 @@ interface Group
      * @throws TaskCancelled if the group is still finishing after cancellation and the caller is active
      * @throws \LogicException if the group has finished or is stopping its daemons
      */
-    public function daemon(callable $body): Task;
+    public function daemon(callable $body, ?string $name = null): Task;
 
     /**
      * Requests cancellation of all current child tasks and daemons.
