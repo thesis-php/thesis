@@ -54,6 +54,9 @@ final class DeferredTest
             $deferred->complete('ready');
             Assert::true($deferred->isDone);
             Assert::instanceOf(thrown(static fn() => $deferred->fail(new \RuntimeException())), \LogicException::class);
+            checkpoint();
+            Assert::true($first->isDone);
+            Assert::true($second->isDone);
             Assert::same($first->await(), 'ready');
             Assert::same($second->await(), 'ready');
             Assert::same($deferred->await(), 'ready');
@@ -66,11 +69,13 @@ final class DeferredTest
         $deferred = new Deferred();
         $error = new \RuntimeException();
         Assert::instanceOf(thrown(static fn() => $deferred->fail(new Cancelled())), \ValueError::class);
-        queue(static function () use ($deferred, $error) {
-            $deferred->fail($error);
-        });
-
-        Assert::same(thrown($deferred->await(...)), $error);
+        $waiter = new \Fiber(static fn() => thrown($deferred->await(...)));
+        $waiter->start();
+        Assert::true($waiter->isSuspended());
+        $deferred->fail($error);
+        checkpoint();
+        Assert::true($waiter->isTerminated());
+        Assert::same($waiter->getReturn(), $error);
         Assert::instanceOf(thrown(static fn() => $deferred->complete(null)), \LogicException::class);
         Assert::same(thrown($deferred->await(...)), $error);
     }

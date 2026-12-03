@@ -40,8 +40,17 @@ final class CheckpointTest
         [$stream, $peer] = socketPair();
 
         try {
-            LOOP->watchStream($stream, Event::Write, static fn() => null);
+            $streams = new \ReflectionProperty(Internal\Loop::class, 'streams')->getValue(LOOP);
+            \assert($streams instanceof Internal\Loop\Streams);
+            $released = false;
+            LOOP->watchStream($stream, Event::Write, static function () use ($streams, &$released) {
+                queue(static function () use ($streams, &$released) {
+                    $released = $streams->isEmpty;
+                    Assert::true($released);
+                });
+            });
             Assert::instanceOf(Tests\thrown(static fn() => new Deferred()->await()), Deadlock::class);
+            Assert::true($released);
         } finally {
             fclose($stream);
             fclose($peer);

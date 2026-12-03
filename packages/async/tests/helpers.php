@@ -33,3 +33,12 @@ function socketPair(): array
 
     return [$pair[0], $pair[1]];
 }
+
+/**
+ * From {main}, poll ready streams and signals, then run the callbacks and fibers the poll queued.
+ */
+function pollAndResume(): void
+{
+    \Thesis\Async\checkpoint();
+    \Thesis\Async\checkpoint();
+}

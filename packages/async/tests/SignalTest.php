@@ -7,6 +7,7 @@ namespace Thesis\Async;
 use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
+use function Thesis\Async\Tests\pollAndResume;
 use function Thesis\Async\Tests\thrown;
 
 #[Test]
@@ -114,10 +115,13 @@ final class SignalTest
     public function shutdownWaitRestoresTheHandler(): void
     {
         $previous = pcntl_signal_get_handler(SIGTERM);
-        queue(static function () {
-            posix_kill(posix_getpid(), SIGTERM);
-        });
-        Assert::same(awaitShutdownSignal(), SIGTERM);
+        $waiter = new \Fiber(awaitShutdownSignal(...));
+        $waiter->start();
+        Assert::true($waiter->isSuspended());
+        posix_kill(posix_getpid(), SIGTERM);
+        pollAndResume();
+        Assert::true($waiter->isTerminated());
+        Assert::same($waiter->getReturn(), SIGTERM);
         Assert::same(pcntl_signal_get_handler(SIGTERM), $previous);
     }
 

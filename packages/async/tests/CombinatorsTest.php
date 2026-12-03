@@ -138,8 +138,8 @@ final class CombinatorsTest
         $cleaned = false;
         $slow = static function () use (&$cleaned) {
             try {
-                delay(sec(10));
-            } finally {
+                checkpoint();
+            } catch (Cancelled) {
                 $cleaned = true;
             }
         };
@@ -159,7 +159,10 @@ final class CombinatorsTest
         $peak = 0;
         $running = 0;
         virtualTime(static function () use ($items, &$peak, &$running) {
-            $values = map($items(), 2, static function (int $value) use (&$peak, &$running) {
+            $seen = [];
+            $values = map($items(), 2, static function (int $value) use (&$peak, &$running, &$seen) {
+                Assert::false(isset($seen[$value]));
+                $seen[$value] = true;
                 $peak = max($peak, ++$running);
                 delay(sec(4 - $value));
                 --$running;
@@ -170,11 +173,11 @@ final class CombinatorsTest
         });
         Assert::same($peak, 2);
 
-        $seen = [];
-        each($items(), 1, static function (...$args) use (&$seen) {
-            $seen[] = $args;
+        $calls = 0;
+        each($items(), 1, static function (...$args) use (&$calls) {
+            Assert::same($args, [++$calls]);
         });
-        Assert::same($seen, [[1], [2], [3]]);
+        Assert::same($calls, 3);
     }
 
     public function workerFailureStopsPullingBeforeTheCurrentItemIsReleased(): void
@@ -200,6 +203,7 @@ final class CombinatorsTest
                     throw $failure;
                 }
 
+                Assert::same($seen, []);
                 $seen[] = $item;
                 checkpoint();
             });
@@ -222,7 +226,13 @@ final class CombinatorsTest
             yield 'c' => 3;
         })();
 
-        Assert::same(map($items, 2, static fn() => true), ['a' => true, 'b' => true, 'c' => true]);
+        $calls = 0;
+        $result = map($items, 2, static function (object|int $item) use (&$calls) {
+            Assert::true(++$calls <= 3);
+
+            return true;
+        });
+        Assert::same($result, ['a' => true, 'b' => true, 'c' => true]);
     }
 
     public function aGeneratorThatCancelsItsOwnerCannotDeliverItsNextItem(): void
@@ -266,7 +276,10 @@ final class CombinatorsTest
         $running = 0;
         $peak = 0;
         virtualTime(static function () use (&$running, &$peak) {
-            each(range(1, 8), 3, static function (int $item) use (&$running, &$peak) {
+            $seen = [];
+            each(range(1, 8), 3, static function (int $item) use (&$running, &$peak, &$seen) {
+                Assert::false(isset($seen[$item]));
+                $seen[$item] = true;
                 $peak = max($peak, ++$running);
 
                 if ($item > 2) {

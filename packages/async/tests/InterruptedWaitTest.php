@@ -19,13 +19,11 @@ final class InterruptedWaitTest
     {
         $events = [];
         $error = new \DomainException();
-        /** @var Deferred<null> */
-        $callerFinished = new Deferred();
-        $caller = new \Fiber(static function () use (&$events, $callerFinished) {
+        $caller = new \Fiber(static function () use (&$events) {
             try {
                 async(static function () use (&$events) {
                     try {
-                        delay(sec(60));
+                        checkpoint();
                     } finally {
                         shield(checkpoint(...));
                         $events[] = 'cleaned';
@@ -34,15 +32,16 @@ final class InterruptedWaitTest
             } catch (\DomainException $caught) {
                 $events[] = $caught;
             }
-
-            $callerFinished->complete(null);
         });
 
         $caller->start();
         checkpoint();
         $caller->throw($error);
         Assert::true($caller->isSuspended());
-        $callerFinished->await();
+        // Resume the cancelled task, its shielded cleanup, then its caller.
+        checkpoint();
+        checkpoint();
+        checkpoint();
         Assert::true($caller->isTerminated());
 
         Assert::same($events, ['cleaned', $error]);
@@ -165,7 +164,7 @@ final class InterruptedWaitTest
             queue(static fn() => throw $first);
 
             try {
-                delay(sec(60));
+                checkpoint();
             } finally {
                 queue(static fn() => throw $second);
                 shield(checkpoint(...));

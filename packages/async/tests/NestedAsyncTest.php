@@ -286,7 +286,8 @@ final class NestedAsyncTest
     public function asyncReturnsTheBodyResultAfterTheChildrenFinish(): void
     {
         $events = [];
-        $result = async(static function (Group $group) use (&$events) {
+        $caller = new \Fiber(async(...));
+        $caller->start(static function (Group $group) use (&$events) {
             $group->task(static function () use (&$events) {
                 checkpoint();
                 $events[] = 'child finished';
@@ -295,8 +296,15 @@ final class NestedAsyncTest
 
             return 42;
         });
+        checkpoint();
+        Assert::same($events, ['body finished']);
+        Assert::true($caller->isSuspended());
 
-        Assert::same($result, 42);
+        for ($i = 0; $i < 3 && $caller->isSuspended(); ++$i) {
+            checkpoint();
+        }
+        Assert::true($caller->isTerminated());
+        Assert::same($caller->getReturn(), 42);
         Assert::same($events, ['body finished', 'child finished']);
     }
 
@@ -318,6 +326,27 @@ final class NestedAsyncTest
         });
 
         Assert::same($events, ['child finished', 'caller joined']);
+    }
+
+    public function consecutiveReadyTasksRunOnceAndReuseTheIdleWorker(): void
+    {
+        $fibers = [];
+        $body = static function () use (&$fibers) {
+            $fibers[] = \Fiber::getCurrent();
+        };
+        $start = new \ReflectionMethod(Internal\Task::class, 'start');
+
+        for ($i = 0; $i < 2; ++$i) {
+            $task = $start->invoke(null, $body, null);
+            \assert($task instanceof Internal\Task);
+            Assert::false($task->isDone);
+            checkpoint();
+            Assert::true($task->isDone);
+        }
+
+        $first = $fibers[0] ?? null;
+        Assert::instanceOf($first, \Fiber::class);
+        Assert::same($fibers, [$first, $first]);
     }
 
     public function aBurstLeavesAtMost128ReusableWorkers(): void

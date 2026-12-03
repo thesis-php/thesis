@@ -9,7 +9,6 @@ use Testo\Expect;
 use Testo\Test;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
-use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
@@ -25,7 +24,7 @@ final class CancellationTest
                 $group->task(static function () use (&$events, $started) {
                     try {
                         $started->complete(null);
-                        delay(sec(2));
+                        checkpoint();
                         $events[] = 'elapsed';
                     } finally {
                         $events[] = 'closed';
@@ -58,7 +57,7 @@ final class CancellationTest
                 $child = $group->task(static function () use ($started, &$events) {
                     try {
                         $started->complete(null);
-                        delay(sec(2));
+                        checkpoint();
                     } finally {
                         shield(static fn() => delay(ZERO_DURATION));
                         $events[] = 'child released resource';
@@ -205,7 +204,7 @@ final class CancellationTest
         async(static function (Group $group) use (&$errors) {
             $parent = $group->task(static function (Group $group) use (&$errors) {
                 try {
-                    delay(sec(2));
+                    checkpoint();
                 } catch (Cancelled $cause) {
                     foreach ([async(...), $group->task(...)] as $start) {
                         try {
@@ -229,7 +228,7 @@ final class CancellationTest
             $started = new Deferred();
             $owner = $group->task(static function (Group $group) use ($started) {
                 $started->complete($group);
-                delay(sec(2));
+                checkpoint();
             });
 
             $group->task(static function () use ($started, $owner) {
@@ -252,7 +251,7 @@ final class CancellationTest
         async(static function (Group $group) use ($failure) {
             $child = $group->task(static function () use ($failure) {
                 try {
-                    delay(sec(2));
+                    checkpoint();
                 } finally {
                     throw $failure;
                 }

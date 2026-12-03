@@ -70,6 +70,23 @@ final class TimersTest
         Assert::same($after->count(), 49);
     }
 
+    public function aTimerWakesItsSuspensionOnlyAtTheDeadline(): void
+    {
+        $timers = new Timers();
+        $wait = new Suspension();
+        $fiber = new \Fiber($wait->suspend(...));
+        $fiber->start();
+        $timers->add(sec(2), $wait);
+        Assert::equals($timers->nextDeadline(), sec(2));
+        $timers->runDue(sec(1));
+        LOOP->tick();
+        Assert::true($fiber->isSuspended());
+        $timers->runDue(sec(2));
+        LOOP->tick();
+        Assert::true($fiber->isTerminated());
+        Assert::null($timers->nextDeadline());
+    }
+
     public function dueTimerIsRemovedBeforeCallingItsHandler(): void
     {
         $timers = new Timers();

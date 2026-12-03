@@ -25,11 +25,10 @@ final class VirtualTimeTest
         $failure = new \RuntimeException();
         $run = static function () use ($clock, $failure) {
             $clock->virtualTime(static function () use ($clock, $failure) {
-                $clock->block(sec(10));
                 $start = $clock->now;
-                $clock->virtualTime(static fn() => $clock->block(sec(1)));
+                $clock->virtualTime(static fn() => $clock->block(ms(1)));
                 Assert::true($clock->isVirtual);
-                Assert::equals($clock->now, $start->add(sec(1)));
+                Assert::equals($clock->now, $start->add(ms(1)));
 
                 throw $failure;
             });
@@ -92,17 +91,25 @@ final class VirtualTimeTest
         });
     }
 
-    public function timerCanWakeTheOnlyWaitingTask(): void
+    public function aVirtualTimerAdvancesTheClockWithoutSpinning(): void
     {
         virtualTime(static function () {
-            $done = new Deferred();
             $start = now();
-            timer(sec(2), static function () use ($done) {
-                $done->complete(null);
+            $expired = false;
+            $cancel = timer(ms(2), static function () use (&$expired) {
+                $expired = true;
             });
 
-            $done->await();
-            Assert::equals(now()->sub($start), sec(2));
+            try {
+                $ticks = 0;
+                LOOP->runUntil(static function () use (&$expired, &$ticks) {
+                    return $expired || ++$ticks >= 25;
+                });
+                Assert::true($expired);
+                Assert::equals(now()->sub($start), ms(2));
+            } finally {
+                $cancel();
+            }
         });
     }
 

@@ -42,7 +42,7 @@ final class DaemonTest
         $cleaned = 0;
         $work = static function () use (&$cleaned) {
             try {
-                delay(sec(10));
+                checkpoint();
                 Assert::fail('Child completed before cancellation.');
             } finally {
                 ++$cleaned;

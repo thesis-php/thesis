@@ -24,6 +24,21 @@ final class DeadlockTest
         Assert::same($locate->invoke(null, $frames), $source . '-extension/app.php:20');
     }
 
+    public function aWatchdogAloneCannotKeepAWaitAlive(): void
+    {
+        $id = Internal\LOOP->scheduleAfter(
+            duration: \Thesis\Time\ZERO_DURATION,
+            onExpiry: static fn() => Assert::fail('The watchdog ran with no work left.'),
+            referenced: false,
+        );
+
+        try {
+            Assert::instanceOf(thrown(static fn() => new Deferred()->await()), Deadlock::class);
+        } finally {
+            Internal\LOOP->cancel($id);
+        }
+    }
+
     public function aDeadlockInMainReportsTheCallSite(): void
     {
         $line = __LINE__ + 1;

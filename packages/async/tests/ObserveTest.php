@@ -161,7 +161,7 @@ final class ObserveTest
                 unset($fiber);
 
                 try {
-                    delay(\Thesis\Time\sec(5));
+                    checkpoint();
                 } catch (\DomainException) {
                     $events[] = 'caught';
                 }

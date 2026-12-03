@@ -57,7 +57,7 @@ final class ChannelTest
         /** @var Channel<int> */
         $channel = new Channel(2);
 
-        $received = async(static function (Group $group) use ($channel) {
+        async(static function (Group $group) use ($channel) {
             $group->task(static function () use ($channel) {
                 try {
                     for ($i = 1; $i <= 5; ++$i) {
@@ -68,10 +68,9 @@ final class ChannelTest
                 }
             });
 
-            return iterator_to_array($channel, preserve_keys: false);
+            self::assertYields($channel, [1, 2, 3, 4, 5]);
         });
 
-        Assert::same($received, [1, 2, 3, 4, 5]);
         self::assertHoldsNothing($channel);
     }
 
@@ -83,7 +82,7 @@ final class ChannelTest
         $channel->send('b');
         $channel->close();
 
-        Assert::same(iterator_to_array($channel), ['a', 'b']);
+        self::assertYields($channel, ['a', 'b']);
     }
 
     public function iterationBrokenOffTakesNothingMore(): void
@@ -104,11 +103,7 @@ final class ChannelTest
 
         Assert::same($received, [1]);
 
-        foreach ($channel as $value) {
-            $received[] = $value;
-        }
-
-        Assert::same($received, [1, 2, 3]);
+        self::assertYields($channel, [2, 3]);
     }
 
     public function iterationBrokenOffWhileWaitingCanBeResumed(): void
@@ -116,7 +111,7 @@ final class ChannelTest
         /** @var Channel<int> */
         $channel = new Channel(0);
 
-        $received = async(static function (Group $group) use ($channel) {
+        async(static function (Group $group) use ($channel) {
             $group->task(static function () use ($channel) {
                 foreach ([1, 2, 3] as $value) {
                     $channel->send($value);
@@ -125,25 +120,22 @@ final class ChannelTest
             });
 
             $iterator = $channel->getIterator();
-            $received = [];
 
             foreach ($iterator as $value) {
-                $received[] = $value;
+                Assert::same($value, 1);
 
                 break;
             }
 
             $iterator->next(); // the same generator goes on waiting for the next value
 
-            while ($iterator->valid()) {
-                $received[] = $iterator->current();
+            foreach ([2, 3] as $expected) {
+                Assert::true($iterator->valid());
+                Assert::same($iterator->current(), $expected);
                 $iterator->next();
             }
-
-            return $received;
+            Assert::false($iterator->valid());
         });
-
-        Assert::same($received, [1, 2, 3]);
         self::assertHoldsNothing($channel);
     }
 
@@ -423,6 +415,7 @@ final class ChannelTest
         $events->close();
 
         foreach ($events as $event) {
+            Assert::same($event, 1 + 100 * \count($batches));
             $batch = [$event];
 
             while (\count($batch) < 100 && ($next = $events->tryReceive()) !== null) {
@@ -449,6 +442,7 @@ final class ChannelTest
 
         $exception = thrown(static function () use ($events, &$batches) {
             foreach ($events as $event) {
+                Assert::same($event, 1);
                 $batch = [$event];
 
                 while (\count($batch) < 100 && ($next = $events->tryReceive()) !== null) {
@@ -753,17 +747,15 @@ final class ChannelTest
         /** @var Channel<string> */
         $channel = new Channel(0);
 
-        $received = async(static function (Group $group) use ($channel) {
-            $receiver = $group->task(static fn() => iterator_to_array($channel));
+        async(static function (Group $group) use ($channel) {
+            $receiver = $group->task(static fn() => self::assertYields($channel, ['value']));
             checkpoint();
 
             $channel->send('value');
             $channel->close();
 
-            return $receiver->await();
+            $receiver->await();
         });
-
-        Assert::same($received, ['value']);
     }
 
     public function closeWakesWaitingSendersWithoutDeliveringTheirValues(): void
@@ -787,7 +779,7 @@ final class ChannelTest
         });
 
         self::assertHoldsNothing($channel);
-        Assert::same(iterator_to_array($channel), ['buffered']);
+        self::assertYields($channel, ['buffered']);
     }
 
     public function sendOnClosedChannelThrows(): void
@@ -819,7 +811,7 @@ final class ChannelTest
         $channel->close();
         $channel->close();
 
-        Assert::same(iterator_to_array($channel), ['value']);
+        self::assertYields($channel, ['value']);
     }
 
     public function isClosedOnlyAfterClose(): void
@@ -874,6 +866,7 @@ final class ChannelTest
 
         $exception = thrown(static function () use ($channel, &$received) {
             foreach ($channel as $value) {
+                Assert::true(\count($received) < 2);
                 $received[] = $value;
             }
         });
@@ -932,7 +925,7 @@ final class ChannelTest
         $channel->close(new \RuntimeException('too late'));
 
         Assert::instanceOf(thrown($channel->receive(...)), ChannelClosed::class);
-        Assert::same(iterator_to_array($channel), []);
+        self::assertYields($channel, []);
     }
 
     public function closeRejectsCancelled(): void
@@ -954,7 +947,7 @@ final class ChannelTest
         $channel->send(Internal\NULL_SENTINEL);
         $channel->close();
 
-        Assert::same(iterator_to_array($channel), [null, Internal\NULL_SENTINEL]);
+        self::assertYields($channel, [null, Internal\NULL_SENTINEL]);
     }
 
     public function channelHoldsNoWaitersAfterWaitsAreOver(): void
@@ -989,6 +982,24 @@ final class ChannelTest
         self::assertHoldsNothing($toSend);
 
         Assert::same(\count($toSend), 0);
+    }
+
+    /**
+     * @template T
+     * @param Channel<T> $channel
+     * @param list<T> $expected
+     */
+    private static function assertYields(Channel $channel, array $expected): void
+    {
+        $iterator = $channel->getIterator();
+
+        foreach ($expected as $key => $value) {
+            Assert::true($iterator->valid());
+            Assert::same($iterator->key(), $key);
+            Assert::same($iterator->current(), $value);
+            $iterator->next();
+        }
+        Assert::false($iterator->valid());
     }
 
     /**
