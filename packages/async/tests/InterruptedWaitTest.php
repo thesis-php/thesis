@@ -19,8 +19,9 @@ final class InterruptedWaitTest
     {
         $events = [];
         $error = new \DomainException();
-        $completionSuspension = new Suspension();
-        $caller = new \Fiber(static function () use (&$events, $completionSuspension) {
+        /** @var Deferred<null> */
+        $callerFinished = new Deferred();
+        $caller = new \Fiber(static function () use (&$events, $callerFinished) {
             try {
                 async(static function () use (&$events) {
                     try {
@@ -34,14 +35,14 @@ final class InterruptedWaitTest
                 $events[] = $caught;
             }
 
-            $completionSuspension->wake();
+            $callerFinished->complete(null);
         });
 
         $caller->start();
         checkpoint();
         $caller->throw($error);
         Assert::true($caller->isSuspended());
-        $completionSuspension->suspend();
+        $callerFinished->await();
         Assert::true($caller->isTerminated());
 
         Assert::same($events, ['cleaned', $error]);

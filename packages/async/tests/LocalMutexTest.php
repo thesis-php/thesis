@@ -94,22 +94,15 @@ final class LocalMutexTest
             $lock = $mutex->acquire(1);
             $first = $group->task(static fn() => $mutex->acquire('1'));
             checkpoint();
-            $acquired = false;
-            $next = $group->task(static function () use ($mutex, &$acquired) {
-                synchronizedKey($mutex, 1, static function () use ($mutex, &$acquired) {
-                    synchronizedKey($mutex, '1', static function () use (&$acquired) {
-                        $acquired = true;
-                    });
-                });
-            });
+            $reenter = static fn() => synchronizedKey($mutex, '1', static fn() => true);
+            $next = $group->task(static fn() => synchronizedKey($mutex, 1, $reenter));
             checkpoint();
 
             $lock->release();
             $first->cancel();
 
             Assert::instanceOf(thrown($first->await(...)), TaskCancelled::class);
-            $next->await();
-            Assert::true($acquired);
+            Assert::true($next->await());
         });
     }
 }

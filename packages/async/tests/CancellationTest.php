@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
+use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -17,10 +19,12 @@ final class CancellationTest
     {
         $events = [];
         async(static function (Group $group) use (&$events) {
-            $branch = $group->task(static function (Group $group) use (&$events) {
-                $group->task(static function () use (&$events) {
+            /** @var Deferred<null> */
+            $started = new Deferred();
+            $branch = $group->task(static function (Group $group) use (&$events, $started) {
+                $group->task(static function () use (&$events, $started) {
                     try {
-                        $events[] = 'started';
+                        $started->complete(null);
                         delay(sec(2));
                         $events[] = 'elapsed';
                     } finally {
@@ -29,9 +33,7 @@ final class CancellationTest
                 });
             });
 
-            while ($events === []) {
-                delay(ZERO_DURATION);
-            }
+            $started->await();
 
             $branch->cancel();
             $branch->cancel();
@@ -43,18 +45,19 @@ final class CancellationTest
             }
         });
 
-        Assert::same($events, ['started', 'closed', 'joined']);
+        Assert::same($events, ['closed', 'joined']);
     }
 
     public function cancelledParentWaitsForChildCleanupBeforeClosingConnection(): void
     {
         async(static function (Group $scope) {
-            $started = false;
+            /** @var Deferred<null> */
+            $started = new Deferred();
             $events = [];
-            $parent = $scope->task(static function (Group $group) use (&$started, &$events) {
-                $child = $group->task(static function () use (&$started, &$events) {
+            $parent = $scope->task(static function (Group $group) use ($started, &$events) {
+                $child = $group->task(static function () use ($started, &$events) {
                     try {
-                        $started = true;
+                        $started->complete(null);
                         delay(sec(2));
                     } finally {
                         shield(static fn() => delay(ZERO_DURATION));
@@ -81,9 +84,7 @@ final class CancellationTest
                 }
             });
 
-            while (!$started) {
-                delay(ZERO_DURATION);
-            }
+            $started->await();
 
             $parent->cancel();
 
@@ -106,11 +107,12 @@ final class CancellationTest
     public function cancellationDuringNestedShieldWaitsForTimer(): void
     {
         async(static function (Group $scope) {
-            $started = false;
-            $task = $scope->task(static function () use (&$started) {
-                $result = shield(static function () use (&$started) {
-                    shield(static function () use (&$started) {
-                        $started = true;
+            /** @var Deferred<null> */
+            $started = new Deferred();
+            $task = $scope->task(static function () use ($started) {
+                $result = shield(static function () use ($started) {
+                    shield(static function () use ($started) {
+                        $started->complete(null);
                         $before = hrtime(true);
                         delay(ms(20));
                         Assert::true(hrtime(true) - $before >= 20_000_000);
@@ -121,28 +123,15 @@ final class CancellationTest
                 });
                 Assert::same($result, 42);
 
-                try {
-                    delay(ZERO_DURATION);
-                } catch (Cancelled) {
-                    return;
-                }
-
-                Assert::fail('Expected cancellation after the outer shield.');
+                Assert::instanceOf(thrown(static fn() => delay(ZERO_DURATION)), Cancelled::class);
             });
 
-            while (!$started) {
-                delay(ZERO_DURATION);
-            }
+            $started->await();
 
             $task->cancel();
 
-            try {
-                $task->await();
-            } catch (TaskCancelled) {
-                return;
-            }
-
-            Assert::fail('Expected task cancellation.');
+            Expect::exception(TaskCancelled::class);
+            $task->await();
         });
     }
 
@@ -203,21 +192,10 @@ final class CancellationTest
     public function cancelBeforeStartSkipsBody(): void
     {
         async(static function (Group $scope) {
-            $called = false;
-            $task = $scope->task(static function () use (&$called) {
-                $called = true;
-            });
+            $task = $scope->task(static fn() => Assert::fail('Cancelled task started.'));
             $task->cancel();
 
-            try {
-                $task->await();
-            } catch (TaskCancelled) {
-                Assert::false($called);
-
-                return;
-            }
-
-            Assert::fail('Expected task cancellation.');
+            Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
         });
     }
 
@@ -247,25 +225,19 @@ final class CancellationTest
     public function otherTaskCannotStartAChildInACancelledGroup(): void
     {
         async(static function (Group $group) {
-            /** @var \SplQueue<Group> $groups */
-            $groups = new \SplQueue();
-            $owner = $group->task(static function (Group $group) use ($groups) {
-                $groups->enqueue($group);
+            /** @var Deferred<Group> */
+            $started = new Deferred();
+            $owner = $group->task(static function (Group $group) use ($started) {
+                $started->complete($group);
                 delay(sec(2));
             });
 
-            $group->task(static function () use ($owner, $groups) {
+            $group->task(static function () use ($started, $owner) {
+                $other = $started->await();
                 $owner->cancel();
-
-                try {
-                    $groups->dequeue()->task(static fn() => null);
-                } catch (TaskCancelled $caught) {
-                    Assert::true($caught->getPrevious() instanceof Cancelled);
-
-                    return;
-                }
-
-                Assert::fail('The cancelled group accepted a child.');
+                $error = thrown(static fn() => $other->task(static fn() => null));
+                Assert::instanceOf($error, TaskCancelled::class);
+                Assert::instanceOf($error->getPrevious(), Cancelled::class);
             });
         });
     }
@@ -274,23 +246,16 @@ final class CancellationTest
     {
         $failure = new \RuntimeException();
 
-        try {
-            async(static function (Group $group) use ($failure) {
-                $child = $group->task(static function () use ($failure) {
-                    try {
-                        delay(sec(2));
-                    } finally {
-                        throw $failure;
-                    }
-                });
-                $group->task($child->cancel(...));
+        Expect::exception($failure, same: true);
+        async(static function (Group $group) use ($failure) {
+            $child = $group->task(static function () use ($failure) {
+                try {
+                    delay(sec(2));
+                } finally {
+                    throw $failure;
+                }
             });
-        } catch (\RuntimeException $caught) {
-            Assert::same($caught, $failure);
-
-            return;
-        }
-
-        Assert::fail('Expected the cleanup failure.');
+            $group->task($child->cancel(...));
+        });
     }
 }

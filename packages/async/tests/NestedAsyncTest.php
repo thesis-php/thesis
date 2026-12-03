@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\sec;
@@ -317,26 +318,19 @@ final class NestedAsyncTest
     {
         $failure = new \DomainException();
 
-        try {
-            async(static function (Group $group) use ($failure) {
-                $child = $group->task(static function () use ($failure) {
-                    checkpoint();
+        Expect::exception($failure, same: true);
+        async(static function (Group $group) use ($failure) {
+            $child = $group->task(static function () use ($failure) {
+                checkpoint();
 
-                    throw $failure;
-                });
-                $group->task(static function () use ($child) {
-                    try {
-                        shield($child->await(...));
-                    } catch (\DomainException) {
-                    }
-                });
+                throw $failure;
             });
-        } catch (\DomainException $caught) {
-            Assert::same($caught, $failure);
-
-            return;
-        }
-
-        Assert::fail('The parent must report the child failure.');
+            $group->task(static function () use ($child) {
+                try {
+                    shield($child->await(...));
+                } catch (\DomainException) {
+                }
+            });
+        });
     }
 }

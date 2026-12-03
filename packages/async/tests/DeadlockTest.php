@@ -18,29 +18,25 @@ final class DeadlockTest
         $cleaned = false;
         $line = 0;
 
-        try {
-            virtualTime(static function () use (&$cleaned, &$line) {
-                async(static function (Group $group) use (&$cleaned, &$line) {
-                    $task = null;
-                    $task = $group->task(static function () use (&$task, &$cleaned, &$line) {
-                        try {
-                            $line = __LINE__ + 1;
-                            $task?->await();
-                        } finally {
-                            shield(static fn() => delay(sec(1)));
-                            $cleaned = true;
-                        }
-                    });
+        $body = static function () use (&$cleaned, &$line) {
+            async(static function (Group $group) use (&$cleaned, &$line) {
+                $task = null;
+                $task = $group->task(static function () use (&$task, &$cleaned, &$line) {
+                    try {
+                        $line = __LINE__ + 1;
+                        $task?->await();
+                    } finally {
+                        shield(static fn() => delay(sec(1)));
+                        $cleaned = true;
+                    }
                 });
             });
-        } catch (Deadlock $error) {
-            Assert::true(str_contains($error->getMessage(), __FILE__ . ':' . $line));
-            Assert::true($cleaned);
+        };
 
-            return;
-        }
-
-        Assert::fail('Expected a deadlock.');
+        $error = thrown(static fn() => virtualTime($body));
+        Assert::instanceOf($error, Deadlock::class);
+        Assert::true(str_contains($error->getMessage(), __FILE__ . ':' . $line));
+        Assert::true($cleaned);
     }
 
     public function caughtDeadlockReleasesTheLockInItsTrace(): void

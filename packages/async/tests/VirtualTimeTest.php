@@ -9,6 +9,7 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Internal\Suspension;
+use function Thesis\Async\Tests\socketPair;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -223,8 +224,7 @@ final class VirtualTimeTest
     public function aReadyStreamWakesItsWaiterBeforeTimeJumps(): void
     {
         virtualTime(static function () {
-            $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-            \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+            $pair = socketPair();
 
             $loop = LOOP;
             $suspension = new Suspension();

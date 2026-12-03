@@ -177,31 +177,26 @@ final class ChannelTest
     {
         /** @var Channel<string> */
         $channel = new Channel(1);
-        $log = [];
+        $channel->send('a');
 
-        async(static function (Group $group) use ($channel, &$log) {
-            $group->task(static function () use ($channel, &$log) {
-                $channel->send('a');
-                $log[] = 'sent a';
-                $channel->send('b');
-                $log[] = 'sent b';
-            });
+        async(static function (Group $group) use ($channel) {
+            $sender = $group->task(static fn() => $channel->send('b'));
             checkpoint();
+            Assert::false($sender->isDone);
 
-            $log[] = 'receiving';
-            $log[] = $channel->receive();
+            Assert::same($channel->receive(), 'a');
+            Assert::false($sender->isDone);
             checkpoint();
-            $log[] = $channel->receive();
+            Assert::true($sender->isDone);
+            Assert::same($channel->receive(), 'b');
         });
-
-        Assert::same($log, ['sent a', 'receiving', 'a', 'sent b', 'b']);
     }
 
     public function receiveWaitsForValue(): void
     {
         /** @var Channel<string> */
         $channel = new Channel(1);
-        LOOP->queue(static function () use ($channel) {
+        queue(static function () use ($channel) {
             $channel->trySend('value');
         });
 
@@ -212,20 +207,15 @@ final class ChannelTest
     {
         /** @var Channel<string> */
         $channel = new Channel(0);
-        $log = [];
 
-        async(static function (Group $group) use ($channel, &$log) {
-            $group->task(static function () use ($channel, &$log) {
-                $channel->send('value');
-                $log[] = 'sent';
-            });
+        async(static function (Group $group) use ($channel) {
+            $sender = $group->task(static fn() => $channel->send('value'));
             checkpoint();
+            Assert::false($sender->isDone);
 
-            $log[] = 'receiving';
-            $log[] = $channel->receive();
+            Assert::same($channel->receive(), 'value');
+            Assert::false($sender->isDone);
         });
-
-        Assert::same($log, ['receiving', 'value', 'sent']);
         self::assertHoldsNothing($channel);
     }
 

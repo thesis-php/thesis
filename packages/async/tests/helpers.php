@@ -22,3 +22,14 @@ function thrown(callable $fn): \Throwable
 
     Assert::fail('Nothing was thrown.');
 }
+
+/**
+ * @return array{resource, resource}
+ */
+function socketPair(): array
+{
+    $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+    \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+
+    return [$pair[0], $pair[1]];
+}

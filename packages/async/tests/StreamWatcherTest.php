@@ -7,6 +7,8 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use function Thesis\Async\Tests\socketPair;
+use function Thesis\Async\Tests\thrown;
 use const Thesis\Async\Internal\LOOP;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -15,9 +17,7 @@ final class StreamWatcherTest
 {
     public function readCallbackSurvivesLeavingVirtualTime(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        [$reader, $writer] = $pair;
+        [$reader, $writer] = socketPair();
         $watcher = new StreamWatcher($reader);
         /** @var Deferred<null> */
         $done = new Deferred();
@@ -52,9 +52,7 @@ final class StreamWatcherTest
 
     public function readCallbackRunsOnceAndCanRearmItself(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        [$reader, $writer] = $pair;
+        [$reader, $writer] = socketPair();
         $watcher = new StreamWatcher($reader);
         $calls = 0;
         $watcher->onReadable(static function () use ($watcher, &$calls) {
@@ -76,9 +74,7 @@ final class StreamWatcherTest
 
     public function closingOneOwnerKeepsTheOtherOwnersHangUpCallback(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        [$reader, $writer] = $pair;
+        [$reader, $writer] = socketPair();
         $first = new StreamWatcher($reader);
         $second = new StreamWatcher($reader);
 
@@ -103,9 +99,7 @@ final class StreamWatcherTest
 
     public function closeSuppressesAnAlreadyQueuedReadCallback(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        [$reader, $writer] = $pair;
+        [$reader, $writer] = socketPair();
         $watcher = new StreamWatcher($reader);
         $watcher->onReadable(static fn() => Assert::fail('Called after close.'));
         fwrite($writer, 'x');
@@ -120,8 +114,7 @@ final class StreamWatcherTest
 
     public function closingASignalledWriterKeepsTheNextOwnersWait(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $first = new StreamWatcher($pair[0]);
         $second = new StreamWatcher($pair[0]);
         $loop = LOOP;
@@ -152,8 +145,7 @@ final class StreamWatcherTest
 
     public function cancellationAfterReadinessWinsBeforeTheTaskResumes(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $watcher = new StreamWatcher($pair[0]);
 
         try {
@@ -177,8 +169,7 @@ final class StreamWatcherTest
 
     public function aCompletedWaitFromMainReleasesTheStreamBeforeAnotherTick(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         stream_set_blocking($pair[1], false);
 
         try {
@@ -195,12 +186,7 @@ final class StreamWatcherTest
     {
         async(static function () {
             for ($i = 0; $i < 3; ++$i) {
-                $pair = stream_socket_pair(
-                    domain: STREAM_PF_UNIX,
-                    type: STREAM_SOCK_STREAM,
-                    protocol: STREAM_IPPROTO_IP,
-                );
-                \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+                $pair = socketPair();
                 $watcher = new StreamWatcher($pair[0]);
 
                 try {
@@ -216,8 +202,7 @@ final class StreamWatcherTest
 
     public function completedWaitReleasesTheSocketForItsNextOwner(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $first = new StreamWatcher($pair[0]);
         $second = new StreamWatcher($pair[0]);
 
@@ -236,8 +221,7 @@ final class StreamWatcherTest
 
     public function closingOneOwnerKeepsAnotherOwnersReadRegistered(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $first = new StreamWatcher($pair[0]);
         $second = new StreamWatcher($pair[0]);
 
@@ -261,8 +245,7 @@ final class StreamWatcherTest
 
     public function realStreamWaitSurvivesVirtualRun(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $watcher = new StreamWatcher($pair[0]);
 
         try {
@@ -282,29 +265,21 @@ final class StreamWatcherTest
 
     public function independentWaitsShareOneSocket(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = socketPair();
         $watcher = new StreamWatcher($pair[0]);
 
         try {
             async(static function (Group $group) use ($watcher, $pair) {
                 $cancelled = $group->task($watcher->readable(...));
-                $readReady = false;
-                $first = $group->task(static function () use ($watcher, &$readReady) {
-                    return $readReady = $watcher->readable();
-                });
+                $first = $group->task($watcher->readable(...));
                 $second = $group->task($watcher->readable(...));
                 Assert::true($watcher->writable());
                 $cancelled->cancel();
 
-                try {
-                    $cancelled->await();
-                    Assert::fail('Expected cancellation.');
-                } catch (TaskCancelled) {
-                }
+                Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
 
                 checkpoint();
-                Assert::false($readReady);
+                Assert::false($first->isDone);
                 fwrite($pair[1], 'x');
                 Assert::true($first->await());
                 Assert::true($second->await());

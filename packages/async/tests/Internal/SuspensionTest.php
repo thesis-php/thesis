@@ -117,26 +117,18 @@ final class SuspensionTest
     public function cancelledTaskCannotContinuePastACheckpoint(): void
     {
         async(static function (Group $scope) {
-            $continued = false;
-            $worker = $scope->task(static function () use (&$continued) {
+            $worker = $scope->task(static function () {
                 try {
                     delay(sec(5));
                 } catch (Cancelled) {
                     checkpoint();
-                    $continued = true;
+                    Assert::fail('Cancelled task continued past the checkpoint.');
                 }
             });
             $scope->task($worker->cancel(...));
 
-            try {
-                $worker->await();
-            } catch (TaskCancelled) {
-                Assert::false($continued);
-
-                return;
-            }
-
-            Assert::fail('Expected task cancellation.');
+            Expect::exception(TaskCancelled::class);
+            $worker->await();
         });
     }
 

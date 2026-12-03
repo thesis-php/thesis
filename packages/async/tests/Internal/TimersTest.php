@@ -7,6 +7,7 @@ namespace Thesis\Async\Internal;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Internal\Loop\Timers;
+use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -94,12 +95,7 @@ final class TimersTest
             $timers->cancel($timers->add(sec(60), $noop));
         }
 
-        try {
-            $timers->runDue(sec(20));
-            Assert::fail('Expected the timer callback to throw.');
-        } catch (\DomainException $caught) {
-            Assert::same($caught, $error);
-        }
+        Assert::same(thrown(static fn() => $timers->runDue(sec(20))), $error);
 
         $queue = new \ReflectionProperty(Timers::class, 'queue')->getValue($timers);
         \assert($queue instanceof \SplPriorityQueue);

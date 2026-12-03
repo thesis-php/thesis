@@ -7,7 +7,7 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Internal\Suspension;
+use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -70,31 +70,27 @@ final class TimeoutTest
         $closed = false;
         $cancellation = null;
 
-        try {
-            timeout(ms(10), static function (Group $group) use (&$closed, &$cancellation) {
-                $group->task(static function () use (&$closed, &$cancellation) {
-                    try {
-                        delay(sec(2));
-                    } catch (Cancelled $error) {
-                        $cancellation = $error;
+        $body = static function (Group $group) use (&$closed, &$cancellation) {
+            $group->task(static function () use (&$closed, &$cancellation) {
+                try {
+                    delay(sec(2));
+                } catch (Cancelled $error) {
+                    $cancellation = $error;
 
-                        throw $error;
-                    } finally {
-                        shield(checkpoint(...));
-                        $closed = true;
-                    }
-                });
+                    throw $error;
+                } finally {
+                    shield(checkpoint(...));
+                    $closed = true;
+                }
             });
-        } catch (TimedOut $error) {
-            Assert::true($closed);
-            Assert::equals($error->timeout, ms(10));
-            Assert::instanceOf($error->getPrevious(), Cancelled::class);
-            Assert::same($error->getPrevious(), $cancellation);
+        };
 
-            return;
-        }
-
-        Assert::fail('Expected deadline.');
+        $error = thrown(static fn() => timeout(ms(10), $body));
+        Assert::instanceOf($error, TimedOut::class);
+        Assert::true($closed);
+        Assert::equals($error->timeout, ms(10));
+        Assert::instanceOf($error->getPrevious(), Cancelled::class);
+        Assert::same($error->getPrevious(), $cancellation);
     }
 
     public function cleanupErrorWinsOverDeadline(): void
@@ -116,16 +112,17 @@ final class TimeoutTest
         $events = [];
         $error = new \DomainException();
         $second = new \DomainException('again');
-        $completionSuspension = new Suspension();
-        $caller = new \Fiber(static function () use (&$events, $completionSuspension) {
+        /** @var Deferred<null> */
+        $cleaned = new Deferred();
+        $caller = new \Fiber(static function () use (&$events, $cleaned) {
             try {
-                timeout(sec(10), static function () use (&$events, $completionSuspension) {
+                timeout(sec(10), static function () use (&$events, $cleaned) {
                     try {
                         delay(sec(10));
                     } finally {
                         shield(checkpoint(...));
                         $events[] = 'cleaned';
-                        $completionSuspension->wake();
+                        $cleaned->complete(null);
                     }
                 });
             } catch (\DomainException $caught) {
@@ -140,7 +137,7 @@ final class TimeoutTest
 
         Assert::true($caller->isTerminated());
         Assert::same($second->getPrevious(), $error);
-        $completionSuspension->suspend();
+        $cleaned->await();
         Assert::same($events, [$second, 'cleaned']);
     }
 
@@ -148,11 +145,12 @@ final class TimeoutTest
     {
         async(static function (Group $scope) {
             $events = [];
-            $started = false;
-            $parent = $scope->task(static function () use (&$events, &$started) {
+            /** @var Deferred<null> */
+            $started = new Deferred();
+            $parent = $scope->task(static function () use (&$events, $started) {
                 try {
-                    timeout(sec(2), static function () use (&$events, &$started) {
-                        $started = true;
+                    timeout(sec(2), static function () use (&$events, $started) {
+                        $started->complete(null);
 
                         try {
                             delay(sec(2));
@@ -166,9 +164,7 @@ final class TimeoutTest
                 }
             });
 
-            while (!$started) {
-                checkpoint();
-            }
+            $started->await();
 
             $parent->cancel();
 
