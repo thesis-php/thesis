@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Task;
+use Thesis\AsyncX\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
@@ -22,8 +22,7 @@ use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\Time\WallClock;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\isCancelled;
+use function Thesis\AsyncX\checkpoint;
 use function Thesis\AsyncX\queue;
 use function Thesis\Io\close;
 
@@ -90,9 +89,7 @@ final class Connection
         $reused = false;
 
         while (true) {
-            if (isCancelled()) {
-                checkpoint();
-            }
+            checkpoint();
 
             $head = $this->readHead($headReader, $reused);
             if ($head === null || $this->requestsRemaining === 0) {

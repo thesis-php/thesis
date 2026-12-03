@@ -78,6 +78,8 @@ Use `shield($body)` in cleanup to await tasks or timers after cancellation. Canc
 A request during a protected wait leaves the task asleep until the wait completes. After the outermost shield
 returns or throws, the next cancellation point observes the request. The callback returns or throws as usual.
 
+Use `throwIfCancelled()` to observe cancellation without yielding. It respects `shield()`.
+
 Use `checkpoint()` in a loop to let other ready tasks run. A fiber yields until the next batch of ready work.
 The checkpoint checks cancellation before and after yielding.
 Inside `shield()` it still yields.

@@ -171,8 +171,8 @@
 
 - Revisit `onCancel()` when a caller needs to act on cancellation before its `finally` block runs,
   for example to close a listening socket during a shielded wait. Revisit `isCancelled()` when a caller
-  needs to choose what to do after cancellation. If it only needs to throw without yielding, consider
-  a public `throwIfCancelled()` that respects `shield()`.
+  needs to choose what to do after cancellation. Use `throwIfCancelled()` before immediate I/O that must observe
+  cancellation without yielding. It respects `shield()`.
 
 - Rejected: a ready queue of callbacks only. On PHP 8.6 aarch64 a closure to start each task
   added 776 bytes per queued task and `$suspension->resumeFiber(...)` added 384 bytes per queued wake.

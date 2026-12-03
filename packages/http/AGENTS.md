@@ -182,7 +182,7 @@ contract for streaming bytes and trailers. Server implementation details live in
 - Both endpoint types own their backlog. TCP owns `reusePort` and `noDelay`. TLS and connection limits use endpoint overrides over config defaults. Each listener counts connections separately.
   All listeners share one shutdown deadline. Close them all before joining the serving task.
 - Like the AMQP client, the server starts a daemon in the group passed to `start()`. It returns once the daemon
-  has registered shutdown. The owner calls `stop()` from outside request handlers because it waits for every active exchange.
+  has started every listener. The owner calls `stop()` from outside request handlers because it waits for every active exchange.
 - One callback on the existing loop watches each socket for a kernel shutdown event on epoll, or readability on other backends
   and TLS. After the body decoder finishes, probe the socket and keep any pipelined byte for the next head.
   Pause the callback while the decoder owns the stream or the next head has buffered bytes. Recheck once
@@ -212,7 +212,9 @@ contract for streaming bytes and trailers. Server implementation details live in
   Expiry closes the socket. An expired idle read ends silently and an expired write throws `WriteFailed`.
   Timestamp a write before its immediate attempt. Queue only a write with bytes left, and close the socket
   if cancellation interrupts the rest after a partial write.
-  A zero timeout uses the cancellation scope so an operation that completes without waiting can still succeed.
+  With a zero socket timeout, try the operation immediately. Expire it if it needs to wait.
+- For a positive body idle timeout, probe the socket before starting a timed read. Check cancellation before
+  consuming bytes. Limit immediate probes to two per connection per tick to keep short requests responsive.
 - While waiting for the next request, yield if other socket operations are pending: the peer can send its
   request while other clients run. If the first bytes match the last head including its final delimiter,
   keep only the trailing bytes in the buffer. They may include a body and a pipelined request.

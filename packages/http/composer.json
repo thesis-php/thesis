@@ -43,7 +43,6 @@
         "league/mime-type-detection": "^1.16",
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
-        "thesis/async": "^0.1",
         "thesis/async-x": "^0.1",
         "thesis/dispatcher": "^0.4",
         "thesis/io": "^0.1",

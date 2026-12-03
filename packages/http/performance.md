@@ -610,3 +610,20 @@ Revisit them if a profile shows a different workload or a PHP upgrade changes th
 - Rejected: reading a whole first chunk with a plain size line directly from the buffer on the first body read.
   Against `7eaf938`, three HTTP Arena H1 mix pairs changed throughput by −1.6%, +33.2% and −44.3%.
   The two arms had 30–33% relative standard deviation. Neither the mix nor chunked POST showed a repeatable gain.
+
+## Streamed request bodies on async-x
+
+A local TCP client uploaded 24 sequential 8 MiB bodies in 64 KiB writes. The handler consumed
+4 KiB per read. Another client sent short GETs continuously, one at a time. Both clients and the
+server shared the PHP 8.6 event loop in Docker. Each response reported the body length for verification.
+The table gives the medians of three runs for each version, alternating the order between pairs.
+
+| Workload | Timed read on every transport read | Up to two immediate socket probes per tick |
+| --- | ---: | ---: |
+| 24 uploads of 8 MiB | 2576 ms | 992 ms |
+| Concurrent GET p95 | 0.184 ms | 0.242 ms |
+| 5 uploads of 24 KiB, 1 KiB every millisecond | 132.3 ms | 133.3 ms |
+
+In a separate run with 16 probes per tick, uploads finished in 289 ms and GET p95 reached
+0.433 ms. The two-probe budget limits the latency cost for concurrent requests. These are
+closed-loop measurements, so the GET client completes fewer requests when uploads finish sooner.

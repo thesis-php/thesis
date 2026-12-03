@@ -99,12 +99,12 @@ the whole monorepo is for the final check.
 - `async-trace`: Trace thesis/async-x tasks to diagnose cancellation, blocking code and long waits. Requires: async-x, dispatcher, formatter, source-location, time.
 - `async-x`: Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization. Requires: dispatcher, source-location, time.
 - `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async-x, time.
-- `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, hot-reload, http, io, logger, net, time.
+- `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async-x, dispatcher, exceptionally, hot-reload, http, io, logger, net, time.
 - `dispatcher`: Synchronous event dispatcher that matches events to listeners by parameter type. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions around a callable, safe when the callable suspends a fiber.
 - `formatter`: Formats PHP values, classes, functions and parameters into short strings for error messages. Requires: source-location.
 - `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async-x, exceptionally, io, process, time.
-- `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, async-x, dispatcher, net, time, io.
+- `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async-x, dispatcher, net, time, io.
 - `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async-x, time.
 - `logger`: PSR-3 logger with direct JSON and colored console output. Requires: async-x, io, time.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async-x, io, time.

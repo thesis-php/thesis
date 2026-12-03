@@ -12,7 +12,6 @@ use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
-use function Thesis\Async\timeoutOr;
 
 /**
  * @internal
@@ -50,7 +49,7 @@ final class HeadReader
                 $max = min($this->readSize, $this->config->maxHeadBytes);
                 $first = $this->idle !== null && $this->input instanceof Socket
                     ? $this->idle->read($this->input, $max)
-                    : timeoutOr($this->config->idleTimeout, fn() => $this->input->read($max));
+                    : ioTimeoutOr($this->config->idleTimeout, fn() => $this->input->read($max));
 
                 if ($first === null) {
                     return null;
@@ -77,7 +76,7 @@ final class HeadReader
                 return $this->parse($bytes);
             }
 
-            $filled = timeoutOr($this->config->headTimeout, function () {
+            $filled = ioTimeoutOr($this->config->headTimeout, function () {
                 $this->buffer->fillUntil($this->input, self::END, $this->config->maxHeadBytes);
 
                 return true;

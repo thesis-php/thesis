@@ -258,6 +258,17 @@ function delay(Duration $duration): void
 }
 
 /**
+ * Checks cancellation without yielding to the event loop.
+ *
+ * @api
+ * @throws Cancelled if the calling task was cancelled outside a shield
+ */
+function throwIfCancelled(): void
+{
+    Internal\Task::current()?->throwIfCancelledUnlessShielded();
+}
+
+/**
  * Yields to the event loop and observes cancellation before and after the wait.
  *
  * @api

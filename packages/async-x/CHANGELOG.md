@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Check cancellation without yielding with `throwIfCancelled()`.
+
 - Schedule a one-shot callback with `timer()`. Pass `referenced: false` for diagnostic timers.
 
 - Name tasks and observe their lifecycle, waits and cancellation with `observe()`.

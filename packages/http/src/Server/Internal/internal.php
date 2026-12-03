@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
+use Thesis\AsyncX\Group;
 use Thesis\Http\Request;
 use Thesis\Http\Server\RouteMatch;
+use Time\Duration;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\timeoutOr;
+use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
@@ -99,4 +104,31 @@ function lastError(string $default): string
     $message = preg_replace('/^\w+\(\): /', '', $message) ?? $message;
 
     return $message === '' ? $default : $message;
+}
+
+/**
+ * With a zero timeout, let immediate I/O finish and cancel at the first wait.
+ *
+ * @internal
+ * @template T
+ * @template D
+ * @param callable(): T $body
+ * @param D $default
+ * @return T|D
+ */
+function ioTimeoutOr(Duration $limit, callable $body, mixed $default = null): mixed
+{
+    if ($limit > ZERO_DURATION) {
+        return timeoutOr($limit, $body, $default);
+    }
+
+    $result = $default;
+    async(static function (Group $group) use ($body, &$result) {
+        $group->task(static function () use ($group, $body, &$result) {
+            $group->cancelChildren();
+            $result = $body();
+        });
+    });
+
+    return $result;
 }

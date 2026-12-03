@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Async\Cancelled;
-use Thesis\Async\Instant;
+use Thesis\AsyncX\Cancelled;
 use Thesis\Dispatcher;
 use Thesis\Http\Body;
 use Thesis\Http\Method;
@@ -22,8 +21,7 @@ use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\isCancelled;
+use function Thesis\AsyncX\now;
 use const Thesis\Http\EMPTY_BODY;
 
 /**
@@ -76,7 +74,7 @@ final class Exchange
             ? $this->createRequest($expect)
             : new Request($this->head->method, $this->head->uri, $this->head->headers);
         if ($requestEnded !== null) {
-            $startedAt = Instant::now();
+            $startedAt = now();
         }
 
         try {
@@ -95,7 +93,7 @@ final class Exchange
                     request: $request,
                     status: $this->status,
                     responseWritten: $this->responseWritten,
-                    duration: Instant::now()->since($startedAt),
+                    duration: now()->sub($startedAt),
                 ));
             }
         }
@@ -109,10 +107,6 @@ final class Exchange
         $body = null;
 
         try {
-            if (isCancelled()) {
-                checkpoint();
-            }
-
             $response = $handler($request, $context);
             $body = $response->takeBody();
 

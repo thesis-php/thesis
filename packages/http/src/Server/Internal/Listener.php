@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Cancelled;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
+use Thesis\AsyncX\Cancelled;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
@@ -21,11 +20,10 @@ use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\Net\TlsFailed;
 use Time\Duration;
-use function Thesis\Async\group;
-use function Thesis\Async\onCancel;
-use function Thesis\Async\shield;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -50,7 +48,7 @@ final class Listener
      */
     private ?Deferred $drained = null;
 
-    private ?Instant $shutdownStarted = null;
+    private ?Duration $shutdownStarted = null;
 
     private int $forcedConnections = 0;
 
@@ -90,14 +88,9 @@ final class Listener
 
     public function run(): void
     {
-        // Cancellation closes the listening socket while active exchanges get their shutdown deadline.
-        $unsubscribe = onCancel($this->stop(...));
-
         try {
-            $this->isReady = true;
-            shield(fn() => group($this->serve(...)));
+            async($this->serve(...));
         } finally {
-            $unsubscribe();
             $this->socketListener->close();
             $this->dispatcher->dispatch(new Event\ServerStopped(
                 address: $this->socketListener->address,
@@ -106,9 +99,9 @@ final class Listener
         }
     }
 
-    public function stop(?Instant $shutdownStarted = null): void
+    public function stop(?Duration $shutdownStarted = null): void
     {
-        $this->shutdownStarted ??= $shutdownStarted ?? Instant::now();
+        $this->shutdownStarted ??= $shutdownStarted ?? now();
         $this->socketListener->close();
 
         foreach ($this->connections as $connection) {
@@ -122,25 +115,31 @@ final class Listener
         $writes = ($this->config->writeTimeout <=> $this->config->idleTimeout) === 0
             ? $idle
             : self::deadlines($group, $this->config->writeTimeout);
-        $acceptor = $group->spawn(fn() => $this->accept($group, $idle, $writes));
+        $acceptor = $group->task(fn() => $this->accept($group, $idle, $writes));
 
         try {
+            $this->isReady = true;
             $this->dispatcher->dispatch(new Event\ServerStarted(
                 address: $this->socketListener->address,
                 tls: $this->tls !== null,
             ));
-            $this->socketListener->awaitClose();
-            $this->dispatcher->dispatch(new Event\ServerStopping(
-                address: $this->socketListener->address,
-                connections: $this->connections->count(),
-                timeout: $this->config->shutdownTimeout,
-            ));
+
+            try {
+                $this->socketListener->awaitClose();
+            } finally {
+                $this->stop();
+                $this->dispatcher->dispatch(new Event\ServerStopping(
+                    address: $this->socketListener->address,
+                    connections: $this->connections->count(),
+                    timeout: $this->config->shutdownTimeout,
+                ));
+            }
             $acceptor->cancel();
 
             if ($this->connections->count() > 0) {
                 $this->drained = new Deferred();
                 \assert($this->shutdownStarted !== null);
-                $remaining = $this->config->shutdownTimeout->sub(Instant::now()->since($this->shutdownStarted));
+                $remaining = $this->config->shutdownTimeout->sub(now()->sub($this->shutdownStarted));
                 if ($remaining > ZERO_DURATION) {
                     timeoutOr($remaining, $this->drained->await(...));
                 }
@@ -152,7 +151,7 @@ final class Listener
             }
         } finally {
             $this->socketListener->close();
-            $group->cancelTasks();
+            $group->cancelChildren();
 
             foreach ($this->connections as $connection) {
                 $connection->close();
@@ -195,7 +194,7 @@ final class Listener
                 clock: $this->clock,
             );
             $this->connections[$connection] = $socket;
-            $connection->task = $group->spawn(fn() => $this->serveConnection($socket, $connection));
+            $connection->task = $group->task(fn() => $this->serveConnection($socket, $connection));
         }
     }
 
@@ -220,10 +219,12 @@ final class Listener
         } finally {
             $connection->close();
             unset($this->connections[$connection]);
-            $this->slotAvailable?->complete();
+            if ($this->slotAvailable !== null && !$this->slotAvailable->isDone) {
+                $this->slotAvailable->complete(null);
+            }
 
             if ($this->connections->count() === 0) {
-                $this->drained?->complete();
+                $this->drained?->complete(null);
             }
             $this->connectionClosed?->dispatch(new Event\ConnectionClosed(
                 localAddress: $socket->localAddress,

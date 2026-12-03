@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Request;
 use Thesis\Http\Response;
@@ -18,10 +18,10 @@ use Thesis\Logger\StreamHandler;
 use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
 use Thesis\Net\ServerTls;
-use function Thesis\Async\awaitShutdownSignal;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\shield;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\awaitShutdownSignal;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\shield;
 use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Io\stderr;
@@ -66,7 +66,7 @@ $server = new Server(
     ]),
 );
 
-group(static function (Group $group) use ($server) {
+async(static function (Group $group) use ($server) {
     $server->start($group);
     awaitShutdownSignal();
     shield($server->stop(...));

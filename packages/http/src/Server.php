@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
-use Thesis\Async\Service;
-use Thesis\Async\Task;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\Service;
+use Thesis\AsyncX\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
@@ -20,10 +19,10 @@ use Thesis\Http\Server\UnixEndpoint;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
 use Thesis\Time\WallClock;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\group;
-use function Thesis\Async\onCancel;
-use function Thesis\Async\shield;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\shield;
 use function Thesis\Net\listen;
 use function Thesis\Net\listenUnix;
 
@@ -89,7 +88,7 @@ final class Server implements Service
 
     /**
      * Starts serving in the supplied group and returns once its daemon owns shutdown.
-     * The group joins active exchanges on shutdown, within the configured deadline.
+     * Call stop() to let active exchanges finish within the configured deadline.
      *
      * @throws ListenFailed if the endpoint cannot be bound
      */
@@ -146,7 +145,7 @@ final class Server implements Service
 
     private function closeListeners(): void
     {
-        $started = Instant::now();
+        $started = now();
         foreach ($this->listeners as $listener) {
             $listener->stop($started);
         }
@@ -154,16 +153,14 @@ final class Server implements Service
 
     private function run(): void
     {
-        $unsubscribe = onCancel($this->closeListeners(...));
-
         try {
-            shield(fn() => group(function (Group $group) {
+            async(function (Group $group) {
                 foreach ($this->listeners as $listener) {
-                    $group->spawn($listener->run(...));
+                    $group->task($listener->run(...));
                 }
-            }));
+            });
         } finally {
-            $unsubscribe();
+            $this->closeListeners();
         }
     }
 

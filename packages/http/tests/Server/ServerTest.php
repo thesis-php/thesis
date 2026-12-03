@@ -7,8 +7,8 @@ namespace Thesis\Http\Server;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Request;
 use Thesis\Http\Response;
@@ -24,10 +24,10 @@ use Thesis\Net\ListenFailed;
 use Thesis\Net\ServerTls;
 use Thesis\Net\TlsFailed;
 use Thesis\Time\FrozenClock;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Http\withoutResponseDate;
 use function Thesis\Net\connect;
 use function Thesis\Net\listen;
@@ -44,7 +44,7 @@ final class ServerTest
             "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 1\r\n\r\nx",
             "POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n",
         ] as $wire) {
-            timeout(sec(2), static fn() => group(static function (Group $group) use ($wire) {
+            timeout(sec(2), static fn() => async(static function (Group $group) use ($wire) {
                 /** @var Deferred<null> $entered */
                 $entered = new Deferred();
                 /** @var Deferred<Event\RequestEnded> $ended */
@@ -53,7 +53,7 @@ final class ServerTest
                 $server = new Server(
                     config: new Config(0),
                     handler: static function (Request $request) use ($entered, &$payload) {
-                        $entered->complete();
+                        $entered->complete(null);
                         if ($request->method === 'POST') {
                             // Leave the final byte for the body reader while the watcher receives the half-close.
                             delay(ms(20));
@@ -87,7 +87,7 @@ final class ServerTest
 
     public function datesResponsesWithTheServerClock(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             $clock = new FrozenClock(new \DateTimeImmutable('2000-01-01T03:00:00+03:00'));
             $server = new Server(
                 config: new Config(0),
@@ -127,7 +127,7 @@ final class ServerTest
 
     public function keepsAPipelinedRequestSentWhileTheHandlerWaits(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<null> $entered */
             $entered = new Deferred();
             $server = new Server(
@@ -135,7 +135,7 @@ final class ServerTest
                 handler: static function (Request $request) use ($entered) {
                     $path = $request->uri->getRawPath();
                     if ($path === '/first') {
-                        $entered->complete();
+                        $entered->complete(null);
                         delay(ms(250));
                     }
 
@@ -170,7 +170,7 @@ final class ServerTest
 
     public function observesTheServerConnectionRouteAndExchange(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             $events = [];
             $handled = null;
             $observe = static function (object $event) use (&$events) {
@@ -236,7 +236,7 @@ final class ServerTest
 
     public function routerUsesTheServersErrorHandler(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             $server = new Server(new Config(0), new Router([]), errorHandler: new TextErrorHandler());
             $server->start($group);
             $address = $server->address;
@@ -264,7 +264,7 @@ final class ServerTest
 
     public function aClientThatStopsReadingExpiresAtTheWriteDeadline(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<\Throwable> $failure */
             $failure = new Deferred();
             /** @var Deferred<Event\RequestEnded> $exchange */
@@ -302,7 +302,7 @@ final class ServerTest
 
     public function drainsAnActiveResponseWhenTheListenerClosesAtCapacity(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<Context> $entered */
             $entered = new Deferred();
             /** @var Deferred<null> $release */
@@ -334,15 +334,15 @@ final class ServerTest
 
                 /** @var Deferred<null> $waiting */
                 $waiting = new Deferred();
-                $stopped = $group->spawn(static function () use ($server, $waiting) {
-                    $waiting->complete();
+                $stopped = $group->task(static function () use ($server, $waiting) {
+                    $waiting->complete(null);
                     $server->stop();
                 });
                 $waiting->await();
                 Assert::null($server->address);
                 Assert::same($server->addresses, []);
                 Assert::false($stopped->isDone);
-                $release->complete();
+                $release->complete(null);
                 $stopped->await();
                 $server->stop();
 
@@ -354,7 +354,9 @@ final class ServerTest
                 );
                 Assert::null($client->read(1));
             } finally {
-                $release->complete();
+                if (!$release->isDone) {
+                    $release->complete(null);
+                }
                 $server->stop();
                 $client->close();
             }
@@ -363,7 +365,7 @@ final class ServerTest
 
     public function cancelsAStalledHandlerWhenShutdownExpires(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<null> $entered */
             $entered = new Deferred();
             /** @var Deferred<int> $forced */
@@ -374,7 +376,7 @@ final class ServerTest
             $server = new Server(
                 config: new Config(0, shutdownTimeout: ms(10)),
                 handler: static function () use ($entered) {
-                    $entered->complete();
+                    $entered->complete(null);
                     delay(sec(10));
 
                     return new Response(Status::NO_CONTENT);
@@ -402,7 +404,7 @@ final class ServerTest
 
     public function waitsForCapacityBeforeStartingAnotherConnection(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<null> $entered */
             $entered = new Deferred();
             /** @var Deferred<null> $release */
@@ -413,10 +415,10 @@ final class ServerTest
                 config: new Config(new InetAddress('127.0.0.1', 0), maxConnections: 1),
                 handler: static function (Request $request) use ($entered, $release, $next) {
                     if ($request->uri->getRawPath() === '/first') {
-                        $entered->complete();
+                        $entered->complete(null);
                         $release->await();
                     } else {
-                        $next->complete();
+                        $next->complete(null);
                     }
 
                     return new Response(Status::NO_CONTENT);
@@ -435,27 +437,28 @@ final class ServerTest
                 delay(ms(10));
                 Assert::false($next->isDone);
 
-                $release->complete();
+                $release->complete(null);
                 $next->await();
             } finally {
                 $server->stop();
                 $first->close();
                 $second->close();
-                $release->complete();
             }
         }));
     }
 
     public function observesHandlerFailuresAndAcceptsAnotherConnection(): void
     {
-        timeout(sec(2), static fn() => group(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
             /** @var Deferred<\Throwable> $failure */
             $failure = new Deferred();
             $error = new \RuntimeException('Handler failed.');
             /** @var Deferred<Event\RequestEnded> $exchange */
             $exchange = new Deferred();
             $onFinish = static function (Event\RequestEnded $event) use ($exchange) {
-                $exchange->complete($event);
+                if ($event->request->uri->getRawPath() === '/fail') {
+                    $exchange->complete($event);
+                }
             };
             $observe = static function (Event\ConnectionHandlingFailed $event) use ($failure) {
                 $failure->complete($event->error);
@@ -501,7 +504,7 @@ final class ServerTest
 
     public function rejectsASecondRun(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $server = new Server(new Config(new InetAddress('127.0.0.1', 0)), static fn() => new Response());
             $server->start($group);
 
@@ -513,7 +516,7 @@ final class ServerTest
     public function endingGroupImmediatelyClosesTheServer(): void
     {
         $server = new Server(new Config(new InetAddress('127.0.0.1', 0)), static fn() => new Response());
-        group($server->start(...));
+        async($server->start(...));
         Assert::null($server->address);
     }
 
@@ -522,8 +525,8 @@ final class ServerTest
         $server = new Server(new Config(new InetAddress('127.0.0.1', 0)), static fn() => new Response());
         $expired = new \stdClass();
         $result = timeoutOr(
-            duration: ms(10),
-            body: static fn() => group(static function (Group $group) use ($server) {
+            limit: ms(10),
+            body: static fn() => async(static function (Group $group) use ($server) {
                 $server->start($group);
                 delay(sec(10));
             }),
@@ -536,7 +539,7 @@ final class ServerTest
 
     public function bindsOnlyOnRunAndCanRetryAfterBindFailure(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $occupied = listen('127.0.0.1', 0);
             $address = $occupied->address;
             \assert($address instanceof InetAddress);
@@ -571,7 +574,7 @@ final class ServerTest
         $server = new Server(new Config(new UnixEndpoint($path, backlog: 16)), static fn() => new Response());
         Assert::false(file_exists($path));
 
-        group(static function (Group $group) use ($server, $path) {
+        async(static function (Group $group) use ($server, $path) {
             $server->start($group);
             Assert::true(file_exists($path));
             $server->stop();
@@ -588,7 +591,7 @@ final class ServerTest
             self::writeCertificate($file);
             $certificate = new Certificate($file);
 
-            timeout(sec(2), static fn() => group(static function (Group $group) use ($certificate) {
+            timeout(sec(2), static fn() => async(static function (Group $group) use ($certificate) {
                 /** @var Deferred<array{?string, ?string}> $received */
                 $received = new Deferred();
                 /** @var Deferred<\Throwable> $failure */

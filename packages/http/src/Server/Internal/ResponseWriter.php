@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Cancelled;
+use Thesis\AsyncX\Cancelled;
 use Thesis\Http\Body;
 use Thesis\Http\FileBody;
 use Thesis\Http\Method;
@@ -24,7 +24,6 @@ use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Time\WallClock;
 use Time\Duration;
-use function Thesis\Async\timeoutOr;
 use function Thesis\Http\Server\Internal\Http1\encodeChunk;
 use function Thesis\Http\Server\Internal\Http1\encodeLastChunk;
 use function Thesis\Io\close;
@@ -221,7 +220,7 @@ final class ResponseWriter implements Writer, Closer
             return;
         }
 
-        $written = timeoutOr($this->timeout, function () use ($bytes) {
+        $written = ioTimeoutOr($this->timeout, function () use ($bytes) {
             $this->output->write($bytes);
 
             return true;

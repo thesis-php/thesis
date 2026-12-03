@@ -13,7 +13,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Io\StringReader;
-use function Thesis\Async\group;
+use function Thesis\AsyncX\async;
 use function Thesis\Http\serverContext;
 
 #[Warmup(1)]
@@ -39,7 +39,7 @@ final class ServerConnectionBench
         $input = new StringReader(str_repeat("GET /plaintext HTTP/1.1\r\nHost: localhost\r\n\r\n", $count));
         $output = new RecordingWriter();
 
-        group(static function () use ($input, $output, $count) {
+        async(static function () use ($input, $output, $count) {
             $connection = new Connection($input, $output, new Config('/test.sock', maxRequestsPerConnection: $count));
             $connection->run(serverContext(), static fn() => new Response(
                 headers: new Headers(['Content-Type' => 'text/plain']),

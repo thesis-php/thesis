@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
+use Thesis\AsyncX\Group;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Time\Duration;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\now;
 
 /**
  * Socket operations with the same timeout expire in the order they began.
@@ -21,7 +21,7 @@ use function Thesis\Async\delay;
 final class SocketDeadlines
 {
     /**
-     * @var array<int, array{Instant, Socket}> keyed by operation, as writes on the same socket may overlap
+     * @var array<int, array{Duration, Socket}> keyed by operation, as writes on the same socket may overlap
      */
     private array $waiting = [];
 
@@ -65,7 +65,7 @@ final class SocketDeadlines
 
     public function write(Socket $socket, string $bytes): void
     {
-        $start = Instant::now();
+        $start = now();
         $sent = $socket->tryWrite($bytes);
         if ($sent === \strlen($bytes)) {
             return;
@@ -95,14 +95,14 @@ final class SocketDeadlines
         }
     }
 
-    private function start(Socket $socket, ?Instant $start = null): int
+    private function start(Socket $socket, ?Duration $start = null): int
     {
         if (!$this->running) {
             $this->group->daemon($this->expire(...));
             $this->running = true;
         }
 
-        $this->waiting[] = [$start ?? Instant::now(), $socket];
+        $this->waiting[] = [$start ?? now(), $socket];
 
         return array_key_last($this->waiting);
     }
@@ -111,7 +111,7 @@ final class SocketDeadlines
     {
         try {
             while (($first = array_first($this->waiting)) !== null) {
-                $elapsed = Instant::now()->since($first[0]);
+                $elapsed = now()->sub($first[0]);
                 if ($elapsed < $this->timeout) {
                     // The oldest operation may finish while we sleep. Look up the oldest remaining operation on wake.
                     unset($first);

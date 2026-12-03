@@ -8,7 +8,6 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Instant;
 use Thesis\Dispatcher;
 use Thesis\Http\Request;
 use Thesis\Http\Response;
@@ -17,8 +16,10 @@ use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Io\StringReader;
 use Thesis\Io\WriteFailed;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\TestoPlugin\AsyncX\VirtualTime;
+use function Thesis\AsyncX\now;
 use function Thesis\Http\serverContext;
+use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
 use function Thesis\Time\sec;
 
@@ -66,7 +67,7 @@ final class ConnectionLimitsTest
             [sec(2), "Host: local\r\n\r\n"],
         ]);
         $output = new RecordingWriter();
-        $start = Instant::now();
+        $start = now();
 
         $status = null;
         $observe = static function (Event\RequestHeadRejected $event) use ($output, &$status) {
@@ -87,7 +88,7 @@ final class ConnectionLimitsTest
         );
 
         Assert::same($status, 408);
-        Assert::equals(Instant::now()->since($start), sec(3));
+        Assert::equals(now()->sub($start), sec(3));
         Assert::string($output->bytes)->startsWith('HTTP/1.1 408 ');
     }
 
@@ -100,7 +101,7 @@ final class ConnectionLimitsTest
             [sec(2), 'b'],
         ]);
         $output = new RecordingWriter();
-        $start = Instant::now();
+        $start = now();
 
         $connection = new Connection($input, $output, new Config('/test.sock', bodyIdleTimeout: sec(3)));
         $connection->run(serverContext(), static function (Request $request) {
@@ -110,7 +111,7 @@ final class ConnectionLimitsTest
             return new Response();
         });
 
-        Assert::equals(Instant::now()->since($start), sec(4));
+        Assert::equals(now()->sub($start), sec(4));
         Assert::string($output->bytes)->startsWith('HTTP/1.1 200 ');
     }
 
@@ -134,6 +135,25 @@ final class ConnectionLimitsTest
     }
 
     #[VirtualTime]
+    public function zeroWriteTimeoutAllowsOnlyImmediateWrites(): void
+    {
+        $head = "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n";
+        $config = new Config('/test.sock', writeTimeout: sec(0));
+        $output = new RecordingWriter();
+        $connection = new Connection(new StringReader($head), $output, $config);
+        $connection->run(serverContext(), static fn() => new Response());
+        Assert::string($output->bytes)->startsWith('HTTP/1.1 200 ');
+
+        $start = now();
+        $connection = new Connection(new StringReader($head), new RecordingWriter(sec(1)), $config);
+
+        $error = thrown(static fn() => $connection->run(serverContext(), static fn() => new Response()));
+        Assert::instanceOf($error, WriteFailed::class);
+        Assert::same($error->getMessage(), 'The response write did not complete in time.');
+        Assert::equals(now(), $start);
+    }
+
+    #[VirtualTime]
     public function slowResponseWriteFails(): void
     {
         $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -153,12 +173,12 @@ final class ConnectionLimitsTest
             [sec(2), 'G'],
         ]);
         $output = new RecordingWriter();
-        $start = Instant::now();
+        $start = now();
 
         $connection = new Connection($input, $output, new Config('/test.sock', idleTimeout: sec(1)));
         $connection->run(serverContext(), static fn() => new Response());
 
-        Assert::equals(Instant::now()->since($start), sec(1));
+        Assert::equals(now()->sub($start), sec(1));
         Assert::same(withoutResponseDate($output->bytes), "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
     }
 
