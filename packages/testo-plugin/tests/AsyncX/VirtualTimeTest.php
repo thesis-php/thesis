@@ -7,7 +7,7 @@ namespace Thesis\TestoPlugin\AsyncX;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Time\Stopwatch;
-use function Thesis\AsyncX\burnCpu;
+use function Thesis\AsyncX\block;
 use function Thesis\AsyncX\delay;
 use function Thesis\AsyncX\now;
 use function Thesis\Time\hours;
@@ -26,7 +26,7 @@ final class VirtualTimeTest
         $watch = Stopwatch::start();
 
         delay(hours(1));
-        burnCpu(sec(1));
+        block(sec(1));
 
         Assert::equals(now()->sub($start), sec(3601));
         Assert::true($watch->elapsed() < sec(1));

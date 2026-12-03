@@ -77,25 +77,24 @@ final class ScopedValueTest
         Assert::same(suppressed($failure), [$cleanup]);
     }
 
-    public function retainedVirtualRootReleasesInheritedValue(): void
+    public function virtualTimeRunsWithTheCallersBindings(): void
     {
-        /** @var ScopedValue<?\stdClass> */
-        $value = new ScopedValue();
-        $object = new \stdClass();
-        $reference = \WeakReference::create($object);
+        /** @var ScopedValue<string> */
+        $value = new ScopedValue('default');
 
-        $fiber = $value->with($object, static fn() => virtualTime(static function () use ($value, $reference) {
-            Assert::same($value->get(), $reference->get());
+        $value->with('outer', static function () use ($value) {
+            virtualTime(static function () use ($value) {
+                Assert::null(\Fiber::getCurrent());
+                Assert::same($value->get(), 'outer');
+                $value->with('inner', static fn() => Assert::same(async($value->get(...)), 'inner'));
+            });
+            Assert::same($value->get(), 'outer');
+        });
 
-            return \Fiber::getCurrent() ?? throw new \LogicException();
-        }));
-
-        unset($object);
-        Assert::true($fiber->isTerminated());
-        Assert::null($reference->get());
+        Assert::false($value->isset());
     }
 
-    public function forceClosedWorkerReleasesBindingsWhileTaskIsRetained(): void
+    public function cancelledWorkerReleasesBindingsWhileTaskIsRetained(): void
     {
         /** @var ScopedValue<\stdClass> */
         $value = new ScopedValue();
@@ -110,7 +109,7 @@ final class ScopedValueTest
                 $task = $value->with($object, static function () use ($group, &$ended) {
                     return $group->task(static function () use (&$ended) {
                         try {
-                            \Fiber::suspend();
+                            delay(\Thesis\Time\sec(60));
                         } finally {
                             $ended = true;
                         }
@@ -118,10 +117,11 @@ final class ScopedValueTest
                 });
                 unset($object);
                 checkpoint();
+                $task->cancel();
             });
         };
 
-        Assert::instanceOf(thrown(static fn() => virtualTime($run)), Deadlock::class);
+        virtualTime($run);
         gc_collect_cycles();
 
         Assert::instanceOf($task, Task::class);

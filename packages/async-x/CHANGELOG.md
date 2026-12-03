@@ -38,8 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.
   `TimedOut` carries the deadline's original `Cancelled` as its cause.
 - Return a default on deadline expiry with `timeoutOr()`.
-- Run timers on a virtual clock with `virtualTime()`. Pass `start` to set its initial time,
-  use a seed to replay the order of ready work, and read the clock with `now()`.
-- Model blocking CPU work with `burnCpu()` on real or virtual time.
-- Report suspended task locations in `Deadlock` and release pending work when a virtual run ends.
+- Run timers on a shared virtual clock with `virtualTime()` from {main} or an async-x task.
+  Overlapping calls share the clock until the last exits.
+- Shuffle ready work on real or virtual time with `randomizeSchedule($body, $seed)`.
+- Model blocking work with `block()` on real or virtual time.
+- Keep tasks, pending callbacks and remaining timer delays across virtual clock changes.
+- Report suspended task locations in `Deadlock`.
 - Share lazy initialization with `Once` and optionally retry when cancellation interrupts the callback.

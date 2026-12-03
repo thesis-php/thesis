@@ -96,7 +96,11 @@ of its own. A test that has the attribute in a suite with the plugin is not wrap
 
 For an async-x test, import the attribute from `Thesis\TestoPlugin\AsyncX`.
 `#[EventLoop]` runs the test and its hooks in `Thesis\AsyncX\async()` on the real clock.
-`#[VirtualTime]` gives each data set a fresh async-x clock and supports replay with `THESIS_SEED`.
+`#[VirtualTime]` starts at the current async-x loop time and supports replay with `THESIS_SEED`.
+Capture `$start = now()` before the operation and compare `now()->sub($start)` with the expected duration.
+Tests in the same process share the loop. A deferred callback left by one test can run during the next test.
+Finish pending work and release subscriptions in the test or its teardown hook.
+Use `#[VirtualTime(shuffle: false)]` for FIFO order. A method attribute overrides the class or suite clock.
 For a whole suite, register `AsyncX\EventLoopPlugin` or `AsyncX\VirtualTimePlugin` from the same package.
 
 ## PHP errors

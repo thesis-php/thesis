@@ -7,6 +7,7 @@ namespace Thesis\TestoPlugin\AsyncX;
 use Internal\Container\Container;
 use Testo\Common\PluginConfigurator;
 use Testo\Pipeline\InterceptorCollector;
+use Thesis\TestoPlugin\AsyncX\Internal\EventLoopInterceptor;
 use Thesis\TestoPlugin\AsyncX\Internal\VirtualTimeInterceptor;
 
 /**
@@ -19,6 +20,7 @@ final readonly class VirtualTimePlugin implements PluginConfigurator
     #[\Override]
     public function configure(Container $container): void
     {
-        $container->get(InterceptorCollector::class)->addInterceptor(VirtualTimeInterceptor::class);
+        $interceptor = new EventLoopInterceptor(new VirtualTime(), $container->get(VirtualTimeInterceptor::class));
+        $container->get(InterceptorCollector::class)->addInterceptor($interceptor);
     }
 }

@@ -65,10 +65,10 @@ final class SuspensionTest
     {
         $suspension = new Suspension();
         $events = [];
-        Loop::get()->queue(static function () use ($suspension, &$events) {
+        LOOP->queue(static function () use ($suspension, &$events) {
             $events[] = 'wake';
             $suspension->wake();
-            Loop::get()->queue(static function () use (&$events) {
+            LOOP->queue(static function () use (&$events) {
                 $events[] = 'next tick';
             });
         });
@@ -91,7 +91,7 @@ final class SuspensionTest
     {
         $ran = false;
         async(static function () use (&$ran) {
-            Loop::get()->queue(static function () use (&$ran) {
+            LOOP->queue(static function () use (&$ran) {
                 $ran = true;
             });
         });
@@ -143,7 +143,7 @@ final class SuspensionTest
     public function immediateWakeReturnsWithoutDrivingTheLoop(): void
     {
         $ran = false;
-        Loop::get()->queue(static function () use (&$ran) {
+        LOOP->queue(static function () use (&$ran) {
             $ran = true;
         });
         $suspension = new Suspension();
@@ -176,7 +176,7 @@ final class SuspensionTest
         $active = new \ReflectionProperty(Task::class, 'suspension');
         async(static function (Group $owner) use ($active) {
             $fiber = \Fiber::getCurrent() ?? throw new \LogicException();
-            Loop::get()->queue(static function () use ($active, $owner, $fiber) {
+            LOOP->queue(static function () use ($active, $owner, $fiber) {
                 Assert::true($active->getValue($owner) instanceof Suspension);
                 $fiber->throw(new \DomainException());
             });

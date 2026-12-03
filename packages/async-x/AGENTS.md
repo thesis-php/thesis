@@ -12,31 +12,35 @@
 
 ## Invariants that must not be broken
 
-- Each loop watcher returns a string ID unique across loops and registration types. Cancelling a stale ID is harmless.
+- Application code calls async-x from {main} or from code run by async-x. Calling the API from a user-created
+  or externally scheduled fiber is unsupported and can behave unexpectedly. This includes `virtualTime()`.
+  Do not design around these callers or preserve their accidental behavior. Tests may drive fibers by hand
+  to exercise runtime internals.
+
+- Each loop watcher returns a string ID unique across runs and registration types. Cancelling a stale ID is harmless.
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
-- Signal callbacks run between tasks. Coalesce repeated subscriptions to the same closure and signal.
+- Application signal handlers that call async-x must use onSignal(). Calling async-x, including defer(),
+  directly from a pcntl_signal() handler is unsupported. The native handler records the signal and wakes the loop.
+  The loop dispatches onSignal() callbacks between tasks. Coalesce repeated subscriptions to the same closure and signal.
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
-  Closing a loop rejects new subscriptions before dropping callbacks, since their destructors can subscribe.
   Removing the last handler for a signal discards pending delivery to that subscription.
-  Restore the native handlers before releasing stream callbacks or dropping the signal callbacks.
-  Stop cleanup and propagate the first exception.
+  Restore the native handler before dropping the last signal callback: its destructor can throw.
 
 - The public API consists of the functions in `src/api.php` and the types `Group`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
   Skip the caller lookup when the bindings map is empty. On PHP 8.6 aarch64 this cut the time to start
   and join 1024 short tasks without bindings by 5.8% across ten paired runs.
-  Release inherited bindings when the task body or virtual-time run finishes, even if the task or root fiber is retained.
+  Release inherited bindings when the task body finishes, even if the task is retained.
   Release task bindings in finally: PHP skips code after catch when it force-closes a suspended worker.
   Release the body while its task and bindings are still active. Its destructor can suspend or throw.
   Record the body failure before releasing bindings so a throwing destructor becomes a suppressed failure.
-- A pacer tracks the last tick and its count per loop. Tick labels advance from `a` with `str_increment()`. An integer
-  would overflow after about 2.15 billion ticks on 32-bit PHP. Returning from a nested virtual loop
-  preserves the outer tick's budget. A resumed caller spends a slot if one is still available.
+- A pacer tracks the last tick and its count. Changing clocks preserves the tick and its budget. Tick labels advance from `a` with `str_increment()`. An integer
+  would overflow after about 2.15 billion ticks on 32-bit PHP. A resumed caller spends a slot if one is still available.
 - Read observers share the poll registration with waiting fibers. Queue a ready probe so it runs after
-  the loop detaches ready waits. Closing the watcher suppresses a queued callback. Ending a virtual run releases its pending
-  callback so a surviving watcher can register again. Wake the waiters before releasing the callback on close
+  the loop detaches ready waits. Closing the watcher suppresses a queued callback.
+  Wake the waiters before releasing the callback on close
   because destroying a captured object can throw.
-- A StreamWatcher keeps weak references to pending waits so it can outlive their virtual loop.
+- A StreamWatcher keeps weak references to pending waits.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
   StreamWatcher cancels an interrupted wait by ID. Readiness already removes the ID on success.
   Rejected: cancelling the ID in finally. Across eight paired runs on PHP 8.6 aarch64, the median time for
@@ -94,8 +98,7 @@
   Delay and await in a fiber register their suspensions directly so a suspended fiber does not retain a callback for that wait.
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
-- When joining a task from {main}, drive the loop until the task completes. Unmanaged fibers share Main
-  as their scope but must suspend to let the loop run. Use runUntil() for all waits in {main}.
+- When joining a task from {main}, drive the loop until the task completes. Use runUntil() for all waits in {main}.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.
@@ -118,7 +121,7 @@
 - Queue the task itself for its worker. Release the body before completing the task so keeping its handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
-  Workers can rejoin the pool before the first poll. Releasing the loop closes the pool so workers can no longer rejoin it.
+  Workers can rejoin the pool before the first poll. Successive runs reuse idle workers. If cleanup finds unfinished tasks, close their pool so their workers cannot rejoin it.
   Compute the worker ID once at startup. Keep only the integer ID across suspension.
   Use array access to register and remove the task in TASKS. Together these changes cut the time
   to start and join 1024 short tasks by 6.4% with CLI OPcache on PHP 8.6 aarch64.
@@ -135,8 +138,7 @@
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable
   socket, with no consistent speedup across socket-pair echo and child waits.
 
-- `scope()` selects the current task or Main before a wait registers. Main is shared by {main} and unmanaged fibers
-  and holds no active wait. Each suspension wakes its own caller.
+- `scope()` selects the current task or Main before a wait registers. Main holds no active wait. Each suspension wakes its own caller.
 
 - Keep waiter registration explicit in tasks, Deferred and StreamWatcher. Only stream waits own a poll subscription
   that the stream owner must remove on close.
@@ -145,7 +147,6 @@
   contended attempt because cancellation may reopen initialization. Revisit public `suspend()` for a concrete use case.
 
 - Deferred owns its pending suspensions until completion or until the caller leaves the wait.
-  Each suspension already knows which loop to wake.
 
 - Revisit `onCancel()` when a caller needs to act on cancellation before its `finally` block runs,
   for example to close a listening socket during a shielded wait. Revisit `isCancelled()` when a caller
@@ -165,13 +166,18 @@
   Stream watchers and signal handlers share that context and are created on their first registration.
   Stream watchers apply pending changes before polling and when leaving the loop, even if a callback throws.
   The signal pipe opens on the first subscription.
-- Each virtual run owns its loop and restores the previous loop on exit. A child starts on its owner’s loop,
-  and a suspension wakes on the loop where it waited, even during a nested run.
-- Deliver a deadlock to the suspended virtual-time body so its group can cancel and join its tasks.
-  Once the loop starts closing, queuing work or adding a timer throws `LogicException`.
-  Release pending stream waits and timer handlers on exit even when the caller keeps the loop or registration IDs.
-- Unseeded loops use the native `SplQueue` directly.
-- A seed shuffles task starts, queued callbacks and ready suspensions together at the start of each batch.
+- The internal LOOP constant is a lazy proxy for the single Loop that drives all runs.
+  Overlapping virtualTime() calls share one clock. Run the body in the caller.
+  Count active calls because tasks can exit in any order. The first freezes the clock and the last resumes it
+  at the reached reading.
+  Both switches preserve pending work and timer deadlines.
+- Use SplQueue in both scheduling modes. Outside randomizeSchedule(), process ready work in queue order. Randomize only work ready at the start of the batch.
+  A nested tick or an exception must leave the remaining work visible to the loop.
+  On PHP 8.6 aarch64, 12 paired runs of 131072 deferred callbacks in batches of 8 and 1024 took
+  about 8% longer on the array FIFO than on SplQueue. With seed 42, the array took about 7% less time.
+  Inlining the shuffle changed the median paired time by less than 1% in both workloads.
+- Only one randomizeSchedule() call can own the loop’s randomizer at a time, on either clock. It shuffles task starts, queued callbacks
+  and ready suspensions together at the start of each batch.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
 - Keep all timers in one heap. Negate each deadline to give earlier deadlines higher priority.
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
@@ -182,9 +188,9 @@
   Looking up the next timer discards cancelled entries at the top. A live deadline can keep others below it,
   so rebuild a large heap when cancelled entries outnumber live timers. Check once after each expiry batch,
   including when a callback throws.
-  The loop gives its timer queue absolute deadlines. For a timer wait, the clock supplies the poll
-  timeout. The shared system clock gives the remaining duration. A virtual clock gives zero and
-  advances to the deadline only when the poll found no ready stream or signal.
+  The loop gives its timer queue absolute deadlines. For a timer wait, the loop polls for the remaining
+  duration on real time. On virtual time it polls with zero timeout and advances the clock to the deadline
+  only when the poll found no ready stream or signal.
   Skip the clock read for timer expiry when the heap is empty. Check the heap itself because expiry
   also removes cancelled entries.
   A non-positive delay uses the current time as its deadline and still goes through the timer queue.

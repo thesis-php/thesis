@@ -19,7 +19,7 @@ use const Thesis\Time\ZERO_DURATION;
  * @template-covariant T = mixed
  * @implements TaskI<T>
  */
-final class Task implements TaskI, Group
+final class Task implements TaskI, Group, Scope
 {
     /**
      * @template R
@@ -70,21 +70,20 @@ final class Task implements TaskI, Group
             $expiryCancellation = $task->requestCancellation();
         };
 
-        $loop = Loop::get();
         $timerId = null;
 
         try {
             if ($limit <= ZERO_DURATION) {
                 $expire();
             } else {
-                $timerId = $loop->watchTimer($limit, $expire);
+                $timerId = LOOP->watchTimer($limit, $expire);
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
             $task->join(Main::Instance);
         } finally {
             if ($timerId !== null) {
-                $loop->cancel($timerId);
+                LOOP->cancel($timerId);
             }
 
             $task->cancelAndJoinIfRunning();
@@ -98,8 +97,6 @@ final class Task implements TaskI, Group
 
         return $task->outcome($scope);
     }
-
-    private ?Loop $loop;
 
     private ?Suspension $suspension = null;
 
@@ -133,13 +130,7 @@ final class Task implements TaskI, Group
         private ?self $parent,
     ) {
         inheritScopedValues($this);
-        $this->loop = $parent->loop ?? Loop::get();
-        $this->loop->queue($this);
-    }
-
-    public function belongsTo(Loop $loop): bool
-    {
-        return $this->loop === $loop;
+        LOOP->queue($this);
     }
 
     public function run(): void
@@ -246,7 +237,7 @@ final class Task implements TaskI, Group
     /**
      * @return T
      */
-    private function outcome(Main|self $scope): mixed
+    private function outcome(Scope $scope): mixed
     {
         $error = $this->error;
 
@@ -310,6 +301,7 @@ final class Task implements TaskI, Group
         return new self($body, $this);
     }
 
+    #[\Override]
     public function waitFor(Suspension $suspension): void
     {
         if ($this->isShielded) {
@@ -329,7 +321,7 @@ final class Task implements TaskI, Group
         }
     }
 
-    private function join(Main|self $scope): void
+    private function join(Scope $scope): void
     {
         if ($this->isComplete) {
             return;
@@ -337,7 +329,7 @@ final class Task implements TaskI, Group
 
         // In {main}, the loop can observe completion directly. An unmanaged fiber still needs a wake.
         if ($scope === Main::Instance && \Fiber::getCurrent() === null) {
-            Loop::get()->runUntil(fn() => $this->isComplete);
+            LOOP->runUntil(fn() => $this->isComplete);
 
             return;
         }
@@ -415,7 +407,6 @@ final class Task implements TaskI, Group
 
         $this->parent?->onChildFinished($this);
         $this->parent = null;
-        $this->loop = null;
     }
 
     private function onChildFinished(self $child): void

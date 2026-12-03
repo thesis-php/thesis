@@ -8,6 +8,7 @@ use Internal\Container\Container;
 use Testo\Common\PluginConfigurator;
 use Testo\Pipeline\InterceptorCollector;
 use Thesis\TestoPlugin\AsyncX\Internal\EventLoopInterceptor;
+use Thesis\TestoPlugin\AsyncX\Internal\VirtualTimeInterceptor;
 
 /**
  * Runs every test of the suite as {@see EventLoop} does. A test that has the attribute as well is not wrapped twice.
@@ -19,6 +20,7 @@ final readonly class EventLoopPlugin implements PluginConfigurator
     #[\Override]
     public function configure(Container $container): void
     {
-        $container->get(InterceptorCollector::class)->addInterceptor(EventLoopInterceptor::class);
+        $interceptor = new EventLoopInterceptor(new EventLoop(), $container->get(VirtualTimeInterceptor::class));
+        $container->get(InterceptorCollector::class)->addInterceptor($interceptor);
     }
 }

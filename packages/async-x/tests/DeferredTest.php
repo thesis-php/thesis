@@ -12,27 +12,6 @@ use function Thesis\Time\sec;
 #[Test]
 final class DeferredTest
 {
-    public function completionReleasesAWaiterFromAnEndedLoop(): void
-    {
-        /** @var Deferred<null> */
-        $deferred = new Deferred();
-
-        $reference = virtualTime(static function () use ($deferred) {
-            $fiber = new \Fiber($deferred->await(...));
-            $fiber->start();
-            $reference = \WeakReference::create($fiber);
-            unset($fiber);
-            gc_collect_cycles();
-            Assert::notNull($reference->get());
-
-            return $reference;
-        });
-
-        $deferred->complete(null);
-        gc_collect_cycles();
-        Assert::null($reference->get());
-    }
-
     public function aLiveLoopReleasesAnUnreachableDeferredAndItsWaiter(): void
     {
         /** @var Deferred<null> */

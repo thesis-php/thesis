@@ -4,28 +4,25 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Thesis\AsyncX\Internal\Loop;
+use const Thesis\AsyncX\Internal\LOOP;
 
 /**
  * Call pace() before an operation to yield once this source has used its budget for the current tick.
  *
  * @api
  */
-final readonly class Pacer
+final class Pacer
 {
-    /**
-     * @var \WeakMap<Loop, array{non-empty-string, positive-int}> last tick and operations counted in each loop
-     */
-    private \WeakMap $counts;
+    private ?string $lastTick = null;
+
+    private int $used = 0;
 
     /**
      * @param positive-int $perTick number of operations that may start immediately in one tick
      */
     public function __construct(
-        private int $perTick,
-    ) {
-        $this->counts = new \WeakMap();
-    }
+        private readonly int $perTick,
+    ) {}
 
     /**
      * Checks cancellation only when yielding, before the caller starts its operation.
@@ -45,25 +42,24 @@ final readonly class Pacer
      */
     public function tryPace(): bool
     {
-        $loop = Loop::get();
-        $tick = $loop->currentTick;
-        [$previousTick, $used] = $this->counts[$loop] ?? [$tick, 0];
+        $tick = LOOP->tickId;
 
-        if ($previousTick !== $tick) {
-            $used = 0;
+        if ($this->lastTick !== $tick) {
+            $this->lastTick = $tick;
+            $this->used = 0;
         }
 
-        if ($used >= $this->perTick) {
+        if ($this->used >= $this->perTick) {
             return false;
         }
 
-        $this->counts[$loop] = [$tick, $used + 1];
+        ++$this->used;
 
         return true;
     }
 
     public function __clone()
     {
-        $this->counts = new \WeakMap();
+        $this->lastTick = null;
     }
 }

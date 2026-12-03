@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncX;
 
-use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use Time\TimeException;
 use function Thesis\AsyncX\Internal\scope;
+use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\AsyncX\Internal\SUPPRESSED;
-use const Thesis\Time\ZERO_DURATION;
 
 /**
  * Runs a non-suspending callback between tasks in the next batch of ready work.
@@ -20,7 +19,7 @@ use const Thesis\Time\ZERO_DURATION;
  */
 function defer(callable $callback): void
 {
-    Loop::get()->queue($callback(...));
+    LOOP->queue($callback(...));
 }
 
 /**
@@ -203,13 +202,12 @@ function delay(Duration $duration): void
     $scope = scope();
 
     $suspension = new Suspension();
-    $loop = Loop::get();
-    $timerId = $loop->watchTimer($duration, $suspension);
+    $timerId = LOOP->watchTimer($duration, $suspension);
 
     try {
         $scope->waitFor($suspension);
     } finally {
-        $loop->cancel($timerId);
+        LOOP->cancel($timerId);
     }
 }
 
@@ -223,7 +221,7 @@ function delay(Duration $duration): void
 function checkpoint(): void
 {
     if (\Fiber::getCurrent() === null) {
-        Loop::get()->tick();
+        LOOP->tick();
 
         return;
     }
@@ -231,7 +229,7 @@ function checkpoint(): void
     $scope = scope();
 
     $suspension = new Suspension();
-    Loop::get()->queue($suspension);
+    LOOP->queue($suspension);
     $scope->waitFor($suspension);
 }
 
@@ -288,8 +286,7 @@ function suppressed(\Throwable $error): array
 }
 
 /**
- * Runs the body on its own virtual clock starting at $start.
- * A seed shuffles all work ready at the start of each batch.
+ * Runs the body on a loop-wide virtual clock shared by all overlapping calls.
  *
  * @api
  * @template T
@@ -297,9 +294,24 @@ function suppressed(\Throwable $error): array
  * @return T
  * @throws \Throwable if the body fails
  */
-function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO_DURATION): mixed
+function virtualTime(callable $body): mixed
 {
-    return Loop::virtualTime($body(...), $seed, $start);
+    return LOOP->virtualTime($body);
+}
+
+/**
+ * Shuffles the loop's ready work at the start of each batch while the body runs.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $body
+ * @return T
+ * @throws \LogicException if a randomized schedule is already active
+ * @throws \Throwable if the body fails
+ */
+function randomizeSchedule(callable $body, int $seed): mixed
+{
+    return LOOP->randomizeSchedule($body, $seed);
 }
 
 /**
@@ -309,19 +321,19 @@ function virtualTime(callable $body, ?int $seed = null, Duration $start = ZERO_D
  */
 function now(): Duration
 {
-    return Loop::get()->clock->now();
+    return LOOP->now();
 }
 
 /**
- * Consumes time without yielding. Advances virtual time or spins on the system monotonic clock.
+ * Blocks the loop for the duration. Sleeps on real time or advances virtual time without yielding.
  *
  * @api
  * @throws \ValueError if the duration is negative
- * @throws TimeException if the end time is outside the range of Time\Duration
+ * @throws TimeException if the deadline is outside the range of Time\Duration or the system sleep fails
  */
-function burnCpu(Duration $duration): void
+function block(Duration $duration): void
 {
-    Loop::get()->burnCpu($duration);
+    LOOP->block($duration);
 }
 
 /**
@@ -406,19 +418,9 @@ function onSignal(int $signal, \Closure $handler): \Closure
         throw new \LogicException('Signals need ext-pcntl.');
     }
 
-    $loop = Loop::get();
-    $id = $loop->watchSignal($signal, $handler);
+    $id = LOOP->watchSignal($signal, $handler);
 
-    return static function () use (&$loop, $id) {
-        if ($loop === null) {
-            return;
-        }
-        if ($loop !== Loop::get()) {
-            throw new \LogicException('Unsubscribe from the signal in the loop that subscribed to it.');
-        }
-
-        $owner = $loop;
-        $loop = null;
-        $owner->cancel($id);
+    return static function () use ($id) {
+        LOOP->cancel($id);
     };
 }

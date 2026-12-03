@@ -7,62 +7,28 @@ namespace Thesis\AsyncX;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop;
+use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class StreamWatcherTest
 {
-    public function keepingTheWatcherReleasesWaitersFromAnEndedLoop(): void
-    {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        $watcher = new StreamWatcher($pair[0]);
-
-        try {
-            foreach ([$watcher->readable(...), static fn() => $watcher->delay(ZERO_DURATION)] as $wait) {
-                $reference = virtualTime(static function () use ($wait) {
-                    $fiber = new \Fiber($wait);
-                    $fiber->start();
-
-                    return \WeakReference::create($fiber);
-                });
-
-                gc_collect_cycles();
-                Assert::null($reference->get());
-            }
-        } finally {
-            $watcher->close();
-            fclose($pair[0]);
-            fclose($pair[1]);
-        }
-    }
-
-    public function endingAVirtualRunReleasesItsReadCallback(): void
+    public function readCallbackSurvivesLeavingVirtualTime(): void
     {
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
         [$reader, $writer] = $pair;
         $watcher = new StreamWatcher($reader);
+        /** @var Deferred<null> */
+        $done = new Deferred();
 
         try {
-            $reference = virtualTime(static function () use ($watcher) {
-                $message = 'Called after virtualTime() returned.';
-                $callback = static fn() => Assert::fail($message);
-                $watcher->onReadable($callback);
-
-                return \WeakReference::create($callback);
-            });
-            Assert::null($reference->get());
-
-            $called = false;
-            $watcher->onReadable(static function () use (&$called) {
-                $called = true;
-            });
+            virtualTime(static fn() => $watcher->onReadable(static function () use ($done) {
+                $done->complete(null);
+            }));
             fwrite($writer, 'x');
-            checkpoint();
-            checkpoint();
-            Assert::true($called);
+            $done->await();
+            Assert::true($done->isDone);
         } finally {
             $watcher->close();
             fclose($reader);
@@ -158,7 +124,7 @@ final class StreamWatcherTest
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
         $first = new StreamWatcher($pair[0]);
         $second = new StreamWatcher($pair[0]);
-        $loop = Loop::get();
+        $loop = LOOP;
 
         try {
             $firstWait = new \Fiber($first->writable(...));
@@ -194,7 +160,7 @@ final class StreamWatcherTest
             async(static function (Group $group) use ($watcher) {
                 $worker = $group->task(static function () use ($watcher, &$worker) {
                     \assert($worker instanceof Task);
-                    Loop::get()->watchTimer(ZERO_DURATION, $worker->cancel(...));
+                    LOOP->watchTimer(ZERO_DURATION, $worker->cancel(...));
                     $watcher->writable();
                     Assert::fail('Resumed after cancellation.');
                 });
@@ -293,7 +259,7 @@ final class StreamWatcherTest
         }
     }
 
-    public function nestedLoopPollsTheSameOwnerIndependently(): void
+    public function realStreamWaitSurvivesVirtualRun(): void
     {
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));

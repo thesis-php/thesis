@@ -8,150 +8,164 @@ use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop;
-use Thesis\AsyncX\Internal\Loop\SystemClock;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
-use const Thesis\Time\ZERO_DURATION;
+use const Thesis\AsyncX\Internal\LOOP;
 
 #[Test]
 final class VirtualTimeTest
 {
-    public function cancellingAnotherLoopsTimerLeavesBothRegistrationsIndependent(): void
+    public function virtualTimeAdvancesToAnExistingTimer(): void
     {
-        $outer = Loop::get();
-        $outerId = $outer->watchTimer(sec(60), static fn() => Assert::fail('Outer timer fired.'));
+        $done = new Deferred();
+        $before = now();
+        LOOP->watchTimer(sec(3600), static function () use ($done) {
+            $done->complete(null);
+        });
+        virtualTime(static function () use ($done, $before) {
+            $done->await();
+            Assert::true(now() >= $before->add(sec(3600)));
+        });
+        Assert::true(now() >= $before->add(sec(3600)));
+    }
 
-        try {
-            virtualTime(static function () use ($outer, $outerId) {
-                $inner = Loop::get();
-                $fired = false;
-                $innerId = $inner->watchTimer(ZERO_DURATION, static function () use (&$fired) {
-                    $fired = true;
-                });
-                $inner->cancel($outerId);
-                $outer->cancel($innerId);
-                $inner->tick();
-                Assert::true($fired);
+    public function queuedCallbacksSurviveClockChanges(): void
+    {
+        $events = [];
+        defer(static function () use (&$events) {
+            $events[] = 'before';
+        });
+        virtualTime(static function () use (&$events) {
+            checkpoint();
+            defer(static function () use (&$events) {
+                $events[] = 'after';
             });
-        } finally {
-            $outer->cancel($outerId);
-        }
+        });
+        Assert::same($events, ['before']);
+        checkpoint();
+        Assert::same($events, ['before', 'after']);
     }
 
-    public function closedLoopRejectsQueuedWorkAndTimers(): void
+    public function successiveRunsShareTheSystemLoop(): void
     {
-        $loop = virtualTime(Loop::get(...));
-        $callback = static function () {};
-
-        Assert::instanceOf(thrown(static fn() => $loop->queue($callback)), \LogicException::class);
-        Assert::instanceOf(thrown(static fn() => $loop->watchTimer(ZERO_DURATION, $callback)), \LogicException::class);
+        $loop = LOOP;
+        $before = now();
+        Assert::same(virtualTime(static fn() => LOOP), $loop);
+        Assert::same(virtualTime(static fn() => LOOP), $loop);
+        Assert::true(now() >= $before);
     }
 
-    public function closingTheLoopMakesALateWakeIneffective(): void
+    public function aBodyFailureLeavesItsTimerUsable(): void
     {
-        $suspension = new Suspension();
-        $fiber = new \Fiber($suspension->suspend(...));
-        virtualTime($fiber->start(...));
+        $failure = new \DomainException();
+        $done = new Deferred();
+        $deadline = null;
+        $run = static function () use ($failure, $done, &$deadline) {
+            $deadline = now()->add(sec(10));
+            LOOP->watchTimer(sec(10), static function () use ($done) {
+                $done->complete(null);
+            });
+            block(sec(7));
 
-        Assert::false($suspension->wake());
+            throw $failure;
+        };
+
+        Assert::same(thrown(static fn() => virtualTime($run)), $failure);
+        \assert($deadline !== null);
+        virtualTime(static function () use ($done, $deadline) {
+            $expected = max(now(), $deadline);
+            $done->await();
+            Assert::equals(now(), $expected);
+        });
     }
 
-    public function burningCpuPassesTheDeadlineBeforeTheLoopRunsItsTimer(): void
+    public function blockingPassesTheDeadlineBeforeTheLoopRunsItsTimer(): void
     {
         virtualTime(static function () {
+            $start = now();
             $reachedCheckpoint = false;
 
             try {
                 timeout(sec(1), static function () use (&$reachedCheckpoint) {
-                    burnCpu(sec(2));
+                    block(sec(2));
                     $reachedCheckpoint = true;
                     checkpoint();
                     Assert::fail('Continued past the deadline.');
                 });
             } catch (TimedOut) {
                 Assert::true($reachedCheckpoint);
-                Assert::equals(now(), sec(2));
+                Assert::equals(now()->sub($start), sec(2));
             }
         });
     }
 
     public function firstRealTimerWaitsWithoutSpinning(): void
     {
-        $class = new \ReflectionClass(Loop::class);
-        $loop = $class->newInstanceWithoutConstructor();
-        $class->getMethod('__construct')->invoke($loop, SystemClock::Instance, new \SplQueue());
+        $loop = LOOP;
 
         $expired = false;
         $loop->watchTimer(ms(20), static function () use (&$expired) {
             $expired = true;
         });
-        $loop->runUntil(static function () use (&$expired, $loop) {
+        $ticks = 0;
+        $loop->runUntil(static function () use (&$expired, &$ticks) {
             // Allow early returns from the kernel wait, but stop a loop that spins.
-            return $expired || $loop->currentTick === 'z';
+            return $expired || ++$ticks >= 25;
         });
 
         Assert::true($expired);
-        Assert::same($class->getProperty('poll')->getValue($loop), null);
     }
 
-    public function burningCpuTakesRealTimeOutsideVirtualTime(): void
+    public function blockingTakesRealTimeOutsideVirtualTime(): void
     {
         $start = now();
-        burnCpu(ms(1));
+        block(ms(1));
         Assert::true(now()->sub($start) >= ms(1));
     }
 
-    public function burningCpuRejectsANegativeDuration(): void
+    public function blockingRejectsANegativeDuration(): void
     {
         Expect::exception(\ValueError::class);
-        virtualTime(static fn() => burnCpu(sec(-1)));
+        virtualTime(static fn() => block(sec(-1)));
     }
 
-    public function nestedClockCanStartAtTheOuterReading(): void
+    public function nestedRunSharesTheOuterDeadline(): void
     {
         virtualTime(static function () {
-            burnCpu(ms(250));
             $start = now();
-            $deadline = $start->add(sec(2));
-
-            virtualTime(static function () use ($start, $deadline) {
-                Assert::equals(now(), $start);
-                delay($deadline->sub(now()));
-                Assert::equals(now(), $deadline);
-            }, start: now());
-
-            Assert::equals(now(), $start);
+            $error = thrown(static fn() => timeout(sec(2), static fn() => virtualTime(static fn() => delay(sec(5)))));
+            Assert::instanceOf($error, TimedOut::class);
+            Assert::equals(now()->sub($start), sec(2));
         });
     }
 
-    public function deadlinesAndNestedRunsHaveIndependentClocks(): void
+    public function overlappingTasksShareTimeUntilTheLastCallReturns(): void
     {
-        $elapsed = virtualTime(static function () {
-            try {
-                timeout(sec(3600), static fn() => delay(sec(7200)));
-                Assert::fail('Expected the virtual deadline to expire.');
-            } catch (TimedOut) {
-                Assert::equals(now(), sec(3600));
-            }
-
-            try {
-                virtualTime(static function () {
-                    Assert::equals(now(), ZERO_DURATION);
-                    delay(sec(10));
-
-                    throw new \DomainException();
+        $order = [];
+        $before = now();
+        all([
+            static function () use (&$order) {
+                virtualTime(static function () use (&$order) {
+                    $order[] = 'first entered';
+                    delay(sec(1));
+                    $order[] = 'first left';
                 });
-            } catch (\DomainException) {
-                delay(sec(1));
-            }
+            },
+            static function () use (&$order) {
+                virtualTime(static function () use (&$order) {
+                    $start = now();
+                    $order[] = 'second entered';
+                    delay(sec(2));
+                    Assert::equals(now()->sub($start), sec(2));
+                    $order[] = 'second left';
+                });
+            },
+        ]);
 
-            return now();
-        });
-
-        Assert::equals($elapsed, sec(3601));
+        Assert::same($order, ['first entered', 'second entered', 'first left', 'second left']);
+        Assert::true(now()->sub($before) >= sec(2));
     }
 
     public function aReadyStreamWakesItsWaiterBeforeTimeJumps(): void
@@ -160,14 +174,15 @@ final class VirtualTimeTest
             $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
             \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
-            $loop = Loop::get();
+            $loop = LOOP;
             $suspension = new Suspension();
+            $start = now();
             $streamId = $loop->watchStream($pair[0], Event::Write, $suspension);
             $timerId = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
 
             try {
                 $suspension->suspend();
-                Assert::equals(now(), ZERO_DURATION);
+                Assert::equals(now(), $start);
             } finally {
                 $loop->cancel($timerId);
                 $loop->cancel($streamId);
@@ -175,102 +190,5 @@ final class VirtualTimeTest
                 fclose($pair[1]);
             }
         });
-    }
-
-    public function cancellingAnOuterTaskWakesItOnItsOwnClock(): void
-    {
-        virtualTime(static fn() => async(static function (Group $group) {
-            $cleanup = null;
-            $task = $group->task(static function () use (&$cleanup) {
-                try {
-                    delay(sec(100));
-                } finally {
-                    $cleanup = now();
-                }
-            });
-            delay(sec(1));
-
-            virtualTime(static function () use ($task, &$cleanup) {
-                $task->cancel();
-                delay(sec(5));
-                Assert::same($cleanup, null);
-            });
-
-            checkpoint();
-            Assert::equals($cleanup, sec(1));
-        }));
-    }
-
-    public function tasksWithZeroDelaysBothMakeProgress(): void
-    {
-        virtualTime(static fn() => async(static function (Group $group) {
-            $steps = [0, 0];
-
-            foreach ([0, 1] as $task) {
-                $group->task(static function () use (&$steps, $task) {
-                    for ($i = 0; $i < 3; ++$i) {
-                        delay(ZERO_DURATION);
-                        ++$steps[$task];
-                    }
-
-                    Assert::true($steps[1 - $task] > 0);
-                });
-            }
-        }), seed: 42);
-    }
-
-    public function anyReadyItemCanRunFirst(): void
-    {
-        $run = static function (?int $seed) {
-            $events = [];
-            virtualTime(static function () use (&$events) {
-                async(static function (Group $group) use (&$events) {
-                    $group->task(static function () use (&$events) {
-                        $events[] = 'start';
-                    });
-                    Loop::get()->queue(static function () use (&$events) {
-                        $events[] = 'callback';
-                    });
-                    checkpoint();
-                    $events[] = 'wake';
-                });
-            }, $seed);
-
-            return $events;
-        };
-
-        Assert::same($run(null), ['start', 'callback', 'wake']);
-        $first = [];
-        foreach (range(0, 15) as $seed) {
-            $events = $run($seed);
-            $first[] = $events[0] ?? null;
-            sort($events);
-            Assert::same($events, ['callback', 'start', 'wake']);
-        }
-
-        $first = array_unique($first);
-        sort($first);
-        Assert::same($first, ['callback', 'start', 'wake']);
-    }
-
-    public function theSeedReplaysTheOrderOfReadyWaits(): void
-    {
-        $run = static fn(?int $seed) => virtualTime(static function () {
-            $order = [];
-            async(static function (Group $group) use (&$order) {
-                foreach (range(1, 8) as $number) {
-                    $group->task(static function () use (&$order, $number) {
-                        checkpoint();
-                        $order[] = $number;
-                    });
-                }
-            });
-
-            return $order;
-        }, $seed);
-
-        Assert::same($run(null), range(1, 8));
-        Assert::same($run(42), $run(42));
-        Assert::true($run(42) !== $run(43));
     }
 }

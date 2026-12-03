@@ -24,7 +24,13 @@ These Testo plugins support tests for Thesis packages and applications that use 
   It respects `error_reporting()` (`@`), which PHP keeps per fiber. The monorepo applies it to every suite
   through `plugins` of the root `testo.php`, so `PhpErrorsTest` relies on it being there.
 - The `AsyncX` plugins and attributes run tests on thesis/async-x. The root namespace selects thesis/async.
-  Both virtual-time interceptors share seed selection and failure reporting.
+  Both runtimes share seed selection and failure reporting.
+  For AsyncX, all clock modes use the same interceptor with ConflictPolicy::Last. Testo adds the suite default,
+  class attributes and method attributes in that order. FIFO virtual tests bypass seed selection.
+  Tests share the process event loop and own cleanup of their pending work.
+  Measure virtual elapsed time from the loop reading at entry.
+  Type the constructor parameter as Interceptable. With a native EventLoop|VirtualTime union, the injector
+  can construct the first type before it checks whether the supplied attribute matches the second.
 
 ## Decisions
 

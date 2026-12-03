@@ -9,6 +9,7 @@ use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use function Thesis\AsyncX\Internal\scope;
+use const Thesis\AsyncX\Internal\LOOP;
 
 /**
  * Owns the readiness waits on a non-blocking stream. Call close() before closing the stream.
@@ -20,13 +21,13 @@ final class StreamWatcher
     public private(set) bool $isClosed = false;
 
     /**
-     * @var ?\WeakMap<Suspension, array{Loop, string}>
+     * @var ?\WeakMap<Suspension, string>
      */
     private ?\WeakMap $registrations = null;
 
     /**
      * The loop owns the notification until delivery or teardown.
-     * @var ?\WeakMap<\Closure(): void, array{Loop, string, \Closure(): void}>
+     * @var ?\WeakMap<\Closure(): void, array{string, \Closure(): void}>
      */
     private ?\WeakMap $readCallbacks = null;
 
@@ -77,11 +78,10 @@ final class StreamWatcher
             throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
         }
 
-        $loop = Loop::get();
         $notify = $this->notifyReadable(...);
-        $id = $loop->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
+        $id = LOOP->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
         $this->readCallbacks ??= new \WeakMap();
-        $this->readCallbacks[$notify] = [$loop, $id, $callback(...)];
+        $this->readCallbacks[$notify] = [$id, $callback(...)];
     }
 
     /**
@@ -95,15 +95,14 @@ final class StreamWatcher
 
         $scope = scope();
         $suspension = new Suspension();
-        $loop = Loop::get();
-        $timerId = $loop->watchTimer($duration, $suspension);
+        $timerId = LOOP->watchTimer($duration, $suspension);
         $this->delays ??= new \WeakMap();
         $this->delays[$suspension] = true;
 
         try {
             $scope->waitFor($suspension);
         } finally {
-            $loop->cancel($timerId);
+            LOOP->cancel($timerId);
             unset($this->delays[$suspension]);
         }
 
@@ -113,7 +112,7 @@ final class StreamWatcher
 
     private function notifyReadable(): void
     {
-        foreach ($this->readCallbacks ?? [] as $notify => [, , $callback]) {
+        foreach ($this->readCallbacks ?? [] as $notify => [, $callback]) {
             unset($this->readCallbacks[$notify]);
             $callback();
 
@@ -133,16 +132,15 @@ final class StreamWatcher
         $scope = scope();
 
         $suspension = new Suspension();
-        $loop = Loop::get();
 
-        $id = $loop->watchStream($this->stream, $event, $suspension);
+        $id = LOOP->watchStream($this->stream, $event, $suspension);
         $this->registrations ??= new \WeakMap();
-        $this->registrations[$suspension] = [$loop, $id];
+        $this->registrations[$suspension] = $id;
 
         try {
             $scope->waitFor($suspension);
         } catch (\Throwable $error) {
-            $loop->cancel($id);
+            LOOP->cancel($id);
 
             throw $error;
         } finally {
@@ -161,16 +159,16 @@ final class StreamWatcher
         }
         $this->delays = null;
 
-        foreach ($this->registrations ?? [] as $waiter => [$loop, $id]) {
-            $loop->cancel($id);
+        foreach ($this->registrations ?? [] as $waiter => $id) {
+            LOOP->cancel($id);
             $waiter->wake();
         }
 
         $this->registrations = null;
 
         // Releasing the callback can run a user destructor. Finish waking the waiters first.
-        foreach ($this->readCallbacks ?? [] as [$loop, $id]) {
-            $loop->cancel($id);
+        foreach ($this->readCallbacks ?? [] as [$id]) {
+            LOOP->cancel($id);
         }
         $this->readCallbacks = null;
     }

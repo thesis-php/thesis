@@ -33,6 +33,10 @@ $result = async(static function (Group $group) {
 });
 ```
 
+Let async-x create and schedule the fibers that use its API. Do not call async-x from a fiber you create
+with `new \Fiber()` or from one managed by another scheduler. This is unsupported and can behave unexpectedly:
+for example, a wait can suspend the caller with no one driving the loop to wake it.
+
 Each task receives its own group. A nested `async()` call waits for its group before the caller continues.
 If the caller is interrupted, `async()` cancels the group and waits for its cleanup before propagating the interruption.
 If cancellation or that wait throws, the new exception escapes immediately. Some descendants may still be running.
@@ -105,8 +109,12 @@ A nested binding applies to that callback and the tasks it starts. After it retu
 ## Unix signals
 
 Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks. The callback must return
-without suspending. Call the returned closure in the same loop to release the subscription. The last release
+without suspending. Call the returned closure to release the subscription. The last release
 restores the previous signal handler.
+
+An `onSignal()` callback can call `defer()` to queue work for the next batch.
+Calling async-x from a handler registered directly with `pcntl_signal()` is unsupported:
+PHP can invoke it while the loop is updating its own state.
 
 ## Concurrent calls
 
@@ -183,10 +191,12 @@ propagate it to receivers after draining. A transfer that wins a race with cance
 
 ## Virtual time
 
-Use `virtualTime($body, seed: 42)` to test delays and deadlines. Each call starts a fresh clock at zero by default.
-Pass `start: now()` to copy the current reading and use deadlines calculated before the call.
-`now()` returns a monotonic `Time\Duration` on the current loop. When ready work runs out, the clock
-jumps to the next timer. A nested call pauses the outer loop and restores it when the body returns or throws.
+Call `virtualTime($body)` from {main} or an async-x task to advance timers without sleeping.
+The body runs in the caller. All tasks on the loop share the same clock, including tasks already running.
+The first call starts virtual time at the current loop time. Nested and concurrent calls join it.
+
+When the last active call returns or throws, the system clock resumes at the time reached.
+Timers keep their deadlines across both switches. Queued callbacks, tasks and subscriptions stay on the loop.
 Streams stay real. Ready streams get a turn before a jump, and a stream wait without a timer waits for I/O.
 
 ```php
@@ -194,21 +204,26 @@ use function Thesis\AsyncX\{delay, now, virtualTime};
 use function Thesis\Time\sec;
 
 $elapsed = virtualTime(static function () {
+    $start = now();
     delay(sec(3600));
 
-    return now();
+    return now()->sub($start);
 });
 assert($elapsed == sec(3600));
 ```
 
-Use `burnCpu($duration)` to model CPU work that holds the loop. On virtual time it advances the
+Use `block($duration)` to model work that blocks the loop. On virtual time it advances the
 clock immediately. Timers that became due run when control returns to the loop. Outside virtual
-time it spins on the system monotonic clock. A negative duration throws `ValueError`.
-
-With no seed, ready work runs in queue order. A seed shuffles all work ready at the start of each batch,
-including task starts, queued callbacks and fibers resuming after a wait. Work queued during the batch
-runs in a later batch. For the same sequence of inputs, the same seed replays the order.
+time it sleeps until the deadline. A negative duration throws `ValueError`.
 
 When a wait has no ready work, timer or watched stream to wake it, the loop raises `Deadlock`.
-Its message includes the wait locations of suspended tasks in that loop and the suspended virtual-time body.
-A virtual run releases queued work, timers and stream watches on exit, including when the body throws.
+Its message includes the caller’s wait location and the wait locations of suspended tasks in the loop.
+
+## Randomized scheduling
+
+By default, ready work runs in queue order. Call `randomizeSchedule($body, $seed)` to shuffle task starts,
+queued callbacks and resuming fibers at the start of each batch. This works on real or virtual time.
+For the same sequence of ready work, the same seed replays the order.
+
+The schedule applies to the whole loop until the body returns or throws. Calling `randomizeSchedule()`
+while another call is active throws `LogicException`.

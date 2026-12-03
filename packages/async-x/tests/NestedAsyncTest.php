@@ -132,6 +132,7 @@ final class NestedAsyncTest
     public function awaitWaitsForTheDiscardedResultsDestructor(): void
     {
         virtualTime(static fn() => async(static function (Group $group) {
+            $start = now();
             $task = $group->task(static function (Group $children) {
                 $children->task(static fn() => delay(sec(100)));
 
@@ -150,7 +151,7 @@ final class NestedAsyncTest
             delay(sec(1));
 
             Assert::instanceOf(thrown($task->await(...)), \DomainException::class);
-            Assert::equals(now(), sec(3));
+            Assert::equals(now()->sub($start), sec(3));
         }));
     }
 

@@ -9,6 +9,14 @@ use Thesis\AsyncX\ScopedValue;
 
 /**
  * @internal
+ */
+\define(
+    __NAMESPACE__ . '\LOOP',
+    new \ReflectionClass(Loop::class)->newLazyProxy(Loop::get(...)),
+);
+
+/**
+ * @internal
  * @var \WeakMap<\Fiber<*, *, *, *>, Task>
  */
 const TASKS = new \WeakMap();
@@ -67,7 +75,7 @@ function inheritScopedValues(Task|\Fiber $target): void
  * @internal
  * @throws Cancelled if the current task is cancelled outside a shield
  */
-function scope(): Main|Task
+function scope(): Scope
 {
     $task = Task::current();
     $task?->throwIfCancelledUnlessShielded();

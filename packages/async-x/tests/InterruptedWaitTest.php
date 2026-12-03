@@ -7,11 +7,10 @@ namespace Thesis\AsyncX;
 use Io\Poll\FailedPollWaitException;
 use Testo\Assert;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop;
-use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
+use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
@@ -96,29 +95,27 @@ final class InterruptedWaitTest
         });
     }
 
-    public function collectingADeadlockedWorkerRejectsAsyncInFinally(): void
+    public function unblockingADeadlockedWorkerPreservesCancellationInFinally(): void
     {
         self::checkForceClose(static function () {
             $failure = null;
-            $body = static function () use (&$failure) {
-                $mutex = new LocalMutex();
-                $lock = $mutex->acquire();
+            $gate = new Suspension();
+            $body = static function () use (&$failure, $gate) {
 
                 try {
-                    shield($mutex->acquire(...));
+                    shield($gate->suspend(...));
                 } finally {
-                    $lock->release();
                     $failure = thrown(static fn() => async(static fn() => 42));
                 }
             };
 
             try {
-                virtualTime(static fn() => async($body));
+                async($body);
             } catch (Deadlock) {
-                gc_collect_cycles();
+                $gate->wake();
                 checkpoint();
 
-                return $failure instanceof \FiberError;
+                return $failure instanceof Cancelled;
             }
 
             return false;
@@ -152,74 +149,37 @@ final class InterruptedWaitTest
 
     public function signalDuringDaemonCancellationPropagatesItsException(): void
     {
-        $queue = new
-            /**
-             * @extends \SplQueue<mixed>
-             */
-            class extends \SplQueue {
-                /**
-                 * @var ?\Closure(): void
-                 */
-                public ?\Closure $interrupt = null;
-
-                public int $wakes = 0;
-
-                public function enqueue(mixed $value): void
-                {
-                    if ($this->interrupt !== null && $value instanceof Suspension && ++$this->wakes === 3) {
-                        ($this->interrupt)();
-                    }
-
-                    parent::enqueue($value);
-                }
-            };
-
-        $class = new \ReflectionClass(Loop::class);
-        $loop = $class->newInstanceWithoutConstructor();
-        $class->getMethod('__construct')->invoke($loop, new VirtualClock(ZERO_DURATION), $queue);
-        $active = $class->getProperty('active');
-        $previous = $active->getValue();
-        $active->setValue(null, $loop);
-        $interruption = new \DomainException('during cancellation');
-
-        try {
+        $interruption = new \DomainException('during daemon cleanup');
+        $first = new \DomainException('first');
+        /** @var Deferred<null> */
+        $cleaned = new Deferred();
+        $scenario = static function () use ($first, $interruption, $cleaned) {
             self::withSignalHandler(
                 handler: static fn() => throw $interruption,
-                body: static function (\Closure $signalMain) use ($queue, $loop, $interruption) {
-                    $first = new \DomainException('first');
-                    $cleaned = 0;
-                    $wait = static function () use (&$cleaned) {
-                        try {
-                            delay(sec(60));
-                        } finally {
-                            shield(checkpoint(...));
-                            ++$cleaned;
-                        }
-                    };
-                    $body = static function (Group $group) use ($wait, $queue, $signalMain, $first, $loop) {
-                        $group->task($wait);
-                        $group->daemon($wait);
-                        $loop->queue(static function () use ($queue, $signalMain, $first) {
-                            $queue->interrupt = $signalMain;
-
-                            throw $first;
+                body: static function (\Closure $signalMain) use ($first, $cleaned) {
+                    async(static function (Group $group) use ($signalMain, $first, $cleaned) {
+                        $group->daemon(static function () use ($signalMain, $cleaned) {
+                            try {
+                                delay(sec(60));
+                            } finally {
+                                defer($signalMain);
+                                shield(checkpoint(...));
+                                $cleaned->complete(null);
+                            }
                         });
+                        checkpoint();
+                        defer(static fn() => throw $first);
                         delay(sec(60));
-                    };
-
-                    $caught = thrown(static fn() => async($body));
-                    Assert::same($caught, $interruption);
-                    Assert::same($caught->getPrevious(), $first);
-                    Assert::same($cleaned, 0);
-                    Assert::equals(now(), ZERO_DURATION);
-
-                    delay(sec(61));
-                    Assert::same($cleaned, 2);
+                    });
                 },
             );
-        } finally {
-            $active->setValue(null, $previous);
-        }
+        };
+
+        Assert::same(thrown(static fn() => virtualTime($scenario)), $interruption);
+        Assert::same($interruption->getPrevious(), $first);
+        Assert::false($cleaned->isDone);
+        checkpoint();
+        Assert::true($cleaned->isDone);
     }
 
     public function aQueuedSignalIsDisarmedWhenItsTestThrows(): void
@@ -235,7 +195,7 @@ final class InterruptedWaitTest
             $caught = thrown(static fn() => self::withSignalHandler(
                 handler: static fn() => throw new \LogicException(),
                 body: static function (\Closure $signalMain) use ($error) {
-                    Loop::get()->queue($signalMain);
+                    LOOP->queue($signalMain);
 
                     throw $error;
                 },
@@ -269,11 +229,10 @@ final class InterruptedWaitTest
         });
     }
 
-    public function resumingAWorkerAfterVirtualTimeExitsTerminatesIt(): void
+    public function successiveVirtualRunsReuseAnIdleWorker(): void
     {
-        $worker = virtualTime(static fn() => async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException()));
-        $worker->resume();
-        Assert::true($worker->isTerminated());
+        $worker = static fn() => async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException());
+        Assert::same(virtualTime($worker), randomizeSchedule(static fn() => virtualTime($worker), seed: 42));
     }
 
     public function interruptedCheckpointCannotResumeTheNextWait(): void
@@ -334,7 +293,7 @@ final class InterruptedWaitTest
                 }
             });
             $target = $scope->task(static function () use ($fiber) {
-                Loop::get()->queue(static function () use ($fiber) {
+                LOOP->queue(static function () use ($fiber) {
                     $fiber->throw(new \DomainException());
                 });
             });

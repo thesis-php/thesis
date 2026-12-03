@@ -27,12 +27,13 @@ final class PacerTest
         Assert::false($pacer->tryPace());
     }
 
-    public function aNestedLoopStartsWithItsOwnTick(): void
+    public function switchingClocksPreservesTheCurrentTickBudget(): void
     {
         $pacer = new Pacer(perTick: 1);
-        Assert::true($pacer->tryPace());
         Assert::true(virtualTime($pacer->tryPace(...)));
-        Assert::false($pacer->tryPace());
+        Assert::false(virtualTime($pacer->tryPace(...)));
+        checkpoint();
+        Assert::true($pacer->tryPace());
     }
 
     public function resumedCallerKeepsOtherCallersOperationsInTheSameTick(): void

@@ -7,9 +7,9 @@ namespace Thesis\AsyncX;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop;
 use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\sec;
+use const Thesis\AsyncX\Internal\LOOP;
 
 #[Test]
 final class ChannelTest
@@ -201,7 +201,7 @@ final class ChannelTest
     {
         /** @var Channel<string> */
         $channel = new Channel(1);
-        Loop::get()->queue(static function () use ($channel) {
+        LOOP->queue(static function () use ($channel) {
             $channel->trySend('value');
         });
 
@@ -627,7 +627,7 @@ final class ChannelTest
 
         $value = null;
         virtualTime(static function () use ($channel, &$value) {
-            Loop::get()->watchTimer(sec(1), static function () use ($channel) {
+            LOOP->watchTimer(sec(1), static function () use ($channel) {
                 Assert::same($channel->trySend('value'), SendResult::Sent);
             });
 
@@ -1025,7 +1025,7 @@ final class ChannelTest
 
     private static function assertNoCallbacksLeft(): void
     {
-        $idle = (fn() => $this->queue->isEmpty() && $this->timers->nextDeadline() === null)->call(Loop::get());
+        $idle = (fn() => $this->queue->isEmpty() && $this->timers->nextDeadline() === null)->call(LOOP);
         Assert::true($idle);
     }
 

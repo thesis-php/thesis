@@ -10,12 +10,12 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Group;
 use Thesis\AsyncX\TimedOut;
+use Thesis\TestoPlugin\AsyncX\VirtualTime;
 use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\burnCpu;
+use function Thesis\AsyncX\block;
 use function Thesis\AsyncX\defer;
 use function Thesis\AsyncX\now;
 use function Thesis\AsyncX\timeout;
-use function Thesis\AsyncX\virtualTime;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -75,21 +75,20 @@ final class ConnectTest
         connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
     }
 
+    #[VirtualTime(shuffle: false)]
     public function keepsTheSocketHandedOffAsTheNextAttemptBecomesDue(): void
     {
-        virtualTime(static function () {
-            $server = listen('127.0.0.1', 0);
-            \assert($server->address instanceof InetAddress);
-            // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
-            defer(static fn() => defer(static fn() => defer(static fn() => burnCpu(ms(251)))));
-            $socket = connect(
-                host: 'dual.test',
-                port: $server->address->port,
-                resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
-            );
+        $server = listen('127.0.0.1', 0);
+        \assert($server->address instanceof InetAddress);
+        // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
+        defer(static fn() => defer(static fn() => defer(static fn() => block(ms(251)))));
+        $socket = connect(
+            host: 'dual.test',
+            port: $server->address->port,
+            resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
+        );
 
-            Assert::same((string) $socket->remoteAddress, (string) $server->address);
-        });
+        Assert::same((string) $socket->remoteAddress, (string) $server->address);
     }
 
     public function startsTheNextAttemptWhileThePreviousHangs(): void

@@ -8,8 +8,8 @@ use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use const Thesis\AsyncX\Internal\LOOP;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
@@ -35,7 +35,7 @@ final class CheckpointTest
             });
 
             Expect::exception(TaskCancelled::class);
-            $loop = Loop::get();
+            $loop = LOOP;
             $timerId = $loop->watchTimer(ZERO_DURATION, $worker->cancel(...));
 
             try {
@@ -51,7 +51,7 @@ final class CheckpointTest
         $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
-        $loop = Loop::get();
+        $loop = LOOP;
         $suspension = new Suspension();
         $streamId = $loop->watchStream($pair[0], Event::Write, $suspension);
 
@@ -91,7 +91,7 @@ final class CheckpointTest
     public function checkpointRunsReadyWorkFromMain(): void
     {
         $ran = false;
-        Loop::get()->queue(static function () use (&$ran) {
+        LOOP->queue(static function () use (&$ran) {
             $ran = true;
         });
         checkpoint();

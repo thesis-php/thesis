@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The `AsyncX` namespace provides event-loop and virtual-time plugins and attributes for thesis/async-x.
+  Tests share the process event loop. Each test can override the suite clock and select FIFO virtual time with `#[VirtualTime(shuffle: false)]`.
 - Tests can run on thesis/async virtual time. A failing test prints the seed that ordered fibers within
   each tick. Set `THESIS_SEED` to replay the order.
 - `EventLoopPlugin` runs tests in the thesis/async event loop on the real clock.

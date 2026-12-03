@@ -9,11 +9,11 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Group;
+use Thesis\TestoPlugin\AsyncX\VirtualTime;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\delay;
 use function Thesis\AsyncX\timeout;
 use function Thesis\AsyncX\timeoutOr;
-use function Thesis\AsyncX\virtualTime;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -240,20 +240,19 @@ final class DnsResolverTest
         Assert::same(\count($queries), 4);
     }
 
+    #[VirtualTime(shuffle: false)]
     public function anAnswerCanExpireWhileWaitingForTheOtherFamily(): void
     {
-        virtualTime(static function () {
-            timeout(sec(10), static fn() => async(static function (Group $group) {
-                $zone = new Zone(aaaa: ['fd00::1'], ttl: 1, silentA: true);
-                $dns = FakeDns::start($group, ['db.test' => $zone]);
-                $resolver = new DnsResolver([$dns->address], timeout: sec(2), attempts: 1);
-                Assert::same($resolver->resolve('db.test'), ['fd00::1']);
-                $dns->queries = [];
+        timeout(sec(10), static fn() => async(static function (Group $group) {
+            $zone = new Zone(aaaa: ['fd00::1'], ttl: 1, silentA: true);
+            $dns = FakeDns::start($group, ['db.test' => $zone]);
+            $resolver = new DnsResolver([$dns->address], timeout: sec(2), attempts: 1);
+            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            $dns->queries = [];
 
-                Assert::same($resolver->resolve('db.test'), ['fd00::1']);
-                Assert::contains($dns->queries, 'udp db.test AAAA');
-            }));
-        });
+            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            Assert::contains($dns->queries, 'udp db.test AAAA');
+        }));
     }
 
     public function cachesForTheTtl(): void

@@ -7,14 +7,13 @@ namespace Thesis\AsyncX\Internal;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\FailedPollWaitException;
+use Random\Engine\Xoshiro256StarStar;
+use Random\Randomizer;
 use Thesis\AsyncX\Deadlock;
 use Thesis\AsyncX\Internal\Loop\Clock;
-use Thesis\AsyncX\Internal\Loop\ShuffledQueue;
 use Thesis\AsyncX\Internal\Loop\Signals;
 use Thesis\AsyncX\Internal\Loop\Streams;
-use Thesis\AsyncX\Internal\Loop\SystemClock;
 use Thesis\AsyncX\Internal\Loop\Timers;
-use Thesis\AsyncX\Internal\Loop\VirtualClock;
 use Thesis\AsyncX\Internal\Loop\WorkerPool;
 use Time\Duration;
 use function Thesis\Time\sleepUntilSignal;
@@ -25,68 +24,18 @@ use const Thesis\Time\ZERO_DURATION;
  */
 final class Loop
 {
+    public static function get(): self
+    {
+        /** @var self */
+        static $loop = new self();
+
+        return $loop;
+    }
+
     /**
      * @var non-empty-string
      */
-    public private(set) string $currentTick = 'a';
-
-    private static ?self $active = null;
-
-    public static function get(): self
-    {
-        return self::$active ??= new self(
-            clock: SystemClock::Instance,
-            queue: self::fifoQueue(),
-        );
-    }
-
-    /**
-     * @template T
-     * @param \Closure(): T $body
-     * @return T
-     */
-    public static function virtualTime(\Closure $body, ?int $seed, Duration $start): mixed
-    {
-        $previous = self::$active;
-        $loop = new self(
-            clock: new VirtualClock($start),
-            queue: $seed === null ? self::fifoQueue() : new ShuffledQueue($seed),
-        );
-        $fiber = $loop->root = new \Fiber($body);
-        self::$active = $loop;
-
-        try {
-            inheritScopedValues($fiber);
-            $fiber->start();
-
-            if (!$fiber->isTerminated()) {
-                $loop->runUntil($fiber->isTerminated(...));
-            }
-
-            return $fiber->getReturn();
-        } finally {
-            try {
-                SCOPED_VALUES->offsetUnset($fiber);
-                $loop->close();
-            } finally {
-                self::$active = $previous;
-            }
-        }
-    }
-
-    /**
-     * @return \SplQueue<Task|Suspension|(\Closure(): void)>
-     */
-    private static function fifoQueue(): \SplQueue
-    {
-        /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
-        return new \SplQueue();
-    }
-
-    /**
-     * @var ?\Fiber<*, *, *, *>
-     */
-    private ?\Fiber $root = null;
+    public private(set) string $tickId = 'a';
 
     private readonly WorkerPool $workers;
 
@@ -98,30 +47,39 @@ final class Loop
 
     private ?Signals $signals = null;
 
-    public private(set) bool $isClosed = false;
-
     private bool $hasPollWatchers {
         get => $this->streams?->isEmpty === false || $this->signals?->isEmpty === false;
     }
 
+    private readonly Clock $clock;
+
     /**
-     * @param \SplQueue<Task|Suspension|(\Closure(): void)>|ShuffledQueue $queue
+     * @var \SplQueue<Task|Suspension|(\Closure(): void)>
      */
-    private function __construct(
-        public readonly Clock $clock,
-        private readonly \SplQueue|ShuffledQueue $queue,
-    ) {
+    private \SplQueue $queue;
+
+    private ?Randomizer $randomizer = null;
+
+    private function __construct()
+    {
+        $this->clock = new Clock();
+        $this->queue = new \SplQueue();
         $this->timers = new Timers();
         $this->workers = new WorkerPool();
     }
 
-    public function burnCpu(Duration $duration): void
+    public function now(): Duration
+    {
+        return $this->clock->now;
+    }
+
+    public function block(Duration $duration): void
     {
         if ($duration < ZERO_DURATION) {
-            throw new \ValueError('burnCpu() requires a non-negative duration.');
+            throw new \ValueError('block() requires a non-negative duration.');
         }
 
-        $this->clock->burnCpu($duration);
+        $this->clock->block($duration);
     }
 
     /**
@@ -129,8 +87,6 @@ final class Loop
      */
     public function queue(Task|Suspension|\Closure $work): void
     {
-        $this->ensureOpen();
-
         $this->queue->enqueue($work);
     }
 
@@ -140,9 +96,7 @@ final class Loop
      */
     public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): string
     {
-        $this->ensureOpen();
-
-        $now = $this->clock->now();
+        $now = $this->clock->now;
         $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
 
         return $this->timers->add($deadline, $onExpiry);
@@ -155,8 +109,6 @@ final class Loop
      */
     public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): string
     {
-        $this->ensureOpen();
-
         $this->streams ??= new Streams($this->poll ??= new Context());
 
         return $this->streams->add($stream, $event, $waiter);
@@ -168,8 +120,6 @@ final class Loop
      */
     public function watchSignal(int $signal, \Closure $handler): string
     {
-        $this->ensureOpen();
-
         $this->signals ??= new Signals($this->poll ??= new Context());
 
         return $this->signals->add($signal, $handler);
@@ -196,7 +146,7 @@ final class Loop
     {
         try {
             do {
-                $this->currentTick = str_increment($this->currentTick);
+                $this->advanceTickId();
                 $this->runReady();
 
                 $wait = $this->queue->isEmpty() && !$isFinished();
@@ -210,6 +160,36 @@ final class Loop
         }
     }
 
+    /**
+     * @template T
+     * @param callable(): T $body
+     * @return T
+     */
+    public function virtualTime(callable $body): mixed
+    {
+        return $this->clock->virtualTime($body);
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $body
+     * @return T
+     */
+    public function randomizeSchedule(callable $body, int $seed): mixed
+    {
+        if ($this->randomizer !== null) {
+            throw new \LogicException('A randomized schedule is already active.');
+        }
+
+        $this->randomizer = new Randomizer(new Xoshiro256StarStar($seed));
+
+        try {
+            return $body();
+        } finally {
+            $this->randomizer = null;
+        }
+    }
+
     private function runReady(): void
     {
         $ready = $this->queue->count();
@@ -218,8 +198,14 @@ final class Loop
             return;
         }
 
-        if ($this->queue instanceof ShuffledQueue) {
-            $this->queue->shuffle();
+        if ($ready > 1 && $this->randomizer !== null) {
+            /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
+            $shuffled = new \SplQueue();
+            foreach ($this->randomizer->shuffleArray(iterator_to_array($this->queue, false)) as $item) {
+                $shuffled->enqueue($item);
+            }
+            $this->queue = $shuffled;
+            unset($item, $shuffled);
         }
 
         do {
@@ -244,28 +230,21 @@ final class Loop
         if (!$wait) {
             $this->pollEvents(ZERO_DURATION);
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
-            $timeout = $this->clock->pollTimeout($deadline);
-            $eventWasReady = $this->pollEvents($timeout);
-
-            if (!$eventWasReady) {
-                $this->clock->onIdle($deadline);
+            if ($this->clock->isVirtual) {
+                if (!$this->pollEvents(ZERO_DURATION)) {
+                    $this->clock->advanceTo($deadline);
+                }
+            } else {
+                $this->pollEvents(max(ZERO_DURATION, $deadline->sub($this->clock->now)));
             }
         } elseif ($this->hasPollWatchers) {
             $this->pollEvents(null);
         } else {
-            $error = Deadlock::inLoop($this, $this->root);
-
-            if ($this->root?->isSuspended() === true) {
-                $this->root->throw($error);
-
-                return;
-            }
-
-            throw $error;
+            throw Deadlock::inLoop();
         }
 
         if ($this->timers->hasEntries) {
-            $this->timers->runDue($this->clock->now());
+            $this->timers->runDue($this->clock->now);
         }
     }
 
@@ -311,36 +290,10 @@ final class Loop
         return $this->signals?->dispatch($signalReady) === true || $eventReady;
     }
 
-    private function ensureOpen(): void
+    private function advanceTickId(): void
     {
-        if ($this->isClosed) {
-            throw new \LogicException('The event loop is closed.');
-        }
+        $this->tickId = str_increment($this->tickId);
     }
 
-    private function close(): void
-    {
-        $this->isClosed = true;
-
-        // Keep this first: if a later destructor throws, the process must already have its previous signal handlers
-        // and async signal mode back.
-        $this->signals?->clear();
-        $this->signals = null;
-        $this->workers->close();
-        $this->streams?->clear();
-        $this->streams = null;
-        $this->poll = null;
-        $this->timers->clear();
-        $this->root = null;
-
-        foreach (TASKS as $fiber => $task) {
-            if ($task->belongsTo($this)) {
-                TASKS->offsetUnset($fiber);
-            }
-        }
-
-        while (!$this->queue->isEmpty()) {
-            $this->queue->dequeue();
-        }
-    }
+    private function __clone() {}
 }

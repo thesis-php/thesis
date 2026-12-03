@@ -25,8 +25,6 @@ final class Suspension
      */
     private ?\Fiber $fiber = null;
 
-    private ?Loop $loop = null;
-
     private bool $isFinished = false;
 
     /**
@@ -41,11 +39,10 @@ final class Suspension
         }
 
         $this->fiber = \Fiber::getCurrent();
-        $this->loop = Loop::get();
 
         try {
             if ($this->fiber === null) {
-                $this->loop->runUntil(fn() => $this->isFinished);
+                LOOP->runUntil(fn() => $this->isFinished);
             } else {
                 do {
                     \Fiber::suspend();
@@ -55,7 +52,6 @@ final class Suspension
         } finally {
             $this->isFinished = true;
             $this->fiber = null;
-            $this->loop = null;
         }
     }
 
@@ -76,12 +72,12 @@ final class Suspension
      */
     public function wake(): bool
     {
-        if ($this->isFinished || $this->loop?->isClosed === true) {
+        if ($this->isFinished) {
             return false;
         }
 
         if ($this->fiber !== null) {
-            $this->loop?->queue($this);
+            LOOP->queue($this);
         }
 
         $this->isFinished = true;
