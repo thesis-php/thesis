@@ -244,12 +244,11 @@ final class NestedAsyncTest
         Assert::same($result, $failure);
     }
 
-    public function parentCanRecoverAfterAGroupTaskHasAlreadyFailed(): void
+    public function parentCanRecoverWhenAlreadyAwaitingTheChild(): void
     {
         $failure = new \DomainException();
         $result = async(static function (Group $group) use ($failure) {
             $child = $group->task(static fn() => throw $failure);
-            delay(ZERO_DURATION);
 
             try {
                 return $child->await();
@@ -261,16 +260,73 @@ final class NestedAsyncTest
         Assert::same($result, $failure);
     }
 
+    public function unawaitedDaemonFailureInterruptsTheOwner(): void
+    {
+        $failure = new \DomainException();
+        $caught = thrown(static fn() => virtualTime(static fn() => async(static function (Group $group) use ($failure) {
+            $group->daemon(static fn() => throw $failure);
+            delay(sec(20));
+            Assert::fail('The owner slept through the daemon failure.');
+        })));
+
+        Assert::same($caught, $failure);
+    }
+
+    public function lateAwaitInCleanupCannotConsumeTheGroupFailure(): void
+    {
+        $failure = new \DomainException();
+        $caught = thrown(static fn() => async(static function (Group $group) use ($failure) {
+            $child = $group->task(static fn() => throw $failure);
+
+            try {
+                checkpoint();
+            } finally {
+                Assert::same(thrown(static fn() => shield($child->await(...))), $failure);
+            }
+        }));
+
+        Assert::same($caught, $failure);
+    }
+
+    public function interruptedParentAwaitReportsTheUnhandledFailureToItsOwner(): void
+    {
+        $failure = new \DomainException();
+        $caught = thrown(static fn() => virtualTime(static fn() => async(static function (Group $group) use ($failure) {
+            $owner = $group->task(static function (Group $group) use (&$owner, $failure) {
+                try {
+                    $group->task(static function () use (&$owner, $failure) {
+                        \assert($owner !== null);
+                        $owner->cancel();
+
+                        throw $failure;
+                    })->await();
+                } finally {
+                    shield(static fn() => delay(sec(30)));
+                }
+            });
+
+            delay(sec(20));
+
+            throw new \LogicException('The unhandled failure did not interrupt the owner.');
+        })));
+
+        Assert::same($caught, $failure);
+    }
+
     public function siblingAwaitLeavesFailureForTheParent(): void
     {
         $failure = new \DomainException();
 
         try {
             async(static function (Group $group) use ($failure) {
-                $child = $group->task(static fn() => throw $failure);
+                $child = $group->task(static function () use ($failure) {
+                    checkpoint();
+
+                    throw $failure;
+                });
                 $group->task(static function () use ($child) {
                     try {
-                        $child->await();
+                        shield($child->await(...));
                     } catch (\DomainException) {
                     }
                 });

@@ -50,7 +50,8 @@ Once the owner's body and all its ordinary children finish, the owner cancels it
 for their cleanup. During this shutdown the group rejects new children. Explicitly cancelling the owner cancels
 ordinary children and daemons immediately. A daemon can finish early with a result or an error under the usual child task rules.
 
-If a child fails, its parent can catch the exception from the child's `await()` and continue.
+If the parent is already awaiting a child when it fails, the parent can catch the exception and continue.
+Otherwise the failure immediately requests cancellation of the parent and its other children.
 Awaiting the child from another task leaves the failure for the parent to handle.
 If the parent's body succeeds, the first child failure still unhandled in completion order becomes the parent's failure.
 
@@ -144,6 +145,7 @@ PHP can invoke it while the loop is updating its own state.
 ## Concurrent calls
 
 Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.
+The combinator waits in its own worker. If you own the existing task, its failure can still cancel you.
 `all()` returns their values with the original keys and order. On the first failure it cancels the other tasks and joins their cleanup before throwing.
 `allSettled()` waits for every task and returns `[$results, $errors]`, each with its original keys and order.
 Caller cancellation interrupts the operation.

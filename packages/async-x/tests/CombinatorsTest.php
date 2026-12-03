@@ -177,6 +177,38 @@ final class CombinatorsTest
         Assert::same($seen, [[1], [2], [3]]);
     }
 
+    public function workerFailureStopsPullingBeforeTheCurrentItemIsReleased(): void
+    {
+        $items = (static function () {
+            yield new class {
+                public function __destruct()
+                {
+                    shield(checkpoint(...));
+                }
+            };
+            yield 2;
+            yield 3;
+        })();
+        $failure = new \DomainException();
+        $seen = [];
+
+        $caught = thrown(static function () use ($items, $failure, &$seen) {
+            each($items, 2, static function (object|int $item) use ($failure, &$seen) {
+                if (\is_object($item)) {
+                    checkpoint();
+
+                    throw $failure;
+                }
+
+                $seen[] = $item;
+                checkpoint();
+            });
+        });
+
+        Assert::same($caught, $failure);
+        Assert::same($seen, [2]);
+    }
+
     public function mapKeepsInputOrderWhenReleasingAnItemSuspends(): void
     {
         $items = (static function () {

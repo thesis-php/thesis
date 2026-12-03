@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
   `TaskCancelled` requires the original `Cancelled` as its cause.
 - Protect waits during asynchronous cleanup with `shield()`.
+- A failing child cancels its parent and siblings unless its parent is already awaiting it.
 - Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.
   `TimedOut` carries the deadline's original `Cancelled` as its cause.

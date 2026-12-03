@@ -45,7 +45,7 @@ final class Task implements TaskI, Group, Scope
      */
     private static function start(\Closure $body, ?string $name, ?Duration $limit = null): self
     {
-        return self::current()?->addTask($body, $name, $limit) ?? new self($body, null, false, $name, $limit);
+        return self::current()?->startChild($body, false, $name, $limit) ?? new self($body, null, false, $name, $limit);
     }
 
     public static function current(): ?self
@@ -86,7 +86,7 @@ final class Task implements TaskI, Group, Scope
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(Main::Instance);
+            $task->join(Main::Instance, $task->parent !== null);
         } finally {
             if ($timerId !== null) {
                 LOOP->cancel($timerId);
@@ -109,7 +109,7 @@ final class Task implements TaskI, Group, Scope
     private ?Suspension $suspension = null;
 
     /**
-     * @var array<int, Suspension>
+     * @var array<int|'parent', Suspension>
      */
     private array $joinSuspensions = [];
 
@@ -123,6 +123,10 @@ final class Task implements TaskI, Group, Scope
     public private(set) ?\Throwable $error = null;
 
     private ?Cancelled $cancellation = null;
+
+    private ?self $failureWaiter = null;
+
+    private bool $reportedToParent = false;
 
     private bool $isShielded = false;
 
@@ -204,9 +208,32 @@ final class Task implements TaskI, Group, Scope
 
         if ($this->error === null) {
             $this->error = $error;
+            $this->reportFailureToParent();
         } else {
-            addSuppressed($this->error, $error);
+            $this->error = combineFailures($this->error, $error);
         }
+    }
+
+    private function reportFailureToParent(): void
+    {
+        if ($this->parent === null || $this->reportedToParent) {
+            return;
+        }
+
+        if (isset($this->joinSuspensions['parent'])) {
+            $this->failureWaiter = $this->parent;
+
+            return;
+        }
+
+        $this->cancelParentOnFailure($this->parent);
+    }
+
+    private function cancelParentOnFailure(self $parent): void
+    {
+        $this->reportedToParent = true;
+        $parent->requestCancellation(CancelCause::ChildFailure, $this);
+        $parent->reportFailureToParent();
     }
 
     public function cancel(): void
@@ -258,7 +285,7 @@ final class Task implements TaskI, Group, Scope
             return $this->result;
         }
 
-        $this->join($scope);
+        $this->join($scope, $scope === $this->parent);
 
         return $this->outcome($scope);
     }
@@ -271,7 +298,7 @@ final class Task implements TaskI, Group, Scope
         $error = $this->error;
 
         if ($error !== null) {
-            if ($scope instanceof self) {
+            if (!$this->reportedToParent && $scope instanceof self) {
                 $scope->children?->acknowledgeFailure($this);
             }
 
@@ -288,30 +315,12 @@ final class Task implements TaskI, Group, Scope
 
     public function task(callable $body, ?string $name = null): self
     {
-        return $this->addTask($body(...), $name, null);
-    }
-
-    /**
-     * @template R
-     * @param \Closure(Group): R $body
-     * @return self<R>
-     */
-    private function addTask(\Closure $body, ?string $name, ?Duration $limit): self
-    {
-        $task = $this->startChild($body, false, $name, $limit);
-        $this->children ??= new Children();
-        $this->children->addTask($task);
-
-        return $task;
+        return $this->startChild($body(...), false, $name);
     }
 
     public function daemon(callable $body, ?string $name = null): self
     {
-        $daemon = $this->startChild($body(...), true, $name, null);
-        $this->children ??= new Children();
-        $this->children->addDaemon($daemon);
-
-        return $daemon;
+        return $this->startChild($body(...), true, $name);
     }
 
     /**
@@ -319,7 +328,7 @@ final class Task implements TaskI, Group, Scope
      * @param \Closure(Group): R $body
      * @return self<R>
      */
-    private function startChild(\Closure $body, bool $daemon, ?string $name, ?Duration $limit): self
+    private function startChild(\Closure $body, bool $daemon, ?string $name, ?Duration $limit = null): self
     {
         if ($this->isDone) {
             throw new \LogicException('The group has finished.');
@@ -337,7 +346,11 @@ final class Task implements TaskI, Group, Scope
             );
         }
 
-        return new self($body, $this, $daemon, $name, $limit);
+        $child = new self($body, $this, $daemon, $name, $limit);
+        $this->children ??= new Children();
+        $this->children->add($child, $daemon);
+
+        return $child;
     }
 
     #[\Override]
@@ -360,7 +373,7 @@ final class Task implements TaskI, Group, Scope
         }
     }
 
-    private function join(Scope $scope): void
+    private function join(Scope $scope, bool $awaitedByParent = false): void
     {
         if ($this->isDone) {
             return;
@@ -373,12 +386,27 @@ final class Task implements TaskI, Group, Scope
         }
 
         $suspension = new Suspension(Tracer::$active === null ? null : $this);
-        $this->joinSuspensions[$suspension->id] = $suspension;
+        $key = $awaitedByParent ? 'parent' : $suspension->id;
+        $this->joinSuspensions[$key] = $suspension;
 
         try {
             $scope->waitFor($suspension);
+            if ($awaitedByParent && $scope === Main::Instance) {
+                // A deadline joins through cleanup even if its caller has been cancelled.
+                $this->failureWaiter?->throwIfCancelledUnlessShielded();
+            }
+        } catch (\Throwable $error) {
+            if ($awaitedByParent && $this->failureWaiter !== null) {
+                $this->cancelParentOnFailure($this->failureWaiter);
+            }
+
+            throw $error;
         } finally {
-            unset($this->joinSuspensions[$suspension->id]);
+            if ($awaitedByParent) {
+                $this->failureWaiter = null;
+            }
+
+            unset($this->joinSuspensions[$key]);
         }
     }
 

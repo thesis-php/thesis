@@ -68,7 +68,9 @@
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
   Cancel the remaining daemons once, on entering this phase or on earlier explicit cancellation.
   Scanning the remaining daemons after each one finishes takes quadratic time.
-- Only the direct parent's `await()` consumes a child's failure for the group. Each waiter still gets the same error.
+- Only a direct parent already awaiting the failing child can consume its failure. Otherwise cancel the parent
+  and its children as soon as the failure is recorded. A late await cannot undo that cancellation. Each waiter still gets the same error.
+  If cancellation interrupts that await before it delivers the failure, propagate the unhandled error before the owner starts cleanup.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
 - Keep each child with an unhandled failure alive while the parent tracks it by object ID. PHP can reuse the ID
   once the child is released and a later failure could overwrite the earlier one.
@@ -84,6 +86,7 @@
   Registering a new daemon must allow cancellation again, including at owner shutdown.
 - Workers in each() and map() serialize iterator access because a generator can suspend while producing an item.
   Release the previous item before pulling the next one because its destructor can suspend.
+  Request cancellation before a failed worker unwinds: releasing its current item can suspend and let other workers pull again.
   Reserve each map result before calling the callback so repeated keys follow input order.
 - Combinators invoke each input without arguments. Group tasks receive a group, so wrap the input call
   even when the callable is an internal PHP function that rejects extra arguments.

@@ -93,6 +93,7 @@ final class Workers
                 --$this->busy;
             }
         } catch (\Throwable $error) {
+            // Releasing the current item can suspend as this frame unwinds. Stop other workers before that.
             $this->group->cancelChildren();
 
             throw $error;

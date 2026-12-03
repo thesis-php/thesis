@@ -19,18 +19,20 @@ final class SuppressedTest
 
         try {
             async(static function (Group $group) use ($body, $child, $grandchild, $handled) {
-                $group->task(static function (Group $group) use ($child, $grandchild) {
-                    $group->task(static fn() => throw $grandchild);
-
-                    throw $child;
-                });
-
                 try {
                     $group->task(static fn() => throw $handled)->await();
                 } catch (\OverflowException) {
                 }
 
-                $group->task(static fn() => throw $child);
+                $group->task(static function (Group $group) use ($child, $grandchild) {
+                    $group->task(static fn() => throw $grandchild);
+
+                    try {
+                        checkpoint();
+                    } finally {
+                        throw $child;
+                    }
+                });
 
                 throw $body;
             });
@@ -50,17 +52,21 @@ final class SuppressedTest
 
         try {
             async(static function (Group $group) use ($first, $second, $third) {
-                $one = $group->task(static fn() => throw $first);
+                $one = $group->task(static function () use ($first) {
+                    checkpoint();
+
+                    throw $first;
+                });
                 $two = $group->task(static function () use ($one, $second) {
                     try {
-                        $one->await();
+                        shield($one->await(...));
                     } catch (\DomainException) {
                         throw $second;
                     }
                 });
                 $group->task(static function () use ($two, $third) {
                     try {
-                        $two->await();
+                        shield($two->await(...));
                     } catch (\RuntimeException) {
                         throw $third;
                     }
@@ -86,7 +92,11 @@ final class SuppressedTest
                 $group->task(static function (Group $group) use ($outer, $inner) {
                     $group->task(static fn() => throw $outer);
 
-                    throw $inner;
+                    try {
+                        checkpoint();
+                    } finally {
+                        throw $inner;
+                    }
                 });
 
                 throw $outer;

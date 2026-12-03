@@ -94,15 +94,17 @@ const SUPPRESSED = new \WeakMap();
 /**
  * @internal
  */
-function addSuppressed(\Throwable $primary, \Throwable $suppressed): void
+function combineFailures(?\Throwable $primary, \Throwable $next): \Throwable
 {
-    if ($suppressed === $primary) {
-        return;
+    if ($primary === null || $next === $primary) {
+        return $next;
     }
 
     $errors = SUPPRESSED;
     $errors[$primary] ??= [];
-    $errors[$primary][spl_object_id($suppressed)] = $suppressed;
+    $errors[$primary][spl_object_id($next)] = $next;
+
+    return $primary;
 }
 
 /**
@@ -173,9 +175,9 @@ function some(string $function, int $count, array $tasks): array
     }
 
     $results = [];
-    $failure = null;
 
-    async(static function (Group $group) use ($count, $tasks, &$results, &$failure) {
+    async(static function (Group $group) use ($count, $tasks, &$results) {
+        $failure = null;
         $possibleSuccesses = \count($tasks);
 
         foreach ($tasks as $key => $task) {
@@ -199,14 +201,10 @@ function some(string $function, int $count, array $tasks): array
                         return;
                     }
 
-                    if ($failure === null) {
-                        $failure = $error;
-                    } else {
-                        addSuppressed($failure, $error);
-                    }
+                    $failure = combineFailures($failure, $error);
 
                     if (--$possibleSuccesses < $count) {
-                        $group->cancelChildren();
+                        throw $failure;
                     }
 
                     return;
@@ -225,10 +223,7 @@ function some(string $function, int $count, array $tasks): array
         }
     });
 
-    if (\count($results) < $count) {
-        /** @var \Throwable $failure */
-        throw $failure;
-    }
+    \assert($results !== []);
 
     return $results;
 }

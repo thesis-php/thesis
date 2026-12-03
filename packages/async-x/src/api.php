@@ -67,15 +67,7 @@ function all(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static function () use ($task, $group) {
-                try {
-                    return $task();
-                } catch (\Throwable $error) {
-                    $group->cancelChildren();
-
-                    throw $error;
-                }
-            }, name: (string) $key);
+            $handles[$key] = $group->task(static fn() => $task(), name: (string) $key);
         }
 
         return $handles;
@@ -95,30 +87,31 @@ function all(array $tasks): array
  */
 function allSettled(array $tasks): array
 {
-    return async(static function (Group $group) use ($tasks) {
+    /** @var array{array<K, T>, array<K, \Throwable>} $settled */
+    $settled = async(static function (Group $group) use ($tasks) {
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static fn() => $task(), name: (string) $key);
+            $handles[$key] = $group->task(static function () use ($task) {
+                try {
+                    return [0, $task()];
+                } catch (\Throwable $error) {
+                    return [1, $error];
+                }
+            }, name: (string) $key);
         }
 
-        $results = [];
-        $errors = [];
+        $outcomes = [[], []];
 
         foreach ($handles as $key => $handle) {
-            try {
-                $results[$key] = $handle->await();
-            } catch (\Throwable $error) {
-                if (Internal\Task::current()?->isCancellation($error) === true) {
-                    throw $error;
-                }
-
-                $errors[$key] = $error;
-            }
+            [$type, $outcome] = $handle->await();
+            $outcomes[$type][$key] = $outcome;
         }
 
-        return [$results, $errors];
+        return $outcomes;
     });
+
+    return $settled;
 }
 
 /**

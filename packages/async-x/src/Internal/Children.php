@@ -38,17 +38,16 @@ final class Children
         get => $this->daemons !== [];
     }
 
-    public function addTask(Task $child): void
+    public function add(Task $child, bool $daemon): void
     {
         $this->isCancellationRequested = false;
-        $this->tasks[spl_object_id($child)] = $child;
-    }
 
-    public function addDaemon(Task $child): void
-    {
-        $this->isCancellationRequested = false;
-        $this->daemonCancellationRequested = false;
-        $this->daemons[spl_object_id($child)] = $child;
+        if ($daemon) {
+            $this->daemonCancellationRequested = false;
+            $this->daemons[spl_object_id($child)] = $child;
+        } else {
+            $this->tasks[spl_object_id($child)] = $child;
+        }
     }
 
     public function remove(Task $child): void
@@ -72,11 +71,7 @@ final class Children
             $error = $child->error;
             \assert($error !== null);
 
-            if ($primary === null) {
-                $primary = $error;
-            } else {
-                addSuppressed($primary, $error);
-            }
+            $primary = combineFailures($primary, $error);
         }
 
         $this->unhandledChildFailures = [];

@@ -110,7 +110,7 @@ that event, starting at zero. Each `id` identifies a task in the observation.
 | `TaskStarted` | — |
 | `TaskSuspended` | `caller`, `target` (joined task ID, otherwise null) |
 | `TaskResumed` | — |
-| `TaskCancellationRequested` | `cause` (`Handle`, `CancelChildren`, `Parent`, `Deadline` or `DaemonsAfterTasks`), `by` |
+| `TaskCancellationRequested` | `cause` (`Handle`, `CancelChildren`, `Parent`, `ChildFailure`, `Deadline` or `DaemonsAfterTasks`), `by` |
 | `TaskBodyEnded` | `error` |
 | `TaskEnded` | `outcome` (`Returned`, `Failed` or `Cancelled`), `error` |
 

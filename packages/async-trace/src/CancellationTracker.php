@@ -61,6 +61,7 @@ final readonly class CancellationTracker implements Subscriber
             : null;
         $reason = $parent->reason ?? match ($event->cause) {
             CancelCause::Parent => 'the cancellation of ' . $by,
+            CancelCause::ChildFailure => 'the failure of ' . $by,
             CancelCause::Deadline => 'the deadline of ' . $what,
             CancelCause::Handle => 'Task::cancel() in ' . $by,
             CancelCause::CancelChildren => 'Group::cancelChildren() in ' . $by,
