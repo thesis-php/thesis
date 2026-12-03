@@ -36,7 +36,7 @@ final class Signals
      */
     private array $caughtSignals = [];
 
-    private ?bool $previousAsyncSignals = null;
+    private bool $previousAsyncSignals = false;
 
     /**
      * The self-pipe of the signals: the handler writes a byte, so a signal just before a wait ends it.
@@ -121,8 +121,8 @@ final class Signals
         }
 
         unset($this->handlers[$signal], $this->caughtSignals[$signal]);
-        /** @var callable|int $previous */
-        $previous = $this->previousHandlers[$signal] ?? SIG_DFL;
+        \assert(isset($this->previousHandlers[$signal]));
+        $previous = $this->previousHandlers[$signal];
         unset($this->previousHandlers[$signal]);
         pcntl_signal($signal, $previous);
 
@@ -173,8 +173,7 @@ final class Signals
         fclose($this->pipe[0]);
         fclose($this->pipe[1]);
         $this->pipe = null;
-        pcntl_async_signals($this->previousAsyncSignals ?? false);
-        $this->previousAsyncSignals = null;
+        pcntl_async_signals($this->previousAsyncSignals);
         $this->caughtSignals = [];
     }
 
@@ -189,11 +188,6 @@ final class Signals
             // A full pipe already ends the wait: the byte is not needed then.
             @fwrite($this->pipe[1], "\0");
         }
-    }
-
-    public function owns(Watcher $watcher): bool
-    {
-        return $this->watcher === $watcher;
     }
 
     public function dispatch(bool $ready): bool

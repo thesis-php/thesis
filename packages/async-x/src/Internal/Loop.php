@@ -266,13 +266,15 @@ final class Loop
             if ($watcher->isActive()) {
                 $eventReady = true;
 
-                if ($this->signals->owns($watcher)) {
+                $streamId = $watcher->getData();
+                if ($streamId === null) {
                     $signalReady = true;
 
                     continue;
                 }
 
-                $this->streams->wakeReady($watcher);
+                \assert(\is_int($streamId));
+                $this->streams->wakeReady($streamId);
             }
         }
 
