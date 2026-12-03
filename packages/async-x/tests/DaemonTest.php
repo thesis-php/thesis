@@ -37,6 +37,62 @@ final class DaemonTest
         Assert::same($events, ['body finished', 'child finished', 'daemon stopped', 'owner joined']);
     }
 
+    public function cancellingChildrenLeavesTheOwnerRunning(): void
+    {
+        $cleaned = 0;
+        $work = static function () use (&$cleaned) {
+            try {
+                delay(sec(10));
+                Assert::fail('Child completed before cancellation.');
+            } finally {
+                ++$cleaned;
+            }
+        };
+        $result = async(static function (Group $owner) use ($work) {
+            $owner->task($work);
+            $owner->daemon($work);
+            checkpoint();
+            $owner->cancelTasks();
+            $owner->cancelTasks();
+            checkpoint();
+
+            return 42;
+        });
+
+        Assert::same($cleaned, 2);
+        Assert::same($result, 42);
+    }
+
+    public function laterTasksAndDaemonsRunUntilTheNextCancellation(): void
+    {
+        async(static function (Group $owner) {
+            $owner->cancelTasks();
+            $first = $owner->task(static fn() => 1);
+            $owner->cancelTasks();
+            Assert::instanceOf(Tests\thrown($first->await(...)), TaskCancelled::class);
+
+            foreach ([$owner->task(...), $owner->daemon(...)] as $start) {
+                Assert::same($start(static fn() => 42)->await(), 42);
+                $child = $start(static fn() => 2);
+                $owner->cancelTasks();
+                Assert::instanceOf(Tests\thrown($child->await(...)), TaskCancelled::class);
+            }
+        });
+    }
+
+    public function ownerShutdownCancelsDaemonsAddedAfterCancelTasks(): void
+    {
+        $daemon = async(static function (Group $owner) {
+            $owner->daemon(static fn() => 1);
+            $owner->cancelTasks();
+
+            return $owner->daemon(static fn() => 2);
+        });
+
+        Expect::exception(TaskCancelled::class);
+        $daemon->await();
+    }
+
     public function explicitOwnerKeepsDaemonAfterCallerFinishes(): void
     {
         async(static function (Group $owner) {

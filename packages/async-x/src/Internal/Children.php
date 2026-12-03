@@ -24,6 +24,8 @@ final class Children
      */
     private array $unhandledChildFailures = [];
 
+    private bool $isCancellationRequested = false;
+
     private bool $daemonCancellationRequested = false;
 
     public bool $hasTasks {
@@ -36,11 +38,14 @@ final class Children
 
     public function addTask(Task $child): void
     {
+        $this->isCancellationRequested = false;
         $this->tasks[spl_object_id($child)] = $child;
     }
 
     public function addDaemon(Task $child): void
     {
+        $this->isCancellationRequested = false;
+        $this->daemonCancellationRequested = false;
         $this->daemons[spl_object_id($child)] = $child;
     }
 
@@ -79,6 +84,12 @@ final class Children
 
     public function cancel(): void
     {
+        if ($this->isCancellationRequested) {
+            return;
+        }
+
+        $this->isCancellationRequested = true;
+
         foreach ($this->tasks as $task) {
             $task->cancel();
         }

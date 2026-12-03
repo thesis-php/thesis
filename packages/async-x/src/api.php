@@ -52,15 +52,11 @@ function all(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static function () use ($task, &$handles) {
+            $handles[$key] = $group->task(static function () use ($task, $group) {
                 try {
                     return $task();
                 } catch (\Throwable $error) {
-                    foreach ($handles as $handle) {
-                        $handle->cancel();
-                    }
-
-                    $handles = [];
+                    $group->cancelTasks();
 
                     throw $error;
                 }
@@ -111,6 +107,27 @@ function allSettled(array $tasks): array
 }
 
 /**
+ * Returns the first $count successful results in completion order, with their original keys.
+ * Cancels and joins the remaining tasks. For example, wait for two replicas out of three.
+ *
+ * If $count successes become impossible, cancels and joins the remaining tasks and rethrows
+ * the first failure. Pass it to `suppressed()` for other failures, including failures during cancellation.
+ * On success, failures are discarded.
+ *
+ * @api
+ * @template K of array-key
+ * @template T
+ * @param positive-int $count
+ * @param array<K, callable(): T> $tasks
+ * @return non-empty-array<K, T>
+ * @throws \ValueError if there are fewer than $count tasks: the failure would be known before anything runs
+ */
+function some(int $count, array $tasks): array
+{
+    return Internal\some(function: 'some', count: $count, tasks: $tasks);
+}
+
+/**
  * Returns the first success after cancelling and joining the remaining tasks.
  * If every task fails, throws the first failure with the rest available through suppressed().
  *
@@ -122,54 +139,57 @@ function allSettled(array $tasks): array
  */
 function race(array $tasks): mixed
 {
-    if ($tasks === []) {
-        throw new \ValueError('race() needs at least 1 task, got 0.');
-    }
+    return array_first(Internal\some(function: 'race', count: 1, tasks: $tasks));
+}
 
-    $winner = null;
-    $failure = null;
+/**
+ * Bounded concurrency: calls $fn for every item, at most $concurrency at a time. $fn gets the value, not the key.
+ *
+ * Items are processed by at most $concurrency tasks, not by a task per item: a task takes the next item
+ * once it is done with the previous one, so consecutive calls of $fn may share a fiber. A task is started
+ * only when an item finds the running ones busy.
+ *
+ * $items is iterated by these tasks, one at a time, so a generator may suspend (for example, to fetch the next page).
+ * The next item is pulled only once a task is free for it, and never after a failure.
+ * The first failure cancels the rest and is rethrown.
+ *
+ * @api
+ * @template T
+ * @param iterable<mixed, T> $items
+ * @param positive-int $concurrency
+ * @param callable(T): mixed $fn
+ */
+function each(iterable $items, int $concurrency, callable $fn): void
+{
+    Internal\Workers::run($items, $concurrency, static fn(mixed $item) => $fn($item));
+}
 
-    async(static function (Group $group) use ($tasks, &$winner, &$failure) {
-        $handles = [];
+/**
+ * {@see each()} that collects the results. Keys are preserved, and so is the order of $items.
+ *
+ * @api
+ * @template K of array-key
+ * @template T
+ * @template R
+ * @param iterable<K, T> $items
+ * @param positive-int $concurrency
+ * @param callable(T): R $fn
+ * @return array<K, R>
+ */
+function map(iterable $items, int $concurrency, callable $fn): array
+{
+    $results = [];
 
-        foreach ($tasks as $task) {
-            $handles[] = $group->task(static function () use ($task, &$handles, &$winner, &$failure) {
-                try {
-                    $value = $task();
-                } catch (\Throwable $error) {
-                    if (Internal\Task::current()?->isCancellation($error) === true) {
-                        throw $error;
-                    }
-
-                    if ($winner === null) {
-                        if ($failure === null) {
-                            $failure = $error;
-                        } else {
-                            Internal\addSuppressed($failure, $error);
-                        }
-                    }
-
-                    return;
-                }
-
-                if ($winner === null) {
-                    $winner = [$value];
-
-                    foreach ($handles as $handle) {
-                        $handle->cancel();
-                    }
-                }
-            });
-        }
+    Internal\Workers::run($items, $concurrency, static function (mixed $item, mixed $key) use ($fn, &$results) {
+        /** @var T $item */
+        /** @var K $key */
+        // Reserve the key in input order. Each occurrence gets its own cell when a key repeats.
+        $results[$key] = &$result;
+        $result = $fn($item);
     });
 
-    if ($winner === null) {
-        \assert($failure !== null);
-
-        throw $failure;
-    }
-
-    return $winner[0];
+    /** @var array<K, R> Every reserved null has been replaced by a result, or the group has thrown. */
+    return $results;
 }
 
 /**

@@ -207,6 +207,11 @@ final class Task implements TaskI, Group, Scope
         $this->requestCancellation();
     }
 
+    public function cancelTasks(): void
+    {
+        $this->children?->cancel();
+    }
+
     private function cancelAndJoinIfRunning(): void
     {
         if ($this->isDone) {

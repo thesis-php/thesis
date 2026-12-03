@@ -30,4 +30,10 @@ interface Group
      * @throws \LogicException if the group has finished or is stopping its daemons
      */
     public function daemon(callable $body): Task;
+
+    /**
+     * Requests cancellation of all current child tasks and daemons.
+     * The owner can continue and start new children.
+     */
+    public function cancelTasks(): void;
 }

@@ -59,6 +59,9 @@ It returns a list in completion order, or an empty list for an error with no add
 A nested task's error can have its own suppressed failures. When walking them recursively, track visited
 exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
 
+Call `$group->cancelTasks()` to request cancellation of the group's current child tasks and daemons.
+The owner can continue and start new children. A later `cancelTasks()` cancels those children too.
+
 Call `$task->cancel()` to request cancellation of a task and its descendants. The call returns immediately.
 A task cancelled before it starts skips its body. A cancelled owner throws `Cancelled` when it tries to start a child.
 A caller outside the cancelled subtree gets `TaskCancelled` when adding a child to the group while it is finishing.
@@ -131,6 +134,15 @@ Caller cancellation interrupts the operation.
 `race()` returns the first successful value after cancelling and joining the remaining tasks. If every task fails,
 it throws the first failure in completion order. Use `suppressed()` on that exception to read the other failures.
 An empty race throws `ValueError`.
+
+`some($count, $tasks)` returns the first `$count` successes in completion order, preserving their keys.
+It cancels and joins the remaining tasks once enough have succeeded or too many have failed.
+In the latter case it throws the first failure. Passing fewer than `$count` tasks throws `ValueError`.
+
+`each($items, $concurrency, $fn)` calls `$fn($value)` for every item using at most `$concurrency` workers.
+Workers pull items as they become free, including from generators that suspend. A failure cancels the other workers.
+`map()` takes the same arguments and returns the results in input order. When a key repeats, its last input wins.
+Both the concurrency limit and the success count must be positive.
 
 ## Stream readiness
 

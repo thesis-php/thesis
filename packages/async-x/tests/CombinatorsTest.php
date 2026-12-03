@@ -114,6 +114,85 @@ final class CombinatorsTest
         }));
     }
 
+    public function quorumReturnsKeysInCompletionOrder(): void
+    {
+        virtualTime(static function () {
+            $slow = static function () {
+                delay(sec(10));
+
+                return 1;
+            };
+            $second = static function () {
+                delay(sec(1));
+
+                return null;
+            };
+
+            $tasks = ['slow' => $slow, 'second' => $second, 7 => static fn() => 3];
+            Assert::same(some(2, $tasks), [7 => 3, 'second' => null]);
+        });
+    }
+
+    public function impossibleQuorumCancelsAndJoinsRemainingTasks(): void
+    {
+        $cleaned = false;
+        $slow = static function () use (&$cleaned) {
+            try {
+                delay(sec(10));
+            } finally {
+                $cleaned = true;
+            }
+        };
+        $error = new \DomainException();
+        Assert::same(thrown(static fn() => some(2, [$slow, static fn() => throw $error])), $error);
+        Assert::true($cleaned);
+    }
+
+    public function boundedWorkersShareASuspendingIterator(): void
+    {
+        $items = static function () {
+            yield 'x' => 1;
+            checkpoint();
+            yield 'y' => 2;
+            yield 'x' => 3;
+        };
+        $peak = 0;
+        $running = 0;
+        virtualTime(static function () use ($items, &$peak, &$running) {
+            $values = map($items(), 2, static function (int $value) use (&$peak, &$running) {
+                $peak = max($peak, ++$running);
+                delay(sec(4 - $value));
+                --$running;
+
+                return $value;
+            });
+            Assert::same($values, ['x' => 3, 'y' => 2]);
+        });
+        Assert::same($peak, 2);
+
+        $seen = [];
+        each($items(), 1, static function (...$args) use (&$seen) {
+            $seen[] = $args;
+        });
+        Assert::same($seen, [[1], [2], [3]]);
+    }
+
+    public function mapKeepsInputOrderWhenReleasingAnItemSuspends(): void
+    {
+        $items = (static function () {
+            yield 'a' => new class {
+                public function __destruct()
+                {
+                    checkpoint();
+                }
+            };
+            yield 'b' => 2;
+            yield 'c' => 3;
+        })();
+
+        Assert::same(map($items, 2, static fn() => true), ['a' => true, 'b' => true, 'c' => true]);
+    }
+
     public function handlesEmptyInput(): void
     {
         /** @var list<callable(): int> $tasks */

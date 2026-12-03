@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 
+- Cancel a group’s current children and daemons with `Group::cancelTasks()` while its body continues.
+- Wait for a quorum with `some()` and process iterables with bounded concurrency using `each()` and `map()`.
+
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
 - Subscribe to Unix signals with `onSignal()`.
