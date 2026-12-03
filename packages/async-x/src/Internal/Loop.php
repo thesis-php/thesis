@@ -142,7 +142,7 @@ final class Loop
     {
         try {
             do {
-                $this->advanceTickId();
+                $this->tickId = str_increment($this->tickId);
                 $this->runReady();
 
                 $wait = $this->queue->isEmpty() && !$isFinished();
@@ -190,10 +190,6 @@ final class Loop
     {
         $ready = $this->queue->count();
 
-        if ($ready === 0) {
-            return;
-        }
-
         if ($ready > 1 && $this->randomizer !== null) {
             /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
             $shuffled = new \SplQueue();
@@ -204,7 +200,8 @@ final class Loop
             unset($item, $shuffled);
         }
 
-        do {
+        while ($ready > 0 && !$this->queue->isEmpty()) {
+            --$ready;
             $work = $this->queue->dequeue();
 
             if ($work instanceof Task) {
@@ -216,7 +213,7 @@ final class Loop
             }
 
             unset($work);
-        } while (--$ready > 0 && !$this->queue->isEmpty());
+        }
     }
 
     private function poll(bool $wait): void
@@ -280,11 +277,6 @@ final class Loop
         }
 
         return $this->signals->dispatch($signalReady) || $eventReady;
-    }
-
-    private function advanceTickId(): void
-    {
-        $this->tickId = str_increment($this->tickId);
     }
 
     private function __clone() {}

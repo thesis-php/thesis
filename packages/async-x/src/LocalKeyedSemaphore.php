@@ -51,16 +51,11 @@ final class LocalKeyedSemaphore implements KeyedSemaphore
     private function leave(int|string $key): void
     {
         /** @phpstan-ignore offsetAccess.notFound (the key is in use: acquire() has counted the caller) */
-        $users = $this->users[$key] - 1;
-
-        if ($users > 0) {
-            $this->users[$key] = $users;
-
-            return;
+        if ($this->users[$key] === 1) {
+            unset($this->users[$key], $this->semaphores[$key]);
+        } else {
+            --$this->users[$key];
         }
-
-        // Nobody holds or waits: the semaphore has all its permits and may be created anew.
-        unset($this->users[$key], $this->semaphores[$key]);
     }
 
     private function __clone() {}

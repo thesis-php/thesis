@@ -40,9 +40,9 @@ use function Thesis\AsyncX\Internal\dequeue;
 final class Channel implements \IteratorAggregate, \Countable
 {
     /**
-     * @var ?\SplQueue<T>
+     * @var \SplQueue<T>
      */
-    private readonly ?\SplQueue $buffer;
+    private readonly \SplQueue $buffer;
 
     /**
      * @var array<int, ChannelWait<T>>
@@ -65,9 +65,7 @@ final class Channel implements \IteratorAggregate, \Countable
     public function __construct(
         public readonly int $capacity,
     ) {
-        /** @var ?\SplQueue<T> $buffer */
-        $buffer = $capacity === 0 ? null : new \SplQueue();
-        $this->buffer = $buffer;
+        $this->buffer = new \SplQueue();
     }
 
     /**
@@ -135,7 +133,7 @@ final class Channel implements \IteratorAggregate, \Countable
 
         $buffer = $this->buffer;
 
-        if ($buffer !== null && \count($buffer) < $this->capacity) {
+        if (\count($buffer) < $this->capacity) {
             $buffer->enqueue($value);
 
             return true;
@@ -217,7 +215,7 @@ final class Channel implements \IteratorAggregate, \Countable
 
     public function count(): int
     {
-        return $this->buffer?->count() ?? 0;
+        return $this->buffer->count();
     }
 
     /**
@@ -244,7 +242,7 @@ final class Channel implements \IteratorAggregate, \Countable
     {
         $buffer = $this->buffer;
 
-        if ($buffer === null || $buffer->isEmpty()) {
+        if ($buffer->isEmpty()) {
             return $this->takeFromSender($value);
         }
 

@@ -109,6 +109,8 @@
 - Each fiber wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
+- Every channel owns a buffer. A zero capacity prevents enqueueing. On PHP 8.6 aarch64 the empty queue added
+  about 161 bytes per channel in a batch of 10,000 zero-capacity channels.
 - A channel tracks delivery separately from the value. Both null and the shared NULL_SENTINEL object can be sent.
 - On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
   cancellation before the waiting fiber resumes must preserve the completed transfer.
