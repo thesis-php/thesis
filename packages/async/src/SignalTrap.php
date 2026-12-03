@@ -53,6 +53,8 @@ final class SignalTrap
 
     private function __construct()
     {
+        // The buffer has no room at zero or below. Zero is the supported rendezvous capacity.
+        // @infection-ignore DecrementInteger
         $this->receivers = new Channel(capacity: 0);
     }
 

@@ -480,6 +480,7 @@ function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $f
  * @param \Closure(int): void $handler
  * @return \Closure(): void
  * @throws \LogicException without ext-pcntl
+ * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
  */
 function onSignal(int $signal, \Closure $handler): \Closure
 {

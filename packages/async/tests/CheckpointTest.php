@@ -16,6 +16,38 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class CheckpointTest
 {
+    public function aThrowingTimerStillFlushesTheStreamWokenByThatTick(): void
+    {
+        [$stream, $peer] = socketPair();
+        $streams = new \ReflectionProperty(Internal\Loop::class, 'streams')->getValue(LOOP);
+        \assert($streams instanceof Internal\Loop\Streams);
+        $failure = new \DomainException();
+
+        try {
+            LOOP->watchStream($stream, Event::Write, static fn() => null);
+            timer(ZERO_DURATION, static fn() => throw $failure);
+            Assert::same(Tests\thrown(LOOP->tick(...)), $failure);
+            Assert::true($streams->isEmpty);
+            checkpoint();
+        } finally {
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function aReadyStreamCannotKeepAnUnrelatedWaitAliveAfterItsCallbackRuns(): void
+    {
+        [$stream, $peer] = socketPair();
+
+        try {
+            LOOP->watchStream($stream, Event::Write, static fn() => null);
+            Assert::instanceOf(Tests\thrown(static fn() => new Deferred()->await()), Deadlock::class);
+        } finally {
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
     public function checkpointResumesInTheNextReadyBatch(): void
     {
         async(static function () {

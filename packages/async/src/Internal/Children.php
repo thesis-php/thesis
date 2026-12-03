@@ -82,9 +82,13 @@ final class Children
     public function cancel(CancelCause $cause, ?Task $by): void
     {
         if ($this->isCancellationRequested) {
+            // Every child already ignores repeated cancellation. Skip a second walk.
+            // @infection-ignore ReturnRemoval
             return;
         }
 
+        // The flag only saves another walk through children already cancelled.
+        // @infection-ignore TrueValue
         $this->isCancellationRequested = true;
 
         foreach ($this->tasks as $task) {
@@ -97,6 +101,8 @@ final class Children
     public function cancelDaemons(CancelCause $cause, ?Task $by): void
     {
         if ($this->daemonCancellationRequested) {
+            // Every child already ignores repeated cancellation. Skip a second walk.
+            // @infection-ignore ReturnRemoval
             return;
         }
 
@@ -104,6 +110,8 @@ final class Children
             $daemon->requestCancellation($cause, $by);
         }
 
+        // The flag only saves another walk through children already cancelled.
+        // @infection-ignore TrueValue
         $this->daemonCancellationRequested = true;
     }
 }

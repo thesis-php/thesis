@@ -23,6 +23,7 @@
   Remove observations by registration key. The same dispatcher can appear on both sides of another dispatcher.
 - Each loop watcher returns a string ID unique across runs and registration types. Cancelling a stale ID is harmless.
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
+- Reject SIGKILL and SIGSTOP explicitly. The PHP 8.6.0 Linux build can report a successful subscription to either.
 - A signal trap keeps one pending delivery per number. A waiting receiver takes the signal directly.
   The trap releases its subscriptions when its callback exits.
 - Application signal handlers that call async must use onSignal(). Calling async, including queue(),

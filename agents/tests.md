@@ -30,7 +30,7 @@ For tests that depend on callback order, read `fibers.md`.
   so the job `infect` runs on `ubuntu-24.04-arm`; reproduce with `docker run --platform linux/amd64`.
   Move it back to `ubuntu-latest` once a release of Xdebug passes there.
 - For now the job `infect` has `continue-on-error: true`: the rewrite
-  of the event loop left surviving mutants in async (120 on CI, MSI 86 %), net, `Stream` of io and async-trace.
+  of the event loop left surviving mutants in net, `Stream` of io and async-trace.
   Kill them, then make the workflow fail on a surviving mutant.
 - The mutation score is also the badge of a package (`tools/monorepo/AGENTS.md`). `make infect P=<name>` writes
   the summary of the run to `var/infection/<name>.json`, and on a run of `main` the job `infect` puts its `msi`

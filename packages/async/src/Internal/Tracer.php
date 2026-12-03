@@ -24,6 +24,8 @@ use function Thesis\SourceLocation\caller;
  */
 final class Tracer
 {
+    private const int CALLER_DEPTH = 32;
+
     public static ?self $active = null;
 
     /**
@@ -112,7 +114,7 @@ final class Tracer
             daemon: $daemon,
             name: $name,
             limit: $limit,
-            location: caller([\dirname(__DIR__)], 32)?->location,
+            location: caller([\dirname(__DIR__)], self::CALLER_DEPTH)?->location,
         ));
     }
 
@@ -133,7 +135,7 @@ final class Tracer
         $this->onTaskSuspended->dispatch(new TaskSuspended(
             id: $this->id($task),
             at: LOOP->now(),
-            caller: caller([\dirname(__DIR__)], 32),
+            caller: caller([\dirname(__DIR__)], self::CALLER_DEPTH),
             target: $target === null ? null : $this->id($target),
         ));
     }

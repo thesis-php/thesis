@@ -19,6 +19,42 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class VirtualTimeTest
 {
+    public function theLastVirtualCallRestoresRealTimeAfterAnException(): void
+    {
+        $clock = new Internal\Loop\Clock();
+        $failure = new \RuntimeException();
+        $run = static function () use ($clock, $failure) {
+            $clock->virtualTime(static function () use ($clock, $failure) {
+                $clock->block(sec(10));
+                $start = $clock->now;
+                $clock->virtualTime(static fn() => $clock->block(sec(1)));
+                Assert::true($clock->isVirtual);
+                Assert::equals($clock->now, $start->add(sec(1)));
+
+                throw $failure;
+            });
+        };
+
+        Assert::same(thrown($run), $failure);
+        Assert::false($clock->isVirtual);
+    }
+
+    public function cancellingAnUnknownOrAlreadyCancelledTimerReturnsFalse(): void
+    {
+        $id = LOOP->scheduleAfter(sec(1), static fn() => Assert::fail('Cancelled timer ran.'));
+        Assert::true(LOOP->cancel($id));
+        Assert::false(LOOP->cancel($id));
+    }
+
+    public function blockingForZeroLeavesTheVirtualClockAtItsReading(): void
+    {
+        virtualTime(static function () {
+            $start = now();
+            block(ZERO_DURATION);
+            Assert::equals(now(), $start);
+        });
+    }
+
     public function timerUsesLoopTimeAndCanBeCancelledTwice(): void
     {
         virtualTime(static function () {

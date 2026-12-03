@@ -69,6 +69,8 @@ final class LocalSemaphore implements Semaphore
     {
         while (($waiter = dequeue($this->waiters)) !== null) {
             if ($waiter->wake()) {
+                // Only membership is read. isset() also finds false.
+                // @infection-ignore TrueValue
                 $this->reserved[$waiter->id] = true;
 
                 return;

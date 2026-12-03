@@ -42,7 +42,8 @@ final class LocalKeyedSemaphore implements KeyedSemaphore
         }
 
         return new Lock(function () use ($lock, $key) {
-            // First the permit: it is handed over to a waiter, who keeps the key in use.
+            // The destructor would release the inner lock when this callback returns. Hand over the permit first.
+            // @infection-ignore MethodCallRemoval
             $lock->release();
             $this->leave($key);
         });

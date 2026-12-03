@@ -99,6 +99,8 @@ final class Loop
     public function scheduleAfter(Duration $duration, \Closure|Suspension $onExpiry, bool $referenced = true): string
     {
         $now = $this->clock->now;
+        // Adding zero yields the same deadline.
+        // @infection-ignore LessThanOrEqualTo
         $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
 
         return $this->timers->add($deadline, $onExpiry, $referenced);
@@ -198,10 +200,11 @@ final class Loop
     {
         $ready = $this->queue->count();
 
-        if ($ready > 1 && $this->randomizer !== null) {
+        // Shuffling one item leaves its position and the randomizer state unchanged.
+        if (/* @infection-ignore GreaterThan */ $ready > 1 && $this->randomizer !== null) {
             /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
             $shuffled = new \SplQueue();
-            foreach ($this->randomizer->shuffleArray(iterator_to_array($this->queue, false)) as $item) {
+            foreach ($this->randomizer->shuffleArray(iterator_to_array($this->queue)) as $item) {
                 $shuffled->enqueue($item);
             }
             $this->queue = $shuffled;
@@ -254,7 +257,11 @@ final class Loop
      */
     private function pollEvents(?Duration $timeout): bool
     {
+        // Polling an empty context with zero timeout also returns no events.
+        // @infection-ignore LessThanOrEqualTo, NotIdentical, LogicalAndAllSubExprNegation
         if ($timeout !== null && $timeout <= ZERO_DURATION && !$this->hasPollWatchers) {
+            // An empty non-blocking poll gives the same result.
+            // @infection-ignore ReturnRemoval
             return false;
         }
 

@@ -78,7 +78,8 @@ final class Task implements TaskI, Group, Scope
                 $expire();
             } else {
                 $deadline = LOOP->now()->add($limit);
-                if ($task->deadline === null || $deadline < $task->deadline) {
+                // Assigning an equal duration preserves the deadline.
+                if (/* @infection-ignore LessThan */ $task->deadline === null || $deadline < $task->deadline) {
                     $task->deadline = $deadline;
                 }
 
@@ -249,6 +250,8 @@ final class Task implements TaskI, Group, Scope
     private function cancelAndJoinIfRunning(): void
     {
         if ($this->isDone) {
+            // Cancellation and joining both return immediately for a completed task.
+            // @infection-ignore ReturnRemoval
             return;
         }
 
@@ -281,6 +284,8 @@ final class Task implements TaskI, Group, Scope
 
         // Fast path when awaiting a batch: later tasks may already have finished successfully.
         if ($this->isDone && $this->error === null && $this->cancellation === null) {
+            // join() returns immediately and outcome() returns the same successful result.
+            // @infection-ignore ReturnRemoval
             /** @var T */
             return $this->result;
         }
@@ -390,7 +395,7 @@ final class Task implements TaskI, Group, Scope
 
         try {
             $scope->waitFor($suspension);
-            if ($awaitedByParent && $scope === Main::Instance) {
+            if ($awaitedByParent) {
                 // A deadline joins through cleanup even if its caller has been cancelled.
                 $this->failureWaiter?->throwIfCancelledUnlessShielded();
             }

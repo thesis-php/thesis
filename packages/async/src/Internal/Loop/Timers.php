@@ -53,6 +53,8 @@ final class Timers
         $this->handlers[$id] = $onExpiry;
 
         if (!$referenced) {
+            // Only the number of entries is read. Both boolean values mark the timer as unreferenced.
+            // @infection-ignore TrueValue
             $this->unreferenced[$id] = true;
         }
 

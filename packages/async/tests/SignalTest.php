@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use function Thesis\Async\Tests\thrown;
@@ -11,6 +12,105 @@ use function Thesis\Async\Tests\thrown;
 #[Test]
 final class SignalTest
 {
+    public function aHandlerMayUnsubscribeTheNextHandlerForTheSameSignal(): void
+    {
+        $calls = [];
+        $first = onSignal(SIGUSR1, static function () use (&$calls, &$second) {
+            $calls[] = 'first';
+            /** @var \Closure $second Assigned before the signal is sent. */
+            $second();
+        });
+        $second = onSignal(SIGUSR1, static function () use (&$calls) {
+            $calls[] = 'second';
+        });
+
+        $third = onSignal(SIGUSR1, static function () use (&$calls) {
+            $calls[] = 'third';
+        });
+
+        try {
+            posix_kill(posix_getpid(), SIGUSR1);
+            checkpoint();
+            Assert::same($calls, ['first', 'third']);
+        } finally {
+            $first();
+            $second();
+            $third();
+        }
+    }
+
+    public function leavingTheTrapWakesPendingReceivers(): void
+    {
+        $receiver = trapSignals([SIGUSR1, SIGUSR1], static function (SignalTrap $trap) {
+            $fiber = new \Fiber(static fn() => thrown($trap->receive(...)));
+            $fiber->start();
+            Assert::true($fiber->isSuspended());
+
+            return $fiber;
+        });
+
+        checkpoint();
+        Assert::instanceOf($receiver->getReturn(), \LogicException::class);
+    }
+
+    public function aCancelledCallerCannotEnterATrap(): void
+    {
+        $entered = false;
+        async(static function (Group $group) use (&$entered) {
+            $group->task(static function () use (&$entered) {
+                try {
+                    checkpoint();
+                } finally {
+                    trapSignals([SIGUSR1], static function () use (&$entered) {
+                        $entered = true;
+                    });
+                }
+            });
+            checkpoint();
+            $group->cancelChildren();
+        });
+        Assert::false($entered);
+    }
+
+    public function onePollHandlesAStaleSignalByteAndAReadyStreamTogether(): void
+    {
+        [$reader, $writer] = Tests\socketPair();
+        $pending = onSignal(SIGUSR1, static fn() => Assert::fail('Subscription was released.'));
+        $keepPipe = onSignal(SIGUSR2, static fn() => null);
+        $read = new Internal\Suspension();
+        $id = Internal\LOOP->watchStream($reader, Event::Read, $read);
+        $poll = new \ReflectionMethod(Internal\Loop::class, 'pollEvents');
+
+        try {
+            posix_kill(posix_getpid(), SIGUSR1);
+            $pending();
+            fwrite($writer, 'x');
+            Assert::same($poll->invoke(Internal\LOOP, \Thesis\Time\ZERO_DURATION), true);
+            Assert::false($read->wake());
+            Assert::same(fread($reader, 1), 'x');
+            checkpoint();
+            Assert::same($poll->invoke(Internal\LOOP, \Thesis\Time\ZERO_DURATION), false);
+        } finally {
+            Internal\LOOP->cancel($id);
+            $pending();
+            $keepPipe();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
+    public function duplicateNumbersShareOneTrapSubscription(): void
+    {
+        $signals = new \ReflectionProperty(Internal\Loop::class, 'signals')->getValue(Internal\LOOP);
+        \assert($signals instanceof Internal\Loop\Signals);
+        $subscriptions = new \ReflectionProperty($signals, 'subscriptions');
+        trapSignals([SIGUSR1, SIGUSR1], static function () use ($signals, $subscriptions) {
+            $active = $subscriptions->getValue($signals);
+            \assert(\is_array($active));
+            Assert::count($active, 1);
+        });
+    }
+
     public function shutdownWaitRestoresTheHandler(): void
     {
         $previous = pcntl_signal_get_handler(SIGTERM);
@@ -113,6 +213,9 @@ final class SignalTest
             $old = onSignal(SIGUSR2, static function () use (&$calls) {
                 $calls[] = 'old';
             });
+            $third = onSignal(SIGWINCH, static function () use (&$calls) {
+                $calls[] = 'third';
+            });
             $new = null;
             $first = onSignal(SIGUSR1, static function () use ($old, &$calls, &$new) {
                 $calls[] = 'first';
@@ -123,12 +226,14 @@ final class SignalTest
             });
             posix_kill(posix_getpid(), SIGUSR1);
             posix_kill(posix_getpid(), SIGUSR2);
-            delay(\Thesis\Time\ms(1));
-            Assert::same($calls, ['first']);
+            posix_kill(posix_getpid(), SIGWINCH);
+            checkpoint();
+            Assert::same($calls, ['first', 'third']);
 
             posix_kill(posix_getpid(), SIGUSR2);
-            delay(\Thesis\Time\ms(1));
-            Assert::same($calls, ['first', 'new']);
+            checkpoint();
+            Assert::same($calls, ['first', 'third', 'new']);
+            $third();
             $first();
             \assert($new !== null);
             $new();

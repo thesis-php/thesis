@@ -76,7 +76,7 @@ final class Signals
             }
 
             try {
-                if (!pcntl_signal($signal, $this->catchSignal(...))) {
+                if ($signal === SIGKILL || $signal === SIGSTOP || !pcntl_signal($signal, $this->catchSignal(...))) {
                     throw new \RuntimeException("Could not subscribe to signal {$signal}.");
                 }
             } catch (\Throwable $error) {
@@ -116,7 +116,8 @@ final class Signals
         $signal = $entry->signal;
         unset($this->handlers[$signal][spl_object_id($entry->callback)]);
 
-        if (($this->handlers[$signal] ?? null) !== []) {
+        // @phpstan-ignore offsetAccess.notFound (only the inner callback was removed)
+        if ($this->handlers[$signal] !== []) {
             return true;
         }
 
@@ -168,7 +169,7 @@ final class Signals
             return;
         }
 
-        $this->watcher?->remove();
+        // Closing the watched stream removes it from the native poll context.
         $this->watcher = null;
         fclose($this->pipe[0]);
         fclose($this->pipe[1]);
@@ -197,9 +198,8 @@ final class Signals
         }
 
         if ($this->pipe !== null) {
-            while (($bytes = @fread($this->pipe[0], 1024)) !== false && $bytes !== '') {
-                // drains the bytes of the signals caught so far
-            }
+            // The pipe is non-blocking. Drain all queued signal bytes in one call.
+            @stream_get_contents($this->pipe[0]);
         }
 
         foreach ($this->caughtSignals as $signal) {

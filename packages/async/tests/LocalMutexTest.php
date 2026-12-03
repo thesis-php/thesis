@@ -11,6 +11,39 @@ use function Thesis\Async\Tests\thrown;
 #[Test]
 final class LocalMutexTest
 {
+    public function releaseCallsBackOnceEvenIfItThrows(): void
+    {
+        $error = new \RuntimeException();
+        $lock = new Lock(static fn() => throw $error);
+        Assert::false($lock->isReleased);
+        Assert::same(thrown($lock->release(...)), $error);
+        Assert::true($lock->isReleased);
+        Assert::false($lock->release());
+    }
+
+    public function aCancelledWaiterLeavesItsKeyAfterTheLastPermitIsReleased(): void
+    {
+        $semaphore = new LocalKeyedSemaphore(2);
+        $one = $semaphore->acquire('shared');
+        $two = $semaphore->acquire('shared');
+
+        async(static function (Group $group) use ($semaphore) {
+            $waiter = $group->task(static fn() => $semaphore->acquire('shared'));
+            checkpoint();
+            Assert::false($waiter->isDone);
+            $waiter->cancel();
+            Assert::instanceOf(thrown($waiter->await(...)), TaskCancelled::class);
+        });
+
+        $semaphores = new \ReflectionProperty(LocalKeyedSemaphore::class, 'semaphores');
+        $one->release();
+        $keys = $semaphores->getValue($semaphore);
+        \assert(\is_array($keys));
+        Assert::same(array_keys($keys), ['shared']);
+        $two->release();
+        Assert::same($semaphores->getValue($semaphore), []);
+    }
+
     public function releasedLockDropsItsCallback(): void
     {
         $semaphore = new LocalSemaphore(1);
@@ -20,6 +53,26 @@ final class LocalMutexTest
         $lock->release();
 
         Assert::null($ref->get());
+    }
+
+    public function releaseSkipsAWokenWaiterAndHandsOverOnlyOnePermit(): void
+    {
+        $semaphore = new LocalSemaphore(1);
+        async(static function (Group $group) use ($semaphore) {
+            $lock = $semaphore->acquire();
+            $cancelled = $group->task($semaphore->acquire(...));
+            $first = $group->task($semaphore->acquire(...));
+            $second = $group->task($semaphore->acquire(...));
+            checkpoint();
+            $cancelled->cancel();
+            $lock->release();
+
+            $next = $first->await();
+            Assert::false($second->isDone);
+            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
+            $next->release();
+            Assert::true($second->await()->release());
+        });
     }
 
     public function cancelledHolderCompletesReleaseAfterYielding(): void

@@ -24,7 +24,7 @@ The package was rewritten around a task-based event loop. Start a group with `as
 
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
-- Subscribe to Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,
+- Subscribe to catchable Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,
   or receive repeated signals inside `trapSignals()`.
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.

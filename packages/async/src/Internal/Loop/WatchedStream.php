@@ -63,7 +63,8 @@ final class WatchedStream
                 }
 
                 unset($this->waiters[$direction][$id]);
-
+                // A registration ID belongs to only one direction.
+                // @infection-ignore Break_
                 break;
             }
         }
@@ -82,6 +83,8 @@ final class WatchedStream
         }
 
         $events = $this->watcher->getWatchedEvents();
+        // modifyEvents() takes a list. At runtime it reads the values regardless of their keys.
+        // @infection-ignore UnwrapArrayValues
         $needed = array_values(array_filter($events, fn(Event $event) => isset($this->waiters[$event->name])));
         if ($needed !== $events) {
             $this->watcher->modifyEvents($needed);

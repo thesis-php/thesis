@@ -15,6 +15,127 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class StreamWatcherTest
 {
+    public function interruptedAndClosedWaitsReleaseEveryPollRegistration(): void
+    {
+        [$stream, $peer] = socketPair();
+        $watcher = new StreamWatcher($stream);
+        $streams = new \ReflectionProperty(Internal\Loop::class, 'streams')->getValue(LOOP);
+        \assert($streams instanceof Internal\Loop\Streams);
+
+        try {
+            $read = new \Fiber($watcher->readable(...));
+            $read->start();
+            $registrations = new \ReflectionProperty(StreamWatcher::class, 'registrations')->getValue($watcher);
+            \assert($registrations instanceof \WeakMap);
+            foreach ($registrations as $suspension => $_) {
+                $error = new \DomainException();
+                Assert::same(thrown(static fn() => $read->throw($error)), $error);
+                Assert::false(isset($registrations[$suspension]));
+            }
+            Assert::true($streams->isEmpty);
+
+            $read = new \Fiber($watcher->readable(...));
+            $read->start();
+            $watcher->onReadable(static fn() => Assert::fail('Watcher was closed.'));
+            $watcher->close();
+            Assert::true($streams->isEmpty);
+            checkpoint();
+            Assert::false($read->getReturn());
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function anInterruptedRetryDisarmsItsTimer(): void
+    {
+        [$stream, $peer] = socketPair();
+        $watcher = new StreamWatcher($stream);
+
+        try {
+            $retry = new \Fiber(static fn() => $watcher->delay(\Thesis\Time\sec(60)));
+            $retry->start();
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $retry->throw($error)), $error);
+            $timers = new \ReflectionProperty(Internal\Loop::class, 'timers')->getValue(LOOP);
+            \assert($timers instanceof Internal\Loop\Timers);
+            Assert::false($timers->hasReferenced);
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function closingWakesAllRetryDelaysAndDisarmsTheirTimers(): void
+    {
+        [$stream, $peer] = socketPair();
+        $watcher = new StreamWatcher($stream);
+
+        try {
+            virtualTime(static function () use ($watcher) {
+                $start = now();
+                $wait = static fn() => $watcher->delay(\Thesis\Time\sec(10));
+                $first = new \Fiber($wait);
+                $second = new \Fiber($wait);
+                $first->start();
+                $second->start();
+                $watcher->close();
+                checkpoint();
+                Assert::false($first->getReturn());
+                Assert::false($second->getReturn());
+                Assert::equals(now(), $start);
+            });
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function duplicateAndClosedReadSubscriptionsFail(): void
+    {
+        [$reader, $writer] = socketPair();
+        $watcher = new StreamWatcher($reader);
+        $subscribe = static fn() => $watcher->onReadable(static fn() => null);
+
+        try {
+            $subscribe();
+            Assert::instanceOf(thrown($subscribe), \LogicException::class);
+            $watcher->close();
+            Assert::instanceOf(thrown($subscribe), \LogicException::class);
+            Assert::false($watcher->readHangUp());
+            $ticks = LOOP->tickId;
+            Assert::false($watcher->delay(ZERO_DURATION));
+            Assert::same(LOOP->tickId, $ticks);
+        } finally {
+            $watcher->close();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
+    public function peerShutdownWakesHangUpWaits(): void
+    {
+        [$reader, $writer] = socketPair();
+        $watcher = new StreamWatcher($reader);
+
+        try {
+            async(static function (Group $group) use ($watcher, $writer) {
+                $task = $group->task($watcher->readHangUp(...));
+                checkpoint();
+                Assert::false($task->isDone);
+                stream_socket_shutdown($writer, STREAM_SHUT_WR);
+                Assert::true($task->await());
+            });
+        } finally {
+            $watcher->close();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
     public function readCallbackSurvivesLeavingVirtualTime(): void
     {
         [$reader, $writer] = socketPair();

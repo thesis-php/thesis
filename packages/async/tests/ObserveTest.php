@@ -17,9 +17,12 @@ final class ObserveTest
         $record = static function (Event\TaskEvent|Event\ObserverDetached $event) use (&$events) {
             $events[] = $event::class;
             if ($event instanceof Event\TaskCreated) {
+                Assert::same($event->location?->file, __FILE__);
+                Assert::false($event->daemon);
                 Assert::same([$event->id, $event->parent], $event->name === 'root' ? [1, null] : [2, 1]);
             }
             if ($event instanceof Event\TaskSuspended) {
+                Assert::same($event->caller?->location->file, __FILE__);
                 Assert::same($event->target, 2);
             }
         };
@@ -42,6 +45,57 @@ final class ObserveTest
             Event\TaskEnded::class,
             Event\ObserverDetached::class,
         ]);
+    }
+
+    public function failedNestedAsyncReportsAnOrdinaryChildAndItsFailure(): void
+    {
+        $failure = new \DomainException();
+        $outcomes = [];
+        $dispatcher = new Dispatcher([
+            static function (Event\TaskCreated $event) {
+                Assert::false($event->daemon);
+            },
+            static function (Event\TaskEnded $event) use (&$outcomes) {
+                $outcomes[] = [$event->outcome, $event->error];
+            },
+        ]);
+        observe($dispatcher, static fn() => async(static function () use ($failure) {
+            $body = static fn() => throw $failure;
+            Assert::same(Tests\thrown(static fn() => async($body)), $failure);
+            timeoutOr(\Thesis\Time\ZERO_DURATION, static fn() => null);
+        }));
+        Assert::same($outcomes, [
+            [Event\Outcome::Failed, $failure],
+            [Event\Outcome::Cancelled, null],
+            [Event\Outcome::Returned, null],
+        ]);
+    }
+
+    public function creationBeyondTheTraceDepthHasNoLocation(): void
+    {
+        $locations = [];
+        $dispatcher = new Dispatcher([static function (Event\TaskCreated $event) use (&$locations) {
+            $locations[] = $event->location;
+        }]);
+        // A native iterator calls async() with the item as its body and the key as its name.
+        $iterator = new \CallbackFilterIterator(new \ArrayIterator(['root' => static fn() => true]), async(...));
+        $call = $iterator->rewind(...);
+        for ($i = 0; $i < 32; ++$i) {
+            $call = new Once($call)->await(...);
+        }
+        observe($dispatcher, $call);
+        Assert::same($locations, [null]);
+    }
+
+    public function observationsSubscribeOnlyToTheEventsWithListeners(): void
+    {
+        $onlyStarted = new Dispatcher([static function (Event\TaskStarted $event) {}]);
+        observe($onlyStarted, static function () use ($onlyStarted) {
+            $tracer = Internal\Tracer::$active;
+            \assert($tracer !== null);
+            Assert::null(new \ReflectionProperty($tracer, 'onTaskCreated')->getValue($tracer));
+            Assert::same(new \ReflectionProperty($tracer, 'onTaskStarted')->getValue($tracer), $onlyStarted);
+        });
     }
 
     public function nestedObservationsDetachIndependently(): void

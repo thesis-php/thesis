@@ -14,6 +14,69 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class TimersTest
 {
+    public function onlyWatchdogsCannotKeepTheLoopAlive(): void
+    {
+        $timers = new Timers();
+        $noop = static fn() => null;
+        $cancelled = $timers->add(sec(1), $noop, referenced: false);
+        $timers->add(sec(2), $noop, referenced: false);
+        Assert::false($timers->hasReferenced);
+        $timers->add(sec(3), $noop);
+        Assert::true($timers->hasReferenced);
+        Assert::true($timers->cancel($cancelled));
+        Assert::false($timers->cancel($cancelled));
+        $timers->runDue(sec(2));
+        Assert::true($timers->hasReferenced);
+        $timers->runDue(sec(3));
+        Assert::false($timers->hasReferenced);
+        Assert::false($timers->hasEntries);
+    }
+
+    public function cancellingCompactsOnlyWhenDeadEntriesOutnumberLiveTimersEvenIfReleaseThrows(): void
+    {
+        $timers = new Timers();
+        $noop = static fn() => null;
+        $heap = new \ReflectionProperty(Timers::class, 'queue');
+        $ids = [];
+        for ($i = 0; $i < 99; ++$i) {
+            $ids[] = $timers->add(sec($i), $noop);
+        }
+
+        $error = new \DomainException();
+        $last = $timers->add(sec(99), new readonly class ($error) {
+            public function __construct(
+                private \Throwable $error,
+            ) {}
+
+            public function __invoke(): void {}
+
+            public function __destruct()
+            {
+                throw $this->error;
+            }
+        }->__invoke(...));
+        foreach (\array_slice($ids, 0, 50) as $id) {
+            $timers->cancel($id);
+        }
+
+        $before = $heap->getValue($timers);
+        \assert($before instanceof \SplPriorityQueue);
+        Assert::same($before->count(), 100);
+        Assert::same(thrown(static fn() => $timers->cancel($last)), $error);
+        $after = $heap->getValue($timers);
+        \assert($after instanceof \SplPriorityQueue);
+        Assert::same($after->count(), 49);
+    }
+
+    public function dueTimerIsRemovedBeforeCallingItsHandler(): void
+    {
+        $timers = new Timers();
+        $timers->add(ZERO_DURATION, static function () use ($timers) {
+            Assert::false($timers->hasEntries);
+        });
+        $timers->runDue(ZERO_DURATION);
+    }
+
     public function theTimerQueueCannotBeCopied(): void
     {
         Assert::false(new \ReflectionClass(Timers::class)->isCloneable());

@@ -69,6 +69,8 @@ final class Streams
         \assert(isset($this->streams[$streamId]));
         $registration = $this->streams[$streamId];
         if (!$registration->remove($id)) {
+            // Other waiters still need every watched direction. An update would keep them all.
+            // @infection-ignore ReturnRemoval
             return true;
         }
 
@@ -91,6 +93,8 @@ final class Streams
     public function flush(): void
     {
         if ($this->pendingUpdates === []) {
+            // Avoid walking and resetting an empty table on each tick.
+            // @infection-ignore ReturnRemoval
             return;
         }
 

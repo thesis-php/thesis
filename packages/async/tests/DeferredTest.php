@@ -12,6 +12,17 @@ use function Thesis\Time\sec;
 #[Test]
 final class DeferredTest
 {
+    public function anInterruptedAwaitReleasesItsWaiterBeforeCompletion(): void
+    {
+        /** @var Deferred<null> */
+        $pending = new Deferred();
+        $fiber = new \Fiber($pending->await(...));
+        $fiber->start();
+        $error = new \DomainException();
+        Assert::same(thrown(static fn() => $fiber->throw($error)), $error);
+        Assert::same(new \ReflectionProperty(Deferred::class, 'waiters')->getValue($pending), []);
+    }
+
     public function aLiveLoopReleasesAnUnreachableDeferredAndItsWaiter(): void
     {
         /** @var Deferred<null> */

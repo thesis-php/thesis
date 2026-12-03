@@ -96,6 +96,8 @@ final class StreamWatcher
         $suspension = new Suspension();
         $timerId = LOOP->scheduleAfter($duration, $suspension);
         $this->delays ??= new \WeakMap();
+        // The weak keys are the waiting suspensions. close() ignores their values.
+        // @infection-ignore TrueValue
         $this->delays[$suspension] = true;
 
         try {

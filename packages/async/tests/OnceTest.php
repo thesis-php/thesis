@@ -12,6 +12,27 @@ use function Thesis\Time\sec;
 #[Test]
 final class OnceTest
 {
+    public function aCancelledCallerCannotStartInitialization(): void
+    {
+        $calls = 0;
+        $once = new Once(static function () use (&$calls) {
+            return ++$calls;
+        });
+        async(static function (Group $group) use ($once) {
+            $group->task(static function () use ($once) {
+                try {
+                    checkpoint();
+                } finally {
+                    $once->await();
+                }
+            });
+            checkpoint();
+            $group->cancelChildren();
+        });
+        Assert::same($calls, 0);
+        Assert::same($once->await(), 1);
+    }
+
     public function waitingCallersShareOneRetry(): void
     {
         $calls = 0;

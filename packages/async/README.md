@@ -138,7 +138,7 @@ including on cancellation or failure.
 
 Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks. The callback must return
 without suspending. Call the returned closure to release the subscription. The last release
-restores the previous signal handler.
+restores the previous signal handler. Subscribing to SIGKILL or SIGSTOP throws a `RuntimeException`.
 
 An `onSignal()` callback can call `queue()` to queue work for the next batch.
 Calling async from a handler registered directly with `pcntl_signal()` is unsupported:

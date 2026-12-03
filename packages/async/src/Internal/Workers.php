@@ -8,6 +8,7 @@ use Thesis\Async\Group;
 use Thesis\Async\LocalMutex;
 use function Thesis\Async\async;
 use function Thesis\Async\synchronized;
+use function Thesis\Async\throwIfCancelled;
 
 /**
  * The worker pool behind `Thesis\Async\each()` and `Thesis\Async\map()`: at most $concurrency tasks,
@@ -44,10 +45,13 @@ final class Workers
     public static function run(iterable $items, int $concurrency, \Closure $fn): void
     {
         async(static function (Group $group) use ($items, $concurrency, $fn) {
+            // A single worker or a non-suspending array never contends for the iterator mutex.
+            // @infection-ignore LogicalOr
+            $mutex = $concurrency === 1 || \is_array($items) ? null : new LocalMutex();
             new self(
                 group: $group,
                 items: (static fn() => yield from $items)(),
-                mutex: $concurrency === 1 || \is_array($items) ? null : new LocalMutex(),
+                mutex: $mutex,
                 concurrency: $concurrency,
                 fn: $fn,
             )->spawn();
@@ -80,7 +84,7 @@ final class Workers
             while (($next = $this->take()) !== null) {
                 // Started before $fn, which may wait: the next item is taken while this one is being processed.
                 // A worker that turns out to be unneeded finds the items exhausted and returns.
-                Task::current()?->throwIfCancelledUnlessShielded();
+                throwIfCancelled();
 
                 if (++$this->busy === $this->workers && $this->workers < $this->concurrency) {
                     $this->spawn();
@@ -119,7 +123,7 @@ final class Workers
     {
         // After a failure the group cancels its tasks, but a lock handed over just before wins over cancellation,
         // and a $fn that catches Cancelled returns normally: nothing more is pulled then.
-        Task::current()?->throwIfCancelledUnlessShielded();
+        throwIfCancelled();
 
         // A generator is started by valid(): next() is called only from the second item on,
         // so an item is pulled when it is taken, not ahead of it.

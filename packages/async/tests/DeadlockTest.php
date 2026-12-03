@@ -13,6 +13,25 @@ use function Thesis\Time\sec;
 #[Test]
 final class DeadlockTest
 {
+    public function aSiblingDirectoryWithTheSourcePrefixIsACaller(): void
+    {
+        $source = \dirname(__DIR__) . '/src';
+        $locate = new \ReflectionMethod(Deadlock::class, 'waitLocation');
+        $frames = [
+            ['file' => $source . '/api.php', 'line' => 10],
+            ['file' => $source . '-extension/app.php', 'line' => 20],
+        ];
+        Assert::same($locate->invoke(null, $frames), $source . '-extension/app.php:20');
+    }
+
+    public function aDeadlockInMainReportsTheCallSite(): void
+    {
+        $line = __LINE__ + 1;
+        $error = thrown(static fn() => new Deferred()->await());
+        $expected = "The loop has no work that can complete the wait.\n" . __FILE__ . ':' . $line;
+        Assert::same($error->getMessage(), $expected);
+    }
+
     public function deadlockShowsTheTaskWaitAndJoinsItsCleanup(): void
     {
         $cleaned = false;

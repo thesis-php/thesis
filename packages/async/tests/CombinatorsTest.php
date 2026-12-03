@@ -225,6 +225,58 @@ final class CombinatorsTest
         Assert::same(map($items, 2, static fn() => true), ['a' => true, 'b' => true, 'c' => true]);
     }
 
+    public function aGeneratorThatCancelsItsOwnerCannotDeliverItsNextItem(): void
+    {
+        $seen = [];
+        async(static function (Group $root) use (&$seen) {
+            $owner = $root->task(static function () use (&$owner, &$seen) {
+                $items = (static function () use (&$owner) {
+                    \assert($owner !== null);
+                    $owner->cancel();
+
+                    yield 1;
+                })();
+                each($items, 1, static function (int $item) use (&$seen) {
+                    $seen[] = $item;
+                });
+            });
+        });
+        Assert::same($seen, []);
+    }
+
+    public function cancellingInsideTheCallbackStopsTheGeneratorBeforeItsNextPull(): void
+    {
+        $pulled = [];
+        async(static function (Group $root) use (&$pulled) {
+            $root->task(static function () use ($root, &$pulled) {
+                $items = (static function () use (&$pulled) {
+                    $pulled[] = 1;
+                    yield 1;
+                    $pulled[] = 2;
+                    yield 2;
+                })();
+                each($items, 1, $root->cancelChildren(...));
+            });
+        });
+        Assert::same($pulled, [1]);
+    }
+
+    public function idleWorkersCanLaterFillTheConcurrencyLimit(): void
+    {
+        $running = 0;
+        $peak = 0;
+        virtualTime(static function () use (&$running, &$peak) {
+            each(range(1, 8), 3, static function (int $item) use (&$running, &$peak) {
+                $peak = max($peak, ++$running);
+                if ($item > 2) {
+                    delay(sec(1));
+                }
+                --$running;
+            });
+        });
+        Assert::same($peak, 3);
+    }
+
     public function handlesEmptyInput(): void
     {
         /** @var list<callable(): int> $tasks */

@@ -18,6 +18,55 @@ use function Thesis\Time\sec;
 #[Test]
 final class SuspensionTest
 {
+    public function cancellationBetweenSelectingTheScopeAndRegisteringTheWaitDoesNotPark(): void
+    {
+        $checked = false;
+        async(static function (Group $root) use (&$checked) {
+            $root->task(static function () use ($root, &$checked) {
+                $scope = scope();
+                $root->cancelChildren();
+
+                try {
+                    $scope->waitFor(new Suspension());
+                } catch (Cancelled) {
+                    $checked = true;
+                }
+            });
+        });
+        Assert::true($checked);
+    }
+
+    public function aTaskChecksCancellationAfterItsWaitHasBeenWoken(): void
+    {
+        $continued = false;
+        async(static function (Group $group) use (&$continued) {
+            $wait = new Suspension();
+            $task = $group->task(static function () use ($wait, &$continued) {
+                $scope = scope();
+                $scope->waitFor($wait);
+                $continued = true;
+            });
+            checkpoint();
+            $wait->wake();
+            $task->cancel();
+        });
+        Assert::false($continued);
+    }
+
+    public function checkpointCompletionRejectsALaterWake(): void
+    {
+        $wait = new Suspension();
+        $fiber = new \Fiber($wait->suspend(...));
+        $fiber->start();
+        $wait->resumeFiber();
+        Assert::true($fiber->isTerminated());
+        Assert::false($wait->wake());
+
+        $ready = new Suspension();
+        $ready->resumeFiber();
+        Assert::false($ready->wake());
+    }
+
     public function aCancelledReaderLeavesTheQueuedMessageForTheOtherReader(): void
     {
         async(static function (Group $scope) {

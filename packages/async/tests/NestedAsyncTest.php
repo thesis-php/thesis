@@ -14,6 +14,133 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class NestedAsyncTest
 {
+    public function aMainCallbackCannotStartWorkThroughACancelledGroup(): void
+    {
+        $error = null;
+        async(static function (Group $root) use (&$error) {
+            $root->task(static function (Group $child) use ($root, &$error) {
+                $root->cancelChildren();
+                queue(static function () use ($child, &$error) {
+                    $error = thrown(static fn() => $child->task(static fn() => null));
+                });
+                shield(checkpoint(...));
+            });
+        });
+        Assert::instanceOf($error, TaskCancelled::class);
+    }
+
+    public function aDiscardedResultCannotStartWorkAfterItsChildlessOwnerBodyReturns(): void
+    {
+        /** @var ScopedValue<object> */
+        $binding = new ScopedValue();
+        $failure = new \DomainException();
+        /** @var Deferred<\Throwable> */
+        $rejected = new Deferred();
+        async(static function (Group $root) use ($binding, $failure, $rejected) {
+            $bound = new readonly class ($failure) {
+                public function __construct(
+                    private \Throwable $error,
+                ) {}
+
+                public function __destruct()
+                {
+                    throw $this->error;
+                }
+            };
+            $body = static fn(Group $owner) => new readonly class ($owner, $rejected) {
+                /**
+                 * @param Deferred<\Throwable> $rejected
+                 */
+                public function __construct(
+                    private Group $owner,
+                    private Deferred $rejected,
+                ) {}
+
+                public function __destruct()
+                {
+                    $this->rejected->complete(thrown(fn() => $this->owner->task(static fn() => null)));
+                }
+            };
+            $task = $binding->with($bound, static fn() => $root->task($body));
+            unset($bound);
+            Assert::same(thrown($task->await(...)), $failure);
+        });
+        Assert::instanceOf($rejected->await(), \LogicException::class);
+    }
+
+    public function aRetainedFailedChildReleasesTheParentThatHandledItsError(): void
+    {
+        $error = new \DomainException();
+        [$parent, $child] = async(static function (Group $group) use ($error) {
+            $child = $group->task(static fn() => throw $error);
+            Assert::same(thrown($child->await(...)), $error);
+
+            return [\WeakReference::create($group), $child];
+        });
+        Assert::true($child->isDone);
+        Assert::null($parent->get());
+    }
+
+    public function anInterruptedForeignJoinReleasesItsSuspensionImmediately(): void
+    {
+        async(static function (Group $group) {
+            $child = $group->task(static fn() => 42);
+            $caller = new \Fiber($child->await(...));
+            $caller->start();
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $caller->throw($error)), $error);
+            Assert::same(new \ReflectionProperty(Internal\Task::class, 'joinSuspensions')->getValue($child), []);
+        });
+    }
+
+    public function aForeignWaiterCannotReturnWhileAFailedCancelledTaskStillHasChildren(): void
+    {
+        $failure = new \DomainException();
+        $observed = null;
+        $run = static function (Group $root) use ($failure, &$observed) {
+            $target = $root->task(static function (Group $group) use (&$target, $failure, &$observed) {
+                $group->task(static function () use (&$target, &$observed) {
+                    try {
+                        checkpoint();
+                    } finally {
+                        \assert($target instanceof Internal\Task);
+                        $state = [$target->isDone, $target->error];
+                        $observer = new \Fiber($target->await(...));
+                        $observer->start();
+                        $observed = [...$state, $observer->isSuspended()];
+                    }
+                });
+                checkpoint();
+                \assert($target !== null);
+                $target->cancel();
+
+                throw $failure;
+            });
+
+            Assert::same(thrown($target->await(...)), $failure);
+        };
+
+        try {
+            async($run);
+            checkpoint();
+        } catch (\DomainException $error) {
+            Assert::same($error, $failure);
+        }
+        Assert::same($observed, [false, $failure, true]);
+    }
+
+    public function aFinishedFailedChildReportsItsErrorToAnUnrelatedTask(): void
+    {
+        $error = new \DomainException();
+        $child = async(static function (Group $group) use ($error) {
+            $child = $group->task(static fn() => throw $error);
+            Assert::same(thrown($child->await(...)), $error);
+
+            return $child;
+        });
+        Assert::same(async(static fn() => thrown($child->await(...))), $error);
+    }
+
     public function awaitingAChildIncludesTheDestructionOfItsBody(): void
     {
         $bodyError = new \DomainException();
@@ -191,6 +318,26 @@ final class NestedAsyncTest
         });
 
         Assert::same($events, ['child finished', 'caller joined']);
+    }
+
+    public function aBurstLeavesAtMost128ReusableWorkers(): void
+    {
+        $fibers = [];
+        async(static function (Group $group) use (&$fibers) {
+            for ($i = 0; $i < 130; ++$i) {
+                $group->task(static function () use (&$fibers) {
+                    $fiber = \Fiber::getCurrent();
+                    \assert($fiber !== null);
+                    $fibers[] = $fiber;
+                    unset($fiber);
+                    checkpoint();
+                });
+            }
+        });
+
+        $idle = array_filter($fibers, static fn(\Fiber $fiber) => $fiber->isSuspended());
+        Assert::count($idle, 128);
+        Assert::same(async(static fn() => \Fiber::getCurrent()), end($idle));
     }
 
     public function completedChildReleasesItsParent(): void

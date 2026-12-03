@@ -48,6 +48,64 @@ final class InterruptedWaitTest
         Assert::same($events, ['cleaned', $error]);
     }
 
+    public function aForceClosedWorkerReleasesItsBodyAndBindings(): void
+    {
+        /** @var ScopedValue<object> */
+        $binding = new ScopedValue();
+        $object = new \stdClass();
+        $bound = new \stdClass();
+        $bodyRef = \WeakReference::create($object);
+        $boundRef = \WeakReference::create($bound);
+        $body = static function () use ($object) {
+            \Fiber::suspend();
+
+            return $object;
+        };
+        // Keep the task handle without joining the worker whose last fiber reference is about to be dropped.
+        $start = new \ReflectionMethod(Internal\Task::class, 'start');
+        $task = $binding->with($bound, static fn() => $start->invoke(null, $body, null));
+        unset($body, $object, $bound);
+        checkpoint();
+        gc_collect_cycles();
+
+        Assert::instanceOf($task, Task::class);
+        Assert::null($bodyRef->get());
+        Assert::null($boundRef->get());
+    }
+
+    public function forceClosingAWorkerDuringBindingReleaseClearsItsCurrentTask(): void
+    {
+        /** @var ScopedValue<object> */
+        $binding = new ScopedValue();
+        $object = new class {
+            public function __destruct()
+            {
+                \Fiber::suspend();
+            }
+        };
+        $start = new \ReflectionMethod(Internal\Task::class, 'start');
+        $task = $binding->with($object, static fn() => $start->invoke(null, static fn() => null, null));
+        \assert($task instanceof Internal\Task);
+        unset($object);
+
+        // Run this queued task in a worker whose finally can inspect the mapping while the fiber is still alive.
+        $queue = new \ReflectionProperty(Internal\Loop::class, 'queue')->getValue(LOOP);
+        \assert($queue instanceof \SplQueue);
+        Assert::same($queue->dequeue(), $task);
+        $current = $task;
+        $worker = new \Fiber(static function () use ($task, &$current) {
+            try {
+                $task->run();
+            } finally {
+                $current = Internal\Task::current();
+            }
+        });
+        $worker->start();
+        Assert::true($worker->isSuspended());
+        unset($worker);
+        Assert::null($current);
+    }
+
     public function forceClosedCallerPropagatesTheSuspensionFailure(): void
     {
         self::checkForceClose(static function () {

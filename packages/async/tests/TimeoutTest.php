@@ -15,6 +15,44 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class TimeoutTest
 {
+    public function parentMayHandleAnErrorFromItsDeadlineBody(): void
+    {
+        $error = new \DomainException();
+        Assert::same(async(static fn() => thrown(static fn() => timeout(sec(1), static fn() => throw $error))), $error);
+    }
+
+    public function cancellationDuringADeadlineJoinReportsTheUnhandledFailureBeforeCleanup(): void
+    {
+        $failure = new \DomainException();
+        $run = static function (Group $root) use ($failure) {
+            $owner = $root->task(static function () use (&$owner, $failure) {
+                try {
+                    timeout(sec(60), static function () use (&$owner, $failure) {
+                        \assert($owner !== null);
+                        $owner->cancel();
+
+                        throw $failure;
+                    });
+                } finally {
+                    shield(static fn() => delay(sec(30)));
+                }
+            });
+            delay(sec(20));
+
+            throw new \LogicException('The failure did not reach the root before cleanup.');
+        };
+
+        Assert::same(thrown(static fn() => virtualTime(static fn() => async($run))), $failure);
+    }
+
+    public function returningBeforeTheDeadlineDisarmsItsTimer(): void
+    {
+        timeout(sec(60), static fn() => null);
+        $timers = new \ReflectionProperty(Internal\Loop::class, 'timers')->getValue(Internal\LOOP);
+        \assert($timers instanceof Internal\Loop\Timers);
+        Assert::false($timers->hasReferenced);
+    }
+
     public function readsTheNearestDeadline(): void
     {
         virtualTime(static function () {

@@ -46,7 +46,7 @@ final class Clock
      */
     public function virtualTime(callable $body): mixed
     {
-        $this->virtualNow ??= $this->now;
+        $this->virtualNow = $this->now;
 
         ++$this->virtualTimeLevel;
 

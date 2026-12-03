@@ -237,7 +237,9 @@ final class CancellationTest
                 $owner->cancel();
                 $error = thrown(static fn() => $other->task(static fn() => null));
                 Assert::instanceOf($error, TaskCancelled::class);
-                Assert::instanceOf($error->getPrevious(), Cancelled::class);
+                $cause = $error->getPrevious();
+                Assert::instanceOf($cause, Cancelled::class);
+                Assert::same($cause->getMessage(), 'The task is cancelled.');
             });
         });
     }
