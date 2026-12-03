@@ -8,7 +8,6 @@ use Io\Poll\Backend;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\Watcher;
-use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use function Thesis\AsyncX\Internal\nextWatcherId;
 
@@ -81,13 +80,13 @@ final class Streams
         return true;
     }
 
-    public function wakeReady(Watcher $watcher, Loop $loop): void
+    public function wakeReady(Watcher $watcher): void
     {
         $streamId = $watcher->getData();
         \assert(\is_int($streamId) && isset($this->streams[$streamId]));
 
         $registration = $this->streams[$streamId];
-        $registration->wakeReady($loop, $this->registrations);
+        $registration->wakeReady($this->registrations);
         $this->pendingUpdates[$streamId] = $registration;
     }
 

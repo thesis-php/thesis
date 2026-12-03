@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\AsyncX;
 
 use Io\Poll\Event;
-use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
 use Time\Duration;
 use function Thesis\AsyncX\Internal\scope;
@@ -26,10 +25,11 @@ final class StreamWatcher
     private ?\WeakMap $registrations = null;
 
     /**
-     * The loop owns the notification until delivery or teardown.
-     * @var ?\WeakMap<\Closure(): void, array{string, \Closure(): void}>
+     * @var (\Closure(): void)|null
      */
-    private ?\WeakMap $readCallbacks = null;
+    private ?\Closure $readCallback = null;
+
+    private ?string $readCallbackId = null;
 
     /**
      * @var ?\WeakMap<Suspension, true>
@@ -74,14 +74,13 @@ final class StreamWatcher
      */
     public function onReadable(callable $callback, bool $hangUpOnly = false): void
     {
-        if ($this->isClosed || ($this->readCallbacks !== null && \count($this->readCallbacks) > 0)) {
+        if ($this->isClosed || $this->readCallback !== null) {
             throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
         }
 
-        $notify = $this->notifyReadable(...);
-        $id = LOOP->watchStream($this->stream, $hangUpOnly ? Event::ReadHangUp : Event::Read, $notify);
-        $this->readCallbacks ??= new \WeakMap();
-        $this->readCallbacks[$notify] = [$id, $callback(...)];
+        $event = $hangUpOnly ? Event::ReadHangUp : Event::Read;
+        $this->readCallbackId = LOOP->watchStream($this->stream, $event, $this->notifyReadable(...));
+        $this->readCallback = $callback(...);
     }
 
     /**
@@ -112,11 +111,12 @@ final class StreamWatcher
 
     private function notifyReadable(): void
     {
-        foreach ($this->readCallbacks ?? [] as $notify => [, $callback]) {
-            unset($this->readCallbacks[$notify]);
-            $callback();
+        $callback = $this->readCallback;
+        $this->readCallback = null;
+        $this->readCallbackId = null;
 
-            return;
+        if ($callback !== null) {
+            $callback();
         }
     }
 
@@ -167,10 +167,11 @@ final class StreamWatcher
         $this->registrations = null;
 
         // Releasing the callback can run a user destructor. Finish waking the waiters first.
-        foreach ($this->readCallbacks ?? [] as [$id]) {
-            LOOP->cancel($id);
+        if ($this->readCallbackId !== null) {
+            LOOP->cancel($this->readCallbackId);
+            $this->readCallbackId = null;
+            $this->readCallback = null;
         }
-        $this->readCallbacks = null;
     }
 
     private function __clone() {}

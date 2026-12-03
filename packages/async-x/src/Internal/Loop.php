@@ -275,7 +275,7 @@ final class Loop
                     continue;
                 }
 
-                $this->streams->wakeReady($watcher, $this);
+                $this->streams->wakeReady($watcher);
             }
         }
 

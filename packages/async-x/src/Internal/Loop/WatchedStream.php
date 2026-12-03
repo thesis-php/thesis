@@ -7,8 +7,8 @@ namespace Thesis\AsyncX\Internal\Loop;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\Watcher;
-use Thesis\AsyncX\Internal\Loop;
 use Thesis\AsyncX\Internal\Suspension;
+use const Thesis\AsyncX\Internal\LOOP;
 
 /**
  * One stream's registration in a poll context.
@@ -93,7 +93,7 @@ final class WatchedStream
     /**
      * @param array<string, int> $registrations
      */
-    public function wakeReady(Loop $loop, array &$registrations): void
+    public function wakeReady(array &$registrations): void
     {
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
         foreach ($this->watcher->getWatchedEvents() as $event) {
@@ -103,7 +103,7 @@ final class WatchedStream
                     if ($waiter instanceof Suspension) {
                         $waiter->wake();
                     } else {
-                        $loop->queue($waiter);
+                        LOOP->queue($waiter);
                     }
                 }
                 unset($this->waiters[$event->name]);
