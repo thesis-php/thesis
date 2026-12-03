@@ -627,7 +627,7 @@ final class ChannelTest
 
         $value = null;
         virtualTime(static function () use ($channel, &$value) {
-            LOOP->watchTimer(sec(1), static function () use ($channel) {
+            LOOP->scheduleAfter(sec(1), static function () use ($channel) {
                 Assert::same($channel->trySend('value'), SendResult::Sent);
             });
 

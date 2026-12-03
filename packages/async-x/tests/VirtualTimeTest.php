@@ -73,7 +73,7 @@ final class VirtualTimeTest
     {
         $done = new Deferred();
         $before = now();
-        LOOP->watchTimer(sec(3600), static function () use ($done) {
+        LOOP->scheduleAfter(sec(3600), static function () use ($done) {
             $done->complete(null);
         });
         virtualTime(static function () use ($done, $before) {
@@ -116,7 +116,7 @@ final class VirtualTimeTest
         $deadline = null;
         $run = static function () use ($failure, $done, &$deadline) {
             $deadline = now()->add(sec(10));
-            LOOP->watchTimer(sec(10), static function () use ($done) {
+            LOOP->scheduleAfter(sec(10), static function () use ($done) {
                 $done->complete(null);
             });
             block(sec(7));
@@ -158,7 +158,7 @@ final class VirtualTimeTest
         $loop = LOOP;
 
         $expired = false;
-        $loop->watchTimer(ms(20), static function () use (&$expired) {
+        $loop->scheduleAfter(ms(20), static function () use (&$expired) {
             $expired = true;
         });
         $ticks = 0;
@@ -230,7 +230,7 @@ final class VirtualTimeTest
             $suspension = new Suspension();
             $start = now();
             $streamId = $loop->watchStream($pair[0], Event::Write, $suspension);
-            $timerId = $loop->watchTimer(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
+            $timerId = $loop->scheduleAfter(sec(60), static fn() => Assert::fail('Timer ran before the stream wait.'));
 
             try {
                 $suspension->suspend();

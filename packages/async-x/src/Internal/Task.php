@@ -82,7 +82,7 @@ final class Task implements TaskI, Group, Scope
                     $task->deadline = $deadline;
                 }
 
-                $timerId = LOOP->watchDeadline($deadline, $expire);
+                $timerId = LOOP->scheduleAt($deadline, $expire);
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.

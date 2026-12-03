@@ -34,7 +34,7 @@ final class CheckpointTest
 
             Expect::exception(TaskCancelled::class);
             $loop = LOOP;
-            $timerId = $loop->watchTimer(ZERO_DURATION, $worker->cancel(...));
+            $timerId = $loop->scheduleAfter(ZERO_DURATION, $worker->cancel(...));
 
             try {
                 $worker->await();

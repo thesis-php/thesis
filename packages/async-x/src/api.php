@@ -231,7 +231,7 @@ function shield(callable $body): mixed
  */
 function timer(Duration $delay, callable $callback, bool $referenced = true): \Closure
 {
-    $id = LOOP->watchTimer($delay, $callback(...), $referenced);
+    $id = LOOP->scheduleAfter($delay, $callback(...), $referenced);
 
     return static function () use ($id) {
         LOOP->cancel($id);
@@ -248,7 +248,7 @@ function delay(Duration $duration): void
     $scope = scope();
 
     $suspension = new Suspension();
-    $timerId = LOOP->watchTimer($duration, $suspension);
+    $timerId = LOOP->scheduleAfter($duration, $suspension);
 
     try {
         $scope->waitFor($suspension);

@@ -94,7 +94,7 @@ final class StreamWatcher
 
         $scope = scope();
         $suspension = new Suspension();
-        $timerId = LOOP->watchTimer($duration, $suspension);
+        $timerId = LOOP->scheduleAfter($duration, $suspension);
         $this->delays ??= new \WeakMap();
         $this->delays[$suspension] = true;
 

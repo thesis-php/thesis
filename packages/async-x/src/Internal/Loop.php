@@ -96,7 +96,7 @@ final class Loop
      * @param (\Closure(): void)|Suspension $onExpiry
      * @return string the registration ID
      */
-    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry, bool $referenced = true): string
+    public function scheduleAfter(Duration $duration, \Closure|Suspension $onExpiry, bool $referenced = true): string
     {
         $now = $this->clock->now;
         $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
@@ -107,7 +107,7 @@ final class Loop
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
      */
-    public function watchDeadline(Duration $deadline, \Closure|Suspension $onExpiry): string
+    public function scheduleAt(Duration $deadline, \Closure|Suspension $onExpiry): string
     {
         return $this->timers->add($deadline, $onExpiry);
     }

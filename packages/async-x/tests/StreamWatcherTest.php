@@ -132,7 +132,7 @@ final class StreamWatcherTest
             $firstWait->start();
 
             // Timers run after polling, before the signalled writer resumes.
-            $loop->watchTimer(ZERO_DURATION, static function () use ($secondWait, $first) {
+            $loop->scheduleAfter(ZERO_DURATION, static function () use ($secondWait, $first) {
                 $secondWait->start();
                 $first->close();
             });
@@ -160,7 +160,7 @@ final class StreamWatcherTest
             async(static function (Group $group) use ($watcher) {
                 $worker = $group->task(static function () use ($watcher, &$worker) {
                     \assert($worker instanceof Task);
-                    LOOP->watchTimer(ZERO_DURATION, $worker->cancel(...));
+                    LOOP->scheduleAfter(ZERO_DURATION, $worker->cancel(...));
                     $watcher->writable();
                     Assert::fail('Resumed after cancellation.');
                 });
