@@ -58,7 +58,6 @@ return new Config(
         'testo/testo' => '^0.10.29',
     ],
     autoloadDev: [
-        'Thesis\Async\Benchmarks\\' => 'packages/async/benchmarks/',
         'Thesis\AsyncX\Benchmarks\\' => 'packages/async-x/benchmarks/',
         'Thesis\Http\Benchmarks\\' => 'packages/http/benchmarks/',
         'Thesis\Monorepo\\' => 'tools/monorepo/src/',
@@ -66,8 +65,6 @@ return new Config(
         'Thesis\PhpCsFixer\\' => 'tools/php-cs-fixer/src/',
         'Thesis\PhpCsFixer\Tests\\' => 'tools/php-cs-fixer/tests/',
         'Thesis\PhpStanRules\\' => 'tools/phpstan/src/',
-        'Thesis\TraceRecorder\\' => 'tools/trace-recorder/src/',
-        'Thesis\TraceRecorder\Tests\\' => 'tools/trace-recorder/tests/',
     ],
     allowPlugins: [
         'ergebnis/composer-normalize' => true,

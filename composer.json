@@ -87,7 +87,6 @@
     },
     "replace": {
         "thesis/amqp": "2.0.x-dev",
-        "thesis/async": "0.1.x-dev",
         "thesis/async-trace": "0.1.x-dev",
         "thesis/async-x": "0.1.x-dev",
         "thesis/cache": "0.1.x-dev",
@@ -117,7 +116,6 @@
             "Thesis\\Amqp\\": "packages/amqp/src/",
             "Thesis\\AsyncTrace\\": "packages/async-trace/src/",
             "Thesis\\AsyncX\\": "packages/async-x/src/",
-            "Thesis\\Async\\": "packages/async/src/",
             "Thesis\\Cache\\": "packages/cache/src/",
             "Thesis\\Formatter\\": "packages/formatter/src/",
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
@@ -131,10 +129,6 @@
         },
         "files": [
             "packages/amqp/src/Internal/internal.php",
-            "packages/async/src/Internal/internal.php",
-            "packages/async/src/Trace/api.php",
-            "packages/async/src/api.php",
-            "packages/async/src/platform.php",
             "packages/async-x/src/Internal/internal.php",
             "packages/async-x/src/api.php",
             "packages/exceptionally/src/api.php",
@@ -166,8 +160,6 @@
             "Thesis\\AsyncTrace\\": "packages/async-trace/tests/",
             "Thesis\\AsyncX\\": "packages/async-x/tests/",
             "Thesis\\AsyncX\\Benchmarks\\": "packages/async-x/benchmarks/",
-            "Thesis\\Async\\": "packages/async/tests/",
-            "Thesis\\Async\\Benchmarks\\": "packages/async/benchmarks/",
             "Thesis\\Cache\\": "packages/cache/tests/",
             "Thesis\\Formatter\\": "packages/formatter/tests/",
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",
@@ -182,14 +174,11 @@
             "Thesis\\PhpStanRules\\": "tools/phpstan/src/",
             "Thesis\\SourceLocation\\": "packages/source-location/tests/",
             "Thesis\\TestoPlugin\\": "packages/testo-plugin/tests/",
-            "Thesis\\Time\\": "packages/time/tests/",
-            "Thesis\\TraceRecorder\\": "tools/trace-recorder/src/",
-            "Thesis\\TraceRecorder\\Tests\\": "tools/trace-recorder/tests/"
+            "Thesis\\Time\\": "packages/time/tests/"
         },
         "files": [
             "packages/amqp/tests/helpers.php",
             "packages/amqp/codegen/generate.php",
-            "packages/async/tests/helpers.php",
             "packages/async-trace/tests/helpers.php",
             "packages/async-x/tests/helpers.php",
             "packages/cache/tests/helpers.php",

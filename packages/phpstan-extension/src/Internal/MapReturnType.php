@@ -24,7 +24,7 @@ final readonly class MapReturnType implements DynamicFunctionReturnTypeExtension
     #[\Override]
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
-        return $functionReflection->getName() === 'Thesis\Async\map';
+        return $functionReflection->getName() === 'Thesis\AsyncX\map';
     }
 
     #[\Override]

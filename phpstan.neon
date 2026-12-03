@@ -45,7 +45,7 @@ services:
     -
         class: Thesis\PhpStanRules\AsyncClockRule
         arguments:
-            sourceDirectory: packages/async/src
+            sourceDirectory: packages/async-x/src
         tags: [phpstan.rules.rule]
     -
         class: Thesis\PhpStanRules\AsyncClockRule

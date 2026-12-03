@@ -16,12 +16,6 @@ component_management:
         - packages/amqp/src/**
       flag_regexes:
         - '^amqp$'
-    - component_id: async
-      name: thesis/async
-      paths:
-        - packages/async/src/**
-      flag_regexes:
-        - '^async$'
     - component_id: async-trace
       name: thesis/async-trace
       paths:

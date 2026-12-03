@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\PhpstanExtension;
 
 use function PHPStan\Testing\assertType;
-use function Thesis\Async\map;
+use function Thesis\AsyncX\map;
 
 /**
  * Not called: `make phpstan` checks the assertions when it analyses the file.

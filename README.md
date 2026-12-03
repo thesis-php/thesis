@@ -18,7 +18,6 @@ from a read-only repository of its own, so issues and pull requests go here.
 | Package | Release | Description |
 |---|---|---|
 | [thesis/amqp](packages/amqp) | [![Release](https://img.shields.io/github/v/release/thesis-php/amqp)](https://github.com/thesis-php/amqp/releases) | AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects. |
-| [thesis/async](packages/async) | [![Release](https://img.shields.io/github/v/release/thesis-php/async)](https://github.com/thesis-php/async/releases) | Structured concurrency for PHP fibers with an event loop and task-tree cancellation. |
 | [thesis/async-trace](packages/async-trace) | [![Release](https://img.shields.io/github/v/release/thesis-php/async-trace)](https://github.com/thesis-php/async-trace/releases) | Trace thesis/async-x tasks to diagnose cancellation, blocking code and long waits. |
 | [thesis/async-x](packages/async-x) | [![Release](https://img.shields.io/github/v/release/thesis-php/async-x)](https://github.com/thesis-php/async-x/releases) | Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization. |
 | [thesis/cache](packages/cache) | [![Release](https://img.shields.io/github/v/release/thesis-php/cache)](https://github.com/thesis-php/cache/releases) | Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. |
@@ -34,7 +33,7 @@ from a read-only repository of its own, so issues and pull requests go here.
 | [thesis/phpstan-extension](packages/phpstan-extension) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan-extension)](https://github.com/thesis-php/phpstan-extension/releases) | PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them. |
 | [thesis/process](packages/process) | [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases) | Group-owned Unix worker processes with signal handling and inherited IPC descriptors. |
 | [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Find source locations and callers outside a library, including in code run by eval(). |
-| [thesis/testo-plugin](packages/testo-plugin) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases) | Testo plugins for async and async-x event loops, virtual time and PHP errors as test failures. |
+| [thesis/testo-plugin](packages/testo-plugin) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases) | Testo plugins for the async-x event loop, virtual time and PHP errors as test failures. |
 | [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks. |
 
 <!-- packages:end -->

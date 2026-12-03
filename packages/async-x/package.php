@@ -26,6 +26,13 @@ return new Manifest(
         'lazy-initialization',
     ],
     require: ['thesis/dispatcher' => '*', 'thesis/source-location' => '*', 'thesis/time' => '^0.4.1'],
+    requireDev: [
+        'ext-pcntl' => '*',
+        'ext-posix' => '*',
+        'testo/assert' => '^0.1.17',
+        'testo/test' => '^0.1.8',
+        'testo/testo' => '^0.10.29',
+    ],
     suggest: ['ext-pcntl' => 'To subscribe to Unix signals'],
     optional: ['ext-pcntl'],
     skip: [

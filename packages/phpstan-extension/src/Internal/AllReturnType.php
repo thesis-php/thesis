@@ -25,7 +25,7 @@ final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
     #[\Override]
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
-        return $functionReflection->getName() === 'Thesis\Async\all';
+        return $functionReflection->getName() === 'Thesis\AsyncX\all';
     }
 
     #[\Override]

@@ -11,8 +11,6 @@ use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
-use Thesis\Async\Internal\Loop;
-use Thesis\Async\Internal\Scope as AsyncScope;
 
 /**
  * @implements Rule<FuncCall>
@@ -47,17 +45,9 @@ final readonly class AsyncClockRule implements Rule
             return [];
         }
 
-        if ($function === 'hrtime' && $scope->getFunctionName() === 'now' && \in_array(
-            needle: $scope->getClassReflection()?->getName(),
-            haystack: [Loop::class, AsyncScope::class],
-            strict: true,
-        )) {
-            return [];
-        }
-
         return [
             RuleErrorBuilder
-                ::message("{$function}() bypasses virtual time. Read the scope or loop clock instead.")
+                ::message("{$function}() bypasses virtual time. Read the loop clock instead.")
                 ->identifier('thesis.asyncClock')
                 ->build(),
         ];

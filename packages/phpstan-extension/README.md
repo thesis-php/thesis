@@ -35,14 +35,14 @@ includes:
 
 Requires PHPStan 2.3+.
 
-## thesis/async
+## thesis/async-x
 
 `all()` and `allSettled()` of an array shape of callables return the shape of their results, a type per key:
 
 ```php
 use function PHPStan\Testing\assertType;
-use function Thesis\Async\all;
-use function Thesis\Async\allSettled;
+use function Thesis\AsyncX\all;
+use function Thesis\AsyncX\allSettled;
 
 $report = all([
     'sales' => loadSales(...),
@@ -60,7 +60,7 @@ assertType('array{sales?: Throwable, costs?: Throwable}', $errors);
 a non-empty array a non-empty one.
 
 ```php
-use function Thesis\Async\map;
+use function Thesis\AsyncX\map;
 
 /** @var non-empty-list<string> $urls */
 assertType('non-empty-list<Response>', map($urls, 10, fetch(...)));
@@ -70,7 +70,7 @@ assertType('array{sales: Report, costs: Report}', map(['sales' => $sales, 'costs
 // without the extension: array<'sales'|'costs', Report>
 ```
 
-Without such a key or for a generator, the type of the PHPDoc stays. `race()`, `timeout()`, `group()` and the others
+Without such a key or for a generator, the type of the PHPDoc stays. `race()`, `timeout()`, `async()` and the others
 need no extension: their generics are precise.
 
 ## thesis/time

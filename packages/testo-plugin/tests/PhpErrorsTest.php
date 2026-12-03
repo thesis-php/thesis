@@ -7,8 +7,9 @@ namespace Thesis\TestoPlugin;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Group;
-use function Thesis\Async\group;
+use Thesis\AsyncX\Group;
+use Thesis\TestoPlugin\AsyncX\EventLoop;
+use function Thesis\AsyncX\async;
 
 /**
  * PhpErrorsPlugin is in testo.php of the monorepo for every suite, this one too.
@@ -42,7 +43,7 @@ final class PhpErrorsTest
     {
         Expect::exception(\ErrorException::class)->withMessage('boom');
 
-        group(static fn(Group $group) => $group->spawn(static fn() => trigger_error('boom', E_USER_WARNING))->await());
+        async(static fn(Group $group) => $group->task(static fn() => trigger_error('boom', E_USER_WARNING))->await());
     }
 
     /**
@@ -60,8 +61,8 @@ final class PhpErrorsTest
         });
 
         try {
-            group(static function (Group $group) {
-                $group->spawn(static fn() => trigger_error('boom', E_USER_WARNING))->await();
+            async(static function (Group $group) {
+                $group->task(static fn() => trigger_error('boom', E_USER_WARNING))->await();
             });
         } finally {
             restore_error_handler();

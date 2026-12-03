@@ -27,10 +27,10 @@ How to use it is in `README.md`.
   is the word of Psalm), `phpstan` (reads as PHPStan itself in `thesis/phpstan`), `thesistan` (a name to learn
   instead of one that says what it is).
 - One package for all packages: one install, and a user gets the types of the packages they use. It requires
-  none of them: a function is recognized by its name (`'Thesis\Async\all'`), the packages it describes are
+  none of them: a function is recognized by its name (`'Thesis\AsyncX\all'`), the packages it describes are
   in `requireDev` only, for the fixtures. Rejected: an extension inside each package (its `src/` would reference
   PHPStan, a tool of the users, and a user would include a config per package); a package of extensions
-  per package (`thesis/async-phpstan`, an install per package for the same result); stubs (a stub is a PHPDoc
+  per package (`thesis/async-x-phpstan`, an install per package for the same result); stubs (a stub is a PHPDoc
   too, it cannot express more than the package itself).
 - Rejected: requiring `nikic/php-parser`. It is a part of the API of PHPStan, bundled unprefixed in its phar
   for extensions, so `phpstan/phpstan` is the dependency. A copy in `vendor/` may be loaded instead of the bundled
@@ -42,7 +42,7 @@ How to use it is in `README.md`.
 - `map()` gives every key the same `R` of the PHPDoc: `$fn` is one callable, its return type for each item
   is not known. Rejected: inferring `$fn` per item type, PHPStan has no API for it.
 - Nothing for the functions whose generics are already precise: `race()` (the union of the template),
-  `timeout()`, `timeoutOr()`, `group()`, `shield()`, `synchronized()`, `Group::spawn()`.
+  `timeout()`, `timeoutOr()`, `async()`, `shield()`, `synchronized()`, `Group::task()`.
   Nothing for `some()`: the best honest type is its PHPDoc, a shape or a list would lie about the order.
 - PHPStan infers `mixed` for `Thesis\Time\ZERO_DURATION` declared with `define()`. Resolve the constant name in the
   caller's scope so imports work and an unrelated `ZERO_DURATION` keeps its own type.
@@ -61,7 +61,7 @@ How to use it is in `README.md`.
   without it a fixture loses its function bodies and the test passes on any type). A tried run killed 49 mutants
   and found only what a review finds: a fixture for unpacked arguments, a redundant check in `MapReturnType`.
 - A fixture function is named after what it checks, not after the function of the package: a namespaced `all()`
-  would clash with the imported `Thesis\Async\all`.
+  would clash with the imported `Thesis\AsyncX\all`.
 - The rule fixtures live in `types/*Errors.php` beside the type fixtures. Every error the rule must report
   is ignored by `@phpstan-ignore` on the line before it. PHPStan fails on an error that is not ignored
   and on an ignore that matches no error, so both a missed and an extra error fail `make phpstan`.
