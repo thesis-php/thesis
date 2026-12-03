@@ -36,6 +36,7 @@ final readonly class ServerLogger implements Subscriber
     {
         $address = $event->address;
         $context = ['address' => (string) $address];
+
         if (!$address instanceof InetAddress) {
             $this->logger->info('HTTP server listening on {address}', $context);
 

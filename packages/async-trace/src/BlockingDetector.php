@@ -84,9 +84,11 @@ final readonly class BlockingDetector implements Subscriber
     private function onTaskBodyEnded(TaskBodyEnded $event, Dispatcher $dispatcher): void
     {
         $this->end($event, $dispatcher, 'the end of the task body');
+
         if (isset($this->tasks[$dispatcher])) {
             unset($this->tasks[$dispatcher][$event->id]);
         }
+
         if (isset($this->waits[$dispatcher])) {
             unset($this->waits[$dispatcher][$event->id]);
         }
@@ -117,11 +119,13 @@ final readonly class BlockingDetector implements Subscriber
     {
         $run = $this->runs[$dispatcher] ?? null;
         unset($this->runs[$dispatcher]);
+
         if ($run === null || $run->scope !== $event->id) {
             return;
         }
 
         $duration = $event->at->sub($run->at);
+
         if ($duration > $this->threshold) {
             $dispatcher->dispatch(new BlockingRun($run->scope, $run->what, $run->at, $duration, $run->from, $to));
         }

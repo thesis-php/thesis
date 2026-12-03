@@ -16,11 +16,13 @@ final class ObserveTest
         $events = [];
         $record = static function (Event\TaskEvent|Event\ObserverDetached $event) use (&$events) {
             $events[] = $event::class;
+
             if ($event instanceof Event\TaskCreated) {
                 Assert::same($event->location?->file, __FILE__);
                 Assert::false($event->daemon);
                 Assert::same([$event->id, $event->parent], $event->name === 'root' ? [1, null] : [2, 1]);
             }
+
             if ($event instanceof Event\TaskSuspended) {
                 Assert::same($event->caller?->location->file, __FILE__);
                 Assert::same($event->target, 2);
@@ -80,6 +82,7 @@ final class ObserveTest
         // A native iterator calls async() with the item as its body and the key as its name.
         $iterator = new \CallbackFilterIterator(new \ArrayIterator(['root' => static fn() => true]), async(...));
         $call = $iterator->rewind(...);
+
         for ($i = 0; $i < 32; ++$i) {
             $call = new Once($call)->await(...);
         }

@@ -98,8 +98,10 @@ final class Process
     private static function open(array $command, array $descriptors, ?string $cwd, ?array $env): self
     {
         $environment = null;
+
         if ($env !== null) {
             $environment = [];
+
             foreach ($env as $name => $value) {
                 $environment[] = "{$name}={$value}";
             }
@@ -158,6 +160,7 @@ final class Process
     public function wait(): ExitStatus
     {
         $status = $this->exit->await();
+
         if ($status instanceof ProcessException) {
             throw $status;
         }
@@ -228,6 +231,7 @@ final class Process
         proc_close($this->handle);
         $this->handle = null;
         unset(self::$byPid[$this->pid]);
+
         if (!$status['signaled'] && $status['exitcode'] < 0) {
             $this->exit->complete(new ProcessException("The exit status of process {$this->pid} is unavailable."));
 

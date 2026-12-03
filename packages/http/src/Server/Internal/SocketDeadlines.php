@@ -45,6 +45,7 @@ final class SocketDeadlines
                 // Serve other ready clients while this one receives the response and sends its next request.
                 checkpoint();
                 $bytes = $socket->tryRead($max);
+
                 if ($bytes !== null) {
                     return $bytes;
                 }
@@ -67,6 +68,7 @@ final class SocketDeadlines
     {
         $start = now();
         $sent = $socket->tryWrite($bytes);
+
         if ($sent === \strlen($bytes)) {
             return;
         }
@@ -112,6 +114,7 @@ final class SocketDeadlines
         try {
             while (($first = array_first($this->waiting)) !== null) {
                 $elapsed = now()->sub($first[0]);
+
                 if ($elapsed < $this->timeout) {
                     // The oldest operation may finish while we sleep. Look up the oldest remaining operation on wake.
                     unset($first);

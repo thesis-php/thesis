@@ -204,6 +204,7 @@ final class Loop
         if (/* @infection-ignore GreaterThan */ $ready > 1 && $this->randomizer !== null) {
             /** @var \SplQueue<Task|Suspension|(\Closure(): void)> */
             $shuffled = new \SplQueue();
+
             foreach ($this->randomizer->shuffleArray(iterator_to_array($this->queue)) as $item) {
                 $shuffled->enqueue($item);
             }
@@ -277,11 +278,13 @@ final class Loop
 
         $eventReady = false;
         $signalReady = false;
+
         foreach ($ready as $watcher) {
             if ($watcher->isActive()) {
                 $eventReady = true;
 
                 $streamId = $watcher->getData();
+
                 if ($streamId === null) {
                     $signalReady = true;
 

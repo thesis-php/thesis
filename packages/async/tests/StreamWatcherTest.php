@@ -27,6 +27,7 @@ final class StreamWatcherTest
             $read->start();
             $registrations = new \ReflectionProperty(StreamWatcher::class, 'registrations')->getValue($watcher);
             \assert($registrations instanceof \WeakMap);
+
             foreach ($registrations as $suspension => $_) {
                 $error = new \DomainException();
                 Assert::same(thrown(static fn() => $read->throw($error)), $error);
@@ -183,6 +184,7 @@ final class StreamWatcherTest
             });
         });
         fwrite($writer, 'x');
+
         for ($i = 0; $i < 5; ++$i) {
             checkpoint();
         }

@@ -58,6 +58,7 @@ final class ProcessTest
     public function inheritsStandardStreamsByDefault(): void
     {
         $expected = [];
+
         foreach ([STDIN, STDOUT, STDERR] as $stream) {
             $stat = fstat($stream);
             \assert(\is_array($stat));
@@ -105,6 +106,7 @@ final class ProcessTest
     public function mapsSparseDescriptorNumbersToTheRequestedStreams(): void
     {
         $files = [];
+
         foreach ([8, 12, 13] as $fd) {
             $file = tmpfile();
             \assert(\is_resource($file));
@@ -130,6 +132,7 @@ final class ProcessTest
         async(static function (Group $group) {
             $workers = [];
             $gates = [];
+
             for ($i = 0; $i < 12; ++$i) {
                 $pair = stream_socket_pair(
                     domain: STREAM_PF_UNIX,

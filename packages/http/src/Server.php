@@ -51,6 +51,7 @@ final class Server implements Service
     public array $addresses {
         get {
             $addresses = [];
+
             foreach ($this->listeners as $listener) {
                 if (($address = $listener->address) !== null) {
                     $addresses[] = $address;
@@ -108,12 +109,14 @@ final class Server implements Service
                 while (!$listener->isReady && !$this->task->isDone) {
                     checkpoint();
                 }
+
                 if (!$listener->isReady) {
                     $this->task->await();
                 }
             }
         } catch (\Throwable $error) {
             $this->closeListeners();
+
             if ($this->task !== null) {
                 $this->task->cancel();
 
@@ -146,6 +149,7 @@ final class Server implements Service
     private function closeListeners(): void
     {
         $started = now();
+
         foreach ($this->listeners as $listener) {
             $listener->stop($started);
         }

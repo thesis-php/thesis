@@ -268,6 +268,7 @@ final class CombinatorsTest
         virtualTime(static function () use (&$running, &$peak) {
             each(range(1, 8), 3, static function (int $item) use (&$running, &$peak) {
                 $peak = max($peak, ++$running);
+
                 if ($item > 2) {
                     delay(sec(1));
                 }

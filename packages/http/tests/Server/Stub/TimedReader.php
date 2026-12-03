@@ -24,6 +24,7 @@ final class TimedReader implements Reader
         }
 
         [$wait, $bytes] = $this->parts[0];
+
         if ($wait !== null) {
             delay($wait);
         }

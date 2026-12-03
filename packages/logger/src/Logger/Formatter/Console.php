@@ -51,6 +51,7 @@ final readonly class Console implements Formatter
         $line = "[{$time}] {$level} {$message}";
 
         $context = $record->context;
+
         if ($this->removeUsedContextFields) {
             foreach ($record->interpolatedKeys as $key) {
                 unset($context[$key]);

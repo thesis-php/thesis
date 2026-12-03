@@ -137,6 +137,7 @@ final readonly class PipelineTest
         });
         $endpoint = static function (Request $incoming, Context $connection) use (&$attempts) {
             $attempts[] = [$incoming, $connection];
+
             if (\count($attempts) === 1) {
                 throw new \RuntimeException('Try again.');
             }

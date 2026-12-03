@@ -140,9 +140,11 @@ final class Listener
                 $this->drained = new Deferred();
                 \assert($this->shutdownStarted !== null);
                 $remaining = $this->config->shutdownTimeout->sub(now()->sub($this->shutdownStarted));
+
                 if ($remaining > ZERO_DURATION) {
                     timeoutOr($remaining, $this->drained->await(...));
                 }
+
                 foreach ($this->connections as $connection) {
                     if (!$this->connections[$connection]->isClosed) {
                         ++$this->forcedConnections;
@@ -177,6 +179,7 @@ final class Listener
                 }
             }
             $socket = $this->socketListener->accept();
+
             if ($socket === null) {
                 return;
             }
@@ -211,6 +214,7 @@ final class Listener
             }
 
             $tls = $this->tls;
+
             if ($tls !== null && !$this->negotiateTls($socket, $tls)) {
                 return;
             }
@@ -219,6 +223,7 @@ final class Listener
         } finally {
             $connection->close();
             unset($this->connections[$connection]);
+
             if ($this->slotAvailable !== null && !$this->slotAvailable->isDone) {
                 $this->slotAvailable->complete(null);
             }
@@ -239,6 +244,7 @@ final class Listener
             timeout($this->config->tlsHandshakeTimeout, static fn() => $socket->enableTls($tls));
 
             $protocol = $socket->tls?->alpnProtocol;
+
             if ($protocol !== null && $protocol !== 'http/1.1') {
                 throw new TlsFailed('The negotiated TLS application protocol is not HTTP/1.1.');
             }

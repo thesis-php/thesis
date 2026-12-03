@@ -69,6 +69,7 @@ final readonly class Matrices
     private function matrices(string $path): array
     {
         $tested = array_filter($this->monorepo->packages, static fn(Package $package) => $package->hasTests);
+
         if ($path === self::INFECTION) {
             $mutated = array_filter($tested, static fn(Package $package) => $package->isMutationTested);
 

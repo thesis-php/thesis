@@ -55,6 +55,7 @@ final class StringBody implements ReplayableBody
     public function read(int $max): ?string
     {
         $bytes = substr($this->bytes, $this->offset, $max);
+
         if ($bytes === '') {
             return null;
         }

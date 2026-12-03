@@ -30,9 +30,11 @@ final readonly class Describe
     public static function label(TaskCreated $event): string
     {
         $label = $event->daemon ? 'daemon' : 'task';
+
         if ($event->name !== null) {
             $label .= ' ' . formatValue($event->name);
         }
+
         if ($event->limit !== null) {
             $label .= ' (timeout ' . Seconds::format($event->limit) . 's)';
         }

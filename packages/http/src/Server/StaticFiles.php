@@ -32,8 +32,10 @@ final readonly class StaticFiles
         if ($directory === '' || !is_dir($directory)) {
             throw new \InvalidArgumentException("Invalid document root '{$directory}'.");
         }
+
         if (!str_starts_with($directory, '/')) {
             $cwd = getcwd();
+
             if ($cwd === false) {
                 throw new \InvalidArgumentException("Cannot resolve relative document root '{$directory}'.");
             }
@@ -65,9 +67,11 @@ final readonly class StaticFiles
         }
 
         $path = decodeRequestPath($request->uri->getRawPath());
+
         if ($path === null) {
             return $context->errorHandler->handleError(Status::BAD_REQUEST, $request);
         }
+
         if (!str_starts_with($path, '/')) {
             return $context->errorHandler->handleError(Status::NOT_FOUND, $request);
         }
@@ -80,11 +84,13 @@ final readonly class StaticFiles
         // Another process may have replaced a file or retargeted a symlink since the last request.
         clearstatcache(clear_realpath_cache: true);
         $root = realpath($this->directory);
+
         if ($root === false) {
             return $context->errorHandler->handleError(Status::NOT_FOUND, $request);
         }
         $prefix = rtrim($root, '/') . '/';
         $file = realpath($prefix . $name);
+
         if ($file === false || !str_starts_with($file, $prefix)) {
             return $context->errorHandler->handleError(Status::NOT_FOUND, $request);
         }
@@ -96,6 +102,7 @@ final readonly class StaticFiles
         }
 
         $type = $this->types->detectMimeTypeFromPath($name) ?? 'application/octet-stream';
+
         if ($request->method === Method::HEAD) {
             $body->close();
 

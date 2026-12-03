@@ -57,6 +57,7 @@ final class Supervisor
                     self::stopWorker($worker, $this->stopSignal);
                     $worker = null;
                 }
+
                 if ($this->reload->isClosed) {
                     break;
                 }
@@ -92,6 +93,7 @@ final class Supervisor
         if ($signal !== null) {
             $worker->signal($signal);
         }
+
         if (timeoutOr(sec(3), $worker->wait(...)) === null) {
             $worker->signal(SIGKILL);
             $worker->wait();

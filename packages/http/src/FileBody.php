@@ -40,16 +40,19 @@ final class FileBody extends StreamingBody
     {
         error_clear_last();
         $file = @realpath($path);
+
         if ($file === false || !@is_file($file)) {
             throw new ReadFailed(lastError("Not a regular file: '{$path}'."));
         }
         error_clear_last();
         $handle = @fopen($file, 'r');
+
         if ($handle === false) {
             throw new ReadFailed(lastError("Cannot open file '{$path}'."));
         }
         error_clear_last();
         $stat = @fstat($handle);
+
         if ($stat === false || $stat['size'] < 0) {
             $message = lastError("Cannot determine the size of file '{$path}'.");
             @fclose($handle);
@@ -69,11 +72,13 @@ final class FileBody extends StreamingBody
         if ($this->file->isClosed) {
             throw new StreamClosed('The file body is closed.');
         }
+
         if ($this->remaining <= 0) {
             return null;
         }
 
         $bytes = $this->file->read(min($max, $this->remaining));
+
         if ($bytes === null) {
             throw new ReadFailed('The file ended before its declared length.');
         }

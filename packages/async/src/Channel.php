@@ -247,6 +247,7 @@ final class Channel implements \IteratorAggregate, \Countable
         }
 
         $received = $buffer->dequeue();
+
         if ($this->takeFromSender($sent)) {
             $buffer->enqueue($sent);
         }

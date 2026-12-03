@@ -53,6 +53,7 @@ final class BodyInput implements Reader
         if ($this->input instanceof Socket && $this->idleTimeout > ZERO_DURATION) {
             throwIfCancelled();
             $pacer = $this->pacer ??= new Pacer(perTick: 2);
+
             if ($pacer->tryPace()) {
                 try {
                     $bytes = $this->input->tryRead($max);
@@ -67,6 +68,7 @@ final class BodyInput implements Reader
         }
 
         $bytes = ioTimeoutOr($this->idleTimeout, fn() => $this->input->read($max), default: false);
+
         if ($bytes === false) {
             throw new MalformedMessage('The request body did not arrive in time.', Status::REQUEST_TIMEOUT);
         }

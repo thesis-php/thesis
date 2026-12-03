@@ -31,6 +31,7 @@ final readonly class BasicProperties
         $type = ($flags & 0x0020) !== 0 ? Fields::readShortString($buffer) : null;
         $userId = ($flags & 0x0010) !== 0 ? Fields::readShortString($buffer) : null;
         $appId = ($flags & 0x0008) !== 0 ? Fields::readShortString($buffer) : null;
+
         if (($flags & 0x0004) !== 0) {
             Fields::readShortString($buffer);
         }
@@ -91,42 +92,55 @@ final readonly class BasicProperties
             | ($this->userId === null ? 0 : 0x0010)
             | ($this->appId === null ? 0 : 0x0008),
         );
+
         if ($this->contentType !== null) {
             Fields::writeShortString($buffer, $this->contentType);
         }
+
         if ($this->contentEncoding !== null) {
             Fields::writeShortString($buffer, $this->contentEncoding);
         }
+
         if ($this->headers !== null) {
             Fields::writeTable($buffer, $this->headers);
         }
+
         if ($this->deliveryMode !== null) {
             $buffer->writeUint8($this->deliveryMode);
         }
+
         if ($this->priority !== null) {
             $buffer->writeUint8($this->priority);
         }
+
         if ($this->correlationId !== null) {
             Fields::writeShortString($buffer, $this->correlationId);
         }
+
         if ($this->replyTo !== null) {
             Fields::writeShortString($buffer, $this->replyTo);
         }
+
         if ($this->expiration !== null) {
             Fields::writeShortString($buffer, $this->expiration);
         }
+
         if ($this->messageId !== null) {
             Fields::writeShortString($buffer, $this->messageId);
         }
+
         if ($this->timestamp !== null) {
             $buffer->writeUint64($this->timestamp);
         }
+
         if ($this->type !== null) {
             Fields::writeShortString($buffer, $this->type);
         }
+
         if ($this->userId !== null) {
             Fields::writeShortString($buffer, $this->userId);
         }
+
         if ($this->appId !== null) {
             Fields::writeShortString($buffer, $this->appId);
         }

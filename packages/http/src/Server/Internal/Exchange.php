@@ -73,6 +73,7 @@ final class Exchange
         $request = $rejection === null
             ? $this->createRequest($expect)
             : new Request($this->head->method, $this->head->uri, $this->head->headers);
+
         if ($requestEnded !== null) {
             $startedAt = now();
         }
@@ -138,6 +139,7 @@ final class Exchange
             ? new ContinueResponse($this->output)
             : null;
         $this->decoder = $this->input->decode($this->head->length);
+
         if ($this->decoder instanceof ChunkedReader) {
             $this->bodyReader = new BodyReader($this->decoder, $this->continue, remaining: $this->input->maxBodyBytes);
         } elseif ($this->decoder !== null && ($this->continue !== null || !$this->decoder->isFullyBuffered)) {
@@ -190,6 +192,7 @@ final class Exchange
             || ($ignoresBody && !$this->isBodyComplete);
 
         $reframe = $reply->isPersistent && $mustClose;
+
         if ($reframe) {
             [$reply, $bytes] = $this->output->encodeHead($response, $body, $this->head, isPersistent: false);
         }
@@ -224,6 +227,7 @@ final class Exchange
         }
 
         $failure = $this->bodyReader?->failure;
+
         if ($failure instanceof MalformedMessage) {
             $this->writeError($failure->status);
 

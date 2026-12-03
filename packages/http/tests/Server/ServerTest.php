@@ -54,6 +54,7 @@ final class ServerTest
                     config: new Config(0),
                     handler: static function (Request $request) use ($entered, &$payload) {
                         $entered->complete(null);
+
                         if ($request->method === 'POST') {
                             // Leave the final byte for the body reader while the watcher receives the half-close.
                             delay(ms(20));
@@ -134,6 +135,7 @@ final class ServerTest
                 config: new Config(0),
                 handler: static function (Request $request) use ($entered) {
                     $path = $request->uri->getRawPath();
+
                     if ($path === '/first') {
                         $entered->complete(null);
                         delay(ms(250));

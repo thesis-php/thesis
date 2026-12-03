@@ -124,6 +124,7 @@ final class Client implements Service
                     }
                 }
             });
+
             if ($task->isDone) {
                 $task->await();
             }
@@ -139,6 +140,7 @@ final class Client implements Service
             $this->supervisor = null;
             $waiting = $this->next;
             $this->next = new Deferred();
+
             if (!$waiting->isDone) {
                 $waiting->fail($exception instanceof Cancelled
                     ? new ConnectionFailed('The first connection attempt was cancelled.', previous: $exception)
@@ -181,6 +183,7 @@ final class Client implements Service
     public function stop(): void
     {
         $supervisor = $this->supervisor;
+
         if ($supervisor === null) {
             return;
         }

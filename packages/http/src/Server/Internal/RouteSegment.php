@@ -26,6 +26,7 @@ final readonly class RouteSegment
         string $pattern,
     ) {
         $compiled = [];
+
         foreach ($requirements as $fragment) {
             $compiled[] = $fragment === null ? null : self::requirement($fragment, $pattern);
         }
@@ -36,6 +37,7 @@ final readonly class RouteSegment
     public static function requirement(string $regex, string $pattern): string
     {
         $regex = "\x01\\A(?:{$regex})\\z\x01sD";
+
         if (@preg_match($regex, '') === false) {
             throw new \InvalidArgumentException("Invalid requirement in '{$pattern}'.");
         }
@@ -49,8 +51,10 @@ final readonly class RouteSegment
     private function compoundExpression(array $requirements): ?string
     {
         $regex = '\A';
+
         foreach ($requirements as $index => $fragment) {
             $regex .= preg_quote($this->literals[$index] ?? '', '~');
+
             if ($fragment === null) {
                 $regex .= '(.+?)';
 
@@ -58,6 +62,7 @@ final readonly class RouteSegment
             }
             // Lazy positive repetitions preserve the shortest valid capture at each boundary.
             $simple = '~\A(?:\[[a-zA-Z0-9_-]+\]|\\\[dws])([+]|\{[1-9][0-9]*(?:,[0-9]*)?\})?\z~';
+
             if (preg_match($simple, $fragment, $parts) !== 1) {
                 return null;
             }
@@ -76,11 +81,13 @@ final readonly class RouteSegment
     {
         if ($this->compound !== null) {
             $matched = preg_match($this->compound, $segment, $captures);
+
             if ($matched === 1) {
                 // The generated expression contains only numbered captures.
                 /** @var non-empty-list<string> $captures */
                 return \array_slice($captures, 1);
             }
+
             if ($matched === 0) {
                 return null;
             }
@@ -89,12 +96,14 @@ final readonly class RouteSegment
 
         [$prefix] = $this->literals;
         $suffix = array_last($this->literals);
+
         if (!str_starts_with($segment, $prefix) || !str_ends_with($segment, $suffix)) {
             return null;
         }
 
         if (\count($this->requirements) === 1) {
             $length = \strlen($segment) - \strlen($prefix) - \strlen($suffix);
+
             if ($length <= 0) {
                 return null;
             }
@@ -125,24 +134,29 @@ final readonly class RouteSegment
         while ($end <= \strlen($segment)) {
             if ($last) {
                 $end = \strlen($segment) - \strlen($literal);
+
                 if ($end <= $start) {
                     break;
                 }
             } elseif ($literal !== '') {
                 $next = strpos($segment, $literal, $end);
+
                 if ($next === false) {
                     break;
                 }
                 $end = $next;
             }
             $value = substr($segment, $start, $end - $start);
+
             if ($this->accepts($index, $value)) {
                 $values[] = $value;
+
                 if ($last || $this->capture($segment, $index + 1, $end + \strlen($literal), $values, $failed)) {
                     return true;
                 }
                 array_pop($values);
             }
+
             if ($last) {
                 break;
             }
@@ -156,10 +170,12 @@ final readonly class RouteSegment
     private function accepts(int $index, string $value): bool
     {
         $regex = $this->requirements[$index] ?? null;
+
         if ($regex === null) {
             return true;
         }
         $result = preg_match($regex, $value);
+
         if ($result === false) {
             throw new \RuntimeException(preg_last_error_msg());
         }

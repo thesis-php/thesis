@@ -58,6 +58,7 @@ final class Headers implements \IteratorAggregate
         if (\is_array($fields) && \count($fields) === 1) {
             $key = array_key_first($fields);
             $value = $fields[$key];
+
             if (\is_string($value)) {
                 $this->lines = self::single((string) $key, $value);
 
@@ -163,6 +164,7 @@ final class Headers implements \IteratorAggregate
     public function append(self $headers): self
     {
         $lines = $this->lines;
+
         foreach ($headers->lines as $name => $values) {
             $lines[$name] = [...($lines[$name] ?? []), ...$values];
         }
@@ -235,12 +237,14 @@ final class Headers implements \IteratorAggregate
         static $lastValue = null;
         /** @var array<non-empty-lowercase-string, non-empty-list<string>> $lines */
         static $lines = [];
+
         if ($name === $lastName && $value === $lastValue) {
             return $lines;
         }
 
         $normalized = self::name($name);
         $result = [$normalized => [self::value($normalized, $value)]];
+
         if (\strlen($name) + \strlen($value) <= 1024) {
             $lastName = $name;
             $lastValue = $value;

@@ -108,6 +108,7 @@ final class Signals
 
         $entry = $this->subscriptions[$id];
         unset($this->subscriptions[$id]);
+
         if (--$entry->subscriptions > 0) {
             return true;
         }
@@ -208,6 +209,7 @@ final class Signals
                 continue;
             }
             unset($this->caughtSignals[$signal]);
+
             foreach ($this->handlers[$signal] ?? [] as $handlerId => $entry) {
                 if (!isset($this->handlers[$signal][$handlerId])) {
                     continue;

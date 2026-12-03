@@ -448,6 +448,7 @@ function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $f
     static $holders = new \WeakMap();
 
     $held = $holders[$semaphore] ?? null;
+
     if ($held === null) {
         /** @var FiberLocal<array<array-key, true>> $held */
         $held = new FiberLocal([]);

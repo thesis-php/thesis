@@ -96,6 +96,7 @@ $router = new Router([
             }
 
             $items = [];
+
             foreach ($dataset as $i => $item) {
                 if ($i === $count) {
                     break;

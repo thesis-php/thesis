@@ -60,6 +60,7 @@ final class ConnectionTest
                 public function read(int $max): ?string
                 {
                     $bytes = $this->source->read(min($max, max(1, $this->split)));
+
                     if ($this->split !== 0) {
                         $this->split = PHP_INT_MAX;
                     }
@@ -199,6 +200,7 @@ final class ConnectionTest
                 }
 
                 $head = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+
                 if ($this->reads === 2) {
                     Assert::same(withoutResponseDate($this->output), $head);
 

@@ -38,6 +38,7 @@ final class TimersTest
         $noop = static fn() => null;
         $heap = new \ReflectionProperty(Timers::class, 'queue');
         $ids = [];
+
         for ($i = 0; $i < 99; ++$i) {
             $ids[] = $timers->add(sec($i), $noop);
         }
@@ -55,6 +56,7 @@ final class TimersTest
                 throw $this->error;
             }
         }->__invoke(...));
+
         foreach (\array_slice($ids, 0, 50) as $id) {
             $timers->cancel($id);
         }

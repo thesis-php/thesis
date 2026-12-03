@@ -68,6 +68,7 @@ final class Streams
         unset($this->registrations[$id]);
         \assert(isset($this->streams[$streamId]));
         $registration = $this->streams[$streamId];
+
         if (!$registration->remove($id)) {
             // Other waiters still need every watched direction. An update would keep them all.
             // @infection-ignore ReturnRemoval

@@ -425,6 +425,7 @@ final readonly class RouterTest
     public function preservesAnEmptyLiteralBeforeAnOmittedRootSuffix(): void
     {
         $handler = static fn() => new Response();
+
         foreach (['//{id?}' => [], '//{tail*}' => ['tail' => '']] as $pattern => $params) {
             $router = new Router([new Route('GET', $pattern, $handler)]);
             Assert::same(self::matched($router, getRequest('/'))->params, $params);

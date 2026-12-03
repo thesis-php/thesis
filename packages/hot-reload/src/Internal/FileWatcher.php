@@ -49,17 +49,20 @@ final class FileWatcher implements Watcher
                 delay($wait);
                 $current = $this->scan();
                 $now = now();
+
                 if ($current !== $this->snapshot) {
                     $this->snapshot = $current;
                     $this->changedAt = $now;
                 }
 
                 $wait = $interval;
+
                 if ($this->changedAt === null) {
                     continue;
                 }
 
                 $remaining = $this->debounce->sub($now->sub($this->changedAt));
+
                 if ($remaining > ZERO_DURATION) {
                     $wait = min($remaining, $interval);
 
@@ -96,6 +99,7 @@ final class FileWatcher implements Watcher
                     $snapshot[$file] ??= exceptionally(static fn() => hash_file('xxh128', $file));
                 } catch (\ErrorException $error) {
                     clearstatcache(true, $file);
+
                     if (is_file($file)) {
                         throw $error;
                     }
@@ -127,6 +131,7 @@ final class FileWatcher implements Watcher
             $entries = exceptionally(static fn() => scandir($path, SCANDIR_SORT_NONE));
         } catch (\ErrorException $error) {
             clearstatcache(true, $path);
+
             if (is_dir($path)) {
                 throw $error;
             }
@@ -136,6 +141,7 @@ final class FileWatcher implements Watcher
 
         foreach ($entries as $entry) {
             $child = $path . '/' . $entry;
+
             if ($entry !== '.' && $entry !== '..' && !is_link($child)) {
                 yield from self::files($child);
             }

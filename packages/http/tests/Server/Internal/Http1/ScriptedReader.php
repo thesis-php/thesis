@@ -54,6 +54,7 @@ final class ScriptedReader implements Reader, Closer
         }
 
         $this->requests[] = $max;
+
         if ($this->beforeRead !== null) {
             $this->isReading = true;
 

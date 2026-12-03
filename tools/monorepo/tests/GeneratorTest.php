@@ -742,6 +742,7 @@ final readonly class GeneratorTest
         $fixture = self::fixture();
         $monorepo = $fixture->load();
         $files = Generator::generate($monorepo);
+
         foreach ($files as $path => $content) {
             $fixture->file($path, $content);
         }

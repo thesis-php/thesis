@@ -384,6 +384,7 @@ function propertiesClass(array $fields): string
 
         if ($field['reserved']) {
             $skip = lookup(SKIP, $field['type']);
+            $decode[] = '';
             $decode[] = "        if ((\$flags & {$flag}) !== 0) {\n            {$skip}\n        }";
 
             continue;
@@ -399,6 +400,7 @@ function propertiesClass(array $fields): string
         $decode[] = "        \${$name} = (\$flags & {$flag}) !== 0 ? " . lookup(READ, $field['type']) . ' : null;';
         $arguments[] = "            {$name}: \${$name},";
         $flags[] = "            | (\$this->{$name} === null ? 0 : {$flag})";
+        $encode[] = '';
         $encode[] = "        if (\$this->{$name} !== null) {\n            "
             . \sprintf(lookup(WRITE, $field['type']), "\$this->{$name}") . "\n        }";
     }

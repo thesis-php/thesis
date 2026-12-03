@@ -18,6 +18,7 @@ final class Descriptors
     public static function prepare(array $descriptors): array
     {
         $spec = [];
+
         foreach ($descriptors as $fd => $stream) {
             if (!\is_int($fd) || $fd < 0 || $fd > 0x7F_FF_FF_FF) {
                 throw new \ValueError('A descriptor number must fit in a non-negative C int.');
@@ -30,6 +31,7 @@ final class Descriptors
             // A user wrapper may run PHP during proc_open(). php://temp opens a backing file on its first cast.
             // Either would change the descriptor table after we scanned it.
             $type = stream_get_meta_data($stream)['stream_type'];
+
             if ($type !== 'STDIO' && !str_contains($type, '_socket')) {
                 throw new \ValueError("Descriptor {$fd} must be a native file, pipe or socket.");
             }

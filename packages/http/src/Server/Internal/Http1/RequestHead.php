@@ -85,6 +85,7 @@ final readonly class RequestHead
 
         /** @var ?string $lastValidHost */
         static $lastValidHost = null;
+
         if ($host !== null && $host !== $lastValidHost) {
             if (self::authority($host) === null) {
                 throw new MalformedMessage(\sprintf('Host must be a host and an optional port, got %s.', quote($host)));

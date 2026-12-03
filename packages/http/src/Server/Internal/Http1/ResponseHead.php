@@ -133,6 +133,7 @@ final readonly class ResponseHead
             static $timestamp = null;
             /** @var string $date */
             static $date = '';
+
             if ($timestamp !== $now) {
                 $date = gmdate('D, d M Y H:i:s \G\M\T', $now);
                 $timestamp = $now;

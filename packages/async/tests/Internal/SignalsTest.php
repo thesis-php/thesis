@@ -17,6 +17,7 @@ final class SignalsTest
     public function uncatchableSignalsLeaveThePollerEmpty(): void
     {
         $signals = new Signals(new Context());
+
         foreach ([SIGKILL, SIGSTOP] as $signal) {
             $error = \Thesis\Async\Tests\thrown(static fn() => $signals->add($signal, static fn() => null));
             Assert::instanceOf($error, \RuntimeException::class);
@@ -32,6 +33,7 @@ final class SignalsTest
         \assert(\is_array($limits) && isset($limits[0], $limits[1]));
         $soft = \is_int($limits[0]) ? $limits[0] : POSIX_RLIMIT_INFINITY;
         $hard = \is_int($limits[1]) ? $limits[1] : POSIX_RLIMIT_INFINITY;
+
         // Preserve the hard limit so we can restore the soft one.
         if (!posix_setrlimit(POSIX_RLIMIT_NOFILE, 0, $hard)) {
             throw new \RuntimeException('Could not lower the file descriptor limit.');
@@ -95,6 +97,7 @@ final class SignalsTest
         try {
             $pipe = new \ReflectionProperty(Signals::class, 'pipe')->getValue($signals);
             \assert(\is_array($pipe));
+
             foreach ($pipe as $stream) {
                 \assert(\is_resource($stream));
                 Assert::false(stream_get_meta_data($stream)['blocked']);

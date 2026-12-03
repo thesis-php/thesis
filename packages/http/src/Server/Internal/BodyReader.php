@@ -97,6 +97,7 @@ final class BodyReader extends StreamingBody
         }
 
         $bytes = $this->body->read(min($max, $this->remaining));
+
         if ($bytes !== null) {
             /** @var non-negative-int $remaining a reader returns at most the requested bytes */
             $remaining = $this->remaining - \strlen($bytes);

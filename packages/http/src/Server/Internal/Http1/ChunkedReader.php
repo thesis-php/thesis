@@ -128,6 +128,7 @@ final class ChunkedReader extends StreamingBody
     {
         if ($this->remaining === 0) {
             $this->remaining = $this->nextChunk();
+
             if ($this->remaining === 0) {
                 $this->onComplete?->__invoke();
                 $this->onComplete = null;
@@ -140,6 +141,7 @@ final class ChunkedReader extends StreamingBody
         $buffered = $this->buffer->count();
 
         $bytes = $buffered > 0 ? $this->buffer->read(min($length, $buffered)) : $this->reader->read($length);
+
         if ($bytes === null) {
             throw self::cutShort(new UnexpectedEof());
         }

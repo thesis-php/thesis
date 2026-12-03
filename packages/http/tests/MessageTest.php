@@ -19,6 +19,7 @@ final class MessageTest
     public function acceptsHeaderArraysForMessagesAndTrailers(): void
     {
         $fields = ['Content-Type' => 'text/custom', 'X-Test' => ['a', 'b']];
+
         foreach ([
             new Request('GET', '/', $fields),
             new Response(headers: $fields),

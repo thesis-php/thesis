@@ -650,6 +650,7 @@ final class ChannelTest
             $job = $group->task(static fn() => $channel->publish(new Message('m')));
             checkpoint();
             $frames = new Buffer();
+
             foreach ([new ConnectionUnblocked(), new ConnectionBlocked('second')] as $frame) {
                 Frames::method($frames, 0, $frame);
             }

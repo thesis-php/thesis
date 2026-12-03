@@ -94,6 +94,7 @@ final class SocketTest
     public function immediateWritesStopAtThePacingLimitUntilTheNextTick(): void
     {
         [$socket, $peer] = socketPair();
+
         for ($i = 0; $i < 16; ++$i) {
             Assert::same($socket->tryWrite('x'), 1);
         }

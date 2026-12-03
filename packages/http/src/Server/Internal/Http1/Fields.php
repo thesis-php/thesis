@@ -42,6 +42,7 @@ final readonly class Fields
     public static function parse(array $lines, Version $version, int $maxFields): self
     {
         $fields = self::lines($lines, $maxFields);
+
         if (isset($fields['transfer-encoding'], $fields['content-length'])) {
             throw new MalformedMessage('A message must not have both Content-Length and Transfer-Encoding.');
         }
@@ -102,6 +103,7 @@ final readonly class Fields
     public function toHeaders(bool $withoutHost = false): Headers
     {
         $lines = $this->endToEnd;
+
         if ($withoutHost) {
             unset($lines['host']);
         }
@@ -316,6 +318,7 @@ final readonly class Fields
 
         $codings = array_map(strtolower(...), self::list($values));
         $final = array_pop($codings);
+
         if ($final !== 'chunked' || $codings !== []) {
             throw new MalformedMessage(
                 message: \sprintf('Transfer-Encoding must be "chunked", got %s.', quote(implode(', ', $values))),

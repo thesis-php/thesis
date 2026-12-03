@@ -23,6 +23,7 @@ abstract class StreamingBody implements Body
 
         try {
             $bytes = $this->readPayload($max);
+
             if ($bytes !== null) {
                 $this->consumed = true;
             }
@@ -61,6 +62,7 @@ abstract class StreamingBody implements Body
 
             while (($bytes = $this->readPayload(8192)) !== null) {
                 $this->consumed = true;
+
                 if (\strlen($bytes) > $limit - \strlen($payload)) {
                     throw new \OverflowException("The body exceeds {$limit} bytes.");
                 }

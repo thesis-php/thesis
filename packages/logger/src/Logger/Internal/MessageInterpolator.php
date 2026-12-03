@@ -32,11 +32,13 @@ final class MessageInterpolator
 
         foreach ($context as $key => $value) {
             $name = (string) $key;
+
             if (\is_array($value) || $name === '' || strcspn($name, "{} \t\r\n\v\f") !== \strlen($name)) {
                 continue;
             }
 
             $placeholder = '{' . $name . '}';
+
             if (!str_contains($message, $placeholder)) {
                 continue;
             }

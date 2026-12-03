@@ -43,6 +43,7 @@ final class WatchedStream
     {
         if (!isset($this->waiters[$event->name])) {
             $events = $this->watcher->getWatchedEvents();
+
             if (!\in_array($event, $events, strict: true)) {
                 $this->watcher->modifyEvents([...$events, $event]);
             }
@@ -55,6 +56,7 @@ final class WatchedStream
     {
         foreach ([Event::Read, Event::Write, Event::ReadHangUp] as $event) {
             $direction = $event->name;
+
             if (isset($this->waiters[$direction][$id])) {
                 if (\count($this->waiters[$direction]) === 1) {
                     unset($this->waiters[$direction]);
@@ -86,6 +88,7 @@ final class WatchedStream
         // modifyEvents() takes a list. At runtime it reads the values regardless of their keys.
         // @infection-ignore UnwrapArrayValues
         $needed = array_values(array_filter($events, fn(Event $event) => isset($this->waiters[$event->name])));
+
         if ($needed !== $events) {
             $this->watcher->modifyEvents($needed);
         }
@@ -99,10 +102,12 @@ final class WatchedStream
     public function wakeReady(array &$registrations): void
     {
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
+
         foreach ($this->watcher->getWatchedEvents() as $event) {
             if ($failed || $this->watcher->hasTriggered($event)) {
                 foreach ($this->waiters[$event->name] ?? [] as $id => $waiter) {
                     unset($registrations[$id]);
+
                     if ($waiter instanceof Suspension) {
                         $waiter->wake();
                     } else {

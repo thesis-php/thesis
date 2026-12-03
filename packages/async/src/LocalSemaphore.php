@@ -55,6 +55,7 @@ final class LocalSemaphore implements Semaphore
                 unset($this->reserved[$id]);
             } finally {
                 unset($this->waiters[$id]);
+
                 if (isset($this->reserved[$id])) {
                     unset($this->reserved[$id]);
                     $this->release();

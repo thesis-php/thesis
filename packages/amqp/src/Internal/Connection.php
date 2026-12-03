@@ -264,6 +264,7 @@ final class Connection
     {
         while ($this->blocked) {
             $ensureOpen();
+
             if (!isset($this->blockedChannels[$channel])) {
                 /** @var Deferred<null> $waiter */
                 $waiter = new Deferred();

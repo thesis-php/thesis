@@ -78,6 +78,7 @@ final class StreamsTest
 
         try {
             Assert::same(stream_get_contents($reader), "closed\n");
+
             foreach ([[$reader, Event::Write], [$writer, Event::Read]] as [$stream, $direction]) {
                 $poll = new Context();
                 $streams = new Streams($poll);

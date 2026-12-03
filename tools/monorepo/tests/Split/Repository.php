@@ -37,6 +37,7 @@ final readonly class Repository
             'GIT_COMMITTER_EMAIL' => 'committer@example.com',
             'GIT_COMMITTER_DATE' => self::DATE,
         ]);
+
         if ($cloneOf === null) {
             $this->git->run(['init', '--quiet', '--initial-branch=main', '--object-format=' . $objectFormat]);
         } else {

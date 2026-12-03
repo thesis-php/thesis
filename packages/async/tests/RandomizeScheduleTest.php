@@ -31,6 +31,7 @@ final class RandomizeScheduleTest
         };
 
         $events = [];
+
         foreach ([1, 2, 1] as $item) {
             queue(static function () use (&$events, $item) {
                 $events[] = $item;
@@ -140,6 +141,7 @@ final class RandomizeScheduleTest
                     $events[] = 'wake';
                 });
             };
+
             if ($seed === null) {
                 $batch();
             } else {
@@ -151,6 +153,7 @@ final class RandomizeScheduleTest
 
         Assert::same($run(null), ['start', 'callback', 'wake']);
         $first = [];
+
         foreach (range(0, 15) as $seed) {
             $events = $run($seed);
             $first[] = $events[0] ?? null;

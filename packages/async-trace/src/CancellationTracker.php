@@ -81,12 +81,15 @@ final readonly class CancellationTracker implements Subscriber
     private function onTaskEnded(TaskEnded $event, Dispatcher $dispatcher): void
     {
         $origin = $this->origins[$dispatcher][$event->id] ?? null;
+
         if (isset($this->tasks[$dispatcher])) {
             unset($this->tasks[$dispatcher][$event->id]);
         }
+
         if (isset($this->origins[$dispatcher])) {
             unset($this->origins[$dispatcher][$event->id]);
         }
+
         if ($event->outcome === Outcome::Cancelled && $origin !== null) {
             $dispatcher->dispatch($origin);
         }

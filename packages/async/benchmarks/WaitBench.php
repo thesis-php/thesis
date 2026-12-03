@@ -34,6 +34,7 @@ final class WaitBench
         async(static function (Group $group) use ($count) {
             /** @var Channel<int> */
             $channel = new Channel(0);
+
             for ($i = 0; $i < $count; ++$i) {
                 $group->task(static fn() => $channel->send($i));
             }
@@ -52,6 +53,7 @@ final class WaitBench
         async(static function (Group $group) use ($count) {
             $semaphore = new LocalSemaphore(1);
             $lock = $semaphore->acquire();
+
             for ($i = 0; $i < $count; ++$i) {
                 $group->task(static fn() => $semaphore->acquire()->release());
             }

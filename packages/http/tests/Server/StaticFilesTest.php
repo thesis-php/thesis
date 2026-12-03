@@ -65,6 +65,7 @@ final class StaticFilesTest
 
         try {
             $root = new StaticFiles($directory);
+
             foreach ($types as $extension => $type) {
                 $name = "public/example.{$extension}";
                 file_put_contents($directory . '/' . $name, 'first');
@@ -108,6 +109,7 @@ final class StaticFilesTest
             }
         } finally {
             @unlink($directory . '/outside');
+
             foreach (array_keys($types) as $extension) {
                 @unlink($directory . '/public/example.' . $extension);
             }

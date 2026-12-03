@@ -68,8 +68,10 @@ final class RouterBench
         )]);
         $serial = str_repeat('1', $count);
         $request = new Request(Method::GET, new Uri("/parts/{$serial}ab"));
+
         for ($i = 0; $i < 64; ++$i) {
             $result = $router->match($request);
+
             if (!$result instanceof RouteMatch || $result->params !== ['serial' => $serial, 'code' => 'ab']) {
                 throw new \LogicException('Wrong parameter boundary.');
             }
@@ -82,6 +84,7 @@ final class RouterBench
     {
         $routes = [];
         $handler = static fn() => new Response();
+
         for ($i = 0; $i < 100; ++$i) {
             $routes[] = new Route('GET', "/v{$i}/docs/{path*}", $handler);
             $routes[] = new Route(
@@ -99,6 +102,7 @@ final class RouterBench
             new Request(Method::GET, new Uri('/v70/archive')),
             new Request(Method::GET, new Uri('/v80/archive/2026')),
         ];
+
         for ($i = 0; $i < $count; ++$i) {
             foreach ($requests as $request) {
                 if (!$router->match($request) instanceof RouteMatch) {

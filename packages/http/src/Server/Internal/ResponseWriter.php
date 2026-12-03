@@ -56,9 +56,11 @@ final class ResponseWriter implements Writer, Closer
     {
         $now = $this->timestamp();
         $ordinary = $request->method !== Method::HEAD && $request->method !== Method::CONNECT;
+
         if ($this->lastResponseHead !== null && $ordinary && $body instanceof StringBody) {
             $cached = $this->lastResponseHead;
             $head = $cached[0];
+
             if ($this->lastResponseTimestamp === $now
                 && $response->status === $head->status
                 && $body->size === $head->length && $request->version === $head->version
@@ -71,9 +73,11 @@ final class ResponseWriter implements Writer, Closer
         if ($request->method === Method::HEAD && $response->status >= 200
             && $response->status !== Status::NO_CONTENT && $response->status !== Status::NOT_MODIFIED) {
             $size = $body->size;
+
             if ($size !== null && $size > 0 && !$response->headers->has('content-length')) {
                 $response = $response->withHeader('content-length', (string) $size);
             }
+
             if ($response->headers->has('trailer')) {
                 $response = $response->withoutHeader('trailer');
             }
@@ -83,6 +87,7 @@ final class ResponseWriter implements Writer, Closer
 
         $head = ResponseHead::of($response, $request, $body, $isPersistent);
         $result = [$head, $head->toString($now)];
+
         if ($ordinary && $head->framing === Framing::Length && \strlen($result[1]) <= 1024) {
             $this->lastResponseHead = $result;
             $this->lastResponseTimestamp = $now;
@@ -137,6 +142,7 @@ final class ResponseWriter implements Writer, Closer
         bool $buffered = false,
     ): void {
         $remaining = $head->length;
+
         if ($remaining === 0) {
             $this->write($bytes);
 
@@ -179,6 +185,7 @@ final class ResponseWriter implements Writer, Closer
             }
 
             $this->write($head->framing === Framing::Chunked ? encodeChunk($bytes) : $bytes);
+
             if ($remaining !== null) {
                 $remaining -= \strlen($bytes);
             }
@@ -201,6 +208,7 @@ final class ResponseWriter implements Writer, Closer
             default => 8192,
         };
         $bytes = $body->read(min($max, $remaining ?? $max));
+
         if ($bytes === null && $remaining !== null) {
             throw new ReadFailed('The response body ended before its declared length.');
         }

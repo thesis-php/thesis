@@ -311,6 +311,7 @@ final class ChunkedTest
         while (true) {
             try {
                 $chunk = $chunked->read(3);
+
                 if ($chunk === null) {
                     break;
                 }

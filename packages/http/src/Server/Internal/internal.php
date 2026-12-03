@@ -83,6 +83,7 @@ function decodeRequestPath(string $path): ?string
         }
         $path = rawurldecode($path);
     }
+
     if (str_contains($path, "\0")) {
         return null;
     }

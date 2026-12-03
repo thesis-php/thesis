@@ -171,6 +171,7 @@ final class Generator
 
         $require = $this->versioned($package, $manifest->require);
         $requireDev = $this->versioned($package, $manifest->requireDev);
+
         if ($manifest->devMain) {
             if ($manifest->type !== 'project') {
                 throw new MonorepoException("{$package->path}/package.php: devMain requires type: 'project'.");
@@ -232,6 +233,7 @@ final class Generator
         while ($pending !== []) {
             $name = array_pop($pending);
             $dependency = $this->monorepo->package($name);
+
             if ($dependency === null || ($require[$name] ?? null) === $branch) {
                 continue;
             }
@@ -360,6 +362,7 @@ final class Generator
 
         foreach ($package->manifest->bin as $binary) {
             $parts = explode('/', $binary);
+
             if (array_intersect($parts, ['', '.', '..']) !== []
                 || !is_file($this->monorepo->root . '/' . $package->path . '/' . $binary)
             ) {

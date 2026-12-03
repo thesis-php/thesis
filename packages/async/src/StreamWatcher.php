@@ -156,6 +156,7 @@ final class StreamWatcher
     public function close(): void
     {
         $this->isClosed = true;
+
         foreach ($this->delays ?? [] as $delay => $_) {
             $delay->wake();
         }

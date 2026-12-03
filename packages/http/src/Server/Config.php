@@ -76,6 +76,7 @@ final readonly class Config
         if ($endpoint === null && $endpoints === []) {
             throw new \ValueError('Supply at least one listening endpoint.');
         }
+
         if ($endpoint !== null && $endpoints !== []) {
             throw new \ValueError('Supply either endpoint or endpoints.');
         }

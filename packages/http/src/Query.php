@@ -42,6 +42,7 @@ final readonly class Query implements \IteratorAggregate
     {
         /** @var self $empty */
         static $empty = new self();
+
         if ($query === '') {
             return clone $empty;
         }
@@ -142,6 +143,7 @@ final readonly class Query implements \IteratorAggregate
     public function withAdded(string $name, string|array $values): self
     {
         $pairs = $this->pairs;
+
         foreach ((array) $values as $value) {
             $pairs[] = [$name, $value];
         }
@@ -155,6 +157,7 @@ final readonly class Query implements \IteratorAggregate
     public function without(string ...$names): self
     {
         $pairs = [];
+
         foreach ($this->pairs as $pair) {
             if (!\in_array($pair[0], $names, true)) {
                 $pairs[] = $pair;

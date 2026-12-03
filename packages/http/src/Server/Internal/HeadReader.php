@@ -57,6 +57,7 @@ final class HeadReader
 
                 // A short exchange needs little read space. Grow again if the peer fills it.
                 $this->readSize = \strlen($first) < 2048 ? 2048 : 8192;
+
                 // The delimiter is part of the match. Everything after it belongs to the body or the next request.
                 if ($this->lastWire !== null && $this->lastHead !== null && str_starts_with($first, $this->lastWire)) {
                     $this->buffer->write(substr($first, \strlen($this->lastWire)));
@@ -68,6 +69,7 @@ final class HeadReader
             }
 
             $bytes = $this->buffer->readUntil(self::END);
+
             if ($bytes !== null) {
                 if (\strlen($bytes) + \strlen(self::END) > $this->config->maxHeadBytes) {
                     throw new \OverflowException();
@@ -93,6 +95,7 @@ final class HeadReader
             throw new MalformedMessage('The connection ended in a request head.');
         } catch (\OverflowException) {
             $prefix = $bytes ?? $this->buffer->drain();
+
             if (strcspn($prefix, " \r\n") >= $this->config->maxHeadBytes) {
                 throw new MalformedMessage('The request method exceeds the request head limit.', Status::NOT_IMPLEMENTED);
             }
@@ -118,6 +121,7 @@ final class HeadReader
         }
 
         $wire = $bytes . self::END;
+
         if ($wire === $this->lastWire && $this->lastHead !== null) {
             return $this->lastHead;
         }

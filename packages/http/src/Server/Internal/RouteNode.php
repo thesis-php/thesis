@@ -60,6 +60,7 @@ final class RouteNode
 
             return;
         }
+
         foreach ($route->methods as $method) {
             if (isset($this->routes[$method])) {
                 throw new \InvalidArgumentException("Duplicate route {$method} {$route->pattern}.");
@@ -80,8 +81,10 @@ final class RouteNode
 
         while (($segment = $segments[$offset] ?? null) !== null) {
             ++$offset;
+
             if ($node->literalOnly) {
                 $child = $node->literals[$segment] ?? null;
+
                 if ($child === null) {
                     return null;
                 }
@@ -91,6 +94,7 @@ final class RouteNode
             }
             $literal = $node->literals[$segment] ?? null;
             $hasRemainder = $node->remainder !== null || $node->remainderExpressions !== [];
+
             if ($literal !== null) {
                 if (!$hasRemainder && ($segment === '' || ($node->parameter === null && $node->expressions === []))) {
                     $node = $literal;
@@ -98,20 +102,25 @@ final class RouteNode
                     continue;
                 }
                 $match = $literal->find($segments, $offset, $values, $method);
+
                 if ($match !== null) {
                     return $match;
                 }
             }
+
             if ($segment !== '') {
                 foreach ($node->expressions as [$expression, $child]) {
                     $captures = $expression->match($segment);
+
                     if ($captures !== null) {
                         $match = $child->find($segments, $offset, [...$values, ...$captures], $method);
+
                         if ($match !== null) {
                             return $match;
                         }
                     }
                 }
+
                 if ($node->parameter !== null) {
                     if (!$hasRemainder) {
                         $values[] = $segment;
@@ -120,17 +129,20 @@ final class RouteNode
                         continue;
                     }
                     $match = $node->parameter->find($segments, $offset, [...$values, $segment], $method);
+
                     if ($match !== null) {
                         return $match;
                     }
                 }
             }
+
             if (!$hasRemainder) {
                 return null;
             }
 
             return $node->matchRemainder(implode('/', \array_slice($segments, $offset - 1)), $values, $method);
         }
+
         if ($node->routes !== [] || $node->fallback !== null) {
             return $node->select($values, $method);
         }
@@ -144,19 +156,23 @@ final class RouteNode
     private function matchRemainder(string $tail, array $values, string $method): null|RouteMatch|MethodNotAllowed
     {
         $node = $this->remainder;
+
         foreach ($this->remainderExpressions as $regex => $candidate) {
             if ($tail === '' && $candidate->optional === null) {
                 continue;
             }
             $result = preg_match($regex, $tail);
+
             if ($result === false) {
                 throw new \RuntimeException(preg_last_error_msg());
             }
+
             if ($result === 1) {
                 $node = $candidate;
                 break;
             }
         }
+
         if ($tail === '') {
             $node = $node?->optional;
         }
@@ -173,8 +189,10 @@ final class RouteNode
             $method = Method::GET;
         }
         $entry = $this->routes[$method] ?? $this->fallback;
+
         if ($entry === null) {
             $methods = array_keys($this->routes);
+
             if (isset($this->routes[Method::GET]) && !isset($this->routes[Method::HEAD])) {
                 $methods[] = Method::HEAD;
             }
@@ -190,6 +208,7 @@ final class RouteNode
         }
         [$route, $names] = $entry;
         $params = array_combine($names, $values);
+
         if ($route->defaults !== []) {
             $params += $route->defaults;
         }

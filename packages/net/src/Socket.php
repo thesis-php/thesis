@@ -133,6 +133,7 @@ final class Socket implements Reader, Writer, Closer
 
             while (true) {
                 $bytes = $this->readAvailable($max);
+
                 if ($bytes !== null) {
                     return $bytes === '' ? null : $bytes;
                 }
@@ -189,6 +190,7 @@ final class Socket implements Reader, Writer, Closer
         }
 
         $bytes = $this->readAvailable($max);
+
         if ($bytes === '') {
             throw new UnexpectedEof('The peer has closed the connection.');
         }
@@ -260,6 +262,7 @@ final class Socket implements Reader, Writer, Closer
         }
 
         $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
+
         if ($this->writing || $this->tls !== null || $this->handshaking || !$this->pacer->tryPace()) {
             return 0;
         }
@@ -275,6 +278,7 @@ final class Socket implements Reader, Writer, Closer
     {
         error_clear_last();
         $sent = @fwrite($stream, $bytes);
+
         if ($sent === false || ($sent === 0 && error_get_last() !== null)) {
             throw new WriteFailed(lastError('Failed to write to the socket.'));
         }

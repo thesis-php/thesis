@@ -78,6 +78,7 @@ final class Task implements TaskI, Group, Scope
                 $expire();
             } else {
                 $deadline = LOOP->now()->add($limit);
+
                 // Assigning an equal duration preserves the deadline.
                 if (/* @infection-ignore LessThan */ $task->deadline === null || $deadline < $task->deadline) {
                     $task->deadline = $deadline;
@@ -395,6 +396,7 @@ final class Task implements TaskI, Group, Scope
 
         try {
             $scope->waitFor($suspension);
+
             if ($awaitedByParent) {
                 // A deadline joins through cleanup even if its caller has been cancelled.
                 $this->failureWaiter?->throwIfCancelledUnlessShielded();

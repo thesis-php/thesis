@@ -92,6 +92,7 @@ final class Connection
             checkpoint();
 
             $head = $this->readHead($headReader, $reused);
+
             if ($head === null || $this->requestsRemaining === 0) {
                 return;
             }
@@ -104,6 +105,7 @@ final class Connection
                 $exchange = $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.
                 unset($head);
+
                 if ($this->recheckOnNextRequest) {
                     $this->scheduleDisconnectProbe();
                     $this->recheckOnNextRequest = false;
@@ -135,6 +137,7 @@ final class Connection
         }
 
         $exchange = $this->exchange;
+
         if ($exchange !== null && !$exchange->isBodyComplete) {
             $exchange->onBodyComplete($this->scheduleDisconnectProbe(...));
 
@@ -169,6 +172,7 @@ final class Connection
     public function stop(): void
     {
         $this->requestsRemaining = 0;
+
         if ($this->exchange === null) {
             $this->close();
         }
