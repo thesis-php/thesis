@@ -96,12 +96,12 @@ final class Loop
      * @param (\Closure(): void)|Suspension $onExpiry
      * @return string the registration ID
      */
-    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry): string
+    public function watchTimer(Duration $duration, \Closure|Suspension $onExpiry, bool $referenced = true): string
     {
         $now = $this->clock->now;
         $deadline = $duration <= ZERO_DURATION ? $now : $now->add($duration);
 
-        return $this->watchDeadline($deadline, $onExpiry);
+        return $this->timers->add($deadline, $onExpiry, $referenced);
     }
 
     /**
@@ -230,6 +230,8 @@ final class Loop
 
         if (!$wait) {
             $this->pollEvents(ZERO_DURATION);
+        } elseif (!$this->timers->hasReferenced && !$this->hasPollWatchers) {
+            throw Deadlock::inLoop();
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
             if ($this->clock->isVirtual) {
                 if (!$this->pollEvents(ZERO_DURATION)) {
@@ -238,10 +240,8 @@ final class Loop
             } else {
                 $this->pollEvents(max(ZERO_DURATION, $deadline->sub($this->clock->now)));
             }
-        } elseif ($this->hasPollWatchers) {
-            $this->pollEvents(null);
         } else {
-            throw Deadlock::inLoop();
+            $this->pollEvents(null);
         }
 
         if ($this->timers->hasEntries) {

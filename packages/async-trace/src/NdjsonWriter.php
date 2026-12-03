@@ -5,29 +5,24 @@ declare(strict_types=1);
 namespace Thesis\AsyncTrace;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Instant;
-use Thesis\Async\Trace\Ended;
-use Thesis\Async\Trace\Event;
-use Thesis\Async\Trace\GroupCreated;
-use Thesis\Async\Trace\Joining;
-use Thesis\Async\Trace\Resumed;
-use Thesis\Async\Trace\ScopeCancelled;
-use Thesis\Async\Trace\ShieldCreated;
-use Thesis\Async\Trace\Suspended;
-use Thesis\Async\Trace\TaskCreated;
-use Thesis\Async\Trace\TaskStarted;
-use Thesis\Async\Trace\TimeoutCreated;
+use Thesis\AsyncX\Event\TaskBodyEnded;
+use Thesis\AsyncX\Event\TaskCancellationRequested;
+use Thesis\AsyncX\Event\TaskCreated;
+use Thesis\AsyncX\Event\TaskEnded;
+use Thesis\AsyncX\Event\TaskEvent;
+use Thesis\AsyncX\Event\TaskResumed;
+use Thesis\AsyncX\Event\TaskStarted;
+use Thesis\AsyncX\Event\TaskSuspended;
 use Thesis\Dispatcher\Subscriber;
 use Thesis\SourceLocation\Caller;
 use Thesis\SourceLocation\Location;
 use Thesis\Time\WallClock;
-use function Thesis\Formatter\formatFunction;
-use function Thesis\Formatter\formatValue;
+use Time\Duration;
 use function Thesis\Time\toNs;
 
 /**
- * Writes every event of `Thesis\Async\Trace` to a stream as a line of JSON: `new Dispatcher([$writer])`.
- * A header line `{"format":"thesis/async-trace","version":1,"start":...}` goes before the first event.
+ * Writes every event of `Thesis\AsyncX\Event` to a stream as a line of JSON: `new Dispatcher([$writer])`.
+ * A header line `{"format":"thesis/async-trace","version":2,"start":...}` goes before the first event.
  * The values, the errors and the tasks are formatted at once, nothing of an event is kept.
  *
  * It writes synchronously, as a listener of `observe()` must: the stream is blocking (a file, `php://stderr`),
@@ -38,7 +33,7 @@ use function Thesis\Time\toNs;
  */
 final class NdjsonWriter implements Subscriber
 {
-    public const int VERSION = 1;
+    public const int VERSION = 2;
     private const int FLAGS = JSON_THROW_ON_ERROR
         | JSON_UNESCAPED_SLASHES
         | JSON_UNESCAPED_UNICODE
@@ -54,7 +49,7 @@ final class NdjsonWriter implements Subscriber
     /**
      * The first event: `at` of every line is the nanoseconds since it.
      */
-    private ?Instant $origin = null;
+    private ?Duration $origin = null;
 
     /**
      * @param resource $stream a blocking stream open for writing
@@ -68,56 +63,22 @@ final class NdjsonWriter implements Subscriber
     #[\Override]
     public function listeners(): iterable
     {
-        yield $this->onGroupCreated(...);
         yield $this->onTaskCreated(...);
-        yield $this->onTimeoutCreated(...);
-        yield $this->onShieldCreated(...);
         yield $this->onTaskStarted(...);
-        yield $this->onSuspended(...);
-        yield $this->onResumed(...);
-        yield $this->onScopeCancelled(...);
-        yield $this->onJoining(...);
-        yield $this->onEnded(...);
-    }
-
-    private function onGroupCreated(GroupCreated $event): void
-    {
-        $this->write($event, 'GroupCreated', [
-            'parent' => $event->parent,
-            'function' => $event->function,
-            'name' => $event->name,
-            'cancelled' => $event->cancelled,
-            'location' => self::location($event->location),
-        ]);
+        yield $this->onTaskSuspended(...);
+        yield $this->onTaskResumed(...);
+        yield $this->onTaskCancellationRequested(...);
+        yield $this->onTaskBodyEnded(...);
+        yield $this->onTaskEnded(...);
     }
 
     private function onTaskCreated(TaskCreated $event): void
     {
         $this->write($event, 'TaskCreated', [
-            'group' => $event->group,
+            'parent' => $event->parent,
             'daemon' => $event->daemon,
             'name' => $event->name,
-            'task' => formatFunction($event->task),
-            'cancelled' => $event->cancelled,
-            'location' => self::location($event->location),
-        ]);
-    }
-
-    private function onTimeoutCreated(TimeoutCreated $event): void
-    {
-        $this->write($event, 'TimeoutCreated', [
-            'parent' => $event->parent,
-            'duration' => toNs($event->duration),
-            'cancelled' => $event->cancelled,
-            'location' => self::location($event->location),
-        ]);
-    }
-
-    private function onShieldCreated(ShieldCreated $event): void
-    {
-        $this->write($event, 'ShieldCreated', [
-            'parent' => $event->parent,
-            'cancelled' => $event->cancelled,
+            'limit' => $event->limit === null ? null : toNs($event->limit),
             'location' => self::location($event->location),
         ]);
     }
@@ -127,38 +88,29 @@ final class NdjsonWriter implements Subscriber
         $this->write($event, 'TaskStarted', []);
     }
 
-    private function onSuspended(Suspended $event): void
+    private function onTaskSuspended(TaskSuspended $event): void
     {
-        $this->write($event, 'Suspended', ['caller' => self::caller($event->caller)]);
+        $this->write($event, 'TaskSuspended', ['caller' => self::caller($event->caller), 'target' => $event->target]);
     }
 
-    private function onResumed(Resumed $event): void
+    private function onTaskResumed(TaskResumed $event): void
     {
-        $this->write($event, 'Resumed', ['error' => self::error($event->error)]);
+        $this->write($event, 'TaskResumed', []);
     }
 
-    private function onScopeCancelled(ScopeCancelled $event): void
+    private function onTaskCancellationRequested(TaskCancellationRequested $event): void
     {
-        $this->write($event, 'ScopeCancelled', [
-            'cause' => $event->cause->name,
-            'by' => $event->by,
-            'reached' => $event->reached,
-            'caller' => self::caller($event->caller),
-            'error' => self::error($event->error),
-        ]);
+        $this->write($event, 'TaskCancellationRequested', ['cause' => $event->cause->name, 'by' => $event->by]);
     }
 
-    private function onJoining(Joining $event): void
+    private function onTaskBodyEnded(TaskBodyEnded $event): void
     {
-        $this->write($event, 'Joining', []);
+        $this->write($event, 'TaskBodyEnded', ['error' => self::error($event->error)]);
     }
 
-    private function onEnded(Ended $event): void
+    private function onTaskEnded(TaskEnded $event): void
     {
-        $this->write($event, 'Ended', [
-            'value' => $event->error === null ? formatValue($event->value) : null,
-            'error' => self::error($event->error),
-        ]);
+        $this->write($event, 'TaskEnded', ['outcome' => $event->outcome->name, 'error' => self::error($event->error)]);
     }
 
     /**
@@ -202,7 +154,7 @@ final class NdjsonWriter implements Subscriber
      * @param non-empty-string $type
      * @param array<non-empty-string, mixed> $fields
      */
-    private function write(Event $event, string $type, array $fields): void
+    private function write(TaskEvent $event, string $type, array $fields): void
     {
         $origin = $this->origin;
 
@@ -217,8 +169,8 @@ final class NdjsonWriter implements Subscriber
 
         $this->writeLine([
             'event' => $type,
-            'scope' => $event->scope,
-            'at' => toNs($event->at->since($origin)),
+            'id' => $event->id,
+            'at' => toNs($event->at->sub($origin)),
             ...$fields,
         ]);
     }

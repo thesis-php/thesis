@@ -25,6 +25,15 @@ final class Timers
      */
     private array $handlers = [];
 
+    /**
+     * @var array<string, true>
+     */
+    private array $unreferenced = [];
+
+    public bool $hasReferenced {
+        get => \count($this->handlers) > \count($this->unreferenced);
+    }
+
     public bool $hasEntries {
         get => !$this->queue->isEmpty();
     }
@@ -37,11 +46,15 @@ final class Timers
     /**
      * @param (\Closure(): void)|Suspension $onExpiry
      */
-    public function add(Duration $deadline, \Closure|Suspension $onExpiry): string
+    public function add(Duration $deadline, \Closure|Suspension $onExpiry, bool $referenced = true): string
     {
         $id = nextWatcherId();
         $this->queue->insert(new Timer($id, $deadline), $deadline->negate());
         $this->handlers[$id] = $onExpiry;
+
+        if (!$referenced) {
+            $this->unreferenced[$id] = true;
+        }
 
         return $id;
     }
@@ -53,7 +66,7 @@ final class Timers
         }
 
         try {
-            unset($this->handlers[$id]);
+            unset($this->unreferenced[$id], $this->handlers[$id]);
         } finally {
             $this->compactIfNeeded();
         }
@@ -69,10 +82,14 @@ final class Timers
     public function runDue(Duration $now): void
     {
         try {
-            while (($timer = $this->nextPending()) !== null && $timer->deadline <= $now) {
+            // On a virtual clock a callback can keep adding timers due at exactly $now.
+            $remaining = \count($this->handlers);
+
+            while (($timer = $this->nextPending()) !== null && $timer->deadline <= $now && $remaining > 0) {
+                --$remaining;
                 \assert(isset($this->handlers[$timer->id]));
                 $onExpiry = $this->handlers[$timer->id];
-                unset($this->handlers[$timer->id]);
+                unset($this->unreferenced[$timer->id], $this->handlers[$timer->id]);
                 $this->queue->extract();
 
                 if ($onExpiry instanceof Suspension) {

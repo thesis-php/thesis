@@ -4,25 +4,22 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
-use Thesis\Async\Instant;
-use Thesis\Async\Trace\Ended;
-use Thesis\Async\Trace\Event;
-use Thesis\Async\Trace\GroupCreated;
-use Thesis\Async\Trace\Joining;
-use Thesis\Async\Trace\Resumed;
-use Thesis\Async\Trace\ScopeCancelled;
-use Thesis\Async\Trace\ShieldCreated;
-use Thesis\Async\Trace\Suspended;
-use Thesis\Async\Trace\TaskCreated;
-use Thesis\Async\Trace\TaskStarted;
-use Thesis\Async\Trace\TimeoutCreated;
+use Thesis\AsyncTrace\Internal\Describe;
 use Thesis\AsyncTrace\Internal\Seconds;
+use Thesis\AsyncX\Event\TaskBodyEnded;
+use Thesis\AsyncX\Event\TaskCancellationRequested;
+use Thesis\AsyncX\Event\TaskCreated;
+use Thesis\AsyncX\Event\TaskEnded;
+use Thesis\AsyncX\Event\TaskEvent;
+use Thesis\AsyncX\Event\TaskResumed;
+use Thesis\AsyncX\Event\TaskStarted;
+use Thesis\AsyncX\Event\TaskSuspended;
 use Thesis\Dispatcher\Subscriber;
-use function Thesis\Formatter\formatValue;
+use Time\Duration;
 
 /**
- * Keeps every event of `Thesis\Async\Trace` as a line of text, `<seconds> #<scope> <what>`:
- * `1 #2 suspended in Thesis\Async\delay`. On virtual time the lines are the same on every run,
+ * Keeps every event of `Thesis\AsyncX\Event` as a line of text, `<seconds> #<scope> <what>`:
+ * `1 #2 suspended in Thesis\AsyncX\delay`. On virtual time the lines are the same on every run,
  * so a test compares them with what it expects. Give it to the dispatcher: `new Dispatcher([$log])`.
  *
  * The lines stay in memory, it is for a test or a short program, not for a process that lives long.
@@ -31,8 +28,6 @@ use function Thesis\Formatter\formatValue;
  */
 final class TextLog implements Subscriber
 {
-    private const string ASYNC_NAMESPACE = 'Thesis\Async\\';
-
     /**
      * @var list<non-empty-string>
      */
@@ -41,63 +36,23 @@ final class TextLog implements Subscriber
     /**
      * The first event: the time of every line is the seconds since it.
      */
-    private ?Instant $origin = null;
+    private ?Duration $origin = null;
 
     #[\Override]
     public function listeners(): iterable
     {
-        yield $this->onGroupCreated(...);
         yield $this->onTaskCreated(...);
-        yield $this->onTimeoutCreated(...);
-        yield $this->onShieldCreated(...);
         yield $this->onTaskStarted(...);
-        yield $this->onSuspended(...);
-        yield $this->onResumed(...);
-        yield $this->onScopeCancelled(...);
-        yield $this->onJoining(...);
-        yield $this->onEnded(...);
-    }
-
-    private function onGroupCreated(GroupCreated $event): void
-    {
-        $this->add(
-            event: $event,
-            what: str_replace(self::ASYNC_NAMESPACE, '', $event->function)
-            . self::name($event->name)
-            . ' in '
-            . self::scope($event->parent)
-            . self::cancelled($event->cancelled),
-        );
+        yield $this->onTaskSuspended(...);
+        yield $this->onTaskResumed(...);
+        yield $this->onTaskCancellationRequested(...);
+        yield $this->onTaskBodyEnded(...);
+        yield $this->onTaskEnded(...);
     }
 
     private function onTaskCreated(TaskCreated $event): void
     {
-        $this->add(
-            event: $event,
-            what: ($event->daemon ? 'daemon' : 'task')
-            . self::name($event->name)
-            . ' in #'
-            . $event->group
-            . self::cancelled($event->cancelled),
-        );
-    }
-
-    private function onTimeoutCreated(TimeoutCreated $event): void
-    {
-        $this->add(
-            event: $event,
-            what: 'timeout '
-            . Seconds::format($event->duration)
-            . 's in '
-            . self::scope($event->parent)
-            . self::cancelled($event->cancelled),
-        );
-    }
-
-    private function onShieldCreated(ShieldCreated $event): void
-    {
-        // A shield is never created cancelled: it hides the cancellation of its ancestors.
-        $this->add($event, 'shield in ' . self::scope($event->parent));
+        $this->add($event, Describe::label($event) . ' in ' . self::scope($event->parent));
     }
 
     private function onTaskStarted(TaskStarted $event): void
@@ -105,72 +60,50 @@ final class TextLog implements Subscriber
         $this->add($event, 'started');
     }
 
-    private function onSuspended(Suspended $event): void
+    private function onTaskSuspended(TaskSuspended $event): void
     {
-        $this->add($event, $event->caller === null ? 'suspended' : 'suspended in ' . $event->caller->callee);
+        $what = $event->caller === null ? 'suspended' : 'suspended in ' . $event->caller->callee;
+        $this->add($event, $what . ($event->target === null ? '' : ' waiting for #' . $event->target));
     }
 
-    private function onResumed(Resumed $event): void
+    private function onTaskResumed(TaskResumed $event): void
     {
-        $this->add($event, $event->error === null ? 'resumed' : 'resumed by ' . self::error($event->error));
+        $this->add($event, 'resumed');
     }
 
-    private function onScopeCancelled(ScopeCancelled $event): void
+    private function onTaskCancellationRequested(TaskCancellationRequested $event): void
     {
-        $this->add($event, \sprintf(
-            'cancelled: %s by %s%s, reached %s',
-            $event->cause->name,
-            self::scope($event->by),
-            $event->caller === null ? '' : ' in ' . $event->caller->callee,
-            implode(' ', array_map(static fn(int $scope) => '#' . $scope, $event->reached)),
-        ));
+        $source = $event->by === null ? '' : ' by #' . $event->by;
+        $this->add($event, 'cancel requested: ' . $event->cause->name . $source);
     }
 
-    private function onJoining(Joining $event): void
+    private function onTaskBodyEnded(TaskBodyEnded $event): void
     {
-        $this->add($event, 'joining');
+        $this->add($event, 'body ended' . self::error($event->error));
     }
 
-    private function onEnded(Ended $event): void
+    private function onTaskEnded(TaskEnded $event): void
     {
-        $this->add($event, $event->error === null
-            ? 'returned ' . formatValue($event->value)
-            : 'threw ' . self::error($event->error));
+        $this->add($event, strtolower($event->outcome->name) . self::error($event->error));
     }
 
-    private static function name(?string $name): string
-    {
-        return $name === null ? '' : ' ' . formatValue($name);
-    }
-
-    /**
-     * @return non-empty-string
-     */
     private static function scope(?int $scope): string
     {
         return $scope === null ? 'root' : '#' . $scope;
     }
 
-    private static function cancelled(bool $cancelled): string
+    private static function error(?\Throwable $error): string
     {
-        return $cancelled ? ', cancelled' : '';
-    }
-
-    /**
-     * @return non-empty-string
-     */
-    private static function error(\Throwable $error): string
-    {
-        return new \ReflectionClass($error)->getShortName();
+        return $error === null ? '' : ' with ' . new \ReflectionClass($error)->getShortName();
     }
 
     /**
      * @param non-empty-string $what
      */
-    private function add(Event $event, string $what): void
+    private function add(TaskEvent $event, string $what): void
     {
         $this->origin ??= $event->at;
-        $seconds = Seconds::format($event->at->since($this->origin));
-        $this->lines[] = \sprintf('%s #%d %s', $seconds, $event->scope, $what);
+        $seconds = Seconds::format($event->at->sub($this->origin));
+        $this->lines[] = \sprintf('%s #%d %s', $seconds, $event->id, $what);
     }
 }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\AsyncTrace\Tests;
 
 use Testo\Assert;
-use Thesis\Async\Trace\Event;
+use Thesis\AsyncX\Event\TaskEvent;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 
@@ -18,7 +18,7 @@ use Thesis\Dispatcher\Subscriber;
 function unheardEvents(Subscriber $subscriber): array
 {
     $dispatcher = new Dispatcher([$subscriber]);
-    $doc = new \ReflectionClass(Event::class)->getDocComment();
+    $doc = new \ReflectionClass(TaskEvent::class)->getDocComment();
 
     if ($doc === false || preg_match('/@phpstan-sealed\h+(\S+)/', $doc, $matches) !== 1) {
         throw new \LogicException('Event has no @phpstan-sealed list.');
@@ -27,7 +27,7 @@ function unheardEvents(Subscriber $subscriber): array
     $unheard = [];
 
     foreach (explode('|', $matches[1]) as $name) {
-        $class = 'Thesis\Async\Trace\\' . $name;
+        $class = 'Thesis\AsyncX\Event\\' . $name;
 
         if (!class_exists($class) || !$dispatcher->listens($class)) {
             $unheard[] = $class;

@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `NdjsonWriter` writes each `Trace\observe()` event as a JSON line.
-- `TextLog` stores each event as a text line for tests on virtual time.
-- `CancellationTracker` reports the deadline, call or failure that cancelled a scope in a `CancelOrigin`.
+- `NdjsonWriter` writes each task event from `Thesis\AsyncX\observe()` as a JSON line in format version 2. Each record carries a task ID. Body completion and final task outcome have separate records.
+- `TextLog` stores each event as a text line for tests on virtual time, including task names, join targets and final outcomes.
+- `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.
 - `BlockingDetector` reports code that blocks the event loop past a threshold and records the surrounding waits.
 - `LongWaitDetector` reports a wait when it reaches a threshold, while the wait is still pending and its dispatcher is being observed.

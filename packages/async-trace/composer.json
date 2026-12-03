@@ -1,6 +1,6 @@
 {
     "name": "thesis/async-trace",
-    "description": "Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.",
+    "description": "Trace thesis/async-x tasks to diagnose cancellation, blocking code and long waits.",
     "keywords": [
         "php",
         "async",
@@ -37,7 +37,7 @@
         "php": "^8.6",
         "php-64bit": "*",
         "psr/clock": "^1.0",
-        "thesis/async": "^0.1",
+        "thesis/async-x": "^0.1",
         "thesis/dispatcher": "^0.4",
         "thesis/formatter": "^0.2",
         "thesis/source-location": "^0.1",

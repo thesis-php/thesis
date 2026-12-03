@@ -96,7 +96,7 @@ the whole monorepo is for the final check.
 
 - `amqp`: AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects. Requires: async, io, net, time.
 - `async`: Structured concurrency for PHP fibers with an event loop and task-tree cancellation. Requires: dispatcher, source-location, time.
-- `async-trace`: Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. Requires: async, dispatcher, formatter, source-location, time.
+- `async-trace`: Trace thesis/async-x tasks to diagnose cancellation, blocking code and long waits. Requires: async-x, dispatcher, formatter, source-location, time.
 - `async-x`: Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization. Requires: dispatcher, source-location, time.
 - `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async-x, time.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, hot-reload, http, io, logger, net, time.

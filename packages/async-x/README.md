@@ -114,6 +114,15 @@ inherit the caller’s bindings when they are created, even if the callback retu
 A nested binding applies to that callback and the tasks it starts. After it returns or throws,
 `get()` reads the previous binding or the default. A bound null counts as set for `isset()`.
 
+## Timer callbacks
+
+`timer($delay, $callback)` schedules a one-shot callback on the loop clock and returns a closure
+that cancels it. Calling the closure twice or after the timer fires is harmless. The callback runs
+between tasks and must not suspend. A zero or negative delay schedules it as soon as the loop processes timers.
+
+By default the timer can wake an otherwise idle loop. Use `referenced: false` for diagnostics that
+should allow deadlock detection when only diagnostic timers remain. Both modes follow virtual time.
+
 ## Unix signals
 
 Use `awaitShutdownSignal()` to wait for SIGINT or SIGTERM, or `awaitSignal(SIGUSR1, SIGUSR2)` to choose the signals.

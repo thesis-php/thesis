@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace;
 
-use Thesis\Async\Instant;
+use Time\Duration;
 
 /**
  * What a tool of the trace has found, dispatched by the tool to the dispatcher of the trace that holds it.
@@ -17,11 +17,9 @@ use Thesis\Async\Instant;
 interface Report extends \Stringable
 {
     /**
-     * The scope it is about, numbered as in the events of the trace.
-     *
-     * @var positive-int
+     * The task ID from the trace events.
      */
     public int $scope { get; }
 
-    public Instant $at { get; }
+    public Duration $at { get; }
 }

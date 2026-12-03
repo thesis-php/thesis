@@ -1,35 +1,35 @@
 # thesis/async-trace
 
-The tools around `Trace\observe()` of thesis/async. thesis/async keeps only the events, everything built on them
+The tools around `observe()` of thesis/async-x. thesis/async-x keeps only the events, everything built on them
 lives here. The format is described in `README.md`.
 
 ## Invariants that must not be broken
 
-- A listener only observes (`observe()` of thesis/async): `NdjsonWriter` and `TextLog` never throw (a failed write
+- A listener only observes (`observe()` of thesis/async-x): `NdjsonWriter` and `TextLog` never throw (a failed write
   is counted in `$lost`), never suspend (a synchronous `fwrite()`, no thesis/io), and keep nothing of an event but
-  the first event's `Instant`. The event method formats values, errors and tasks.
-  A tool (`CancellationTracker`) keeps only strings, numbers and `Instant`s, and only of live scopes: a process that
+  the first event's loop timestamp. Format errors and task metadata in the listener.
+  A tool (`CancellationTracker`) keeps only strings, numbers and `Duration`s, and only of live tasks: a process that
   lives long must not grow with it.
 - The NDJSON is the base every other tool reads, and `README.md` is its specification: a change of the format
   changes the table there in the same commit. A field added or an event added keeps `VERSION`, a field removed
   or one whose meaning changes bumps it.
-- `at` and `duration` are integer nanoseconds, like the time inside thesis/async: exact and the same on every run
-  of virtual time. `at` counts from the first event the writer sees, never from the origin of `Instant`
-  (unknown, and a rounded-up second on virtual time). The wall clock is read once, for `start` of the header,
+- NDJSON `at` and `limit` are integer nanoseconds: exact and the same on every run
+  of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
+  (an arbitrary monotonic origin). The wall clock is read once, for `start` of the header,
   from the injected `ClockInterface`, so a test fixes it.
-- A writer of the events (`NdjsonWriter`, `TextLog`) has a listener for every event class of `Thesis\Async\Trace`,
-  never one of `Event`: an event added to async in a minor reaches an older async-trace, and the dispatcher
-  does not route it to methods of other classes (`takesNoEventOfNewerAsyncItDoesNotKnow`). A new event of async
+- A writer of the events (`NdjsonWriter`, `TextLog`) has a listener for every event class of `Thesis\AsyncX\Event`,
+  never one of `TaskEvent`: an event added to async-x in a minor reaches an older async-trace, and the dispatcher
+  does not route it to methods of other classes (`takesNoEventOfNewerAsyncItDoesNotKnow`). A new event of async-x
   gets its method here in the same change: `unheardEvents()` of `tests/helpers.php` reads the `@phpstan-sealed`
-  list of `Event` (PHPStan keeps it complete), and `listensToEveryEventOfAsync` of each writer fails on a class
+  list of `TaskEvent` (PHPStan keeps it complete), and `listensToEveryEventOfAsync` of each writer fails on a class
   the dispatcher does not route to it.
 - A writer and a tool are a `Subscriber` of thesis/dispatcher: the listeners are private methods given
   by `yield` in `listeners()`. PHPStan reports one that is not given as unused, and they are not the API
   of the class: a test gives the object to a dispatcher and dispatches the event.
-- A tool listens only to the events it needs: `observe()` does not build an event nobody gets, and `Suspended`
-  and `Resumed` cost a backtrace per wait. `CancellationTracker` never listens to the waits (`listensToNoWaitsAndRuns`).
+- A tool listens only to the events it needs: `observe()` does not build an event nobody gets, and `TaskSuspended`
+  captures a backtrace per wait. `CancellationTracker` never listens to the waits (`listensToNoWaitsAndRuns`).
 - A tool reports to the dispatcher of the trace that holds it, the second argument of its listener
-  (`onEnded(Ended $event, Dispatcher $dispatcher)`), a class per finding under the sealed `Report`.
+  (`onTaskEnded(TaskEnded $event, Dispatcher $dispatcher)`), a class per finding under the sealed `Report`.
   A report holds only formatted values, so its listener may keep it. It is dispatched inside a listener
   of `observe()`, so the rules of that listener are the rules of the listener of the report.
   Rejected: finding the events by the files of `src/Trace/` of async, it guessed classes by the case of a file name,
@@ -41,8 +41,8 @@ lives here. The format is described in `README.md`.
 
 ## Decisions
 
-- One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.
-  Rejected: the writer inside thesis/async (the tools would have to move out later anyway, and async stays only
+- One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async-x alone.
+  Rejected: the writer inside thesis/async-x (the tools would have to move out later anyway, and async-x keeps only
   the events), `thesis/trace` (it reads as tracing in general, like OpenTelemetry).
 - A header line carries the format, the version and the wall-clock start, the events carry no version.
   Rejected: `"v":1` on every line. It lengthens every line to repeat the version of the header line.
@@ -50,17 +50,15 @@ lives here. The format is described in `README.md`.
 - A method per event, given by `listeners()` of a `Subscriber`: each method says what it listens to,
   and the dispatcher routes by the type. The price: an event that the listener does not know is not written,
   and a missing method is found by a test, not by PHPStan. Rejected: `__invoke(Event)` with a `match`
-  over the sealed `Event`, PHPStan would point at a missing arm, but an older async-trace would throw
-  `UnhandledMatchError` on a newer event of async; a `default` that skips it hides a missing arm from PHPStan
+  over the sealed `TaskEvent`, PHPStan would point at a missing arm, but an older async-trace would throw
+  `UnhandledMatchError` on a newer event of async-x; a `default` that skips it hides a missing arm from PHPStan
   (`php.md`). Rejected: `__invoke()` of the union of the known events with a `match`, the same routing
-  as the methods with ten classes in one signature.
-  Rejected: a fallback listener of `Event`, it would get the known events too and write them twice.
+  as the methods with seven classes in one signature.
+  Rejected: a fallback listener of `TaskEvent`, it would get the known events too and write them twice.
 - The text is made for reading and for comparing in a test, not for parsing: a name or a callee may hold ` in `,
-  an error is the short name of its class. A tool reads the NDJSON. A name and a value are PHP literals
+  an error is the short name of its class. A tool reads the NDJSON. Task names are PHP literals
   of thesis/formatter (`'fetch user'`), so a name with spaces stays one; the seconds are exact (`1.000000001`),
   not `%g`, which rounds to six digits and would hide an order of events a nanosecond apart.
-- thesis/async keeps its own `tests/TraceLog.php` of the same shape: its tests check the events, and a dev dependency
-  of async on async-trace would be a cycle in the split repositories.
 - A location is `{file, line}` of the full path, not `"file:line"` (a reader would split it, and a path may hold
   `:`) and not `Location::$shortFile` (it depends on the root of the project that writes the trace).
 - Reports go to the dispatcher of the trace, among the events: one dispatcher is built for a program, a listener
@@ -69,53 +67,21 @@ lives here. The format is described in `README.md`.
   Rejected: a dispatcher of reports given to the constructor of a tool, two dispatchers to build and one more
   argument per tool. Rejected: a `callable(Report): void`, no routing by type and no `listens()`.
 - A report is a noun of what is found (`CancelOrigin`, `BlockingRun`, `LongWait`), never a participle: the events
-  of the same dispatcher are participles (`ScopeCancelled`). A tool is named by its role: a `Detector` applies
+  of the same dispatcher are participles (`TaskCancellationRequested`). A tool is named by its role: a `Detector` applies
   a threshold, the `Tracker` explains every cancelled scope. Rejected: `Blocked`, which elsewhere means waiting
   (`Thread.State.BLOCKED`, Go's block profile); `Cancellation` and `CancelReason`, next to `Cancelled`,
   `CancelCause`, `Amp\Cancellation` and the field `reason`; `Stall`/`Hang`, synonyms that do not tell the CPU
   from the wait; `Who*` tools; a `Report` suffix, which events do not have either.
-- `CancellationTracker` reports when a scope ends as cancelled, not when it is cancelled: the question is asked when
-  `Cancelled` comes out, and then the scope is known whole. A scope under a shield that never ends gets nothing.
-  The reason is formatted at `ScopeCancelled`, while the scope that has cancelled is alive, and shared by every
-  scope it has reached. Trap: a task that fails ends before its group is cancelled by its failure, so a failed task
-  is kept until its group ends to name it in the reason. The error comes from `ScopeCancelled::$error`: the body
-  of a group ends after the cancellation by its failure. Rejected: keeping every ended scope that may be a `by`,
-  it grows forever in a server.
-  Trap: a scope created cancelled takes the first cancellation of what it is created in, and the scopes of a group
-  are nested: body, tasks, daemons. A daemon takes the cause of the daemons (`DaemonsAfterTasks`), else of the tasks
-  (`cancelTasks()` cancels the daemons too), else of the group; a task takes the cause of the tasks, else of the group.
-- A tool handles only what thesis/async does: `ShieldCreated::$cancelled` is always false (a shield hides
-  the cancellation), `Resumed` always comes before `Ended` of the scope (it is emitted in a `finally`),
-  `ScopeCancelled::$reached` holds only scopes not cancelled before. Code for the other case can never run,
-  and mutation testing shows it as a mutant no test kills. What is guarded is a scope the tool has not seen
-  (events given by hand): it is named `#<id>` and never makes a tool fail.
-- `BlockingDetector` takes the time of the events, not a clock of its own: `Instant::now()` is `hrtime()`
-  outside virtual time, and under it `burnCpu()` is CPU work without a wait, which a test needs.
-  Rejected: an injected monotonic clock, a second time that a test would have to move along with the virtual one.
-- `BlockingDetector` does not see the root scope, and `README.md` tells to run the code in a task. Rejected:
-  `Suspended`/`Resumed` with `scope: null` for the root. It would catch only the waits of the code that the loop runs
-  in the root scope (the callable of `virtualTime()`, a test of `VirtualTimePlugin`): any other wait is in a scope
-  already, since a wait outside a run of the loop throws. The price was a break of the type of `$scope`, a new `VERSION` of the NDJSON and a `from`
-  that cannot tell the fibers of the root apart. Rejected: a group around the callable of `observe()`, it adds
-  a scope, a join and a cancellation to every trace.
-- A run of `BlockingDetector` follows the fiber, not the events of waits: code goes on without a `TaskStarted`
-  or `Resumed` in two places, and a run begins there too. A group, a `timeout()` and a `shield()` created
-  in the root run in the root fiber, whose waits have no events: a run begins at their creation and ends
-  at their end (one created in another scope goes on with the run of its fiber). The join of a group waits
-  for its tasks without `suspend()`, so no `Suspended` or `Resumed` comes: a run ends at `Joining`, else the run
-  of the body would last until another fiber starts, and a run of the parent begins at `Ended` of the group.
-  Trap: a run that begins while another is open has lost its end to a wait outside the tree (in the root scope):
-  it is dropped, not reported with a wrong end.
-- `LongWaitDetector` reports from a timer of the event loop: a hang brings no event. A `watchdog()` per wait
-  not reported yet per dispatcher and scope, armed in the loop of that wait and cancelled when it resumes or the
-  dispatcher receives `ObserverDetached`. Duplicate deliveries share one timer, so nothing is left
-  in the loop after `observe()`. Not one timer for all: a nested loop (`virtualTime()` in a task) runs on a clock
-  of its own and blocks the outer one, whose timer would neither fire nor measure the inner waits.
-  The timers of the loop never fire early, so a due timer reports without checking again. A wait that ends exactly
-  at the threshold is reported or not by the order of the fibers of one tick.
-  Rejected: a repeating timer of a fixed period, a report late by up to the period and a wake-up of the loop
-  while nothing waits long.
-- Not yet: following a chain of causes, such as a task failed by the `TaskCancelled` of a task it awaited,
-  cancelled in its turn. The first cause covers the deadlines, the calls and the failures.
-- An error is its class, message, file and line, without the previous ones and the trace:
-  a line per event must stay short, and the cause of a cancellation is in `ScopeCancelled`, not in `Cancelled`.
+- CancellationTracker saves the first observed request passed to a child through Parent, and reports it
+  only if TaskEnded carries Outcome::Cancelled. A deadline has no requesting task. A failed cleanup
+  takes precedence over cancellation in the final outcome. Unseen task IDs are described as #<id>.
+- BlockingDetector measures intervals on the task clock, from TaskStarted or TaskResumed to TaskSuspended
+  or TaskBodyEnded. The task can spend arbitrarily long joining children after its body ends.
+  Rejected: a second monotonic clock, which tests would have to move independently of virtual time.
+- LongWaitDetector arms one watchdog per pending suspension per dispatcher. Duplicate observations of a
+  dispatcher share the timer. Resuming or receiving ObserverDetached cancels pending timers. A watchdog
+  cannot keep the loop alive by itself. At the threshold, the order of callbacks decides whether to report.
+  A threshold beyond the range of the loop clock cannot be reached. Leave the wait unarmed so observing it cannot fail the task.
+  Rejected: periodic polling, which wakes an idle loop and reports up to one period late.
+- Detectors release per-dispatcher state on final detach. IDs can restart when observation resumes.
+- Serialize errors as class, message, file and line. Keep exception objects and stack traces out of reports.

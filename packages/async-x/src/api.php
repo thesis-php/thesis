@@ -228,6 +228,24 @@ function shield(callable $body): mixed
 }
 
 /**
+ * Calls the callback once between tasks after the delay. An unreferenced timer alone cannot keep the loop waiting.
+ * The returned closure cancels the timer. The callback must not suspend.
+ *
+ * @api
+ * @param callable(): void $callback
+ * @return \Closure(): void
+ * @throws TimeException if the deadline exceeds the range of the loop clock
+ */
+function timer(Duration $delay, callable $callback, bool $referenced = true): \Closure
+{
+    $id = LOOP->watchTimer($delay, $callback(...), $referenced);
+
+    return static function () use ($id) {
+        LOOP->cancel($id);
+    };
+}
+
+/**
  * @api
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if an exception is thrown into the waiting fiber

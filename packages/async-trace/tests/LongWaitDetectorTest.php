@@ -6,24 +6,22 @@ namespace Thesis\AsyncTrace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Deadlock;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
-use Thesis\Async\Internal\Loop;
-use Thesis\Async\Trace\Joining;
-use Thesis\Async\Trace\ScopeCancelled;
-use Thesis\Async\Trace\Suspended;
-use Thesis\Async\Trace\TaskStarted;
+use Thesis\AsyncX\Deadlock;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Event\TaskBodyEnded;
+use Thesis\AsyncX\Event\TaskCancellationRequested;
+use Thesis\AsyncX\Event\TaskStarted;
+use Thesis\AsyncX\Event\TaskSuspended;
+use Thesis\AsyncX\Group;
 use Thesis\Dispatcher;
-use function Thesis\Async\burnCpu;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\observe;
-use function Thesis\Async\virtualTime;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\block;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\observe;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use function Thesis\Time\toNs;
@@ -31,6 +29,18 @@ use function Thesis\Time\toNs;
 #[Test]
 final class LongWaitDetectorTest
 {
+    public function thresholdBeyondTheLoopClockLetsTheTaskFinish(): void
+    {
+        $detector = new LongWaitDetector(sec(9_223_372_035));
+        $value = observe(new Dispatcher([$detector]), static fn() => async(static function () {
+            delay(sec(1));
+
+            return 42;
+        }));
+
+        Assert::same($value, 42);
+    }
+
     public function duplicateObservationLeavesNoTimerAfterResume(): void
     {
         $reports = [];
@@ -41,7 +51,7 @@ final class LongWaitDetectorTest
             },
         ]);
         observe($dispatcher, static function () use ($dispatcher) {
-            observe($dispatcher, static fn() => group(static fn() => delay(sec(1))));
+            observe($dispatcher, static fn() => async(static fn() => delay(sec(1))));
         });
         delay(sec(3));
         Assert::same($reports, []);
@@ -56,9 +66,9 @@ final class LongWaitDetectorTest
                 $reports[] = $report->scope;
             },
         ]);
-        group(static function (Group $group) use ($dispatcher) {
+        async(static function (Group $group) use ($dispatcher) {
             $task = observe($dispatcher, static function () use ($group) {
-                $task = $group->spawn(static fn() => delay(sec(1)));
+                $task = $group->task(static fn() => delay(sec(1)));
                 checkpoint();
 
                 return $task;
@@ -80,9 +90,9 @@ final class LongWaitDetectorTest
         };
         $outer = new Dispatcher([$detector, $listener]);
         $inner = new Dispatcher([$detector, $listener]);
-        group(static fn(Group $group) => observe($outer, static function () use ($outer, $inner, $group) {
+        async(static fn(Group $group) => observe($outer, static function () use ($outer, $inner, $group) {
             $task = observe($inner, static fn() => observe($outer, static function () use ($group) {
-                $task = $group->spawn(static fn() => delay(sec(4)), name: 'waiting');
+                $task = $group->task(static fn() => delay(sec(4)), name: 'waiting');
                 delay(sec(1));
 
                 return $task;
@@ -96,20 +106,20 @@ final class LongWaitDetectorTest
     public function reportsWaitLongerThanThresholdWhileItWaits(): void
     {
         $line = __LINE__ + 2;
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => delay(sec(10)), name: 'fetch');
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static fn() => delay(sec(10)), name: 'fetch');
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at("task 'fetch'", $line) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '5: #2 ' . self::at("task 'fetch'", $line) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line),
         ]);
     }
 
     public function reportsNothingForWaitsShorterThanThreshold(): void
     {
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static function () {
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static function () {
                 delay(ms(4999));
                 delay(ms(4999));
             });
@@ -121,18 +131,18 @@ final class LongWaitDetectorTest
     public function reportsEachWaitOnceAtItsOwnTime(): void
     {
         $line = __LINE__ + 2;
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => delay(sec(30)), name: 'first');
-            $group->spawn(static function () {
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static fn() => delay(sec(30)), name: 'first');
+            $group->task(static function () {
                 delay(sec(2));
                 delay(sec(30));
             }, name: 'second');
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at("task 'first'", $line) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '5: #2 ' . self::at("task 'first'", $line) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line),
-            '7: #3 ' . self::at("task 'second'", $line + 1) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '7: #3 ' . self::at("task 'second'", $line + 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line + 3),
         ]);
     }
@@ -140,40 +150,40 @@ final class LongWaitDetectorTest
     public function reportsNextWaitOfSameScopeAgain(): void
     {
         $line = __LINE__ + 3;
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static function () {
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static function () {
                 delay(sec(6));
                 delay(sec(6));
             });
         }));
 
         Assert::same($reports, [
-            '5: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '5: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line),
-            '11: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '11: #2 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line + 1),
         ]);
     }
 
     public function reportsNothingForWaitEndedByCancellation(): void
     {
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => timeoutOr(sec(3), static fn() => delay(sec(10))));
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static fn() => timeoutOr(sec(3), static fn() => delay(sec(10))));
         }));
 
         Assert::same($reports, []);
     }
 
-    public function reportsWaitOfGroupBody(): void
+    public function reportsWaitOfTaskBody(): void
     {
         $line = __LINE__ + 2;
-        $reports = self::reports(static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => null);
+        $reports = self::reports(static fn() => async(static function (Group $group) {
+            $group->task(static fn() => null);
             delay(sec(6));
         }));
 
         Assert::same($reports, [
-            '5: #1 ' . self::at('group', $line - 1) . ' has been waiting 5s in Thesis\Async\delay() at '
+            '5: #1 ' . self::at('task', $line - 1) . ' has been waiting 5s in Thesis\AsyncX\delay() at '
             . self::file($line + 1),
         ]);
     }
@@ -187,38 +197,17 @@ final class LongWaitDetectorTest
             $reports[] = (string) $report;
         };
         // A listener before the detector takes 2s of the virtual clock.
-        $slow = static function (Suspended $event) {
-            burnCpu(sec(2));
+        $slow = static function (TaskSuspended $event) {
+            block(sec(2));
         };
         $dispatcher = new Dispatcher([$slow, new LongWaitDetector(threshold: sec(1)), $listener]);
-        observe($dispatcher, static fn() => group(static function (Group $group) {
-            $group->spawn(static fn() => delay(sec(10)));
+        observe($dispatcher, static fn() => async(static function (Group $group) {
+            $group->task(static fn() => delay(sec(10)));
         }));
 
         Assert::same($reports, [
-            '#2 ' . self::at('task', $line) . ' has been waiting 2s in Thesis\Async\delay() at ' . self::file($line),
+            '#2 ' . self::at('task', $line) . ' has been waiting 2s in Thesis\AsyncX\delay() at ' . self::file($line),
         ]);
-    }
-
-    public function reportsWaitOfNestedLoopWhileWaitOfOuterOneIsNotDue(): void
-    {
-        /** @var list<string> $reports */
-        $reports = [];
-        $listener = static function (LongWait $report) use (&$reports) {
-            $reports[] = $report->what;
-        };
-        $inner = static function (Group $group) {
-            $group->spawn(static fn() => delay(sec(3600)), name: 'inner');
-        };
-        observe(new Dispatcher([new LongWaitDetector(threshold: sec(5)), $listener]), static fn() => group(
-            static function (Group $group) use ($inner) {
-                $group->spawn(static fn() => delay(sec(1)), name: 'outer');
-                $group->spawn(static fn() => virtualTime(static fn() => group($inner)));
-            },
-        ));
-
-        // Without " at <file>:<line>".
-        Assert::same(array_map(static fn(string $what) => explode(' at ', $what)[0], $reports), ["task 'inner'"]);
     }
 
     public function namesScopeItHasNotSeenByItsId(): void
@@ -230,7 +219,7 @@ final class LongWaitDetectorTest
         };
         $dispatcher = new Dispatcher([new LongWaitDetector(threshold: sec(5)), $listener]);
 
-        $dispatcher->dispatch(new Suspended(scope: 9, at: Instant::now(), caller: null));
+        $dispatcher->dispatch(new TaskSuspended(id: 9, at: now(), caller: null, target: null));
         delay(sec(6));
 
         Assert::same($reports, ['#9 #9 has been waiting 5s in a wait of unknown code']);
@@ -243,10 +232,10 @@ final class LongWaitDetectorTest
         $listener = static function (LongWait $report) use (&$reports) {
             $reports[] = $report;
         };
-        $start = Instant::now();
+        $start = now();
         $dispatcher = new Dispatcher([new LongWaitDetector(threshold: sec(5)), $listener]);
-        observe($dispatcher, static fn() => group(static function (Group $group) {
-            $group->spawn(static function () {
+        observe($dispatcher, static fn() => async(static function (Group $group) {
+            $group->task(static function () {
                 delay(sec(1));
                 delay(sec(10));
             });
@@ -255,20 +244,20 @@ final class LongWaitDetectorTest
         $report = $reports[0] ?? null;
         Assert::instanceOf($report, LongWait::class);
         Assert::same($report->scope, 2);
-        Assert::same(toNs($report->at->since($start)), 1_000_000_000);
+        Assert::same(toNs($report->at->sub($start)), 1_000_000_000);
         Assert::same(toNs($report->duration), 5_000_000_000);
     }
 
     public function timerKeepsNothingFromDeadlock(): void
     {
-        $start = Instant::now();
+        $start = now();
         $deadlock = null;
 
         // Only the timer of the detector, due when the task has waited 5s, could wake anything.
         $reports = self::reports(static function () use (&$deadlock) {
             try {
-                group(static function (Group $group) {
-                    $group->spawn(static fn() => new Deferred()->await());
+                async(static function (Group $group) {
+                    $group->task(static fn() => new Deferred()->await());
                 });
             } catch (Deadlock $exception) {
                 $deadlock = $exception;
@@ -276,32 +265,16 @@ final class LongWaitDetectorTest
         });
 
         Assert::instanceOf($deadlock, Deadlock::class);
-        Assert::same([$reports, toNs(Instant::now()->since($start))], [[], 0]);
-    }
-
-    public function dropsTimerOnceNothingWaits(): void
-    {
-        /** @var ?bool $idle */
-        $idle = null;
-        self::reports(static function () use (&$idle) {
-            group(static function (Group $group) use (&$idle) {
-                $group->spawn(static function () use (&$idle) {
-                    delay(sec(1));
-                    $idle = Loop::get()->isIdle;
-                });
-            });
-        });
-
-        Assert::true($idle);
+        Assert::same([$reports, toNs(now()->sub($start))], [[], 0]);
     }
 
     public function listensToNoCancellationsNorRuns(): void
     {
         $dispatcher = new Dispatcher([new LongWaitDetector(threshold: sec(5))]);
 
-        Assert::false($dispatcher->listens(ScopeCancelled::class));
+        Assert::false($dispatcher->listens(TaskCancellationRequested::class));
         Assert::false($dispatcher->listens(TaskStarted::class));
-        Assert::false($dispatcher->listens(Joining::class));
+        Assert::false($dispatcher->listens(TaskBodyEnded::class));
     }
 
     private static function at(string $what, int $line): string
@@ -324,9 +297,9 @@ final class LongWaitDetectorTest
     {
         /** @var list<string> $reports */
         $reports = [];
-        $start = Instant::now();
+        $start = now();
         $listener = static function (LongWait $report) use (&$reports, $start) {
-            $reports[] = intdiv(toNs(Instant::now()->since($start)), 1_000_000_000) . ': ' . $report;
+            $reports[] = intdiv(toNs(now()->sub($start)), 1_000_000_000) . ': ' . $report;
         };
         observe(new Dispatcher([new LongWaitDetector(threshold: sec(5)), $listener]), $program);
 

@@ -196,6 +196,7 @@
 - Only one randomizeSchedule() call can own the loop’s randomizer at a time, on either clock. It shuffles task starts, queued callbacks
   and ready suspensions together at the start of each batch.
 - Keep the experimental runtime independent of `thesis/async` so both packages can run in one process.
+- Watchdogs share the timer heap and clock. Track their IDs so a diagnostic timer alone cannot mask deadlock.
 - Keep all timers in one heap. Negate each deadline to give earlier deadlines higher priority.
   Rejected: keeping the earliest timer outside the heap. It saved about 0.1 µs when arming and cancelling
   a lone timer on PHP 8.6 aarch64, but added a second registration path with no consistent gain for `timeout()`.
@@ -215,6 +216,8 @@
   Cancelling a timer after it has run or been cancelled is safe.
   Release the expiry handler when the timer fires even if the body is still waiting. The timer queue cannot be cloned because
   its heap and handlers belong together.
+  Bound each expiry batch by the number of active timers at its start. On virtual time a callback can
+  schedule another timer due at the same instant forever and starve the ready queue.
   Release each expiry handler before firing the next timer. A destructor can cancel that timer.
   A delay passes its suspension directly to the timer. On expiry the queue calls its `wake()` method.
   On PHP 8.6 aarch64 this saved 384 bytes per armed timer in isolation and 448 bytes per sleeping task

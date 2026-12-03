@@ -13,10 +13,62 @@ use function Thesis\AsyncX\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\AsyncX\Internal\LOOP;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class VirtualTimeTest
 {
+    public function timerUsesLoopTimeAndCanBeCancelledTwice(): void
+    {
+        virtualTime(static function () {
+            $events = [];
+            $start = now();
+            $cancel = timer(sec(1), static function () use (&$events, $start) {
+                $events[] = now()->sub($start)->seconds;
+            });
+            $unused = timer(sec(2), static fn() => Assert::fail('Cancelled timer fired.'));
+            $unused();
+            $unused();
+
+            delay(sec(3));
+            $cancel();
+            Assert::same($events, [1]);
+        });
+    }
+
+    public function immediateTimersAllowReadyWorkToRun(): void
+    {
+        virtualTime(static function () {
+            $events = [];
+            timer(ZERO_DURATION, static function () use (&$events) {
+                defer(static function () use (&$events) {
+                    $events[] = 'ready';
+                });
+                timer(ZERO_DURATION, static function () use (&$events) {
+                    $events[] = 'timer';
+                });
+            });
+
+            checkpoint();
+            checkpoint();
+            Assert::same($events, ['ready', 'timer']);
+        });
+    }
+
+    public function timerCanWakeTheOnlyWaitingTask(): void
+    {
+        virtualTime(static function () {
+            $done = new Deferred();
+            $start = now();
+            timer(sec(2), static function () use ($done) {
+                $done->complete(null);
+            });
+
+            $done->await();
+            Assert::equals(now()->sub($start), sec(2));
+        });
+    }
+
     public function virtualTimeAdvancesToAnExistingTimer(): void
     {
         $done = new Deferred();

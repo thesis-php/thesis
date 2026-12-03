@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\AsyncTrace\Internal;
 
-use Thesis\Async\Instant;
 use Thesis\AsyncTrace\LongWaitDetector;
+use Time\Duration;
 
 /**
  * A wait not reported yet, as {@see LongWaitDetector} keeps it.
@@ -15,14 +15,13 @@ use Thesis\AsyncTrace\LongWaitDetector;
 final readonly class Wait
 {
     /**
-     * @param positive-int $scope
      * @param non-empty-string $what
      * @param non-empty-string $wait
      */
     public function __construct(
         public int $scope,
         public string $what,
-        public Instant $at,
+        public Duration $at,
         public string $wait,
     ) {}
 }
