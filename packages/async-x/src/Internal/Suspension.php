@@ -29,7 +29,6 @@ final class Suspension
 
     /**
      * Waits for this suspension to finish. A wake received before this call makes it return immediately.
-     * If unrelated code resumes the fiber while this wait is pending, the fiber yields again.
      * In {main}, the caller drives the event loop until it observes isFinished.
      */
     public function suspend(): void
@@ -44,10 +43,7 @@ final class Suspension
             if ($this->fiber === null) {
                 LOOP->runUntil(fn() => $this->isFinished);
             } else {
-                do {
-                    \Fiber::suspend();
-                    // @phpstan-ignore booleanNot.alwaysTrue (wake() can mark the wait ready in another fiber.)
-                } while (!$this->isFinished);
+                \Fiber::suspend();
             }
         } finally {
             $this->isFinished = true;

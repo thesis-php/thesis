@@ -104,8 +104,7 @@
   Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.
   An unfinished wait with an empty ready queue still enters the poller so it can report a deadlock.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
-- Each fiber wait has its own suspension. Its first wake queues the fiber once. A foreign resume leaves the fiber waiting
-  until its own wake arrives. Leaving the wait clears the fiber, even if the wake is still queued.
+- Each fiber wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
 - A channel tracks delivery separately from the value. Both null and the shared NULL_SENTINEL object can be sent.
@@ -121,10 +120,8 @@
 - Queue the task itself for its worker. Release the body before completing the task so keeping its handle does not keep the callback alive.
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
-  Workers can rejoin the pool before the first poll. Successive runs reuse idle workers. If cleanup finds unfinished tasks, close their pool so their workers cannot rejoin it.
-  Compute the worker ID once at startup. Keep only the integer ID across suspension.
-  Use array access to register and remove the task in TASKS. Together these changes cut the time
-  to start and join 1024 short tasks by 6.4% with CLI OPcache on PHP 8.6 aarch64.
+  Workers can rejoin the pool before the first poll. Successive runs reuse idle workers.
+  Use array access to register and remove the task in TASKS.
   Use a static worker closure and pass the worker pool at startup so all fibers can share the entry point.
 
 - Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.

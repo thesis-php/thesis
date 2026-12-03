@@ -209,26 +209,6 @@ final class InterruptedWaitTest
         }
     }
 
-    public function resumingAnIdleWorkerLeavesItAvailableForTheNextTask(): void
-    {
-        virtualTime(static function () {
-            $worker = async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException());
-            $payload = new \stdClass();
-            $reference = \WeakReference::create($payload);
-            $worker->resume($payload);
-            unset($payload);
-            Assert::null($reference->get());
-            $worker->resume();
-
-            Assert::same(async(static fn() => \Fiber::getCurrent()), $worker);
-
-            $error = new \DomainException();
-            Assert::same(thrown(static fn() => $worker->throw($error)), $error);
-
-            Assert::same(async(static fn() => 42), 42);
-        });
-    }
-
     public function successiveVirtualRunsReuseAnIdleWorker(): void
     {
         $worker = static fn() => async(static fn() => \Fiber::getCurrent() ?? throw new \LogicException());
@@ -248,23 +228,6 @@ final class InterruptedWaitTest
         $fiber->throw(new \DomainException());
         checkpoint();
         Assert::true($fiber->isSuspended());
-    }
-
-    public function resumingTheFiberEarlyStillWaitsForTheTaskResult(): void
-    {
-        async(static function (Group $scope) {
-            $target = $scope->task(static fn() => 42);
-            $fiber = new \Fiber($target->await(...));
-            $fiber->start();
-            $fiber->resume();
-            $stillWaiting = $fiber->isSuspended();
-
-            $target->await();
-            checkpoint();
-
-            Assert::true($stillWaiting);
-            Assert::same($fiber->getReturn(), 42);
-        });
     }
 
     public function interruptedTimerCannotWakeTheNextWait(): void

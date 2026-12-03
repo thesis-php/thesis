@@ -17,13 +17,11 @@ final class CheckpointTest
 {
     public function checkpointResumesInTheNextReadyBatch(): void
     {
-        $fiber = new \Fiber(checkpoint(...));
-        $fiber->start();
-        $fiber->resume();
-        Assert::true($fiber->isSuspended());
-
-        checkpoint();
-        Assert::true($fiber->isTerminated());
+        async(static function () {
+            $tick = LOOP->tickId;
+            checkpoint();
+            Assert::same(LOOP->tickId, str_increment($tick));
+        });
     }
 
     public function deadlineAtTheEndOfTheBatchCancelsTheCheckpoint(): void

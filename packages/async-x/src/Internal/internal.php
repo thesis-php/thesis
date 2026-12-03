@@ -56,9 +56,9 @@ function scopedValueKey(): Task|\Fiber
 
 /**
  * @internal
- * @param Task|\Fiber<*, *, *, *> $target
+ * @param Task<*> $target
  */
-function inheritScopedValues(Task|\Fiber $target): void
+function inheritScopedValues(Task $target): void
 {
     if (\count(SCOPED_VALUES) === 0) {
         return;

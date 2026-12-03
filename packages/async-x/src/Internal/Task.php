@@ -327,8 +327,7 @@ final class Task implements TaskI, Group, Scope
             return;
         }
 
-        // In {main}, the loop can observe completion directly. An unmanaged fiber still needs a wake.
-        if ($scope === Main::Instance && \Fiber::getCurrent() === null) {
+        if (\Fiber::getCurrent() === null) {
             LOOP->runUntil(fn() => $this->isComplete);
 
             return;
