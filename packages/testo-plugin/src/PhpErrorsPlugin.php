@@ -17,7 +17,6 @@ use Thesis\TestoPlugin\Internal\PhpErrorsInterceptor;
  */
 final readonly class PhpErrorsPlugin implements PluginConfigurator
 {
-    #[\Override]
     public function configure(Container $container): void
     {
         $container->get(InterceptorCollector::class)->addInterceptor(PhpErrorsInterceptor::class);

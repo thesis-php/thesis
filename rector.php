@@ -6,6 +6,7 @@ use Rector\CodeQuality\Rector\Attribute\SortAttributeNamedArgsRector;
 use Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector;
 use Rector\Config\RectorConfig;
 use Rector\Php80\Rector\Class_\StringableForToStringRector;
+use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRector;
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Internal\Tools;
 
@@ -30,6 +31,7 @@ return RectorConfig
     ])
     ->withSkip([
         StringableForToStringRector::class,
+        AddOverrideAttributeToOverriddenPropertiesRector::class,
         // The fixtures call functions with named arguments out of order on purpose.
         SortCallLikeNamedArgsRector::class => [__DIR__ . '/packages/phpstan-extension/types'],
         ...Tools::of(Monorepo::load(__DIR__))->rectorSkips,

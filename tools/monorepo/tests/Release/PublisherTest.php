@@ -76,13 +76,11 @@ final readonly class PublisherTest
         $api = new class implements Api {
             private bool $created = false;
 
-            #[\Override]
             public function get(string $path): ?array
             {
                 return $this->created ? ['id' => 1] : null;
             }
 
-            #[\Override]
             public function send(string $method, string $path, array $body): array
             {
                 $this->created = true;

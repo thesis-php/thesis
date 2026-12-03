@@ -47,7 +47,6 @@ final readonly class BlockingDetector implements Subscriber
         $this->runs = new \WeakMap();
     }
 
-    #[\Override]
     public function listeners(): iterable
     {
         yield $this->onTaskCreated(...);

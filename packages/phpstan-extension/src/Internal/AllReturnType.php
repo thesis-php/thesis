@@ -22,13 +22,11 @@ use PHPStan\Type\TypeCombinator;
  */
 final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
 {
-    #[\Override]
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
         return $functionReflection->getName() === 'Thesis\Async\all';
     }
 
-    #[\Override]
     public function getTypeFromFunctionCall(
         FunctionReflection $functionReflection,
         FuncCall $functionCall,

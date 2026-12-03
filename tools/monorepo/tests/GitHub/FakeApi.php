@@ -30,7 +30,6 @@ final class FakeApi implements Api
         private readonly array $failingWrites = [],
     ) {}
 
-    #[\Override]
     public function get(string $path): ?array
     {
         if (isset($this->failing[$path])) {
@@ -40,7 +39,6 @@ final class FakeApi implements Api
         return $this->resources[$path] ?? null;
     }
 
-    #[\Override]
     public function send(string $method, string $path, array $body): array
     {
         $write = $method . ' ' . $path;

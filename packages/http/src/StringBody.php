@@ -10,17 +10,14 @@ namespace Thesis\Http;
  */
 final class StringBody implements ReplayableBody
 {
-    #[\Override]
     public int $size {
         get => \strlen($this->bytes);
     }
 
-    #[\Override]
     public bool $isBuffered {
         get => true;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => !$this->trailers->isEmpty;
     }

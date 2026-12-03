@@ -38,7 +38,6 @@ final class TextLog implements Subscriber
      */
     private ?Duration $origin = null;
 
-    #[\Override]
     public function listeners(): iterable
     {
         yield $this->onTaskCreated(...);

@@ -17,7 +17,6 @@ use Thesis\TestoPlugin\Internal\VirtualTimeInterceptor;
  */
 final readonly class VirtualTimePlugin implements PluginConfigurator
 {
-    #[\Override]
     public function configure(Container $container): void
     {
         $interceptor = new EventLoopInterceptor(new VirtualTime(), $container->get(VirtualTimeInterceptor::class));

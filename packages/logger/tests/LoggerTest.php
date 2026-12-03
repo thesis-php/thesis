@@ -107,7 +107,6 @@ final class LoggerTest
             return 'Done';
         });
         $contextValue = new class implements \Stringable {
-            #[\Override]
             public function __toString(): string
             {
                 throw new \LogicException('Logging should not call user code.');
@@ -239,7 +238,6 @@ final class LoggerTest
         $output = new RecordingWriter();
         $logger = new Logger($output);
         $message = new class implements \Stringable {
-            #[\Override]
             public function __toString(): string
             {
                 return 'HTTP returned {status} for {method}, {missing}';
@@ -365,7 +363,6 @@ final class LoggerTest
     public function propagatesWriteFailure(): void
     {
         $output = new class implements Writer {
-            #[\Override]
             public function write(string $bytes): void
             {
                 throw new WriteFailed('Output unavailable.');

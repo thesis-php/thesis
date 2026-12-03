@@ -37,7 +37,6 @@ final readonly class CancellationTracker implements Subscriber
         $this->origins = new \WeakMap();
     }
 
-    #[\Override]
     public function listeners(): iterable
     {
         yield $this->onTaskCreated(...);

@@ -26,13 +26,11 @@ final readonly class AsyncClockRule implements Rule
         $this->sourceDirectory = \dirname(__DIR__, 3) . '/' . $sourceDirectory . '/';
     }
 
-    #[\Override]
     public function getNodeType(): string
     {
         return FuncCall::class;
     }
 
-    #[\Override]
     public function processNode(Node $node, Scope $scope): array
     {
         if (!$node->name instanceof Name || !str_starts_with($scope->getFile(), $this->sourceDirectory)) {

@@ -18,17 +18,14 @@ final class GzipBody extends StreamingBody
 {
     private const int READ_SIZE = 8192;
 
-    #[\Override]
     public ?int $size {
         get => null;
     }
 
-    #[\Override]
     public bool $isBuffered {
         get => $this->body->isBuffered;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => $this->body->mayHaveTrailers;
     }

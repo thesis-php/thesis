@@ -29,7 +29,6 @@ final readonly class Console implements Formatter
         private bool $removeUsedContextFields = true,
     ) {}
 
-    #[\Override]
     public function format(Record $record): string
     {
         $level = strtoupper($record->level);

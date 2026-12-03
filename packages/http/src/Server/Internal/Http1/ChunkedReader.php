@@ -25,7 +25,6 @@ use const Thesis\Http\Server\Internal\TOKEN_CHARS;
  */
 final class ChunkedReader extends StreamingBody
 {
-    #[\Override]
     public ?int $size {
         get => null;
     }
@@ -35,12 +34,10 @@ final class ChunkedReader extends StreamingBody
      */
     private const int MAX_SIZE_DIGITS = 15;
 
-    #[\Override]
     public bool $isBuffered {
         get => false;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => $this->trailers === null || !$this->trailers->isEmpty;
     }

@@ -22,13 +22,11 @@ final readonly class HttpApi implements Api
         private string $token,
     ) {}
 
-    #[\Override]
     public function get(string $path): ?array
     {
         return $this->request('GET', $path);
     }
 
-    #[\Override]
     public function send(string $method, string $path, array $body): array
     {
         return $this->request($method, $path, $body)

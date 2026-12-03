@@ -11,10 +11,8 @@ use const Thesis\Http\EMPTY_HEADERS;
 
 final class ReaderBody extends StreamingBody
 {
-    #[\Override]
     public bool $isBuffered = true;
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => false;
     }
@@ -24,7 +22,6 @@ final class ReaderBody extends StreamingBody
      */
     public function __construct(
         private readonly Reader $reader,
-        #[\Override]
         public readonly ?int $size,
     ) {}
 

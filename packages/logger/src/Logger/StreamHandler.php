@@ -27,7 +27,6 @@ final readonly class StreamHandler implements Handler
         $this->writing = new FiberLocal(false);
     }
 
-    #[\Override]
     public function handle(\Closure $capture): void
     {
         if ($this->writing->get()) {

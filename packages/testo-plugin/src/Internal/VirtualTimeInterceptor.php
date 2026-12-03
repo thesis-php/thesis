@@ -24,7 +24,6 @@ final readonly class VirtualTimeInterceptor implements TestRunInterceptor
         private Messenger $messenger,
     ) {}
 
-    #[\Override]
     public function runTest(TestInfo $info, callable $next): TestResult
     {
         $seed = self::seed();

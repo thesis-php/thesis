@@ -17,17 +17,14 @@ use Thesis\Io\IoException;
  */
 final class BodyReader extends StreamingBody
 {
-    #[\Override]
     public ?int $size {
         get => $this->body->size;
     }
 
-    #[\Override]
     public bool $isBuffered {
         get => false;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => $this->body->mayHaveTrailers;
     }

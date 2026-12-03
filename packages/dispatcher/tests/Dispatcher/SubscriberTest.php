@@ -23,7 +23,6 @@ final class SubscriberTest
              */
             public array $calls = [];
 
-            #[\Override]
             public function listeners(): iterable
             {
                 yield $this->onUnrelated(...);
@@ -73,7 +72,6 @@ final class SubscriberTest
                 $this->calls[] = 'invoked';
             }
 
-            #[\Override]
             public function listeners(): iterable
             {
                 yield $this->onOther(...);
@@ -94,7 +92,6 @@ final class SubscriberTest
     public function mayHaveNoListeners(): void
     {
         $subscriber = new class implements Subscriber {
-            #[\Override]
             public function listeners(): iterable
             {
                 return [];
@@ -108,7 +105,6 @@ final class SubscriberTest
     public function leavesItsListenersToTheChecksOfAnyListener(): void
     {
         $subscriber = new class implements Subscriber {
-            #[\Override]
             public function listeners(): iterable
             {
                 return [self::onNothing(...)];

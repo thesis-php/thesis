@@ -13,7 +13,6 @@ final class RecordingWriter implements Writer
      */
     public private(set) array $writes = [];
 
-    #[\Override]
     public function write(string $bytes): void
     {
         $this->writes[] = $bytes;

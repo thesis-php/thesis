@@ -10,17 +10,14 @@ use Thesis\Http\StringBody;
 
 final class StubUnknownLengthBody implements Body
 {
-    #[\Override]
     public ?int $size {
         get => null;
     }
 
-    #[\Override]
     public bool $isBuffered {
         get => true;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => $this->body->mayHaveTrailers;
     }

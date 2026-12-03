@@ -22,7 +22,6 @@ final readonly class CallbackFormatter implements Formatter
         $this->callback = $callback(...);
     }
 
-    #[\Override]
     public function format(Record $record): string
     {
         return ($this->callback)($record);

@@ -26,14 +26,12 @@ final readonly class HttpPackagist implements Packagist
         private ?string $token = null,
     ) {}
 
-    #[\Override]
     public function exists(string $package): bool
     {
         // A 404 is not cached by Packagist, so a package created by the previous run is found by the next one.
         return $this->request('GET', \sprintf('packages/%s.json', $package)) !== null;
     }
 
-    #[\Override]
     public function create(string $repository): void
     {
         $created = $this->request('POST', 'api/create-package', ['repository' => $repository]);
@@ -43,7 +41,6 @@ final readonly class HttpPackagist implements Packagist
         }
     }
 
-    #[\Override]
     public function hook(): array
     {
         [$username, $token] = $this->credentials();

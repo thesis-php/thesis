@@ -34,7 +34,6 @@ final class NamespaceConstantType implements ExpressionTypeResolverExtension
     /**
      * @param Scope&DependencyTracker $scope
      */
-    #[\Override]
     public function getType(Expr $expr, Scope $scope): ?Type
     {
         if (!$expr instanceof Expr\ConstFetch) {

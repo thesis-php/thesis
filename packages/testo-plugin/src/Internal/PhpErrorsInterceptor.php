@@ -19,7 +19,6 @@ use Testo\Pipeline\Policy\ConflictPolicy;
 #[InterceptorOptions(order: InterceptorOptions::ORDER_DEFAULT, onConflict: ConflictPolicy::First)]
 final readonly class PhpErrorsInterceptor implements TestRunInterceptor
 {
-    #[\Override]
     public function runTest(TestInfo $info, callable $next): TestResult
     {
         set_error_handler(static function (int $level, string $message, string $file, int $line): bool {

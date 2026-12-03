@@ -60,7 +60,6 @@ final class NdjsonWriter implements Subscriber
         private readonly ClockInterface $clock = new WallClock(),
     ) {}
 
-    #[\Override]
     public function listeners(): iterable
     {
         yield $this->onTaskCreated(...);

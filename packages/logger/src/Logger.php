@@ -53,7 +53,6 @@ final class Logger extends AbstractLogger
      * @param array<array-key, mixed> $context
      * @throws InvalidArgumentException if the level is unknown
      */
-    #[\Override]
     public function log(mixed $level, string|\Stringable $message, array $context = []): void
     {
         $level = self::checkedLevel($level);

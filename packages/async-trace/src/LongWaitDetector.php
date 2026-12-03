@@ -43,7 +43,6 @@ final readonly class LongWaitDetector implements Subscriber
         $this->timers = new \WeakMap();
     }
 
-    #[\Override]
     public function listeners(): iterable
     {
         yield $this->onTaskCreated(...);

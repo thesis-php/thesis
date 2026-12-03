@@ -21,7 +21,6 @@ final readonly class ZeroDurationType implements ExpressionTypeResolverExtension
         private ReflectionProvider $reflection,
     ) {}
 
-    #[\Override]
     public function getType(Expr $expr, Scope $scope): ?Type
     {
         if (

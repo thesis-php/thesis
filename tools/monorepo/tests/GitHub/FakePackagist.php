@@ -23,7 +23,6 @@ final class FakePackagist implements Packagist
         private readonly ?string $failing = null,
     ) {}
 
-    #[\Override]
     public function exists(string $package): bool
     {
         $this->fail();
@@ -31,14 +30,12 @@ final class FakePackagist implements Packagist
         return \in_array($package, $this->packages, strict: true);
     }
 
-    #[\Override]
     public function create(string $repository): void
     {
         $this->fail();
         $this->created[] = $repository;
     }
 
-    #[\Override]
     public function hook(): array
     {
         $this->fail();

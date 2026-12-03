@@ -23,13 +23,11 @@ use PHPStan\Type\TypeCombinator;
  */
 final readonly class AllSettledReturnType implements DynamicFunctionReturnTypeExtension
 {
-    #[\Override]
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
         return $functionReflection->getName() === 'Thesis\Async\allSettled';
     }
 
-    #[\Override]
     public function getTypeFromFunctionCall(
         FunctionReflection $functionReflection,
         FuncCall $functionCall,

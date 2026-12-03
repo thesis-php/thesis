@@ -10,17 +10,14 @@ use Thesis\Http\StreamingBody;
 
 final class PrefixedBody extends StreamingBody
 {
-    #[\Override]
     public ?int $size {
         get => null;
     }
 
-    #[\Override]
     public bool $isBuffered {
         get => $this->body->isBuffered;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => $this->body->mayHaveTrailers;
     }

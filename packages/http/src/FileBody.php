@@ -16,12 +16,10 @@ use function Thesis\Http\Server\Internal\lastError;
  */
 final class FileBody extends StreamingBody
 {
-    #[\Override]
     public bool $isBuffered {
         get => false;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => false;
     }
@@ -29,7 +27,6 @@ final class FileBody extends StreamingBody
     /**
      * @var non-negative-int
      */
-    #[\Override]
     public readonly int $size;
 
     private readonly Stream $file;

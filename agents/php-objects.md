@@ -1,5 +1,6 @@
 # PHP classes and state
 
+- Use `#[\Override]` only on methods that override a concrete method from PHP or a dependency outside the monorepo.
 - Do not use traits. Related classes can share behavior in an abstract base class.
 
 - `readonly` wherever possible: `final readonly class` for immutable classes, `readonly` on individual properties

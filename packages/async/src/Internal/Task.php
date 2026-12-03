@@ -353,7 +353,6 @@ final class Task implements TaskI, Group, Scope
         return $child;
     }
 
-    #[\Override]
     public function waitFor(Suspension $suspension): void
     {
         if ($this->isShielded) {

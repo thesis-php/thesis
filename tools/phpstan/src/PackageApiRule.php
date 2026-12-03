@@ -30,13 +30,11 @@ final readonly class PackageApiRule implements Rule
         $this->packagesDirectory = \dirname(__DIR__, 3) . '/' . $packagesDirectory;
     }
 
-    #[\Override]
     public function getNodeType(): string
     {
         return FileNode::class;
     }
 
-    #[\Override]
     public function processNode(Node $node, Scope $scope): array
     {
         $prefix = $this->packagesDirectory . '/';

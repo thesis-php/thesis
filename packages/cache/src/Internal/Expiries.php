@@ -13,7 +13,6 @@ namespace Thesis\Cache\Internal;
  */
 final class Expiries extends \SplHeap
 {
-    #[\Override]
     protected function compare(mixed $value1, mixed $value2): int
     {
         // The assert only narrows the types for PHPStan: the heap compares its own values, which are all Expiry.

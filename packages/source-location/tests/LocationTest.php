@@ -68,6 +68,7 @@ final class LocationTest
     public function doesNotLocateFunctionWithoutFile(): void
     {
         $function = new class (static fn() => null) extends \ReflectionFunction {
+            #[\Override]
             public function getFileName(): string
             {
                 return '';

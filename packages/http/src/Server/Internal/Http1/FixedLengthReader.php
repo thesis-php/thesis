@@ -20,7 +20,6 @@ use const Thesis\Http\EMPTY_HEADERS;
  */
 final class FixedLengthReader extends StreamingBody
 {
-    #[\Override]
     public bool $isBuffered {
         get => false;
     }
@@ -29,7 +28,6 @@ final class FixedLengthReader extends StreamingBody
         get => $this->buffer->count() >= $this->remaining;
     }
 
-    #[\Override]
     public bool $mayHaveTrailers {
         get => false;
     }
@@ -50,7 +48,6 @@ final class FixedLengthReader extends StreamingBody
     public function __construct(
         private readonly Buffer $buffer,
         private readonly Reader $reader,
-        #[\Override]
         public readonly int $size,
     ) {
         $this->remaining = $size;

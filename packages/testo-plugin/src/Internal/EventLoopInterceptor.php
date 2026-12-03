@@ -36,7 +36,6 @@ final readonly class EventLoopInterceptor implements TestRunInterceptor
         private VirtualTimeInterceptor $seeded,
     ) {}
 
-    #[\Override]
     public function runTest(TestInfo $info, callable $next): TestResult
     {
         if ($this->mode instanceof VirtualTime) {
