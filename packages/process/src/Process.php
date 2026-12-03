@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Thesis;
 
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\TaskCancelled;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TaskCancelled;
 use Thesis\Process\ExitStatus;
-use Thesis\Process\Internal\Children;
 use Thesis\Process\Internal\Descriptors;
 use Thesis\Process\ProcessException;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\shield;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\onSignal;
+use function Thesis\AsyncX\shield;
 
 /**
  * A direct child owned by a group. Ending the group kills and reaps a child that is still running.
@@ -22,6 +22,13 @@ use function Thesis\Async\shield;
 final class Process
 {
     /**
+     * A nested loop can collect an exit before the loop that owns the child resumes.
+     *
+     * @var array<int, self>
+     */
+    private static array $byPid = [];
+
+    /**
      * @param non-empty-list<string> $command executable followed by its arguments
      * @param array<non-negative-int, resource> $descriptors child descriptor numbers mapped to the parent's streams.
      *     The caller keeps ownership. By default the child inherits standard input, output and error.
@@ -29,7 +36,7 @@ final class Process
      * @throws \ValueError if an argument contains a null byte or a descriptor is invalid
      * @throws \LogicException if the group has closed
      * @throws ProcessException if the operating system cannot start the child
-     * @throws TaskCancelled if the group's daemons were already cancelled
+     * @throws TaskCancelled if the group is being cancelled or the daemon is cancelled before launch
      */
     public static function start(
         Group $group,
@@ -41,8 +48,10 @@ final class Process
         /** @var Deferred<self> $started */
         $started = new Deferred();
         $launch = static fn() => self::open($command, $descriptors, $cwd, $env);
-        $owner = $group->daemon(static function () use ($started, &$launch) {
-            $unsubscribe = Children::subscribe();
+        /** @var \Closure(): void $collect */
+        static $collect = self::collect(...);
+        $owner = $group->daemon(static function () use ($started, &$launch, $collect) {
+            $unsubscribe = onSignal(SIGCHLD, $collect);
 
             try {
                 try {
@@ -112,7 +121,7 @@ final class Process
 
         $status = proc_get_status($handle);
         $child = new self($handle, $status['pid']);
-        Children::add($child);
+        self::$byPid[$child->pid] = $child;
         $child->record($status);
 
         return $child;
@@ -191,10 +200,15 @@ final class Process
         }
     }
 
-    /**
-     * @internal
-     */
-    public function refresh(): void
+    private static function collect(): void
+    {
+        // One SIGCHLD can cover several exits, including a child reaped by another wait.
+        foreach (self::$byPid as $child) {
+            $child->refresh();
+        }
+    }
+
+    private function refresh(): void
     {
         if ($this->handle !== null) {
             $this->record(proc_get_status($this->handle));
@@ -213,7 +227,7 @@ final class Process
         \assert($this->handle !== null);
         proc_close($this->handle);
         $this->handle = null;
-        Children::remove($this->pid);
+        unset(self::$byPid[$this->pid]);
         if (!$status['signaled'] && $status['exitcode'] < 0) {
             $this->exit->complete(new ProcessException("The exit status of process {$this->pid} is unavailable."));
 

@@ -18,7 +18,7 @@
 
 <!-- head:end -->
 
-Run a Unix worker in a group of [thesis/async](https://github.com/thesis-php/async).
+Run a Unix worker in a group of [thesis/async-x](https://github.com/thesis-php/async-x).
 The group owns the child until it exits. When the group closes, it kills and reaps any worker still running.
 
 ## Launch a worker
@@ -29,12 +29,12 @@ Pass the command as an array of arguments. The child inherits standard input, ou
 Use an extra descriptor for the worker protocol so that logs can still go to stderr.
 
 ```php
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\Stream;
 use Thesis\Process;
-use function Thesis\Async\group;
+use function Thesis\AsyncX\async;
 
-$status = group(static function (Group $group) {
+$status = async(static function (Group $group) {
     [$parent, $child] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
     $ipc = new Stream($parent);
 

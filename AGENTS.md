@@ -109,7 +109,7 @@ the whole monorepo is for the final check.
 - `logger`: PSR-3 logger with direct JSON and colored console output. Requires: async-x, io, time.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async-x, io, time.
 - `phpstan-extension`: PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.
-- `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
+- `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async-x, exceptionally, io.
 - `source-location`: Find source locations and callers outside a library, including in code run by eval().
 - `testo-plugin`: Testo plugins for async and async-x event loops, virtual time and PHP errors as test failures. Requires: async, async-x.
 - `time`: Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks.

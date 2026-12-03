@@ -10,6 +10,8 @@
   terminal status before closing the process: exit(143) and SIGTERM differ.
 - Release each subscription in its owning loop. The last release restores the previous signal handler.
   Closing a group kills and reaps only its workers.
+- A group can cancel the owner daemon before its body starts. Startup must also observe the owner's completion
+  so the caller receives the cancellation even when the daemon never publishes a child.
 - Pass explicit environment entries to `proc_open()` as `name=value` strings. PHP drops empty values in a named map.
 - A worker must receive EOF when the last owner closes the other end of its socket. Mask unrelated inherited
   descriptors, including the other end of the worker's own socket and the sockets of its siblings.

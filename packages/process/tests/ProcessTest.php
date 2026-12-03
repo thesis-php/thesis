@@ -7,18 +7,16 @@ namespace Thesis;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\TaskCancelled;
-use Thesis\Async\Trace\GroupCreated;
-use Thesis\Async\Trace\Resumed;
-use Thesis\Async\Trace\TaskCreated;
+use Thesis\AsyncX\Channel;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TaskCancelled;
 use Thesis\Io\Stream;
 use Thesis\Process\ProcessException;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\group;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\observe;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Process\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -41,7 +39,7 @@ final class ProcessTest
             exit(getcwd() === $argv[1] && getenv('WORKER_LABEL') === $argv[2] && getenv('EMPTY') === '' ? 0 : 2);
             PHP_WORKER;
 
-        group(static function (Group $group) use ($ipc, $child, $script) {
+        async(static function (Group $group) use ($ipc, $child, $script) {
             $worker = Process::start(
                 group: $group,
                 command: [PHP_BINARY, '-r', $script, '--', __DIR__, 'a b;$HOME'],
@@ -74,7 +72,7 @@ final class ProcessTest
             exit(json_encode($streams) === $argv[1] ? 0 : 1);
             PHP_WORKER;
 
-        group(static function (Group $group) use ($script, $expected) {
+        async(static function (Group $group) use ($script, $expected) {
             $command = [PHP_BINARY, '-r', $script, '--', json_encode($expected, JSON_THROW_ON_ERROR)];
             Assert::same(Process::start($group, $command)->wait()->code, 0);
         });
@@ -90,7 +88,7 @@ final class ProcessTest
             exit(stream_get_contents($ipc) === 'request' ? 0 : 1);
             PHP_WORKER;
 
-        group(static function (Group $group) use ($parent, $child, $script) {
+        async(static function (Group $group) use ($parent, $child, $script) {
             $worker = Process::start($group, [PHP_BINARY, '-r', $script], [8 => $child]);
             fclose($child);
             $sibling = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
@@ -122,14 +120,14 @@ final class ProcessTest
             }
             PHP_WORKER;
 
-        group(static function (Group $group) use ($script, $files) {
+        async(static function (Group $group) use ($script, $files) {
             Assert::same(Process::start($group, [PHP_BINARY, '-r', $script], $files)->wait()->code, 0);
         });
     }
 
     public function collectsTheExitStatusOfEveryWorker(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $workers = [];
             $gates = [];
             for ($i = 0; $i < 12; ++$i) {
@@ -175,7 +173,7 @@ final class ProcessTest
 
     public function reportsAStatusTakenByAnotherWaitWhileAPeerIsRunning(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
             $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
             $worker->signal(SIGTERM);
@@ -195,7 +193,7 @@ final class ProcessTest
         Assert::true(pcntl_waitid(P_PID, $pid, $info, WEXITED | WNOWAIT));
 
         try {
-            group(static function (Group $group) {
+            async(static function (Group $group) {
                 $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
                 $worker->signal(SIGTERM);
                 Assert::same(timeoutOr(sec(2), $worker->wait(...))?->signal, SIGTERM);
@@ -206,35 +204,27 @@ final class ProcessTest
         Assert::same($code, 42);
     }
 
-    public function oneExitDoesNotWakeTheWholePool(): void
+    public function concurrentWaitersReceiveTheSameStatusWhileAPeerIsRunning(): void
     {
-        self::assertPeersStayAsleep(static function (Group $group) {
-            for ($i = 0; $i < 7; ++$i) {
-                Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
-            }
-        });
-    }
+        async(static function (Group $group) {
+            $peer = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
+            $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
+            $first = $group->task($worker->wait(...));
+            $second = $group->task($worker->wait(...));
+            checkpoint();
 
-    public function oneExitDoesNotWakeOtherGroups(): void
-    {
-        self::assertPeersStayAsleep(static function (Group $root) {
-            for ($i = 0; $i < 7; ++$i) {
-                /** @var Deferred<null> $ready */
-                $ready = new Deferred();
-                $root->daemon(static fn() => group(static function (Group $owner) use ($ready) {
-                    $worker = Process::start($owner, [PHP_BINARY, '-r', 'sleep(30);']);
-                    $ready->complete();
-                    $worker->wait();
-                }));
-                $ready->await();
-            }
+            $worker->signal(SIGTERM);
+            $status = $first->await();
+            Assert::same($status->signal, SIGTERM);
+            Assert::same($second->await(), $status);
+            Assert::null(timeoutOr(ms(5), $peer->wait(...)));
         });
     }
 
     public function closingAnInnerGroupReapsOnlyItsOwnWorkers(): void
     {
-        group(static function (Group $outer) {
-            [$killed, $survivor] = group(static function (Group $inner) use ($outer) {
+        async(static function (Group $outer) {
+            [$killed, $survivor] = async(static function (Group $inner) use ($outer) {
                 $innerWorker = Process::start($inner, [PHP_BINARY, '-r', 'sleep(30);']);
                 $outerWorker = Process::start($outer, [PHP_BINARY, '-r', 'sleep(30);']);
                 $outerWorker->signal(SIGTERM);
@@ -253,7 +243,7 @@ final class ProcessTest
 
     public function distinguishesExit143FromSigterm(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $exited = Process::start($group, [PHP_BINARY, '-r', 'exit(143);']);
             $signaled = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
             $signaled->signal(SIGTERM);
@@ -267,9 +257,9 @@ final class ProcessTest
 
     public function cancellingOneWaitLeavesTheWorkerAndOtherWaitersAlive(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
-            $other = $group->spawn($worker->wait(...));
+            $other = $group->task($worker->wait(...));
 
             Assert::null(timeoutOr(ms(5), $worker->wait(...)));
             Assert::false($other->isDone);
@@ -282,9 +272,37 @@ final class ProcessTest
     {
         Expect::exception(TaskCancelled::class);
 
-        group(static function (Group $group) {
-            $group->cancelTasks();
-            Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
+        async(static function (Group $group) {
+            /** @var Channel<Group> $owners */
+            $owners = new Channel(capacity: 0);
+            $task = $group->task(static function (Group $owner) use ($owners) {
+                $owners->send($owner);
+                $owners->receive();
+            });
+            $owner = $owners->receive();
+            $task->cancel();
+            Process::start($owner, [PHP_BINARY, '-r', 'sleep(30);']);
+        });
+    }
+
+    public function groupClosingBeforeTheDaemonStartsWakesTheStarter(): void
+    {
+        Expect::exception(TaskCancelled::class);
+
+        timeout(sec(2), static function (Group $root) {
+            /** @var Deferred<Group> $ready */
+            $ready = new Deferred();
+            /** @var Deferred<null> $finish */
+            $finish = new Deferred();
+            $root->task(static function (Group $owner) use ($ready, $finish) {
+                $ready->complete($owner);
+                $finish->await();
+            });
+
+            $owner = $ready->await();
+            // Queue group shutdown ahead of the daemon that start() is about to schedule.
+            $finish->complete(null);
+            Process::start($owner, [PHP_BINARY, '-r', 'sleep(30);']);
         });
     }
 
@@ -295,7 +313,7 @@ final class ProcessTest
         pcntl_signal(SIGCHLD, $handler);
 
         try {
-            group(static function (Group $group) use ($handler) {
+            async(static function (Group $group) use ($handler) {
                 $error = thrown(static fn() => Process::start($group, [PHP_BINARY, "arg\0tail"]));
                 Assert::instanceOf($error, \ValueError::class);
                 checkpoint();
@@ -315,7 +333,7 @@ final class ProcessTest
 
     public function aFailedStartLeavesTheGroupUsable(): void
     {
-        group(static function (Group $group) {
+        async(static function (Group $group) {
             $memory = fopen('php://memory', 'w+');
             \assert(\is_resource($memory));
             $command = [PHP_BINARY, '-r', 'exit(0);'];
@@ -334,43 +352,10 @@ final class ProcessTest
 
     public function groupKillsAndReapsItsLiveWorkerBeforeReturning(): void
     {
-        $worker = group(static fn(Group $group) => Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']));
+        $worker = async(static fn(Group $group) => Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']));
 
         Assert::same($worker->wait()->signal, SIGKILL);
         Assert::same(pcntl_waitpid($worker->pid, $status, WNOHANG), -1);
         Assert::same(pcntl_get_last_error(), PCNTL_ECHILD);
-    }
-
-    /**
-     * @param callable(Group): void $startPeers
-     */
-    private static function assertPeersStayAsleep(callable $startPeers): void
-    {
-        group(static function (Group $group) use ($startPeers) {
-            $created = [];
-            $recordScope = static function (TaskCreated|GroupCreated $event) use (&$created) {
-                $created[$event->scope] = true;
-            };
-
-            // Both observations must share the same trace so a scope keeps its ID.
-            observe(new Dispatcher([$recordScope]), static function () use ($group, $startPeers, &$created) {
-                $startPeers($group);
-                $peers = $created;
-                $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
-
-                $resumed = [];
-                $recordResume = static function (Resumed $event) use (&$resumed) {
-                    $resumed[$event->scope] = true;
-                };
-
-                observe(new Dispatcher([$recordResume]), static function () use ($worker) {
-                    $worker->signal(SIGTERM);
-                    Assert::same($worker->wait()->signal, SIGTERM);
-                    checkpoint();
-                });
-
-                Assert::same(array_intersect_key($resumed, $peers), []);
-            });
-        });
     }
 }

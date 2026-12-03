@@ -11,7 +11,7 @@ return new Manifest(
     keywords: ['php', 'async', 'fibers', 'process', 'subprocess', 'workers', 'ipc', 'unix'],
     require: [
         'ext-pcntl' => '*',
-        'thesis/async' => '*',
+        'thesis/async-x' => '*',
         'thesis/exceptionally' => '*',
         'thesis/io' => '*',
     ],
@@ -21,7 +21,6 @@ return new Manifest(
         'testo/assert' => '^0.1.17',
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',
-        'thesis/dispatcher' => '*',
         'thesis/time' => '*',
     ],
     rootEntry: true,
