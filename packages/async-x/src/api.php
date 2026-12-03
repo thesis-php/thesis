@@ -32,7 +32,7 @@ function observe(Dispatcher $dispatcher, callable $fn): mixed
  * @api
  * @param callable(): void $callback
  */
-function defer(callable $callback): void
+function queue(callable $callback): void
 {
     LOOP->queue($callback(...));
 }

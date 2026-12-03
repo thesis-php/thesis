@@ -103,12 +103,12 @@ final class InterruptedWaitTest
         $second = new \DomainException('second');
         $events = [];
         $body = static function () use ($first, $second, &$events) {
-            defer(static fn() => throw $first);
+            queue(static fn() => throw $first);
 
             try {
                 delay(sec(60));
             } finally {
-                defer(static fn() => throw $second);
+                queue(static fn() => throw $second);
                 shield(checkpoint(...));
                 $events[] = 'cleaned';
             }
@@ -137,13 +137,13 @@ final class InterruptedWaitTest
                             try {
                                 delay(sec(60));
                             } finally {
-                                defer($signalMain);
+                                queue($signalMain);
                                 shield(checkpoint(...));
                                 $cleaned->complete(null);
                             }
                         });
                         checkpoint();
-                        defer(static fn() => throw $first);
+                        queue(static fn() => throw $first);
                         delay(sec(60));
                     });
                 },

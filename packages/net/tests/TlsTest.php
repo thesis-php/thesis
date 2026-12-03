@@ -13,8 +13,8 @@ use Thesis\Io\WriteFailed;
 use function Thesis\AsyncX\all;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\defer;
 use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\queue;
 use function Thesis\AsyncX\timeout;
 use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
@@ -56,7 +56,7 @@ final class TlsTest
         Assert::same($server->read(1), 'a');
 
         $next = null;
-        defer(static function () use ($server, &$next) {
+        queue(static function () use ($server, &$next) {
             $next = $server->tryRead(1);
         });
         checkpoint();
@@ -283,7 +283,7 @@ final class TlsTest
             $group->task(static function () use ($client, $peer) {
                 $peer->close();
                 // The poll wakes the handshake. Close locally before its fiber resumes.
-                defer($client->close(...));
+                queue($client->close(...));
             });
 
             Assert::instanceOf($pending->await(), SocketClosed::class);

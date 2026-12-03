@@ -15,8 +15,8 @@ use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\checkpoint;
-use function Thesis\AsyncX\defer;
 use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\queue;
 use function Thesis\AsyncX\timeout;
 use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
@@ -188,7 +188,7 @@ final class SocketTest
         $progress->reads = 0;
         $progress->readsWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        defer(static function () use ($progress) {
+        queue(static function () use ($progress) {
             $progress->readsWhenTicked = $progress->reads;
         });
 
@@ -338,7 +338,7 @@ final class SocketTest
         $progress->writes = 0;
         $progress->writesWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        defer(static function () use ($progress) {
+        queue(static function () use ($progress) {
             $progress->writesWhenTicked = $progress->writes;
         });
 

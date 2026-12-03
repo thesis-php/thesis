@@ -137,7 +137,7 @@ Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks
 without suspending. Call the returned closure to release the subscription. The last release
 restores the previous signal handler.
 
-An `onSignal()` callback can call `defer()` to queue work for the next batch.
+An `onSignal()` callback can call `queue()` to queue work for the next batch.
 Calling async-x from a handler registered directly with `pcntl_signal()` is unsupported:
 PHP can invoke it while the loop is updating its own state.
 
@@ -176,7 +176,7 @@ Use `readHangUp()` to wait for peer write shutdown on epoll. Other backends wake
 Use `onReadable($callback, hangUpOnly: true)` to register a one-shot callback for the same event.
 Each watcher can have one pending read callback. Watchers on the same resource can register independently.
 The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
-Use `defer($callback)` to queue a check for the next batch, including when PHP already has buffered input.
+Use `queue($callback)` to queue a check for the next batch, including when PHP already has buffered input.
 
 ## Deferred results
 

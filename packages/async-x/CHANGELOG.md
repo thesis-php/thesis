@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.
-- Schedule a callback with `defer()`, register a one-shot read callback with `onReadable()` and wait for peer write shutdown with `StreamWatcher`.
+- Schedule a callback with `queue()`, register a one-shot read callback with `onReadable()` and wait for peer write shutdown with `StreamWatcher`.
 
 - Limit immediate operations per event loop tick with `Pacer::pace()` and its non-suspending counterpart `tryPace()`.
 

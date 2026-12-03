@@ -13,8 +13,8 @@ use Thesis\AsyncX\TimedOut;
 use Thesis\TestoPlugin\AsyncX\VirtualTime;
 use function Thesis\AsyncX\async;
 use function Thesis\AsyncX\block;
-use function Thesis\AsyncX\defer;
 use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\queue;
 use function Thesis\AsyncX\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -81,7 +81,7 @@ final class ConnectTest
         $server = listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
-        defer(static fn() => defer(static fn() => defer(static fn() => block(ms(251)))));
+        queue(static fn() => queue(static fn() => queue(static fn() => block(ms(251)))));
         $socket = connect(
             host: 'dual.test',
             port: $server->address->port,

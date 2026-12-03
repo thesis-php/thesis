@@ -55,7 +55,7 @@ final class DeferredTest
         $deferred = new Deferred();
         $error = new \RuntimeException();
         Assert::instanceOf(thrown(static fn() => $deferred->fail(new Cancelled())), \ValueError::class);
-        defer(static function () use ($deferred, $error) {
+        queue(static function () use ($deferred, $error) {
             $deferred->fail($error);
         });
 

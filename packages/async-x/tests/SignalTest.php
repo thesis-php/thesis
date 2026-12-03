@@ -14,7 +14,7 @@ final class SignalTest
     public function shutdownWaitRestoresTheHandler(): void
     {
         $previous = pcntl_signal_get_handler(SIGTERM);
-        defer(static function () {
+        queue(static function () {
             posix_kill(posix_getpid(), SIGTERM);
         });
         Assert::same(awaitShutdownSignal(), SIGTERM);

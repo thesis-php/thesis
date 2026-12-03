@@ -24,7 +24,7 @@ use Thesis\Net\SocketClosed;
 use Thesis\Time\WallClock;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\isCancelled;
-use function Thesis\AsyncX\defer;
+use function Thesis\AsyncX\queue;
 use function Thesis\Io\close;
 
 /**
@@ -128,7 +128,7 @@ final class Connection
     private function scheduleDisconnectProbe(): void
     {
         // TLS may already have buffered bytes without another event from the kernel.
-        defer($this->probeDisconnect(...));
+        queue($this->probeDisconnect(...));
     }
 
     private function probeDisconnect(): void

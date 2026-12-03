@@ -9,8 +9,8 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\AsyncX\Group;
 use function Thesis\AsyncX\async;
-use function Thesis\AsyncX\defer;
 use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\queue;
 use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Time\ms;
 
@@ -142,7 +142,7 @@ final class ServerTest
         $progress->accepted = [];
         $progress->acceptedWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        defer(static function () use ($progress) {
+        queue(static function () use ($progress) {
             $progress->acceptedWhenTicked = \count($progress->accepted);
         });
 

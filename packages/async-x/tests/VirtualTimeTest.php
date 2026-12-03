@@ -41,7 +41,7 @@ final class VirtualTimeTest
         virtualTime(static function () {
             $events = [];
             timer(ZERO_DURATION, static function () use (&$events) {
-                defer(static function () use (&$events) {
+                queue(static function () use (&$events) {
                     $events[] = 'ready';
                 });
                 timer(ZERO_DURATION, static function () use (&$events) {
@@ -86,12 +86,12 @@ final class VirtualTimeTest
     public function queuedCallbacksSurviveClockChanges(): void
     {
         $events = [];
-        defer(static function () use (&$events) {
+        queue(static function () use (&$events) {
             $events[] = 'before';
         });
         virtualTime(static function () use (&$events) {
             checkpoint();
-            defer(static function () use (&$events) {
+            queue(static function () use (&$events) {
                 $events[] = 'after';
             });
         });

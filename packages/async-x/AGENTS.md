@@ -25,7 +25,7 @@
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
 - A signal trap keeps one pending delivery per number. A waiting receiver takes the signal directly.
   The trap releases its subscriptions when its callback exits.
-- Application signal handlers that call async-x must use onSignal(). Calling async-x, including defer(),
+- Application signal handlers that call async-x must use onSignal(). Calling async-x, including queue(),
   directly from a pcntl_signal() handler is unsupported. The native handler records the signal and wakes the loop.
   The loop dispatches onSignal() callbacks between tasks. Coalesce repeated subscriptions to the same closure and signal.
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
