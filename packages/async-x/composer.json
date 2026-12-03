@@ -7,6 +7,7 @@
         "fibers",
         "event-loop",
         "streams",
+        "signals",
         "timers",
         "channel",
         "deferred",
@@ -40,7 +41,7 @@
         "thesis/time": "^0.4.1"
     },
     "suggest": {
-        "ext-pcntl": "To use onSignal()"
+        "ext-pcntl": "To subscribe to Unix signals"
     },
     "autoload": {
         "psr-4": {

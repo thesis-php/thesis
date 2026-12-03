@@ -116,6 +116,14 @@ A nested binding applies to that callback and the tasks it starts. After it retu
 
 ## Unix signals
 
+Use `awaitShutdownSignal()` to wait for SIGINT or SIGTERM, or `awaitSignal(SIGUSR1, SIGUSR2)` to choose the signals.
+Both return the number received and release their subscriptions before returning.
+
+Use `trapSignals([SIGHUP, SIGTERM], $fn)` to keep catching signals while the callback works.
+The callback takes a `SignalTrap`. Call `$trap->receive()` for each delivery.
+Each distinct signal stays pending once, in arrival order. Leaving the callback releases the subscriptions,
+including on cancellation or failure.
+
 Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks. The callback must return
 without suspending. Call the returned closure to release the subscription. The last release
 restores the previous signal handler.

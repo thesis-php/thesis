@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
-- Subscribe to Unix signals with `onSignal()`.
+- Subscribe to Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,
+  or receive repeated signals inside `trapSignals()`.
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.

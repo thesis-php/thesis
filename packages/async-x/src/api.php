@@ -454,3 +454,47 @@ function onSignal(int $signal, \Closure $handler): \Closure
         LOOP->cancel($id);
     };
 }
+
+/**
+ * Waits for the first of the requested signals and returns its number.
+ *
+ * @api
+ * @param positive-int $signal
+ * @param positive-int ...$signals
+ * @throws \LogicException without ext-pcntl
+ */
+function awaitSignal(int $signal, int ...$signals): int
+{
+    return trapSignals([$signal, ...$signals], static fn(SignalTrap $trap) => $trap->receive());
+}
+
+/**
+ * Waits for SIGINT or SIGTERM and returns the signal received.
+ *
+ * @api
+ * @throws \LogicException without ext-pcntl
+ */
+function awaitShutdownSignal(): int
+{
+    if (!\function_exists('pcntl_signal')) {
+        throw new \LogicException('Signals need ext-pcntl.');
+    }
+
+    return awaitSignal(SIGINT, SIGTERM);
+}
+
+/**
+ * Subscribes before calling $fn and releases every subscription when $fn exits.
+ *
+ * @api
+ * @template T
+ * @param non-empty-array<positive-int> $signals
+ * @param callable(SignalTrap): T $fn
+ * @return T
+ * @throws \LogicException without ext-pcntl
+ * @throws \Throwable if $fn throws
+ */
+function trapSignals(array $signals, callable $fn): mixed
+{
+    return SignalTrap::trap($signals, $fn);
+}

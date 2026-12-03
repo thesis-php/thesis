@@ -11,6 +11,44 @@ use function Thesis\AsyncX\Tests\thrown;
 #[Test]
 final class SignalTest
 {
+    public function shutdownWaitRestoresTheHandler(): void
+    {
+        $previous = pcntl_signal_get_handler(SIGTERM);
+        defer(static function () {
+            posix_kill(posix_getpid(), SIGTERM);
+        });
+        Assert::same(awaitShutdownSignal(), SIGTERM);
+        Assert::same(pcntl_signal_get_handler(SIGTERM), $previous);
+    }
+
+    public function cancellingAWaitRestoresTheHandler(): void
+    {
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        async(static function (Group $group) {
+            $task = $group->task(static fn() => awaitSignal(SIGUSR1));
+            checkpoint();
+            $task->cancel();
+            Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
+        });
+        Assert::same(pcntl_signal_get_handler(SIGUSR1), $previous);
+    }
+
+    public function trapKeepsOnePendingDeliveryPerNumber(): void
+    {
+        $trap = trapSignals([SIGUSR1, SIGUSR2], static function (SignalTrap $trap) {
+            foreach ([SIGUSR2, SIGUSR1, SIGUSR2] as $signal) {
+                posix_kill(posix_getpid(), $signal);
+                checkpoint();
+            }
+
+            return $trap;
+        });
+
+        Assert::same($trap->receive(), SIGUSR2);
+        Assert::same($trap->receive(), SIGUSR1);
+        Assert::instanceOf(thrown($trap->receive(...)), \LogicException::class);
+    }
+
     public function aThrowingDestructorCannotInterruptSignalRestoration(): void
     {
         $previous = pcntl_signal_get_handler(SIGUSR1);

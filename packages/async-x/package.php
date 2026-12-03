@@ -16,6 +16,7 @@ return new Manifest(
         'fibers',
         'event-loop',
         'streams',
+        'signals',
         'timers',
         'channel',
         'deferred',
@@ -24,7 +25,7 @@ return new Manifest(
         'lazy-initialization',
     ],
     require: ['thesis/time' => '^0.4.1'],
-    suggest: ['ext-pcntl' => 'To use onSignal()'],
+    suggest: ['ext-pcntl' => 'To subscribe to Unix signals'],
     optional: ['ext-pcntl'],
     skip: [
         new RectorSkip(
