@@ -131,6 +131,7 @@
             "packages/amqp/src/Internal/internal.php",
             "packages/async/src/Internal/internal.php",
             "packages/async/src/api.php",
+            "packages/async-trace/src/api.php",
             "packages/exceptionally/src/api.php",
             "packages/formatter/src/Internal/internal.php",
             "packages/formatter/src/api.php",

@@ -103,7 +103,7 @@ final class Server implements Service
             foreach ($this->config->endpoints as $endpoint) {
                 $this->listeners[] = $this->bind($endpoint);
             }
-            $this->task = $group->daemon($this->run(...));
+            $this->task = $group->daemon($this->run(...), name: 'HTTP server');
 
             foreach ($this->listeners as $listener) {
                 while (!$listener->isReady && !$this->task->isDone) {
@@ -160,9 +160,9 @@ final class Server implements Service
         try {
             async(function (Group $group) {
                 foreach ($this->listeners as $listener) {
-                    $group->task($listener->run(...));
+                    $group->task($listener->run(...), name: 'HTTP listener');
                 }
-            });
+            }, name: 'HTTP listeners');
         } finally {
             $this->closeListeners();
         }

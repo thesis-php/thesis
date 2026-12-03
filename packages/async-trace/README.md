@@ -38,6 +38,26 @@ observe(new Dispatcher([$writer]), static fn() => async(static function (Group $
 }, name: 'request'));
 ```
 
+## Record to a file
+
+Wrap the task that starts the application:
+
+```php
+use function Thesis\Async\async;
+use function Thesis\AsyncTrace\record;
+
+$result = record(static fn() => async($main), file: 'request.ndjson');
+```
+
+The explicit path takes precedence over `THESIS_TRACE_FILE`. With neither set, or with an empty environment
+variable, the recorder creates a private temporary file and leaves it for inspection. Each call starts a fresh
+recording. An explicit or configured file is overwritten. Use a separate path per active recorder.
+An open failure throws before the callback runs. The callback returns its result or propagates its exception.
+
+The recorder prints a Trace Studio link to stderr before running the callback. The link carries the local
+path in its fragment. Select that file in the browser to open or watch it. When PHP runs in a container,
+choose a path in a bind mount and select the corresponding file on the host.
+
 ## Writers
 
 `NdjsonWriter` writes one header and one JSON object per task event. Give it a blocking stream.

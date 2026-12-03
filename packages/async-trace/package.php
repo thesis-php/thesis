@@ -16,6 +16,7 @@ return new Manifest(
         'psr/clock' => '^1.0',
         'thesis/async' => '*',
         'thesis/dispatcher' => '*',
+        'thesis/exceptionally' => '*',
         'thesis/formatter' => '*',
         'thesis/source-location' => '*',
         'thesis/time' => '*',

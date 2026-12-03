@@ -53,6 +53,16 @@ From the monorepo root, run `make install`, then publish both ports on loopback:
 docker compose run --rm -p 127.0.0.1:18080:18080 -p 127.0.0.1:18443:18443 php php packages/demo/app.php
 ```
 
+To save the recording in the checkout and watch it from the host, run:
+
+```sh
+docker compose run --rm -p 127.0.0.1:18080:18080 -e THESIS_TRACE_FILE=/workspace/demo.ndjson php php packages/demo/app.php
+```
+
+Each request handler runs in a task named after its method and path, such as `GET /wait/250ms`.
+Open the link printed to stderr and select `demo.ndjson` in the checkout. Without the environment variable,
+the demo writes its recording to a temporary file inside the container.
+
 To watch the demo in Docker, run this from the same directory:
 
 ```sh

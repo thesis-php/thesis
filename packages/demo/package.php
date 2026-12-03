@@ -12,6 +12,7 @@ return new Manifest(
     require: [
         'ext-pcntl' => '*',
         'thesis/async' => '*',
+        'thesis/async-trace' => '*',
         'thesis/dispatcher' => '*',
         'thesis/exceptionally' => '*',
         'thesis/hot-reload' => '*',

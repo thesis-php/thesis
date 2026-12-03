@@ -100,7 +100,7 @@ final class SocketDeadlines
     private function start(Socket $socket, ?Duration $start = null): int
     {
         if (!$this->running) {
-            $this->group->daemon($this->expire(...));
+            $this->group->daemon($this->expire(...), name: 'HTTP socket deadlines');
             $this->running = true;
         }
 

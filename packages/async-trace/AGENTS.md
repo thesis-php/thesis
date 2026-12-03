@@ -7,6 +7,10 @@ lives here. The format is described in `README.md`.
 
 - The browser viewer in `viewer/` opens from disk. Its scripts, styles, fonts and demo data are local.
   Build it with `make -C packages/async-trace/viewer build`, then open `viewer/index.html`.
+- Watching reads the file chosen in the browser's file picker. Advance the byte offset only past a newline:
+  one write can end in the middle of a record or a UTF-8 character. Pausing playback keeps the reader active.
+- On startup the viewer opens the last saved snapshot. It resumes a watched file when read access is still granted.
+  A new permission request needs a click on Resume watching.
 - A listener only observes (`observe()` of thesis/async): `NdjsonWriter` and `TextLog` never throw (a failed write
   is counted in `$lost`), never suspend (a synchronous `fwrite()`, no thesis/io), and keep nothing of an event but
   the first event's loop timestamp. Format errors and task metadata in the listener.
@@ -42,6 +46,9 @@ lives here. The format is described in `README.md`.
   and may be any bytes, and an exception from `json_encode()` would break a listener.
 
 ## Decisions
+
+- Recorder links put the path in the URL fragment so the Pages host never receives it. The viewer also accepts
+  a `path` query parameter. Both show the path for the browser file picker and take precedence over recent files.
 
 - One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.
   Rejected: the writer inside thesis/async (the tools would have to move out later anyway, and async keeps only
