@@ -180,12 +180,12 @@ final class ObserveTest
             },
             static function (Event\TaskCreated $event) {},
         ]);
-        observe($dispatcher, static fn() => async(static function (Group $owner) {
+        observe($dispatcher, static fn() => Tests\assertGroupCancelled(static function (Group $owner) {
             $owner->task(static fn() => $owner->cancelChildren());
             $owner->task(static fn() => null);
         }));
 
-        Assert::same($sources, [[2, 2], [3, 2]]);
+        Assert::same($sources, [[2, 2], [3, 2], [1, 2]]);
     }
 
     public function deadlineCancelsBeforeTheBodyStarts(): void

@@ -17,7 +17,7 @@ final class ChannelTest
     public function cancellationBeforeAndAfterHandover(): void
     {
         $received = null;
-        async(static function (Group $group) use (&$received) {
+        Tests\assertGroupCancelled(static function (Group $group) use (&$received) {
             /** @var Channel<string> $channel */
             $channel = new Channel(0);
             $first = $group->task($channel->receive(...));
@@ -359,7 +359,7 @@ final class ChannelTest
         /** @var Channel<string> */
         $channel = new Channel(0);
 
-        async(static function (Group $group) use ($channel) {
+        Tests\assertGroupCancelled(static function (Group $group) use ($channel) {
             $cancelled = $group->task(static fn() => $channel->send('cancelled'));
             checkpoint();
 
@@ -570,7 +570,7 @@ final class ChannelTest
         /** @var Channel<string> */
         $channel = new Channel(0);
 
-        async(static function (Group $group) use ($channel) {
+        Tests\assertGroupCancelled(static function (Group $group) use ($channel) {
             $cancelled = $group->task($channel->receive(...));
             checkpoint();
 
@@ -681,6 +681,7 @@ final class ChannelTest
             checkpoint();
 
             $cancelled->cancel();
+            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
 
             Assert::same($channel->receive(), 'first');
             Assert::same($channel->receive(), 'next');
@@ -958,7 +959,7 @@ final class ChannelTest
         $toSend = new Channel(0);
         $values = [new \stdClass(), new \stdClass()];
 
-        async(static function (Group $group) use ($toReceive, $toSend, $values) {
+        Tests\assertGroupCancelled(static function (Group $group) use ($toReceive, $toSend, $values) {
             $handles = [
                 $group->task($toReceive->receive(...)),
                 $group->task($toReceive->receive(...)),
@@ -1045,6 +1046,7 @@ final class ChannelTest
             });
             checkpoint();
             $task->cancel();
+            Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
         });
     }
 }

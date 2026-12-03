@@ -217,7 +217,8 @@ function some(string $function, int $count, array $tasks): array
                 $results[$key] = $value;
 
                 if (\count($results) === $count) {
-                    $group->cancelChildren();
+                    \assert($group instanceof Task);
+                    $group->cancelChildrenForCleanup();
                 }
             }, name: (string) $key);
         }

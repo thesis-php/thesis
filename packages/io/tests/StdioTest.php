@@ -189,6 +189,11 @@ final class StdioTest
                 Thesis\Async\delay(Thesis\Time\ms(50));
                 $check();
                 $read->cancel();
+                try {
+                    $read->await();
+                } catch (\Thesis\Async\TaskCancelled) {
+                    // Expected cancellation.
+                }
             });
             $check();
             PHP_WRAP;
@@ -233,6 +238,11 @@ final class StdioTest
                 );
                 proc_close($child);
                 $write->cancel();
+                try {
+                    $write->await();
+                } catch (\Thesis\Async\TaskCancelled) {
+                    // Expected cancellation.
+                }
             });
             PHP_WRAP;
 

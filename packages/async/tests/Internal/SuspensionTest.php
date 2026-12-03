@@ -21,7 +21,7 @@ final class SuspensionTest
     public function cancellationBetweenSelectingTheScopeAndRegisteringTheWaitDoesNotPark(): void
     {
         $checked = false;
-        async(static function (Group $root) use (&$checked) {
+        \Thesis\Async\Tests\assertGroupCancelled(static function (Group $root) use (&$checked) {
             $root->task(static function () use ($root, &$checked) {
                 $scope = scope();
                 $root->cancelChildren();
@@ -39,7 +39,7 @@ final class SuspensionTest
     public function aTaskChecksCancellationAfterItsWaitHasBeenWoken(): void
     {
         $continued = false;
-        async(static function (Group $group) use (&$continued) {
+        \Thesis\Async\Tests\assertGroupCancelled(static function (Group $group) use (&$continued) {
             $wait = new Suspension();
             $task = $group->task(static function () use ($wait, &$continued) {
                 $scope = scope();
@@ -102,11 +102,10 @@ final class SuspensionTest
                 $suspension->wake();
             }
 
+            Assert::instanceOf(\Thesis\Async\Tests\thrown($first->await(...)), TaskCancelled::class);
             Assert::same($second->await(), 'hello');
             Assert::count($readers, 0);
             Assert::true($messages->isEmpty());
-            Expect::exception(TaskCancelled::class);
-            $first->await();
         });
     }
 

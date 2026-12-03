@@ -57,7 +57,7 @@ final class SignalTest
     public function aCancelledCallerCannotEnterATrap(): void
     {
         $entered = false;
-        async(static function (Group $group) use (&$entered) {
+        Tests\assertGroupCancelled(static function (Group $group) use (&$entered) {
             $group->task(static function () use (&$entered) {
                 try {
                     checkpoint();

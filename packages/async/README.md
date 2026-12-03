@@ -61,7 +61,7 @@ A nested task's error can have its own suppressed failures. When walking them re
 exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
 
 Call `$group->cancelChildren()` to request cancellation of the group's current child tasks and daemons.
-The owner can continue and start new children. A later `cancelChildren()` cancels those children too.
+The call returns immediately. The owner can start new children while it is active. A later `cancelChildren()` cancels those children too.
 
 Call `$task->cancel()` to request cancellation of a task and its descendants. The call returns immediately.
 A task cancelled before it starts skips its body. A cancelled owner throws `Cancelled` when it tries to start a child.
@@ -72,7 +72,10 @@ A running task keeps control until it reaches such a call or returns. Its `final
 From another task, `await()` waits for the cancelled task and its descendants to finish, then throws
 `TaskCancelled`. Its `getPrevious()` returns the `Cancelled` that cancelled the task.
 Cancelling a waiter leaves the task it was waiting for under its original owner's control.
-Cancellation alone lets the parent finish successfully. Errors thrown during cleanup follow the usual failure rules.
+Explicit cancellation through `cancel()` or `cancelChildren()` makes an ordinary child fail with `TaskCancelled`,
+even if its body catches `Cancelled` and returns. The direct parent can handle this failure by awaiting the child
+as described above. A cleanup error takes precedence. Cancelling a daemon or inheriting cancellation from the
+parent adds no child failure of its own.
 
 Use `shield($body)` in cleanup to await tasks or timers after cancellation. Cancellation still reaches children.
 A request during a protected wait leaves the task asleep until the wait completes. After the outermost shield

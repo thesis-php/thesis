@@ -40,6 +40,7 @@ use Thesis\Amqp\Internal\Protocol\TxCommitOk;
 use Thesis\Amqp\Internal\Protocol\TxSelect;
 use Thesis\Amqp\Internal\Protocol\TxSelectOk;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Io\Buffer;
 use function Thesis\Amqp\Internal\properties;
@@ -498,7 +499,7 @@ final class ChannelTest
             [$channel, $id] = openChannel($group, $client, $peer);
 
             try {
-                timeout(sec(10), static fn() => $test($group, $channel, $peer, $id, $client));
+                timeout(sec(10), static fn(Group $group) => $test($group, $channel, $peer, $id, $client));
             } finally {
                 $peer->socket->close();
             }
@@ -605,6 +606,7 @@ final class ChannelTest
             $individual = $group->task(static fn() => $deliveries[1]->ack());
             checkpoint();
             $multiple->cancel();
+            Assert::instanceOf(thrown($multiple->await(...)), TaskCancelled::class);
             $peer->expectMessage();
             $writer->await();
             $individual->await();
@@ -634,6 +636,7 @@ final class ChannelTest
             $close = $group->task($client->stop(...));
             checkpoint();
             $unsent->cancel();
+            Assert::instanceOf(thrown($unsent->await(...)), TaskCancelled::class);
             $peer->expectMessage();
             $busy->await();
             timeout(ms(500), $peer->acceptClose(...));

@@ -151,6 +151,7 @@ final class CancellationTest
                 }
             });
             $group->task($waiter->cancel(...));
+            Assert::instanceOf(thrown($waiter->await(...)), TaskCancelled::class);
             $events[] = $target->await();
         });
 
@@ -161,7 +162,7 @@ final class CancellationTest
     {
         $events = [];
 
-        async(static function (Group $root) use (&$events) {
+        Tests\assertGroupCancelled(static function (Group $root) use (&$events) {
             $target = $root->task(static function () use (&$waiter, $root) {
                 delay(ZERO_DURATION);
                 /** @var Task $waiter Assigned before the loop starts the target. */
@@ -201,7 +202,7 @@ final class CancellationTest
     public function cancelledOwnerRejectsBothWaysOfStartingAChild(): void
     {
         $errors = [];
-        async(static function (Group $group) use (&$errors) {
+        Tests\assertGroupCancelled(static function (Group $group) use (&$errors) {
             $parent = $group->task(static function (Group $group) use (&$errors) {
                 try {
                     checkpoint();
@@ -223,7 +224,7 @@ final class CancellationTest
 
     public function otherTaskCannotStartAChildInACancelledGroup(): void
     {
-        async(static function (Group $group) {
+        Tests\assertGroupCancelled(static function (Group $group) {
             /** @var Deferred<Group> */
             $started = new Deferred();
             $owner = $group->task(static function (Group $group) use ($started) {

@@ -19,7 +19,7 @@ The package was rewritten around a task-based event loop. Start a group with `as
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 
-- Cancel a group’s current children and daemons with `Group::cancelChildren()` while its body continues.
+- Cancel a group’s current children and daemons with `Group::cancelChildren()` and handle explicit cancellation of an ordinary child as `TaskCancelled` under the usual child failure rules.
 - Wait for a quorum with `some()` and process iterables with bounded concurrency using `each()` and `map()`.
 
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.

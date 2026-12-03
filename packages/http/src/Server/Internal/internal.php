@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Http\Request;
 use Thesis\Http\Server\RouteMatch;
 use Time\Duration;
@@ -125,10 +126,16 @@ function ioTimeoutOr(Duration $limit, callable $body, mixed $default = null): mi
 
     $result = $default;
     async(static function (Group $group) use ($body, &$result) {
-        $group->task(static function () use ($group, $body, &$result) {
+        $task = $group->task(static function () use ($group, $body, &$result) {
             $group->cancelChildren();
             $result = $body();
         });
+
+        try {
+            $task->await();
+        } catch (TaskCancelled) {
+            // The probe explicitly cancelled itself.
+        }
     });
 
     return $result;

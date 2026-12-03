@@ -12,6 +12,7 @@ use Thesis\Async\Event\TaskResumed;
 use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Dispatcher;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -51,7 +52,9 @@ final class CancellationTrackerTest
         };
         observe(new Dispatcher([new CancellationTracker(), $listener]), static fn() => async(
             static function (Group $group) {
-                $group->task(static fn() => null)->cancel();
+                $task = $group->task(static fn() => null);
+                $task->cancel();
+                Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
                 $group->daemon(static fn() => delay(sec(1)));
             },
         ));

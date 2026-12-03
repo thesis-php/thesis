@@ -9,6 +9,7 @@ use Testo\Codecov\Covers;
 use Testo\Test;
 use Thesis\Async\Cancelled;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Http\Server\Internal\BodyInput;
 use Thesis\Io\Buffer;
 use function Thesis\Async\async;
@@ -30,7 +31,7 @@ final class BodyInputTest
 
         try {
             async(static function (Group $group) use ($input) {
-                $group->task(static function () use ($group, $input) {
+                $task = $group->task(static function () use ($group, $input) {
                     $group->cancelChildren();
                     Assert::instanceOf(thrown(static fn() => $input->read(1)), Cancelled::class);
 
@@ -39,6 +40,8 @@ final class BodyInputTest
                         Assert::null($input->read(1));
                     });
                 });
+
+                Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
             });
         } finally {
             $socket->close();

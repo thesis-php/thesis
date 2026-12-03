@@ -9,6 +9,7 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -207,6 +208,7 @@ final class DnsResolverTest
                 }
 
                 $resolving->cancel();
+                Assert::instanceOf(thrown($resolving->await(...)), TaskCancelled::class);
             });
 
             Assert::same(\count(get_resources('stream')), $before);

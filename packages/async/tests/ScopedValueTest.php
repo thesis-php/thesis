@@ -118,6 +118,7 @@ final class ScopedValueTest
                 unset($object);
                 checkpoint();
                 $task->cancel();
+                Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
             });
         };
 

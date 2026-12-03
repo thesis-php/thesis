@@ -67,8 +67,9 @@
   Only `Group::task()` and `Group::daemon()` expose newly started tasks.
   The task and group share one identity. A copy could start children that the original owner never joins.
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
-  Cancel the remaining daemons once, on entering this phase or on earlier explicit cancellation.
+  Only daemons remain at this point, so the same child cancellation pass handles shutdown.
   Scanning the remaining daemons after each one finishes takes quadratic time.
+  Both cancellation methods walk the children directly to avoid allocating a closure per request and calling it per child.
 - Only a direct parent already awaiting the failing child can consume its failure. Otherwise cancel the parent
   and its children as soon as the failure is recorded. A late await cannot undo that cancellation. Each waiter still gets the same error.
   If cancellation interrupts that await before it delivers the failure, propagate the unhandled error before the owner starts cleanup.
@@ -100,7 +101,8 @@
   Each independent cancellation creates its own `Cancelled`. Descendants inherit it so a task can
   recognize its own cancellation by object identity when its body throws.
   A cancelled group rejects new children before registering or scheduling them.
-  A cancelled child contributes only real failures, including cleanup errors, to its parent.
+  Explicit cancellation of an ordinary child reports TaskCancelled under the usual child failure rules, even if the body returns.
+  Cleanup errors take precedence. Inherited cancellation, deadline expiry and daemon cancellation add no child failure.
 - Children inherit the nearest deadline from their owner. A shield hides it only from the shielded task.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.

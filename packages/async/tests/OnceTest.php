@@ -18,7 +18,7 @@ final class OnceTest
         $once = new Once(static function () use (&$calls) {
             return ++$calls;
         });
-        async(static function (Group $group) use ($once) {
+        Tests\assertGroupCancelled(static function (Group $group) use ($once) {
             $group->task(static function () use ($once) {
                 try {
                     checkpoint();
@@ -53,6 +53,7 @@ final class OnceTest
             $second = $group->task($once->await(...));
             delay(sec(1));
             $owner->cancel();
+            Assert::instanceOf(thrown($owner->await(...)), TaskCancelled::class);
 
             Assert::same($first->await(), $second->await());
             Assert::same($once->await(), $first->await());

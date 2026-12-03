@@ -238,7 +238,7 @@ final class CombinatorsTest
     public function aGeneratorThatCancelsItsOwnerCannotDeliverItsNextItem(): void
     {
         $seen = [];
-        async(static function (Group $root) use (&$seen) {
+        Tests\assertGroupCancelled(static function (Group $root) use (&$seen) {
             $owner = $root->task(static function () use (&$owner, &$seen) {
                 $items = (static function () use (&$owner) {
                     \assert($owner !== null);
@@ -257,7 +257,7 @@ final class CombinatorsTest
     public function cancellingInsideTheCallbackStopsTheGeneratorBeforeItsNextPull(): void
     {
         $pulled = [];
-        async(static function (Group $root) use (&$pulled) {
+        Tests\assertGroupCancelled(static function (Group $root) use (&$pulled) {
             $root->task(static function () use ($root, &$pulled) {
                 $items = (static function () use (&$pulled) {
                     $pulled[] = 1;

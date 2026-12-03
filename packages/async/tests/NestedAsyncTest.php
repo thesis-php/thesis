@@ -17,7 +17,7 @@ final class NestedAsyncTest
     public function aMainCallbackCannotStartWorkThroughACancelledGroup(): void
     {
         $error = null;
-        async(static function (Group $root) use (&$error) {
+        Tests\assertGroupCancelled(static function (Group $root) use (&$error) {
             $root->task(static function (Group $child) use ($root, &$error) {
                 $root->cancelChildren();
                 queue(static function () use ($child, &$error) {

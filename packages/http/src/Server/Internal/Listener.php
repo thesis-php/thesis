@@ -115,7 +115,7 @@ final class Listener
         $writes = ($this->config->writeTimeout <=> $this->config->idleTimeout) === 0
             ? $idle
             : self::deadlines($group, $this->config->writeTimeout);
-        $acceptor = $group->task(fn() => $this->accept($group, $idle, $writes), name: 'HTTP accept');
+        $acceptor = $group->daemon(fn() => $this->accept($group, $idle, $writes), name: 'HTTP accept');
 
         try {
             $this->isReady = true;
@@ -197,7 +197,7 @@ final class Listener
                 clock: $this->clock,
             );
             $this->connections[$connection] = $socket;
-            $connection->task = $group->task(
+            $connection->task = $group->daemon(
                 body: fn() => $this->serveConnection($socket, $connection),
                 name: 'HTTP connection',
             );

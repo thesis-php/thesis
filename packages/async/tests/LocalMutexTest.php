@@ -66,10 +66,10 @@ final class LocalMutexTest
             checkpoint();
             $cancelled->cancel();
             $lock->release();
+            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
 
             $next = $first->await();
             Assert::false($second->isDone);
-            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
             $next->release();
             Assert::true($second->await()->release());
         });
@@ -93,6 +93,7 @@ final class LocalMutexTest
             });
             checkpoint();
             $task->cancel();
+            Assert::instanceOf(thrown($task->await(...)), TaskCancelled::class);
         });
 
         Assert::true($released);

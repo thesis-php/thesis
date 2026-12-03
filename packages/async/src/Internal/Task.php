@@ -97,13 +97,13 @@ final class Task implements TaskI, Group, Scope
             $task->cancelAndJoinIfRunning();
         }
 
-        $scope = scope();
+        self::current()?->throwIfCancelledUnlessShielded();
 
         if ($expiryCancellation !== null && $task->error === null) {
             return $onExpiry($expiryCancellation);
         }
 
-        return $task->outcome($scope);
+        return $task->outcome();
     }
 
     private ?Duration $deadline;
@@ -126,6 +126,8 @@ final class Task implements TaskI, Group, Scope
 
     private ?Cancelled $cancellation = null;
 
+    private bool $reportCancellation = false;
+
     private ?self $failureWaiter = null;
 
     private bool $reportedToParent = false;
@@ -142,7 +144,7 @@ final class Task implements TaskI, Group, Scope
     private function __construct(
         private \Closure $body,
         private ?self $parent,
-        bool $daemon,
+        private readonly bool $daemon,
         ?string $name,
         ?Duration $limit,
     ) {
@@ -240,12 +242,17 @@ final class Task implements TaskI, Group, Scope
 
     public function cancel(): void
     {
-        $this->requestCancellation(CancelCause::Handle, self::current());
+        $this->cancelExplicitly(CancelCause::Handle, self::current());
     }
 
     public function cancelChildren(): void
     {
-        $this->children?->cancel(CancelCause::CancelChildren, self::current());
+        $this->children?->cancelExplicitly(self::current());
+    }
+
+    public function cancelChildrenForCleanup(): void
+    {
+        $this->children?->requestCancellation(CancelCause::CancelChildren, self::current());
     }
 
     private function cancelAndJoinIfRunning(): void
@@ -256,7 +263,7 @@ final class Task implements TaskI, Group, Scope
             return;
         }
 
-        $this->cancel();
+        $this->requestCancellation(CancelCause::Handle, self::current());
 
         $this->join(Main::Instance);
     }
@@ -293,22 +300,16 @@ final class Task implements TaskI, Group, Scope
 
         $this->join($scope, $scope === $this->parent);
 
-        return $this->outcome($scope);
+        return $this->outcome();
     }
 
     /**
      * @return T
      */
-    private function outcome(Scope $scope): mixed
+    private function outcome(): mixed
     {
-        $error = $this->error;
-
-        if ($error !== null) {
-            if (!$this->reportedToParent && $scope instanceof self) {
-                $scope->children?->acknowledgeFailure($this);
-            }
-
-            throw $error;
+        if ($this->error !== null) {
+            throw $this->error;
         }
 
         if ($this->cancellation !== null) {
@@ -397,9 +398,10 @@ final class Task implements TaskI, Group, Scope
         try {
             $scope->waitFor($suspension);
 
-            if ($awaitedByParent) {
+            if ($awaitedByParent && $this->failureWaiter !== null) {
                 // A deadline joins through cleanup even if its caller has been cancelled.
-                $this->failureWaiter?->throwIfCancelledUnlessShielded();
+                $this->failureWaiter->throwIfCancelledUnlessShielded();
+                $this->failureWaiter->children?->acknowledgeFailure($this);
             }
         } catch (\Throwable $error) {
             if ($awaitedByParent && $this->failureWaiter !== null) {
@@ -433,6 +435,14 @@ final class Task implements TaskI, Group, Scope
         }
     }
 
+    public function cancelExplicitly(CancelCause $cause, ?self $by): void
+    {
+        if ($this->cancellation === null && !$this->isDone) {
+            $this->reportCancellation = !$this->daemon;
+            $this->beginCancellation($cause, $by);
+        }
+    }
+
     /**
      * Returns the cancellation if this request cancelled the task.
      */
@@ -442,18 +452,23 @@ final class Task implements TaskI, Group, Scope
             return null;
         }
 
-        $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        return $this->beginCancellation($cause, $by);
+    }
+
+    private function beginCancellation(CancelCause $cause, ?self $by): Cancelled
+    {
+        $cancellation = $this->cancellation = $this->parent->cancellation ?? new Cancelled();
         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();
-        $this->children?->cancel(CancelCause::Parent, $this);
+        $this->children?->requestCancellation(CancelCause::Parent, $this);
 
-        return $this->cancellation;
+        return $cancellation;
     }
 
     private function finishAfterTasks(): void
     {
         if ($this->children?->hasDaemons === true) {
-            $this->children->cancelDaemons(CancelCause::DaemonsAfterTasks, $this);
+            $this->children->requestCancellation(CancelCause::DaemonsAfterTasks, $this);
 
             return;
         }
@@ -472,8 +487,14 @@ final class Task implements TaskI, Group, Scope
             }
         }
 
+        $outcomeError = $this->error;
+
+        if ($this->reportCancellation && $this->error === null && $this->cancellation !== null) {
+            $this->recordFailure(new TaskCancelled($this->cancellation));
+        }
+
         $this->isDone = true;
-        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $this->error);
+        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $outcomeError);
 
         foreach ($this->joinSuspensions as $suspension) {
             $suspension->wake();
