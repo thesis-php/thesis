@@ -133,9 +133,9 @@
 
 ## Decisions
 
-- Keep the keys held by synchronizedKey() in one ArrayObject per active fiber and semaphore.
-  A PHP array copies the held keys at every nested acquisition of a different key. At 64 nested string keys
-  the array raised peak heap use from 140 KB to 251 KB, and at 256 keys from 561 KB to 2.77 MB on PHP 8.6 aarch64.
+- Store the keys held by synchronizedKey() in a PHP array. FiberLocal::with() restores the outer keys when the
+  callback returns or throws. Each nested acquisition of a different key copies the array. At 256 nested string
+  keys this used 2.77 MB of peak heap compared with 561 KB for a shared ArrayObject on PHP 8.6 aarch64.
 
 - Compute Suspension::$id when a waiter table needs it. On PHP 8.6.0 aarch64, storing it in the constructor
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable

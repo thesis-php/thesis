@@ -374,17 +374,17 @@ function synchronized(Semaphore $semaphore, callable $fn): mixed
  */
 function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $fn): mixed
 {
-    /** @var \WeakMap<KeyedSemaphore, FiberLocal<?\ArrayObject<array-key, true>>> */
+    /** @var \WeakMap<KeyedSemaphore, FiberLocal<array<array-key, true>>> */
     static $holders = new \WeakMap();
-    $held = $holders[$semaphore] ?? null;
 
+    $held = $holders[$semaphore] ?? null;
     if ($held === null) {
-        /** @var FiberLocal<?\ArrayObject<array-key, true>> $held */
-        $held = new FiberLocal();
+        /** @var FiberLocal<array<array-key, true>> $held */
+        $held = new FiberLocal([]);
         $holders[$semaphore] = $held;
     }
 
-    $keys = $held->get() ?? new \ArrayObject();
+    $keys = $held->get();
 
     if (isset($keys[$key])) {
         return $fn();
@@ -396,7 +396,6 @@ function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $f
     try {
         return $held->with($keys, $fn);
     } finally {
-        unset($keys[$key]);
         $lock->release();
     }
 }
