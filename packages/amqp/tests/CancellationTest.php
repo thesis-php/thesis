@@ -19,11 +19,12 @@ use Thesis\Amqp\Internal\Protocol\ExchangeDeclare;
 use Thesis\Amqp\Internal\Protocol\ExchangeDeclareOk;
 use Thesis\Amqp\Internal\Protocol\QueueDeclare;
 use Thesis\Amqp\Internal\Protocol\QueueDeclareOk;
-use Thesis\Async\Group;
-use Thesis\Async\TimedOut;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TimedOut;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Time\ms;
 
 /**
@@ -35,7 +36,7 @@ final class CancellationTest
     public function theNextCallDoesNotTakeTheReplyOfACancelledOne(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(QueueDeclare::class);
                 delay(ms(50));
                 $peer->send($id, new QueueDeclareOk('first', 0, 0));
@@ -51,14 +52,10 @@ final class CancellationTest
         });
     }
 
-    /**
-     * The call runs to its reply under shield(), and nothing waits after it: the deadline cannot discard
-     * a consumer that the broker has started.
-     */
-    public function aConsumeCutByATimeoutStillReturnsItsConsumer(): void
+    public function aConsumeCutByATimeoutFinishesBeforeTheTimeoutThrows(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $broker = $group->spawn(static function () use ($peer, $id) {
+            $broker = $group->task(static function () use ($peer, $id) {
                 $consume = $peer->expect(BasicConsume::class);
                 delay(ms(50));
                 $peer->send($id, new BasicConsumeOk($consume->consumerTag));
@@ -66,7 +63,11 @@ final class CancellationTest
                 return $consume->consumerTag;
             });
 
-            $consumer = timeout(ms(10), static fn() => $channel->consume('q'));
+            /** @var Deferred<Consumer> $result */
+            $result = new Deferred();
+            $failure = thrown(static fn() => timeout(ms(10), static fn() => $result->complete($channel->consume('q'))));
+            Assert::instanceOf($failure, TimedOut::class);
+            $consumer = $result->await();
             $peer->sendContent($id, new BasicDeliver($broker->await(), 1, false, '', 'q'), 'delivered');
 
             foreach ($consumer as $delivery) {
@@ -76,16 +77,20 @@ final class CancellationTest
         });
     }
 
-    public function aGetCutByATimeoutStillReturnsItsDelivery(): void
+    public function aGetCutByATimeoutFinishesBeforeTheTimeoutThrows(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $broker = $group->spawn(static function () use ($peer, $id) {
+            $broker = $group->task(static function () use ($peer, $id) {
                 $peer->expect(BasicGet::class);
                 delay(ms(50));
                 $peer->sendContent($id, new BasicGetOk(1, false, '', 'q', 0), 'got');
             });
 
-            $delivery = timeout(ms(10), static fn() => $channel->get('q'));
+            /** @var Deferred<?Delivery> $result */
+            $result = new Deferred();
+            $failure = thrown(static fn() => timeout(ms(10), static fn() => $result->complete($channel->get('q'))));
+            Assert::instanceOf($failure, TimedOut::class);
+            $delivery = $result->await();
             $broker->await();
 
             Assert::same($delivery?->message->body, 'got');
@@ -95,7 +100,7 @@ final class CancellationTest
     public function aPublishCancelledWhileWaitingForItsConfirmDoesNotShiftTheNextOne(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(ConfirmSelect::class);
                 $peer->send($id, new ConfirmSelectOk());
 
@@ -123,7 +128,7 @@ final class CancellationTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server, $test) {
+        async(static function (Group $group) use ($server, $test) {
             [$client, $peer] = connect($group, $server);
             [$channel, $id] = openChannel($group, $client, $peer);
 

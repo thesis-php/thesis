@@ -13,9 +13,9 @@ use Thesis\Amqp\Internal\Protocol\BasicGetOk;
 use Thesis\Amqp\Internal\Protocol\BasicPublish;
 use Thesis\Amqp\Internal\Protocol\ConnectionClose;
 use Thesis\Amqp\Internal\Protocol\ConnectionCloseOk;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Group;
 use Thesis\Io\Buffer;
-use function Thesis\Async\group;
+use function Thesis\AsyncX\async;
 
 /**
  * What the reader makes of the frames of the server.
@@ -26,7 +26,7 @@ final class FramingTest
     public function assemblesABodyOfSeveralFramesWithHeartbeatsBetween(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(BasicGet::class);
                 $peer->sendInPieces($id, new BasicGetOk(1, false, '', 'q', 0), ['first ', 'second ', 'third']);
             });
@@ -130,8 +130,8 @@ final class FramingTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server, $test) {
-            $peer = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server, $test) {
+            $peer = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->handshake(frameMax: 4096);
 

@@ -39,14 +39,14 @@ use Thesis\Amqp\Internal\Protocol\TxCommit;
 use Thesis\Amqp\Internal\Protocol\TxCommitOk;
 use Thesis\Amqp\Internal\Protocol\TxSelect;
 use Thesis\Amqp\Internal\Protocol\TxSelectOk;
-use Thesis\Async\Group;
-use Thesis\Async\TimedOut;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\TimedOut;
 use Thesis\Io\Buffer;
 use function Thesis\Amqp\Internal\properties;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -56,7 +56,7 @@ final class ChannelTest
     public function declaresAQueue(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $declared = $group->spawn(static fn() => $channel->queueDeclare(durable: true));
+            $declared = $group->task(static fn() => $channel->queueDeclare(durable: true));
 
             [$on, $declare] = $peer->expectOn(QueueDeclare::class);
             Assert::same($on, $id);
@@ -97,16 +97,16 @@ final class ChannelTest
             $select = $confirms ? $channel->confirmSelect(...) : $channel->txSelect(...);
             $incompatible = $confirms ? $channel->txSelect(...) : $channel->confirmSelect(...);
 
-            $first = $group->spawn($select);
+            $first = $group->task($select);
             $peer->expect($confirms ? ConfirmSelect::class : TxSelect::class);
-            $same = $group->spawn($select);
-            $other = $group->spawn(static fn() => thrown($incompatible));
+            $same = $group->task($select);
+            $other = $group->task(static fn() => thrown($incompatible));
             checkpoint();
             Assert::false($same->isDone);
             Assert::false($other->isDone);
 
             $peer->send($id, $confirms ? new ConfirmSelectOk() : new TxSelectOk());
-            $verified = $group->spawn(static function () use ($first, $same, $other, $channel) {
+            $verified = $group->task(static function () use ($first, $same, $other, $channel) {
                 $first->await();
                 $same->await();
                 Assert::instanceOf($other->await(), \LogicException::class);
@@ -123,7 +123,7 @@ final class ChannelTest
     public function publishWaitsForTheConfirm(): void
     {
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $publish = $group->spawn(static fn() => $channel->publish(new Message('a')));
+            $publish = $group->task(static fn() => $channel->publish(new Message('a')));
 
             $peer->expect(BasicPublish::class);
             $peer->expectMessage();
@@ -138,7 +138,7 @@ final class ChannelTest
     public function publishThrowsWhenNacked(): void
     {
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(BasicPublish::class);
                 $peer->expectMessage();
                 $peer->send($id, new BasicNack(1, false, false));
@@ -153,7 +153,7 @@ final class ChannelTest
     public function publishThrowsWhenAMandatoryMessageIsReturned(): void
     {
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $publish = $peer->expect(BasicPublish::class);
                 Assert::true($publish->mandatory);
                 $message = $peer->expectMessage();
@@ -189,7 +189,7 @@ final class ChannelTest
     {
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
             $publishes = [new Publish(new Message('1')), new Publish(new Message('2')), new Publish(new Message('3'))];
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 for ($i = 0; $i < 3; ++$i) {
                     $peer->expect(BasicPublish::class);
                     $peer->expectMessage();
@@ -210,7 +210,7 @@ final class ChannelTest
     public function consumesUntilCancelled(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $consume = $peer->expect(BasicConsume::class);
                 $peer->send($id, new BasicConsumeOk($consume->consumerTag));
 
@@ -245,7 +245,7 @@ final class ChannelTest
     public function dropsAnAckThatAMultipleAckCovers(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $broker = $group->spawn(static function () use ($peer, $id) {
+            $broker = $group->task(static function () use ($peer, $id) {
                 $consume = $peer->expect(BasicConsume::class);
                 $peer->send($id, new BasicConsumeOk($consume->consumerTag));
 
@@ -281,7 +281,7 @@ final class ChannelTest
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
             $body = str_repeat('x', 1_048_576);
             $publishes = array_map(static fn() => new Publish(new Message($body)), range(1, 16));
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 // The rest of the batch waits in the socket meanwhile.
                 $peer->expect(BasicPublish::class);
                 $peer->expectMessage();
@@ -305,7 +305,7 @@ final class ChannelTest
     public function consumerThrowsWhenTheServerCancelsIt(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $consume = $peer->expect(BasicConsume::class);
                 $peer->send($id, new BasicConsumeOk($consume->consumerTag));
                 $peer->send($id, new BasicCancel($consume->consumerTag, false));
@@ -322,7 +322,7 @@ final class ChannelTest
     public function getsAMessageOrNull(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(BasicGet::class);
                 $peer->send($id, new BasicGetEmpty());
                 $peer->expect(BasicGet::class);
@@ -343,7 +343,7 @@ final class ChannelTest
     public function throwsWhatTheServerClosesTheChannelWith(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $broker = $group->spawn(static function () use ($peer, $id) {
+            $broker = $group->task(static function () use ($peer, $id) {
                 $peer->expect(QueueDeclare::class);
                 $peer->send($id, new ChannelClose(ReplyCode::NotFound->value, 'NOT_FOUND - no queue', 50, 10));
                 $peer->expect(ChannelCloseOk::class);
@@ -361,14 +361,14 @@ final class ChannelTest
     public function publishWaitsWhileTheServerBlocksTheConnection(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $get = $group->spawn(static fn() => $channel->get('q'));
+            $get = $group->task(static fn() => $channel->get('q'));
             $peer->expect(BasicGet::class);
             $peer->sendContent($id, new BasicGetOk(1, false, '', 'q', 0), 'delivered');
             $delivery = $get->await();
             Assert::notNull($delivery);
             $peer->send(0, new ConnectionBlocked('low on memory'));
             delay(ms(10));
-            $publish = $group->spawn(static fn() => $channel->publish(new Message('a')));
+            $publish = $group->task(static fn() => $channel->publish(new Message('a')));
 
             delay(ms(10));
             Assert::false($publish->isDone);
@@ -385,11 +385,11 @@ final class ChannelTest
     {
         self::withConfirms(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
             // Larger than the socket buffers: the first publish holds the mutex while its write waits.
-            $first = $group->spawn(static fn() => thrown(static fn() => $channel->publish(
+            $first = $group->task(static fn() => thrown(static fn() => $channel->publish(
                 new Message(str_repeat('x', 16_777_216)),
             )));
             delay(ms(10));
-            $second = $group->spawn(static fn() => thrown(static fn() => $channel->publish(new Message('second'))));
+            $second = $group->task(static fn() => thrown(static fn() => $channel->publish(new Message('second'))));
             delay(ms(10));
 
             $peer->send($id, new ChannelClose(ReplyCode::NotFound->value, 'NOT_FOUND', 60, 40));
@@ -410,7 +410,7 @@ final class ChannelTest
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
             $peer->send(0, new ConnectionBlocked('low on memory'));
             delay(ms(10));
-            $publish = $group->spawn(static fn() => thrown(static fn() => $channel->publish(new Message('a'))));
+            $publish = $group->task(static fn() => thrown(static fn() => $channel->publish(new Message('a'))));
             delay(ms(10));
 
             $peer->send($id, new ChannelClose(ReplyCode::NotFound->value, 'NOT_FOUND', 60, 40));
@@ -425,7 +425,7 @@ final class ChannelTest
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer) {
             $peer->send(0, new ConnectionBlocked('low on memory'));
             delay(ms(10));
-            $publish = $group->spawn(static fn() => thrown(static fn() => $channel->publish(new Message('a'))));
+            $publish = $group->task(static fn() => thrown(static fn() => $channel->publish(new Message('a'))));
             delay(ms(10));
 
             $peer->send(0, new ConnectionClose(ReplyCode::ConnectionForced->value, 'CONNECTION_FORCED', 0, 0));
@@ -439,8 +439,8 @@ final class ChannelTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $peer = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $peer = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->handshake(channelMax: 1);
 
@@ -451,7 +451,7 @@ final class ChannelTest
             $peer = $peer->await();
             [$channel] = openChannel($group, $client, $peer);
 
-            $group->spawn(static function () use ($peer) {
+            $group->task(static function () use ($peer) {
                 $peer->expect(ChannelClose::class);
                 $peer->send(1, new ChannelCloseOk());
             });
@@ -467,7 +467,7 @@ final class ChannelTest
     public function commitsATransaction(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(TxSelect::class);
                 $peer->send($id, new TxSelectOk());
                 $peer->expect(BasicPublish::class);
@@ -493,7 +493,7 @@ final class ChannelTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server, $test) {
+        async(static function (Group $group) use ($server, $test) {
             [$client, $peer] = connect($group, $server);
             [$channel, $id] = openChannel($group, $client, $peer);
 
@@ -511,7 +511,7 @@ final class ChannelTest
     private static function withConfirms(callable $test): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) use ($test) {
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(ConfirmSelect::class);
                 $peer->send($id, new ConfirmSelectOk());
             });
@@ -524,9 +524,9 @@ final class ChannelTest
     public function publishesDuringConfirmSelectionReceiveTheRightTags(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $select = $group->spawn($channel->confirmSelect(...));
+            $select = $group->task($channel->confirmSelect(...));
             $peer->expect(ConfirmSelect::class);
-            $first = $group->spawn(static fn() => $channel->publish(new Message('a')));
+            $first = $group->task(static fn() => $channel->publish(new Message('a')));
             checkpoint();
             $peer->send($id, new ConfirmSelectOk());
             $select->await();
@@ -536,7 +536,7 @@ final class ChannelTest
             $peer->send($id, new ChannelFlow(true));
             $peer->expect(ChannelFlowOk::class);
             $first->await();
-            $second = $group->spawn(static fn() => $channel->publish(new Message('b')));
+            $second = $group->task(static fn() => $channel->publish(new Message('b')));
             $peer->expect(BasicPublish::class);
             $peer->expectMessage();
             $peer->send($id, new BasicAck(2, false));
@@ -547,20 +547,21 @@ final class ChannelTest
     public function concurrentCancellationsSendOneCancel(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
-            $start = $group->spawn(static fn() => $channel->consume('q', 'same'));
+            $start = $group->task(static fn() => $channel->consume('q', 'same'));
             $peer->expect(BasicConsume::class);
             $peer->send($id, new BasicConsumeOk('same'));
             $consumer = $start->await();
-            $one = $group->spawn($consumer->cancel(...));
+            $one = $group->task($consumer->cancel(...));
             $peer->expect(BasicCancel::class);
-            $two = $group->spawn($consumer->cancel(...));
+            $two = $group->task($consumer->cancel(...));
             checkpoint();
             $peer->send($id, new BasicCancelOk('same'));
             $one->await();
-            $group->spawn(static fn() => $channel->qos(1));
+            $qos = $group->task(static fn() => $channel->qos(1));
             $peer->expect(BasicQos::class);
             $peer->send($id, new BasicQosOk());
             $two->await();
+            $qos->await();
         });
     }
 
@@ -573,7 +574,7 @@ final class ChannelTest
                 // This reply is read after connection.blocked on the same socket.
                 $channel->qos(1);
             };
-            $task = $group->spawn(static fn() => $channel->publishBatch($items()));
+            $task = $group->task(static fn() => $channel->publishBatch($items()));
             $peer->expect(BasicQos::class);
             $peer->send($id, new BasicQosOk());
             delay(ms(50));
@@ -590,46 +591,47 @@ final class ChannelTest
             $deliveries = [];
 
             foreach ([1, 2] as $tag) {
-                $take = $group->spawn(static fn() => $channel->get('q'));
+                $take = $group->task(static fn() => $channel->get('q'));
                 $peer->expect(BasicGet::class);
                 $peer->sendContent($id, new BasicGetOk($tag, false, '', 'q', 0), 'a');
                 $delivery = $take->await();
                 Assert::notNull($delivery);
                 $deliveries[$tag] = $delivery;
             }
-            $writer = $group->spawn(static fn() => $channel->publish(new Message(str_repeat('x', 16_777_216))));
+            $writer = $group->task(static fn() => $channel->publish(new Message(str_repeat('x', 16_777_216))));
             $peer->expect(BasicPublish::class);
-            $multiple = $group->spawn(static fn() => $deliveries[2]->ack(multiple: true));
+            $multiple = $group->task(static fn() => $deliveries[2]->ack(multiple: true));
             checkpoint();
-            $individual = $group->spawn($deliveries[1]->ack(...));
+            $individual = $group->task(static fn() => $deliveries[1]->ack());
             checkpoint();
             $multiple->cancel();
             $peer->expectMessage();
             $writer->await();
             $individual->await();
-            $group->spawn(static fn() => $channel->qos(1));
+            $qos = $group->task(static fn() => $channel->qos(1));
             $ack = $peer->expect(BasicAck::class);
             Assert::same($ack->deliveryTag, 1);
             $peer->expect(BasicQos::class);
             $peer->send($id, new BasicQosOk());
+            $qos->await();
         });
     }
 
     public function stopFinishesWhenAnUnsentConfirmedPublishIsCancelled(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id, Client $client) {
-            $select = $group->spawn($channel->confirmSelect(...));
+            $select = $group->task($channel->confirmSelect(...));
             $peer->expect(ConfirmSelect::class);
             $peer->send($id, new ConfirmSelectOk());
             $select->await();
-            $open = $group->spawn(static fn() => $client->channel());
+            $open = $group->task(static fn() => $client->channel());
             $peer->openChannel();
             $other = $open->await();
-            $busy = $group->spawn(static fn() => $other->publish(new Message(str_repeat('x', 16_777_216))));
+            $busy = $group->task(static fn() => $other->publish(new Message(str_repeat('x', 16_777_216))));
             $peer->expect(BasicPublish::class);
-            $unsent = $group->spawn(static fn() => $channel->publish(new Message('unsent')));
+            $unsent = $group->task(static fn() => $channel->publish(new Message('unsent')));
             checkpoint();
-            $close = $group->spawn($client->stop(...));
+            $close = $group->task($client->stop(...));
             checkpoint();
             $unsent->cancel();
             $peer->expectMessage();
@@ -645,7 +647,7 @@ final class ChannelTest
             $peer->send(0, new ConnectionBlocked('first'));
             $peer->send($id, new ChannelFlow(true));
             $peer->expect(ChannelFlowOk::class);
-            $job = $group->spawn(static fn() => $channel->publish(new Message('m')));
+            $job = $group->task(static fn() => $channel->publish(new Message('m')));
             checkpoint();
             $frames = new Buffer();
             foreach ([new ConnectionUnblocked(), new ConnectionBlocked('second')] as $frame) {
@@ -665,11 +667,11 @@ final class ChannelTest
     public function stopCanResumeAnInterruptedDrain(): void
     {
         self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id, Client $client) {
-            $select = $group->spawn($channel->confirmSelect(...));
+            $select = $group->task($channel->confirmSelect(...));
             $peer->expect(ConfirmSelect::class);
             $peer->send($id, new ConfirmSelectOk());
             $select->await();
-            $publish = $group->spawn(static fn() => $channel->publish(new Message('m')));
+            $publish = $group->task(static fn() => $channel->publish(new Message('m')));
             $peer->expect(BasicPublish::class);
             $peer->expectMessage();
             $first = thrown(static fn() => timeout(ms(100), $client->stop(...)));

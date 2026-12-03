@@ -10,7 +10,7 @@ use Thesis\Amqp\Message;
 use Thesis\Amqp\MessageReturned;
 use Thesis\Amqp\PublishNacked;
 use Thesis\Amqp\ReplyCode;
-use Thesis\Async\Deferred;
+use Thesis\AsyncX\Deferred;
 
 /**
  * The publisher confirms of a channel: the delivery tags of the publishes, the confirms that wait for the broker
@@ -101,7 +101,7 @@ final class Confirms
 
         for ($tag = $first; $tag <= $this->lastTag; ++$tag) {
             // A close already draining this tag can finish: the cancelled publish never reached the broker.
-            ($this->unconfirmed[$tag] ?? null)?->complete();
+            ($this->unconfirmed[$tag] ?? null)?->complete(null);
             $this->forget($tag);
         }
 
@@ -191,7 +191,7 @@ final class Confirms
             $confirm === null => null,
             $nacked => $confirm->fail(new PublishNacked("The broker has nacked the message published as {$tag}.")),
             $returned !== null => $confirm->fail($returned),
-            default => $confirm->complete(),
+            default => $confirm->complete(null),
         };
     }
 

@@ -15,14 +15,14 @@ use Thesis\Amqp\Internal\Protocol\ConfirmSelectOk;
 use Thesis\Amqp\Internal\Protocol\ConnectionClose;
 use Thesis\Amqp\Internal\Protocol\ConnectionCloseOk;
 use Thesis\Amqp\Internal\Protocol\ConnectionStart;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
 use Thesis\Io\IoException;
-use Thesis\TestoPlugin\VirtualTime;
-use function Thesis\Async\checkpoint;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\timeout;
+use Thesis\TestoPlugin\AsyncX\VirtualTime;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\checkpoint;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -33,8 +33,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $startOk = $group->spawn(static fn() => $server->accept()->handshake());
+        async(static function (Group $group) use ($server) {
+            $startOk = $group->task(static fn() => $server->accept()->handshake());
             $client = new Client($server->config());
             $client->start($group);
 
@@ -51,7 +51,7 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server);
             stopClient($group, $client, $peer);
 
@@ -65,8 +65,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->socket->read(8);
                 $peer->send(0, new ConnectionStart(0, 9, [], 'EXTERNAL', 'en_US'));
@@ -82,7 +82,7 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server);
             $peer->send(0, new ConnectionClose(ReplyCode::ConnectionForced->value, 'CONNECTION_FORCED', 0, 0));
             $peer->expect(ConnectionCloseOk::class);
@@ -100,8 +100,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $peer = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $peer = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->handshake(heartbeat: 1);
 
@@ -128,8 +128,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $peer = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $peer = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->handshake(heartbeat: 1);
 
@@ -154,7 +154,7 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server, $server->config(reconnect: true));
             $peer->socket->close();
 
@@ -171,8 +171,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $tuneOk = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $tuneOk = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->start();
 
@@ -188,8 +188,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $peer = $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $peer = $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->handshake(channelMax: 1);
 
@@ -212,13 +212,13 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server, $server->config(reconnect: true));
             $peer->socket->close();
 
             $peer = $server->accept();
             $peer->start();
-            $closed = $group->spawn($client->stop(...));
+            $closed = $group->task($client->stop(...));
             delay(ms(10));
             Assert::false($closed->isDone);
             $peer->tune();
@@ -237,19 +237,19 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server);
             [$channel, $id] = openChannel($group, $client, $peer);
-            $group->spawn(static function () use ($peer, $id) {
+            $group->task(static function () use ($peer, $id) {
                 $peer->expect(ConfirmSelect::class);
                 $peer->send($id, new ConfirmSelectOk());
             });
             $channel->confirmSelect();
-            $publish = $group->spawn(static fn() => $channel->publish(new Message('in flight')));
+            $publish = $group->task(static fn() => $channel->publish(new Message('in flight')));
             $peer->expect(BasicPublish::class);
             $peer->expectMessage();
 
-            $close = $group->spawn($client->stop(...));
+            $close = $group->task($client->stop(...));
             delay(ms(10));
             Assert::false($close->isDone);
 
@@ -264,10 +264,10 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
+        async(static function (Group $group) use ($server) {
             [$client, $peer] = connect($group, $server, $server->config(reconnect: true));
             $peer->socket->close();
-            $channel = $group->spawn($client->channel(...));
+            $channel = $group->task($client->channel(...));
             delay(ms(10));
 
             $peer = $server->accept();
@@ -290,8 +290,8 @@ final class ClientTest
     {
         $server = FakeServer::listen();
 
-        group(static function (Group $group) use ($server) {
-            $group->spawn(static function () use ($server) {
+        async(static function (Group $group) use ($server) {
+            $group->task(static function () use ($server) {
                 $peer = $server->accept();
                 $peer->socket->read(8);
                 $peer->socket->write(Frames::PROTOCOL_HEADER);
@@ -305,12 +305,12 @@ final class ClientTest
 
     public function failedFirstHandshakeAlsoFailsAWaitingChannel(): void
     {
-        timeout(sec(3), static fn() => group(static function (Group $group) {
+        timeout(sec(3), static fn() => async(static function (Group $group) {
             $server = FakeServer::listen();
             $client = new Client($server->config());
-            $startup = $group->spawn(static fn() => thrown(static fn() => $client->start($group)));
+            $startup = $group->task(static fn() => thrown(static fn() => $client->start($group)));
             $peer = $server->accept();
-            $waiting = $group->spawn(static fn() => thrown(static fn() => timeout(ms(500), $client->channel(...))));
+            $waiting = $group->task(static fn() => thrown(static fn() => timeout(ms(500), $client->channel(...))));
             checkpoint();
             $peer->socket->close();
             Assert::instanceOf($startup->await(), ConnectionFailed::class);
@@ -320,12 +320,12 @@ final class ClientTest
 
     public function channelWaitDuringReconnectEndsWithTheOwnerGroup(): void
     {
-        timeout(sec(3), static fn() => group(static function (Group $outer) {
+        timeout(sec(3), static fn() => async(static function (Group $outer) {
             /** @var Deferred<Client> $ready */
             $ready = new Deferred();
             /** @var Deferred<null> $exit */
             $exit = new Deferred();
-            $owner = $outer->spawn(static fn() => group(static function (Group $inner) use ($ready, $exit) {
+            $owner = $outer->task(static fn() => async(static function (Group $inner) use ($ready, $exit) {
                 $server = FakeServer::listen();
                 [$client, $peer] = connect($inner, $server, $server->config(reconnect: true));
                 $peer->socket->close();
@@ -334,9 +334,9 @@ final class ClientTest
                 $exit->await();
             }));
             $client = $ready->await();
-            $waiter = $outer->spawn(static fn() => thrown(static fn() => timeout(ms(500), $client->channel(...))));
+            $waiter = $outer->task(static fn() => thrown(static fn() => timeout(ms(500), $client->channel(...))));
             checkpoint();
-            $exit->complete();
+            $exit->complete(null);
             $owner->await();
             Assert::instanceOf($waiter->await(), ConnectionClosed::class);
         }));

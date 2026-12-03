@@ -62,14 +62,14 @@ use Thesis\Amqp\Internal\Protocol\TxRollback;
 use Thesis\Amqp\Internal\Protocol\TxRollbackOk;
 use Thesis\Amqp\Internal\Protocol\TxSelect;
 use Thesis\Amqp\Internal\Protocol\TxSelectOk;
-use Thesis\Async\Channel as AsyncChannel;
-use Thesis\Async\Deferred;
-use Thesis\Async\LocalMutex;
-use Thesis\Async\Lock;
-use Thesis\Async\ScopedValue;
+use Thesis\AsyncX\Channel as AsyncChannel;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\LocalMutex;
+use Thesis\AsyncX\Lock;
+use Thesis\AsyncX\ScopedValue;
 use Thesis\Io\Buffer;
 use function Thesis\Amqp\Internal\properties;
-use function Thesis\Async\shield;
+use function Thesis\AsyncX\shield;
 
 /**
  * A channel of a connection, opened by {@see Client::channel()}. Any number of fibers may use it at once:
@@ -575,7 +575,7 @@ final class Channel
             return $this->transaction->with($transaction, fn() => $this->runTransaction($fn));
         } finally {
             $this->activeTransaction = null;
-            $transaction->complete();
+            $transaction->complete(null);
         }
     }
 

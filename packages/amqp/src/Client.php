@@ -5,22 +5,21 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Thesis\Amqp\Internal\Connection;
-use Thesis\Async\Backoff;
-use Thesis\Async\Cancelled;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\Instant;
-use Thesis\Async\LocalMutex;
-use Thesis\Async\Service;
-use Thesis\Async\Task;
-use Thesis\Async\TimedOut;
+use Thesis\AsyncX\Cancelled;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\LocalMutex;
+use Thesis\AsyncX\Service;
+use Thesis\AsyncX\Task;
+use Thesis\AsyncX\TimedOut;
 use Thesis\Io\IoException;
 use function Thesis\Amqp\Internal\address;
-use function Thesis\Async\synchronized;
-use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
+use function Thesis\AsyncX\now;
+use function Thesis\AsyncX\synchronized;
+use function Thesis\AsyncX\timeout;
+use function Thesis\AsyncX\timeoutOr;
 use function Thesis\Net\connect;
-use function Thesis\Time\ms;
+use function Thesis\Time\ns;
 use function Thesis\Time\sec;
 
 /**
@@ -28,7 +27,7 @@ use function Thesis\Time\sec;
  *
  *     $client = new Client(Config::fromUri('amqp://guest:guest@localhost:5672/'));
  *
- *     group(static function (Group $group) use ($client) {
+ *     async(static function (Group $group) use ($client) {
  *         $client->start($group);
  *
  *         try {
@@ -48,6 +47,8 @@ use function Thesis\Time\sec;
  */
 final class Client implements Service
 {
+    private const int INITIAL_BACKOFF_NS = 100 * 1_000_000;
+
     /**
      * Resolves after the initial handshake, even if stop() arrives during startup.
      *
@@ -109,7 +110,7 @@ final class Client implements Service
             if ($this->closing) {
                 $connection->terminate(new ConnectionClosed('The client is closed.', ReplyCode::ReplySuccess));
 
-                $supervisor->complete();
+                $supervisor->complete(null);
 
                 return;
             }
@@ -118,7 +119,9 @@ final class Client implements Service
                 try {
                     $this->supervise($connection);
                 } finally {
-                    $this->next->fail(new ConnectionClosed('The client is stopped.'));
+                    if (!$this->next->isDone) {
+                        $this->next->fail(new ConnectionClosed('The client is stopped.'));
+                    }
                 }
             });
             if ($task->isDone) {
@@ -132,13 +135,15 @@ final class Client implements Service
                 $connection->terminate(new ConnectionClosed('The client failed to start.'));
             }
 
-            $supervisor->complete();
+            $supervisor->complete(null);
             $this->supervisor = null;
             $waiting = $this->next;
             $this->next = new Deferred();
-            $waiting->fail($exception instanceof Cancelled
-                ? new ConnectionFailed('The first connection attempt was cancelled.', previous: $exception)
-                : $exception);
+            if (!$waiting->isDone) {
+                $waiting->fail($exception instanceof Cancelled
+                    ? new ConnectionFailed('The first connection attempt was cancelled.', previous: $exception)
+                    : $exception);
+            }
 
             throw $exception;
         }
@@ -180,13 +185,17 @@ final class Client implements Service
             return;
         }
 
-        $this->closing = true;
-        $this->stopped->complete();
+        if (!$this->closing) {
+            $this->closing = true;
+            $this->stopped->complete(null);
+        }
 
         try {
             synchronized($this->closeMutex, fn() => $this->connection?->close());
         } finally {
-            $this->next->fail(new ConnectionClosed('The client is closed.', ReplyCode::ReplySuccess));
+            if (!$this->next->isDone) {
+                $this->next->fail(new ConnectionClosed('The client is closed.', ReplyCode::ReplySuccess));
+            }
         }
 
         $supervisor->await()?->await();
@@ -225,10 +234,10 @@ final class Client implements Service
 
     private function supervise(Connection $connection): void
     {
-        $backoff = new Backoff(initial: ms(100), max: sec(30));
+        $backoff = self::INITIAL_BACKOFF_NS;
 
         while (true) {
-            $openedAt = Instant::now();
+            $openedAt = now();
             $connection->run();
 
             if ($this->closing) {
@@ -243,8 +252,8 @@ final class Client implements Service
 
             // Only a connection that has lived starts the backoff anew: a broker that accepts and drops at once
             // (a limit of connections, a node going down) must not be retried every 100 ms.
-            if (Instant::now()->since($openedAt) > sec(30)) {
-                $backoff->reset();
+            if (now()->sub($openedAt) > sec(30)) {
+                $backoff = self::INITIAL_BACKOFF_NS;
             }
 
             $connection = $this->reconnect($backoff);
@@ -260,10 +269,12 @@ final class Client implements Service
     /**
      * @return ?Connection null if the client is closed meanwhile
      */
-    private function reconnect(Backoff $backoff): ?Connection
+    private function reconnect(int &$backoff): ?Connection
     {
         while (true) {
-            timeoutOr($backoff->next(), $this->stopped->await(...));
+            $delay = ns(random_int(intdiv($backoff, 2), $backoff));
+            $backoff = min(30 * 1_000_000_000, $backoff * 2);
+            timeoutOr($delay, $this->stopped->await(...));
 
             if ($this->closing) {
                 return null;

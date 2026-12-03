@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Testo\Assert;
-use Thesis\Async\Group;
-use function Thesis\Async\group;
-use function Thesis\Async\shield;
-use function Thesis\Async\timeout;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\shield;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Time\sec;
 
 /**
@@ -18,7 +18,7 @@ use function Thesis\Time\sec;
  */
 function connect(Group $group, FakeServer $server, ?Config $config = null): array
 {
-    $peer = $group->spawn(static function () use ($server) {
+    $peer = $group->task(static function () use ($server) {
         $peer = $server->accept();
         $peer->handshake();
 
@@ -37,7 +37,7 @@ function connect(Group $group, FakeServer $server, ?Config $config = null): arra
  */
 function openChannel(Group $group, Client $client, FakePeer $peer): array
 {
-    $id = $group->spawn($peer->openChannel(...));
+    $id = $group->task($peer->openChannel(...));
     $channel = $client->channel();
 
     return [$channel, $id->await()];
@@ -66,7 +66,7 @@ function thrown(callable $fn): \Throwable
  */
 function stopClient(Group $group, Client $client, FakePeer $peer): void
 {
-    $group->spawn($peer->acceptClose(...));
+    $group->task($peer->acceptClose(...));
     $client->stop();
 }
 
@@ -81,7 +81,7 @@ function withRabbitMq(callable $test): void
     $config = Config::fromUri(\is_string($uri) && $uri !== '' ? $uri : 'amqp://thesis:thesis@localhost:5672/');
     $client = new Client($config);
 
-    group(static function (Group $group) use ($client, $test) {
+    async(static function (Group $group) use ($client, $test) {
         $client->start($group);
 
         try {

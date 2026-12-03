@@ -17,7 +17,7 @@
 
 <!-- head:end -->
 
-This AMQP 0.9.1 client connects to RabbitMQ through [thesis/async](https://github.com/thesis-php/async).
+This AMQP 0.9.1 client connects to RabbitMQ through [thesis/async-x](https://github.com/thesis-php/async-x).
 Publishers can wait for the broker to confirm messages, and consumers can iterate over deliveries.
 The client reconnects with a backoff.
 
@@ -31,8 +31,8 @@ composer require thesis/amqp
 
 ## Usage
 
-Code that waits runs in the event loop of [thesis/async](https://github.com/thesis-php/async): a program starts it
-with `Thesis\Async\group()`, and a wait outside it throws `LogicException`. The examples leave it out.
+Code that waits runs in the event loop of [thesis/async-x](https://github.com/thesis-php/async-x): a program starts it
+with `Thesis\AsyncX\async()`. The examples leave it out.
 
 ### Connecting
 
@@ -42,15 +42,15 @@ in the calling fiber, then the reader, the heartbeats and the reconnects run as 
 ```php
 use Thesis\Amqp\Client;
 use Thesis\Amqp\Config;
-use Thesis\Async\Group;
-use function Thesis\Async\group;
-use function Thesis\Async\shield;
-use function Thesis\Async\timeout;
+use Thesis\AsyncX\Group;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\shield;
+use function Thesis\AsyncX\timeout;
 use function Thesis\Time\sec;
 
 $client = new Client(Config::fromUri('amqp://guest:guest@localhost:5672/'));
 
-group(static function (Group $group) use ($client) {
+async(static function (Group $group) use ($client) {
     $client->start($group);
 
     try {
@@ -127,6 +127,9 @@ foreach ($channel->consume('tasks') as $delivery) {
     }
 }
 ```
+
+If a deadline expires during `consume()` or `get()`, the shielded call finishes before `timeout()` throws.
+To keep the consumer or delivery, store it in the callback before returning.
 
 A consumer is an iterator of `Delivery`. It ends after `$consumer->cancel()`, `$channel->close()` or `$client->stop()`,
 and throws if the channel or the connection is lost, or `ConsumerCancelled` if the broker cancels it

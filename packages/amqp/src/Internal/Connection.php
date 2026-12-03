@@ -17,15 +17,15 @@ use Thesis\Amqp\Internal\Protocol\ConnectionUpdateSecretOk;
 use Thesis\Amqp\Internal\Protocol\Method;
 use Thesis\Amqp\Internal\Protocol\ProtocolError;
 use Thesis\Amqp\ReplyCode;
-use Thesis\Async\Deferred;
-use Thesis\Async\Group;
-use Thesis\Async\LocalMutex;
+use Thesis\AsyncX\Deferred;
+use Thesis\AsyncX\Group;
+use Thesis\AsyncX\LocalMutex;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
 use Thesis\Net\Socket;
-use function Thesis\Async\delay;
-use function Thesis\Async\group;
-use function Thesis\Async\synchronized;
+use function Thesis\AsyncX\async;
+use function Thesis\AsyncX\delay;
+use function Thesis\AsyncX\synchronized;
 use function Thesis\Time\ms;
 
 /**
@@ -139,7 +139,7 @@ final class Connection
     public function run(): void
     {
         try {
-            group(function (Group $group) {
+            async(function (Group $group) {
                 if ($this->heartbeat > 0) {
                     $group->daemon($this->heartbeats(...));
                 }
@@ -188,7 +188,7 @@ final class Connection
     {
         $waiter = $this->blockedChannels[$channel] ?? null;
         unset($this->channels[$channel], $this->blockedChannels[$channel]);
-        $waiter?->complete();
+        $waiter?->complete(null);
     }
 
     /**
@@ -369,7 +369,7 @@ final class Connection
         }
 
         $this->unblock();
-        $this->closeOk?->complete();
+        $this->closeOk?->complete(null);
     }
 
     private function handle(null|Method|ContentHeader|string $frame): void
@@ -407,7 +407,7 @@ final class Connection
         $this->blockedChannels = [];
 
         foreach ($waiters as $waiter) {
-            $waiter->complete();
+            $waiter->complete(null);
         }
     }
 

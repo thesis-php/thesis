@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
+use Thesis\TestoPlugin\AsyncX\EventLoopPlugin;
 
 return new Manifest(
     description: 'AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects.',
@@ -15,7 +16,7 @@ return new Manifest(
         'php-64bit' => '*',
         'ext-filter' => '*',
         'ext-uri' => '*',
-        'thesis/async' => '*',
+        'thesis/async-x' => '*',
         'thesis/io' => '*',
         'thesis/net' => '*',
         'thesis/time' => '*',
@@ -29,6 +30,7 @@ return new Manifest(
     ],
     // The test of the protocol layer compares the files in src/ with what generate() gives
     devFiles: ['codegen/generate.php'],
+    testoPlugins: [new EventLoopPlugin()],
     // Its tests need RabbitMQ, which make infect does not start, and its mutants have not been collected yet.
     mutationTesting: false,
 );
