@@ -39,6 +39,22 @@ collecting the whole body raises `LogicException`. Close the reader to release i
 Supply ready trailer fields with `new StringBody($bytes, $trailers)`. A streaming body can determine
 its fields while reading. Calling `trailers()` while fields are still pending raises `LogicException`.
 
+For server-sent events, pass an iterable of strings or a closure returning a generator to `IterableBody`. The constructor calls
+the closure. The first read starts iteration. A generator can return a `Headers` object with its final trailers. A generator that returns
+no value supplies empty trailers. For generators and factories, `trailers()` becomes available at EOF.
+Each non-empty chunk is available before the body asks for the next one.
+
+```php
+return new Response(
+    headers: ['Content-Type' => 'text/event-stream'],
+    body: new IterableBody(static function () use ($events) {
+        foreach ($events as $event) {
+            yield 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n";
+        }
+    }),
+);
+```
+
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
 Use `Response::html($body)` for a UTF-8 HTML string or stream.
 For a local file, use `Response::html(new FileBody($path))` with `Thesis\Http\FileBody`.

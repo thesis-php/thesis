@@ -34,6 +34,10 @@ contract for streaming bytes and trailers. Server implementation details live in
   Replacing the response payload replaces its trailers as well.
 - `readAll()` returns the whole body or fails once bytes have been consumed. Streaming implementations
   can extend `StreamingBody` to enforce this across partial reads and keep exclusive access until a read finishes.
+- IterableBody advances its producer only after the reader asks for more bytes. An SSE producer may wait
+  indefinitely for the next event, so advancing early would also delay the current event.
+- IterableBody declares possible trailers for generators and factories before the first read. The constructor gets
+  the generator from the factory and leaves iteration to the reader.
 - Discard consumes the remaining bytes under one exclusive read and returns the final trailers at EOF.
 - Whole-body collection limits payload bytes after decoding (8 MiB by default). When an active collection
   fails or is cancelled, close the reader to release its resources. A competing read leaves the owner alone.

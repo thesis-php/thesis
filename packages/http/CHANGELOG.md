@@ -30,6 +30,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Stream responses from an iterable of strings or a generator factory with `IterableBody`. Generators can return trailer fields.
+
 - Accept a PSR-20 clock in `Server` to set the time used for the HTTP Date header.
 
 - Stream the request body and its trailers back to the caller with `Request::echo()`.
