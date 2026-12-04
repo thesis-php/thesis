@@ -32,6 +32,8 @@ cd demo
 php app.php
 ```
 
+Install the development dependencies to run the demo. Its entry point uses `thesis/async-trace` to record server tasks.
+
 To restart the installed server automatically whenever you save `app.php` or [index.html](index.html), start it with
 [thesis/hot-reload](https://github.com/thesis-php/hot-reload).
 
@@ -61,7 +63,7 @@ docker compose run --rm -p 127.0.0.1:18080:18080 -e THESIS_TRACE_FILE=/workspace
 
 Each request handler runs in a task named after its method and path, such as `GET /wait/250ms`.
 Open the link printed to stderr and select `demo.ndjson` in the checkout. Without the environment variable,
-the demo writes its recording to a temporary file inside the container.
+the demo writes its recording under `var/traces/` in the checkout.
 
 To watch the demo in Docker, run this from the same directory:
 

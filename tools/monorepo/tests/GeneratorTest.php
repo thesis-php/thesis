@@ -86,6 +86,7 @@ final readonly class GeneratorTest
             'thesis/process' => 'dev-main',
             'thesis/watch' => 'dev-main',
         ]);
+        Assert::same($project['require-dev'] ?? null, $dev['require-dev']);
         Assert::same($project['type'] ?? null, 'project');
         Assert::same($project['require'] ?? null, [
             'php' => '^8.5',

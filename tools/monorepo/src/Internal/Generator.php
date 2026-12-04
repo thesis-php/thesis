@@ -198,7 +198,7 @@ final class Generator
                 'php' => $config->php,
                 ...$require,
             ]),
-            'require-dev' => $dev ? self::sortRequire($requireDev) : [],
+            'require-dev' => ($dev || $manifest->type === 'project') ? self::sortRequire($requireDev) : [],
             'conflict' => self::sortRequire($manifest->conflict),
             'suggest' => self::sortRequire($manifest->suggest),
             'bin' => $manifest->bin,

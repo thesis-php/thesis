@@ -45,7 +45,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
 - `Series` is the only place that turns `Manifest::$version` into a range (`^0.Y`, `^X.0`) and an alias
   (`X.Y.x-dev`), for `sync` and for the release alike (`agents/versions.md`).
 - A Composer project can set `devMain: true` to install every Thesis dependency from `dev-main`.
-  The generator pins the runtime tree in the split and adds development pins only in the isolated test copy.
+  The generator pins the runtime tree in `require` and additional development dependencies in `require-dev`.
   Composer only accepts stability overrides from the root project. External requirements keep their declared constraints.
 - No validator and no `check` command: a second source of truth. An error is whatever keeps `sync` from
   generating the files, thrown as `MonorepoException` (one line per problem, with a path and what to do)

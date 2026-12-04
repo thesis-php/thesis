@@ -26,7 +26,7 @@ final readonly class Manifest
      *     A monorepo package is required as 'thesis/<dir>' => '*', the range of its series is written instead
      *     (^0.Y below 1.0, ^X.0 above). A constraint within that range raises the lower bound: '^0.1.5'.
      *     php defaults to the constraint of monorepo.php
-     * @param array<non-empty-string, non-empty-string> $requireDev package and platform requirements for tests.
+     * @param array<non-empty-string, non-empty-string> $requireDev package and platform requirements for development and tests.
      *     Use the same constraint format as $require.
      * @param bool $rootEntry the entry point of the package is named after it and lives in the root namespace:
      *     the class Thesis\<PascalCaseDir> in src/<PascalCaseDir>.php or the function Thesis\<camelCaseDir>()
