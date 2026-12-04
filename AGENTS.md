@@ -112,5 +112,6 @@ the whole monorepo is for the final check.
 - `source-location`: Find source locations and callers outside a library, including in code run by eval().
 - `testo-plugin`: Testo plugins for the async event loop, virtual time and PHP errors as test failures. Requires: async.
 - `time`: Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks.
+- `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.
 
 <!-- packages:end -->

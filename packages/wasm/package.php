@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+use Thesis\Monorepo\Manifest;
+
+return new Manifest(
+    description: 'Experimental browser build of PHP for running Thesis tasks in WebAssembly.',
+    licenseSince: 2026,
+    version: '0.1',
+    keywords: ['php', 'async', 'webassembly', 'browser'],
+    require: ['thesis/async' => '*', 'thesis/time' => '*'],
+    dist: ['Dockerfile', 'fibers.patch', 'index.html', 'platform.c', 'probe.php', 'worker.js'],
+    type: 'project',
+);

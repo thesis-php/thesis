@@ -25,6 +25,7 @@ body:
         - thesis/source-location
         - thesis/testo-plugin
         - thesis/time
+        - thesis/wasm
         - A new package or the monorepo
     validations:
       required: true

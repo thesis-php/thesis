@@ -1,0 +1,74 @@
+--- a/Zend/zend_fibers.c
++++ b/Zend/zend_fibers.c
+@@ -38,7 +38,7 @@
+ #endif
+ 
+ #ifdef ZEND_FIBER_UCONTEXT
+-# include <ucontext.h>
++# include <emscripten/fiber.h>
+ #endif
+ 
+ #ifndef ZEND_WIN32
+@@ -93,8 +93,9 @@
+ #endif
+ 
+ #ifdef ZEND_FIBER_UCONTEXT
+-	/* Embedded ucontext to avoid unnecessary memory allocations. */
+-	ucontext_t ucontext;
++	/* Asyncify stores the suspended Wasm call stack separately from the C stack. */
++	emscripten_fiber_t fiber;
++	uint64_t async_stack[64 * 1024 / sizeof(uint64_t)];
+ #elif BOOST_CONTEXT_SHADOW_STACK
+ 	/* Shadow stack: base, size */
+ 	void *ss_base;
+@@ -358,7 +359,7 @@
+ #endif
+ 
+ #ifdef ZEND_FIBER_UCONTEXT
+-static ZEND_NORETURN void zend_fiber_trampoline(void)
++static ZEND_NORETURN void zend_fiber_trampoline(void *unused)
+ #else
+ static ZEND_NORETURN void zend_fiber_trampoline(boost_context_data data)
+ #endif
+@@ -423,18 +424,9 @@
+ 	}
+ 
+ #ifdef ZEND_FIBER_UCONTEXT
+-	ucontext_t *handle = &context->stack->ucontext;
+-
+-	getcontext(handle);
+-
+-	handle->uc_stack.ss_size = context->stack->size;
+-	handle->uc_stack.ss_sp = context->stack->pointer;
+-	handle->uc_stack.ss_flags = 0;
+-	handle->uc_link = NULL;
+-
+-	makecontext(handle, (void (*)(void)) zend_fiber_trampoline, 0);
+-
+-	context->handle = handle;
++	context->handle = &context->stack->fiber;
++	emscripten_fiber_init(context->handle, zend_fiber_trampoline, NULL,
++		context->stack->pointer, context->stack->size, context->stack->async_stack, sizeof(context->stack->async_stack));
+ #else
+ 	// Stack grows down, calculate the top of the stack. make_fcontext then shifts pointer to lower 16-byte boundary.
+ 	void *stack = (void *) ((uintptr_t) context->stack->pointer + context->stack->size);
+@@ -518,7 +510,7 @@
+ #ifdef ZEND_FIBER_UCONTEXT
+ 	transfer_data = transfer;
+ 
+-	swapcontext(from->handle, to->handle);
++	emscripten_fiber_swap(from->handle, to->handle);
+ 
+ 	/* Copy transfer struct because it might live on the other fiber's stack that will eventually be destroyed. */
+ 	*transfer = *transfer_data;
+@@ -1160,7 +1152,9 @@
+ 	context->stack = emalloc(sizeof(zend_fiber_stack));
+ 
+ #ifdef ZEND_FIBER_UCONTEXT
+-	context->handle = &context->stack->ucontext;
++	context->handle = &context->stack->fiber;
++	emscripten_fiber_init_from_current_context(context->handle,
++		context->stack->async_stack, sizeof(context->stack->async_stack));
+ #endif
+ #endif
+ 

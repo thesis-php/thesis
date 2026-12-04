@@ -25,6 +25,7 @@ body:
         - thesis/source-location
         - thesis/testo-plugin
         - thesis/time
+        - thesis/wasm
     validations:
       required: true
   - type: input

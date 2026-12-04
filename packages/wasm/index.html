@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thesis · PHP playground</title>
+<style>
+:root { color-scheme: dark; background: #19262c; color: #f3f2e8; font: 18px system-ui; }
+body { max-width: 44rem; margin: 12vh auto; padding: 0 1.5rem; }
+h1 { font-size: clamp(2rem, 7vw, 4rem); margin-bottom: .5em; }
+button { background: #adf1b4; color: #19262c; font: inherit; padding: .55em 1em; border: 0; border-radius: .3em; }
+button:enabled { cursor: pointer; }
+button:disabled { opacity: .65; }
+textarea { box-sizing: border-box; width: 100%; padding: 1em; margin: .5em 0 1em; background: #101b20; color: #f3f2e8; font: 16px/1.5 monospace; resize: vertical; }
+pre { line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<h1>thesis/async</h1>
+<label for="code">PHP 8.6 · Ctrl/⌘ + Enter to run</label>
+<textarea id="code" rows="14" spellcheck="false">&lt;?php
+use function Thesis&#92;Async&#92;{all, delay};
+use function Thesis&#92;Time&#92;ms;
+
+$timer = static function (int $milliseconds) {
+    echo "Starting $milliseconds ms\n";
+    delay(ms($milliseconds));
+    echo "Finished $milliseconds ms\n";
+};
+
+all([fn() => $timer(600), fn() => $timer(200)]);
+</textarea>
+<button id="run">Run PHP</button>
+<button id="stop" disabled>Stop</button>
+<pre aria-live="polite"></pre>
+<details hidden><summary>PHP diagnostics</summary><pre></pre></details>
+<script>
+const button = document.querySelector('button');
+const stop = document.querySelector('#stop');
+const editor = document.querySelector('#code');
+editor.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        button.click();
+    }
+};
+const output = document.querySelector('pre');
+const diagnostics = document.querySelector('details');
+button.onclick = () => {
+    diagnostics.hidden = true;
+    diagnostics.querySelector('pre').textContent = '';
+    button.disabled = true;
+    output.textContent = 'Loading PHP…\n';
+    const worker = new Worker('worker.js');
+    stop.disabled = false;
+    stop.onclick = () => {
+        output.textContent += 'Stopped.\n';
+        finish();
+    };
+    function finish() {
+        worker.terminate();
+        stop.disabled = true;
+        stop.onclick = null;
+        button.disabled = false;
+    }
+    worker.onmessage = ({data}) => {
+        if (data.diagnostic) {
+            diagnostics.hidden = false;
+            diagnostics.querySelector('pre').textContent += data.message + '\n';
+        } else if (data.message) {
+            output.textContent += data.message + '\n';
+        }
+        if (data.done) finish();
+    };
+    worker.onerror = event => {
+        output.textContent += event.message;
+        finish();
+    };
+    worker.postMessage(editor.value);
+};
+</script>
