@@ -13,6 +13,10 @@
   let recent = $state.raw<Recent>();
   const pathHint = new URLSearchParams(location.hash.slice(1)).get('path') ?? new URLSearchParams(location.search).get('path');
   onMount(() => {
+    if (['http:', 'https:'].includes(location.protocol) && location.pathname === '/') {
+      watchServer();
+      return;
+    }
     if (pathHint) return;
     recentFile().then(async value => {
       if (!value || generation !== 0) return;
@@ -155,7 +159,10 @@
   let timer: ReturnType<typeof setTimeout>;
   let input: HTMLInputElement;
 
+  let stream: EventSource | undefined;
   function stopWatch() {
+    stream?.close();
+    stream = undefined;
     clearTimeout(timer);
     generation++;
     watching = false;
@@ -200,6 +207,32 @@
       if (token === generation) message = String(error);
     }
   }
+  function watchServer() {
+    stopWatch();
+    const source = new EventSource('/events');
+    stream = source;
+    watching = live = true;
+    fileName = 'Trace';
+    sourceLabel = 'Connecting';
+    source.addEventListener('recording', event => {
+      fileName = JSON.parse(event.data);
+      publish(new Recording(), true);
+      sourceLabel = 'Watching file';
+      message = '';
+    });
+    source.onmessage = event => {
+      try {
+        model.append(JSON.parse(event.data));
+        publish(model, false);
+      } catch (error) {
+        stopWatch();
+        sourceLabel = 'Watch stopped';
+        message = String(error);
+      }
+    };
+    source.onerror = () => { sourceLabel = 'Reconnecting'; };
+  }
+
   async function watchFile(previous?: FileHandle) {
     if (!canWatch) return;
     let handle: FileHandle;

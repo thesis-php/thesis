@@ -1,5 +1,5 @@
 {
-  "name": "thesis-trace-viewer",
+  "name": "thesis-trace-studio",
   "private": true,
   "type": "module",
   "scripts": {

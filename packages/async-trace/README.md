@@ -57,9 +57,21 @@ the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. A
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
 Before running the callback, the recorder prints a local viewer link and the recording path to stderr.
-Open the link and select the recording in the file picker. The viewer works offline. You can also open
+Open the link and select the recording in the file picker. Trace Studio works offline. You can also open
 `vendor/thesis/async-trace/resources/trace.html` directly or copy it to another machine with the recording.
 When PHP runs in a container, open the viewer on the host and choose a recording from a bind mount.
+
+### Run Trace Studio over HTTP
+
+From the Thesis monorepo checkout with Composer dependencies installed:
+
+```sh
+php packages/async-trace/studio/server/index.php var/traces/request.ndjson
+```
+
+Open the printed URL. The server listens on `127.0.0.1:8080` by default and accepts a listen address
+as the second argument. Each browser connection reads the recording from the beginning and follows new
+complete lines over server-sent events. Reconnecting rebuilds the timeline from the file.
 
 ## Writers
 

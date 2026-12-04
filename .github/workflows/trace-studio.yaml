@@ -1,24 +1,24 @@
-name: Trace viewer
+name: Trace Studio
 
 on:
   push:
     branches: [main]
     paths:
-      - packages/async-trace/viewer/**
-      - .github/workflows/trace-viewer.yaml
+      - packages/async-trace/studio/**
+      - .github/workflows/trace-studio.yaml
       - packages/async-trace/resources/trace.html
   pull_request:
     paths:
-      - packages/async-trace/viewer/**
+      - packages/async-trace/studio/**
       - packages/async-trace/resources/trace.html
-      - .github/workflows/trace-viewer.yaml
+      - .github/workflows/trace-studio.yaml
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: trace-viewer-${{ github.ref }}
+  group: trace-studio-${{ github.ref }}
 
 jobs:
   build:
@@ -27,9 +27,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: make -C packages/async-trace/viewer build
+      - run: make -C packages/async-trace/studio build
       - run: git diff --exit-code -- packages/async-trace/resources/trace.html
-      - name: Stage the viewer
+      - name: Stage Trace Studio
         run: |
           mkdir -p "$RUNNER_TEMP/site/trace"
           cp packages/async-trace/resources/trace.html "$RUNNER_TEMP/site/trace/index.html"

@@ -6,24 +6,24 @@ export default defineConfig({
   plugins: [
     svelte(),
     {
-      name: 'standalone-trace-viewer',
+      name: 'standalone-trace-studio',
       enforce: 'post',
       generateBundle(_, bundle) {
-        const script = bundle['viewer.js'];
-        const styles = bundle['viewer.css'];
+        const script = bundle['studio.js'];
+        const styles = bundle['studio.css'];
         if (script?.type !== 'chunk' || styles?.type !== 'asset') {
-          throw new Error('Missing viewer script or styles.');
+          throw new Error('Missing studio script or styles.');
         }
 
         const licenses = ['inter', 'jetbrains-mono'].map(font =>
           readFileSync(`node_modules/@fontsource-variable/${font}/LICENSE`, 'utf8')
         );
         const html = readFileSync('index.html', 'utf8')
-          .replace('/* viewer styles */', () => `/*\n${licenses.join('\n')}\n*/\n${styles.source}`)
-          .replace('/* viewer script */', () => script.code.replace(/<\/script/gi, '<\\/script'));
+          .replace('/* studio styles */', () => `/*\n${licenses.join('\n')}\n*/\n${styles.source}`)
+          .replace('/* studio script */', () => script.code.replace(/<\/script/gi, '<\\/script'));
 
-        delete bundle['viewer.js'];
-        delete bundle['viewer.css'];
+        delete bundle['studio.js'];
+        delete bundle['studio.css'];
         this.emitFile({ type: 'asset', fileName: 'trace.html', source: html });
       },
     },
@@ -31,6 +31,6 @@ export default defineConfig({
   build: {
     outDir: '../../resources',
     emptyOutDir: false,
-    lib: { cssFileName: 'viewer', entry: 'src/main.ts', name: 'ThesisTrace', formats: ['iife'], fileName: () => 'viewer.js' },
+    lib: { cssFileName: 'studio', entry: 'src/main.ts', name: 'ThesisTrace', formats: ['iife'], fileName: () => 'studio.js' },
   },
 });
