@@ -115,8 +115,8 @@
                 "packages/process/src/"
             ],
             "Thesis\\Amqp\\": "packages/amqp/src/",
-            "Thesis\\AsyncTrace\\": "packages/async-trace/src/",
             "Thesis\\Async\\": "packages/async/src/",
+            "Thesis\\Async\\Trace\\": "packages/async-trace/src/",
             "Thesis\\Cache\\": "packages/cache/src/",
             "Thesis\\Formatter\\": "packages/formatter/src/",
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
@@ -159,9 +159,9 @@
                 "packages/process/tests/"
             ],
             "Thesis\\Amqp\\": "packages/amqp/tests/",
-            "Thesis\\AsyncTrace\\": "packages/async-trace/tests/",
             "Thesis\\Async\\": "packages/async/tests/",
             "Thesis\\Async\\Benchmarks\\": "packages/async/benchmarks/",
+            "Thesis\\Async\\Trace\\": "packages/async-trace/tests/",
             "Thesis\\Cache\\": "packages/cache/tests/",
             "Thesis\\Formatter\\": "packages/formatter/tests/",
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",

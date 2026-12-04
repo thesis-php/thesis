@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 use Psr\Clock\ClockInterface;
 use Thesis\Async\Event\TaskBodyEnded;

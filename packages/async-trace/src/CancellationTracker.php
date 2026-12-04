@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 use Thesis\Async\Event\CancelCause;
 use Thesis\Async\Event\ObserverDetached;
@@ -10,7 +10,7 @@ use Thesis\Async\Event\Outcome;
 use Thesis\Async\Event\TaskCancellationRequested;
 use Thesis\Async\Event\TaskCreated;
 use Thesis\Async\Event\TaskEnded;
-use Thesis\AsyncTrace\Internal\Describe;
+use Thesis\Async\Trace\Internal\Describe;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 

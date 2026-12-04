@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 use Thesis\Dispatcher;
 use function Thesis\Async\observe;

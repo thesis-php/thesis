@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 use Testo\Assert;
 use Testo\Test;
 use function Thesis\Async\async;
-use function Thesis\AsyncTrace\Tests\thrown;
+use function Thesis\Async\Trace\Tests\thrown;
 
 #[Test]
 final class RecordTest

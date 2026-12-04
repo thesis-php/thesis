@@ -23,7 +23,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
-use function Thesis\AsyncTrace\record;
+use function Thesis\Async\Trace\record;
 use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Io\stderr;

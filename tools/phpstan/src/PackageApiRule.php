@@ -15,6 +15,7 @@ use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 use PHPStan\Type\FileTypeMapper;
+use Thesis\Monorepo\Internal\Monorepo;
 
 /**
  * @implements Rule<FileNode>
@@ -23,11 +24,24 @@ final readonly class PackageApiRule implements Rule
 {
     private string $packagesDirectory;
 
+    /**
+     * @var array<string, string>
+     */
+    private array $namespaces;
+
     public function __construct(
         private FileTypeMapper $phpDocs,
         string $packagesDirectory,
     ) {
-        $this->packagesDirectory = \dirname(__DIR__, 3) . '/' . $packagesDirectory;
+        $root = \dirname(__DIR__, 3);
+        $this->packagesDirectory = $root . '/' . $packagesDirectory;
+        $namespaces = [];
+
+        foreach (Monorepo::load($root)->packages as $package) {
+            $namespaces[$package->dir] = strtolower($package->packageNamespace);
+        }
+
+        $this->namespaces = $namespaces;
     }
 
     public function getNodeType(): string
@@ -50,7 +64,7 @@ final readonly class PackageApiRule implements Rule
             return [];
         }
 
-        $package = 'thesis\\' . str_replace('-', '', strtolower($parts[0])) . '\\';
+        $package = $this->namespaces[$parts[0]] ?? 'thesis\\' . str_replace('-', '', strtolower($parts[0])) . '\\';
         $errors = [];
 
         foreach ($node->getNodes() as $statement) {

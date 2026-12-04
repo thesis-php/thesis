@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace\Internal;
+namespace Thesis\Async\Trace\Internal;
 
-use Thesis\AsyncTrace\BlockingDetector;
+use Thesis\Async\Trace\BlockingDetector;
 use Time\Duration;
 
 /**

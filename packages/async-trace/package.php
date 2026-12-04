@@ -28,4 +28,5 @@ return new Manifest(
         'thesis/testo-plugin' => '*',
     ],
     testoPlugins: [new VirtualTimePlugin()],
+    nestedNamespace: true,
 );

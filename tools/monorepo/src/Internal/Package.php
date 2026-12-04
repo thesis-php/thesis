@@ -36,18 +36,17 @@ final class Package
      * @var non-empty-string the psr-4 prefix of src/ and tests/
      */
     public string $namespace {
+        get => $this->manifest->rootEntry ? Monorepo::ROOT_NAMESPACE : $this->packageNamespace;
+    }
+
+    /**
+     * @var non-empty-string the namespace owned by this package, including for a root entry
+     */
+    public string $packageNamespace {
         get {
-            if ($this->manifest->rootEntry) {
-                return Monorepo::ROOT_NAMESPACE;
-            }
+            $name = str_replace('-', $this->manifest->nestedNamespace ? '\\' : '', ucwords($this->dir, '-'));
 
-            $pascalCase = str_replace(
-                search: '-',
-                replace: '',
-                subject: ucwords($this->dir, '-'),
-            );
-
-            return Monorepo::ROOT_NAMESPACE . $pascalCase . '\\';
+            return Monorepo::ROOT_NAMESPACE . $name . '\\';
         }
     }
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
-use Thesis\AsyncTrace\Internal\Seconds;
+use Thesis\Async\Trace\Internal\Seconds;
 use Time\Duration;
 
 /**

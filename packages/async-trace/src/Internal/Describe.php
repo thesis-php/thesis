@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace\Internal;
+namespace Thesis\Async\Trace\Internal;
 
 use Thesis\Async\Event\TaskCreated;
 use function Thesis\Formatter\formatValue;

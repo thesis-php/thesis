@@ -46,7 +46,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Thesis\\AsyncTrace\\": "src/"
+            "Thesis\\Async\\Trace\\": "src/"
         },
         "files": [
             "src/api.php"

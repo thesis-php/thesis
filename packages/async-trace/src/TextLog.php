@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 use Thesis\Async\Event\TaskBodyEnded;
 use Thesis\Async\Event\TaskCancellationRequested;
@@ -12,8 +12,8 @@ use Thesis\Async\Event\TaskEvent;
 use Thesis\Async\Event\TaskResumed;
 use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
-use Thesis\AsyncTrace\Internal\Describe;
-use Thesis\AsyncTrace\Internal\Seconds;
+use Thesis\Async\Trace\Internal\Describe;
+use Thesis\Async\Trace\Internal\Seconds;
 use Thesis\Dispatcher\Subscriber;
 use Time\Duration;
 

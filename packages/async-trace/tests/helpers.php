@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace\Tests;
+namespace Thesis\Async\Trace\Tests;
 
 use Testo\Assert;
 use Thesis\Async\Event\TaskEvent;

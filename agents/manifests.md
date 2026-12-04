@@ -48,6 +48,7 @@ or changing the public API of a package that others use. How the generator works
   `AGENTS.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` and optionally `skills/` and `benchmarks/`
   (`benchmarks.md`). Without `tests/` (`phpstan-extension`, checked by `make phpstan`) the package gets
   no Testo suite and no `autoload-dev`.
+- `nestedNamespace: true` uses each hyphen in the package name as a namespace separator.
 - `rootEntry: true` of the manifest puts the entry point named after the package in the root namespace
   (`agents/php-api.md`): the psr-4 prefix of `src/` and `tests/` becomes `Thesis\`, so the class is `src/Dispatcher.php`,
   a function is in `src/api.php`, its test is `tests/DispatcherTest.php`, and the rest moves to `src/<Name>/`

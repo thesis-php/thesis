@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace;
+namespace Thesis\Async\Trace;
 
 /**
  * A stream that takes at most $length bytes of a write, like a full pipe or socket: fwrite() returns fewer bytes

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Thesis\AsyncTrace\Internal;
+namespace Thesis\Async\Trace\Internal;
 
-use Thesis\AsyncTrace\LongWaitDetector;
+use Thesis\Async\Trace\LongWaitDetector;
 use Time\Duration;
 
 /**

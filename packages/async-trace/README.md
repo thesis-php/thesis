@@ -26,7 +26,7 @@ composer require thesis/async-trace
 ```
 
 ```php
-use Thesis\AsyncTrace\NdjsonWriter;
+use Thesis\Async\Trace\NdjsonWriter;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use function Thesis\Async\async;
@@ -44,7 +44,7 @@ Wrap the task that starts the application:
 
 ```php
 use function Thesis\Async\async;
-use function Thesis\AsyncTrace\record;
+use function Thesis\Async\Trace\record;
 
 $result = record(static fn() => async($main), file: 'request.ndjson');
 ```
@@ -85,10 +85,10 @@ Give a detector and its report listener to the same dispatcher. Each report is s
 A report listener runs synchronously and must not throw or suspend.
 
 ```php
-use Thesis\AsyncTrace\BlockingDetector;
-use Thesis\AsyncTrace\CancellationTracker;
-use Thesis\AsyncTrace\LongWaitDetector;
-use Thesis\AsyncTrace\Report;
+use Thesis\Async\Trace\BlockingDetector;
+use Thesis\Async\Trace\CancellationTracker;
+use Thesis\Async\Trace\LongWaitDetector;
+use Thesis\Async\Trace\Report;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
