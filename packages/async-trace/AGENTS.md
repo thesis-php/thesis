@@ -5,8 +5,11 @@ lives here. The format is described in `README.md`.
 
 ## Invariants that must not be broken
 
-- The browser viewer in `viewer/` opens from disk. Its scripts, styles, fonts and demo data are local.
-  Build it with `make -C packages/async-trace/viewer build`, then open `viewer/index.html`.
+- The recorder creates `./var/traces/.gitignore` with a single `*` line when it creates its default directory.
+  Create the ignore file exclusively so concurrent recorders preserve existing Git rules.
+
+- The browser viewer in `viewer/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.
+  Build it with `make -C packages/async-trace/viewer build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.
 - Watching reads the file chosen in the browser's file picker. Advance the byte offset only past a newline:
   one write can end in the middle of a record or a UTF-8 character. Pausing playback keeps the reader active.
 - On startup the viewer opens the last saved snapshot. It resumes a watched file when read access is still granted.

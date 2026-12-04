@@ -6,6 +6,8 @@
   import { Recording, ms, phase, describeEvent, type Entry } from './recording';
   import { canWatch, chooseHandle, readAppend, type FileHandle } from './source';
 
+  import logo from '../thesis-logo.png?inline';
+  import example from './catalog.ndjson?url&inline';
   import { recentFile, type Recent } from './recent';
 
   let recent = $state.raw<Recent>();
@@ -454,7 +456,7 @@
 <section class="workspace">
   {#if pathHint && !fileName}<p>Select this recording in the file picker: <code>{pathHint}</code></p>{/if}
   <div class="sources">
-    <img class="brand" src="thesis-logo.png" alt="Thesis">
+    <img class="brand" src={logo} alt="Thesis">
     <input hidden type="file" bind:this={input} onchange={() => { const file = input.files?.[0]; input.value = ''; if (file) openFile(file); }} />
     <button onclick={() => input.click()}>Open file…</button>
     {#if !fileName && recent}
@@ -598,5 +600,5 @@
     </section>{/if}
   </div>
   {/if}
-  {:else}<p>Select a trace file to start, or <a href="src/catalog.ndjson" download="catalog.ndjson">download the example recording</a>.</p>{/if}
+  {:else}<p>Select a trace file to start, or <a href={example} download="catalog.ndjson">download the example recording</a>.</p>{/if}
 </section>

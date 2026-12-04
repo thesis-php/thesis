@@ -1,0 +1,52 @@
+name: Trace viewer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/async-trace/viewer/**
+      - .github/workflows/trace-viewer.yaml
+      - packages/async-trace/resources/trace.html
+  pull_request:
+    paths:
+      - packages/async-trace/viewer/**
+      - packages/async-trace/resources/trace.html
+      - .github/workflows/trace-viewer.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trace-viewer-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: make -C packages/async-trace/viewer build
+      - run: git diff --exit-code -- packages/async-trace/resources/trace.html
+      - name: Stage the viewer
+        run: |
+          mkdir -p "$RUNNER_TEMP/site/trace"
+          cp packages/async-trace/resources/trace.html "$RUNNER_TEMP/site/trace/index.html"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}trace/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,39 +6,33 @@ namespace Thesis\Async\Trace;
 
 use Thesis\Dispatcher;
 use function Thesis\Async\observe;
-use function Thesis\exceptionally;
 
 /**
- * Records task events while the callback runs. With no file or THESIS_TRACE_FILE, creates a temporary file.
+ * Records task events while $fn runs. With no file or THESIS_TRACE_FILE, creates a file under ./var/traces/.
  *
  * @api
  * @template T
- * @param callable(): T $callback
+ * @param callable(): T $fn
  * @param non-empty-string|null $file file to create or overwrite
  * @return T
  * @throws \RuntimeException if the recording cannot be opened
  */
-function record(callable $callback, ?string $file = null): mixed
+function trace(callable $fn, ?string $file = null): mixed
 {
-    if ($file === null) {
-        $configured = getenv('THESIS_TRACE_FILE');
-        $file = $configured === false || $configured === '' ? null : $configured;
-    }
+    $recording = Internal\RecordingFile::open($file);
 
     try {
-        $file ??= exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'thesis-trace-'));
-        $stream = exceptionally(static fn() => fopen($file, 'w'));
-    } catch (\ErrorException $error) {
-        throw new \RuntimeException("Cannot open trace recording: {$error->getMessage()}", previous: $error);
-    }
+        $viewer = \dirname(__DIR__) . '/resources/trace.html';
+        $link = 'file://' . str_replace('%2F', '/', rawurlencode($viewer)) . '#path=' . rawurlencode($recording->path);
 
-    try {
-        $path = realpath($file);
-        $link = 'https://thesis-php.github.io/thesis/trace/#path=' . rawurlencode($path === false ? $file : $path);
-        @file_put_contents('php://stderr', "Trace Studio: {$link}\n");
+        @file_put_contents('php://stderr', <<<TEXT
+            Trace Studio: {$link}
+            Recording: {$recording->path}
 
-        return observe(new Dispatcher([new NdjsonWriter($stream)]), $callback);
+            TEXT);
+
+        return observe(new Dispatcher([new NdjsonWriter($recording->stream)]), $fn);
     } finally {
-        @fclose($stream);
+        $recording->close();
     }
 }

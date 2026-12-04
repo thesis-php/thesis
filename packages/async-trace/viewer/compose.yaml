@@ -1,6 +1,6 @@
 services:
   node:
     image: node:22-alpine
-    working_dir: /viewer
+    working_dir: /package/viewer/frontend
     volumes:
-      - .:/viewer
+      - ..:/package

@@ -44,19 +44,22 @@ Wrap the task that starts the application:
 
 ```php
 use function Thesis\Async\async;
-use function Thesis\Async\Trace\record;
+use function Thesis\Async\Trace\trace;
 
-$result = record(static fn() => async($main), file: 'request.ndjson');
+$result = trace(static fn() => async($main), file: 'request.ndjson');
 ```
 
 The explicit path takes precedence over `THESIS_TRACE_FILE`. With neither set, or with an empty environment
-variable, the recorder creates a private temporary file and leaves it for inspection. Each call starts a fresh
-recording. An explicit or configured file is overwritten. Use a separate path per active recorder.
+variable, the recorder creates a private file under `./var/traces/` in the current working directory.
+When it creates the directory, it adds a `.gitignore` containing `*` and preserves any existing ignore file.
+The name gives the start time in PHP’s default time zone, for example `2026-12-04T18-30-05.ndjson`. Recordings started in
+the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
-The recorder prints a Trace Studio link to stderr before running the callback. The link carries the local
-path in its fragment. Select that file in the browser to open or watch it. When PHP runs in a container,
-choose a path in a bind mount and select the corresponding file on the host.
+Before running the callback, the recorder prints a local viewer link and the recording path to stderr.
+Open the link and select the recording in the file picker. The viewer works offline. You can also open
+`vendor/thesis/async-trace/resources/trace.html` directly or copy it to another machine with the recording.
+When PHP runs in a container, open the viewer on the host and choose a recording from a bind mount.
 
 ## Writers
 

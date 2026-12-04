@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `Thesis\Async\Trace\record()` writes task events to a file and prints a Trace Studio link to stderr.
+- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.ndjson` extension in `./var/traces/` by default) and prints the recording path and a link to the bundled offline HTML viewer to stderr.
 - `NdjsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 2. Each record carries a task ID. Body completion and final task outcome have separate records.
 - `TextLog` stores each event as a text line for tests on virtual time, including task names, join targets and final outcomes.
 - `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.

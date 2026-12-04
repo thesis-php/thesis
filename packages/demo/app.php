@@ -23,7 +23,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
-use function Thesis\Async\Trace\record;
+use function Thesis\Async\Trace\trace;
 use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Io\stderr;
@@ -73,7 +73,7 @@ $server = new Server(
     ]),
 );
 
-record(static fn() => async(static function (Group $group) use ($server) {
+trace(static fn() => async(static function (Group $group) use ($server) {
     $server->start($group);
     awaitShutdownSignal();
     shield($server->stop(...));
