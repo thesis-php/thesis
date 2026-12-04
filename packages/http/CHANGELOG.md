@@ -31,6 +31,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 ### Added
 
 - Stream responses from an iterable of strings or a generator factory with `IterableBody`. Generators can return trailer fields.
+  Use `Response::eventStream()` to stream formatted server-sent events with `Cache-Control: no-cache`.
 
 - Accept a PSR-20 clock in `Server` to set the time used for the HTTP Date header.
 
@@ -51,6 +52,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Append field lines with `Response::withAddedHeaders()`.
 - Append or remove query parameters with `Query::withAdded()` and `without()`. Parameter names may be empty.
 
+- Redirect with `Response::movedPermanently()` (301), `Response::found()` (302), `Response::seeOther()` (303),
+  `Response::temporaryRedirect()` (307) or `Response::permanentRedirect()` (308).
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
 - Set a JSON body with `withJson()` and take and decode it with `takeJson()` on requests and responses. Both methods enable `JSON_THROW_ON_ERROR` with any supplied flags.
 

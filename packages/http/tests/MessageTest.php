@@ -73,6 +73,39 @@ final class MessageTest
         Assert::same($response->takeBody(), $body);
     }
 
+    public function redirectsSetTheLocationAndHaveAnEmptyBody(): void
+    {
+        $location = '/new?path=a%2Fb#section';
+
+        foreach ([
+            301 => Response::movedPermanently($location),
+            302 => Response::found($location),
+            303 => Response::seeOther($location),
+            307 => Response::temporaryRedirect($location),
+            308 => Response::permanentRedirect($location),
+        ] as $status => $response) {
+            Assert::same($response->status, $status);
+            Assert::same($response->headers->all('location'), [$location]);
+            Assert::same($response->takeBody(), EMPTY_BODY);
+        }
+    }
+
+    public function eventStreamAcceptsTheSameChunksAsIterableBody(): void
+    {
+        $chunk = "data: hello\n\n";
+        $factory = static function () use ($chunk) {
+            yield $chunk;
+        };
+
+        foreach ([[$chunk], $factory(), $factory] as $chunks) {
+            $response = Response::eventStream($chunks);
+            Assert::same($response->status, 200);
+            Assert::same($response->headers->get('content-type'), 'text/event-stream');
+            Assert::same($response->headers->get('cache-control'), 'no-cache');
+            Assert::same($response->takeBody()->readAll(), $chunk);
+        }
+    }
+
     public function factoryResponsesShareHeadersAndAppendFieldLines(): void
     {
         Assert::same(Response::html('a')->headers, Response::html('b')->headers);

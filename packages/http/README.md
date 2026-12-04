@@ -39,20 +39,19 @@ collecting the whole body raises `LogicException`. Close the reader to release i
 Supply ready trailer fields with `new StringBody($bytes, $trailers)`. A streaming body can determine
 its fields while reading. Calling `trailers()` while fields are still pending raises `LogicException`.
 
-For server-sent events, pass an iterable of strings or a closure returning a generator to `IterableBody`. The constructor calls
+For server-sent events, pass an iterable of formatted SSE chunks or a closure returning a generator to
+`Response::eventStream()`. It sets `Content-Type: text/event-stream` and `Cache-Control: no-cache`
+and streams the chunks through `IterableBody`. The constructor calls
 the closure. The first read starts iteration. A generator can return a `Headers` object with its final trailers. A generator that returns
 no value supplies empty trailers. For generators and factories, `trailers()` becomes available at EOF.
 Each non-empty chunk is available before the body asks for the next one.
 
 ```php
-return new Response(
-    headers: ['Content-Type' => 'text/event-stream'],
-    body: new IterableBody(static function () use ($events) {
-        foreach ($events as $event) {
-            yield 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n";
-        }
-    }),
-);
+return Response::eventStream(static function () use ($events) {
+    foreach ($events as $event) {
+        yield 'data: '.json_encode($event, JSON_THROW_ON_ERROR)."\n\n";
+    }
+});
 ```
 
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
@@ -65,6 +64,12 @@ Use `withAddedHeaders()` to append field lines to the response, or `withHeader()
 $value = $request->takeJson(associative: false, limit: 64 * 1024);
 return Response::json($value);
 ```
+
+Use `Response::movedPermanently('/new')` for a 301 redirect or `Response::found('/new')` for a 302.
+Clients may follow either with a GET after a POST.
+After handling a POST, return `Response::seeOther('/result')` (303) to direct the client to GET the result page.
+Use `Response::temporaryRedirect('/new')` for a 307 redirect or `Response::permanentRedirect('/new')` for a 308.
+Both set the `Location` header and return an empty body. A client following either redirect preserves the request method.
 
 Use `$response->withJson($value)` to copy a message with a new JSON body
 and set its `Content-Type` to `application/json`. Pass encoding options as `flags:` and the maximum nesting level as `depth:` (default 512).

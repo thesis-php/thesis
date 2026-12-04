@@ -10,6 +10,7 @@ use Thesis\Http\Server\Internal\PendingBody;
  * Outgoing HTTP response. Metadata copies share one body handoff.
  *
  * @api
+ * @phpstan-import-type GeneratorChunks from IterableBody
  * @phpstan-import-type HeadersInput from Headers
  */
 final readonly class Response
@@ -35,6 +36,61 @@ final readonly class Response
         static $headers = new Headers(['Content-Type' => 'application/json']);
 
         return new self(status: $status, headers: $headers, body: json_encode($value, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param GeneratorChunks|iterable<string>|\Closure(): GeneratorChunks $chunks
+     */
+    public static function eventStream(\Generator|iterable|\Closure $chunks): self
+    {
+        /** @var Headers $headers */
+        static $headers = new Headers([
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+        ]);
+
+        return new self(headers: $headers, body: new IterableBody($chunks));
+    }
+
+    /**
+     * 301: The resource has moved permanently. A client may follow a POST with a GET.
+     */
+    public static function movedPermanently(string $location): self
+    {
+        return new self(status: Status::MOVED_PERMANENTLY, headers: ['Location' => $location]);
+    }
+
+    /**
+     * 302: The resource is temporarily available elsewhere. A client may follow a POST with a GET.
+     */
+    public static function found(string $location): self
+    {
+        return new self(status: Status::FOUND, headers: ['Location' => $location]);
+    }
+
+    /**
+     * 303: Directs the client to retrieve another resource, for example to GET the result of a POST.
+     */
+    public static function seeOther(string $location): self
+    {
+        return new self(status: Status::SEE_OTHER, headers: ['Location' => $location]);
+    }
+
+    /**
+     * 307: The resource is temporarily available elsewhere.
+     * The client keeps the method and body when following the redirect.
+     */
+    public static function temporaryRedirect(string $location): self
+    {
+        return new self(status: Status::TEMPORARY_REDIRECT, headers: ['Location' => $location]);
+    }
+
+    /**
+     * 308: The resource has moved permanently. A client following the redirect preserves the method and body.
+     */
+    public static function permanentRedirect(string $location): self
+    {
+        return new self(status: Status::PERMANENT_REDIRECT, headers: ['Location' => $location]);
     }
 
     public Headers $headers;
