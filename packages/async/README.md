@@ -149,7 +149,9 @@ PHP can invoke it while the loop is updating its own state.
 
 ## Concurrent calls
 
-Pass an array of zero-argument callables to run them concurrently. For an existing task, pass `$task->await(...)`.
+Each callable receives its task’s `Group`. Its result counts once its children finish.
+Wrap built-in functions that take no arguments, for example `static fn() => getmypid()`.
+For an existing task, pass `$task->await(...)`.
 The combinator waits in its own worker. If you own the existing task, its failure can still cancel you.
 `all()` returns their values with the original keys and order. On the first failure it cancels the other tasks and joins their cleanup before throwing.
 `allSettled()` waits for every task and returns `[$results, $errors]`, each with its original keys and order.

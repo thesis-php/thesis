@@ -58,7 +58,7 @@ function async(callable $body, ?string $name = null): mixed
  * @api
  * @template K of array-key
  * @template T
- * @param array<K, callable(): T> $tasks
+ * @param array<K, callable(Group): T> $tasks
  * @return array<K, T>
  */
 function all(array $tasks): array
@@ -67,7 +67,7 @@ function all(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static fn() => $task(), name: (string) $key);
+            $handles[$key] = $group->task($task, name: (string) $key);
         }
 
         return $handles;
@@ -82,7 +82,7 @@ function all(array $tasks): array
  * @api
  * @template K of array-key
  * @template T
- * @param array<K, callable(): T> $tasks
+ * @param array<K, callable(Group): T> $tasks
  * @return array{array<K, T>, array<K, \Throwable>}
  */
 function allSettled(array $tasks): array
@@ -92,13 +92,13 @@ function allSettled(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static function () use ($task) {
+            $handles[$key] = $group->task(static function () use ($task, $key) {
                 try {
-                    return [0, $task()];
+                    return [0, async($task, name: (string) $key)];
                 } catch (\Throwable $error) {
                     return [1, $error];
                 }
-            }, name: (string) $key);
+            });
         }
 
         $outcomes = [[], []];
@@ -126,7 +126,7 @@ function allSettled(array $tasks): array
  * @template K of array-key
  * @template T
  * @param positive-int $count
- * @param array<K, callable(): T> $tasks
+ * @param array<K, callable(Group): T> $tasks
  * @return non-empty-array<K, T>
  * @throws \ValueError if there are fewer than $count tasks: the failure would be known before anything runs
  */
@@ -141,7 +141,7 @@ function some(int $count, array $tasks): array
  *
  * @api
  * @template T
- * @param array<callable(): T> $tasks
+ * @param array<callable(Group): T> $tasks
  * @return T
  * @throws \ValueError if the input is empty
  */

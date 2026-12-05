@@ -24,6 +24,49 @@ final class CombinatorsTest
         Assert::same(race($tasks), 42);
     }
 
+    public function childFailureDeterminesTheInputOutcome(): void
+    {
+        $error = new \DomainException();
+        $branch = static function (Group $group) use ($error) {
+            $group->task(static fn() => throw $error);
+
+            return 1;
+        };
+        $tasks = ['failed' => $branch, 'ok' => static fn() => 2];
+
+        Assert::same(thrown(static fn() => all($tasks)), $error);
+        Assert::same(allSettled($tasks), [['ok' => 2], ['failed' => $error]]);
+        Assert::same(thrown(static fn() => race([$branch])), $error);
+        Assert::same(some(1, $tasks), ['ok' => 2]);
+    }
+
+    public function quorumCancelsAndJoinsTheLosingInputsChildren(): void
+    {
+        virtualTime(static function () {
+            $cleaned = false;
+            $slow = static function (Group $group) use (&$cleaned) {
+                $group->task(static function () use (&$cleaned) {
+                    try {
+                        delay(sec(10));
+                    } catch (Cancelled) {
+                        shield(checkpoint(...));
+                        $cleaned = true;
+                    }
+                });
+
+                return 1;
+            };
+            $fast = static function () {
+                delay(ms(1));
+
+                return 2;
+            };
+
+            Assert::same(some(1, [$slow, $fast]), [1 => 2]);
+            Assert::true($cleaned);
+        });
+    }
+
     public function preservesKeysAndCollectsThrowableValues(): void
     {
         $error = new \DomainException();
@@ -138,7 +181,7 @@ final class CombinatorsTest
         $cleaned = false;
         $slow = static function () use (&$cleaned) {
             try {
-                checkpoint();
+                new Deferred()->await();
             } catch (Cancelled) {
                 $cleaned = true;
             }

@@ -90,8 +90,8 @@
   Release the previous item before pulling the next one because its destructor can suspend.
   Request cancellation before a failed worker unwinds: releasing its current item can suspend and let other workers pull again.
   Reserve each map result before calling the callback so repeated keys follow input order.
-- Combinators invoke each input without arguments. Group tasks receive a group, so wrap the input call
-  even when the callable is an internal PHP function that rejects extra arguments.
+- Each input to all(), allSettled(), race() and some() receives its own task’s group. Count its result or
+  failure after the task joins its children.
 - A failed or cancelled task releases its body result before notifying waiters or its parent. Its destructor can
   suspend or fail. Keep a child failure primary and attach any later destructor failure to it.
 - A released lock drops its release callback before calling it so reentry sees the lock as released.

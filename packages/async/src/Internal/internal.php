@@ -7,7 +7,9 @@ namespace Thesis\Async\Internal;
 use Thesis\Async\Cancelled;
 use Thesis\Async\Group;
 use Thesis\Async\ScopedValue;
+use Thesis\Async\TaskCancelled;
 use function Thesis\Async\async;
+use function Thesis\Async\shield;
 
 /**
  * @internal
@@ -158,7 +160,7 @@ function nextWatcherId(): string
  * @template T
  * @param non-empty-string $function
  * @param positive-int $count
- * @param array<K, callable(): T> $tasks
+ * @param array<K, callable(Group): T> $tasks
  * @return non-empty-array<K, T>
  * @throws \ValueError if there are fewer than $count tasks
  */
@@ -181,7 +183,7 @@ function some(string $function, int $count, array $tasks): array
         $possibleSuccesses = \count($tasks);
 
         foreach ($tasks as $key => $task) {
-            $group->task(static function () use (
+            $group->task(static function (Group $worker) use (
                 $key,
                 $task,
                 $group,
@@ -191,10 +193,14 @@ function some(string $function, int $count, array $tasks): array
                 &$failure,
             ) {
                 try {
-                    $value = $task();
+                    $input = $worker->task($task, name: (string) $key);
+                    // Consume the input's outcome even if another worker reaches the quorum while this one waits.
+                    $value = shield($input->await(...));
                 } catch (\Throwable $error) {
-                    if (Task::current()?->isCancellation($error) === true) {
-                        throw $error;
+                    $cancellation = $error instanceof TaskCancelled ? $error->getPrevious() : $error;
+
+                    if ($cancellation !== null && Task::current()?->isCancellation($cancellation) === true) {
+                        throw $cancellation;
                     }
 
                     if (\count($results) === $count) {
@@ -220,7 +226,7 @@ function some(string $function, int $count, array $tasks): array
                     \assert($group instanceof Task);
                     $group->cancelChildrenForCleanup();
                 }
-            }, name: (string) $key);
+            });
         }
     });
 
