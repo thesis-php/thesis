@@ -8,7 +8,11 @@ lives here. The format is described in `README.md`.
 - The recorder creates `./var/traces/.gitignore` with a single `*` line when it creates its default directory.
   Create the ignore file exclusively so concurrent recorders preserve existing Git rules.
 
+- For wait compression, count a task that emitted TaskBodyEnded as waiting until TaskEnded. Its children may still be running.
+- When revealing a journal event, use the part of the journal visible in the browser window. A row inside the journal can still be below the viewport.
 - On the event axis, use the same recording indices for ruler labels and grid lines. Zoom changes the tick spacing.
+- Color the body completion flag from the same task’s TaskEnded outcome. While awaiting TaskEnded, keep its flag neutral.
+- On all three scales, draw event icons above running spans and running spans above waits. Size running spans by their visible duration, with a minimum width equal to the line height. Within each layer, draw later records on top.
 - Place the left edge of every timeline event icon at its event coordinate on both scales.
 - Trace Studio shows keyboard focus without an extra outline. Use the existing border or text for focus cues.
 - Trace Studio in `studio/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.

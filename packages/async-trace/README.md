@@ -64,7 +64,7 @@ If saving the HTML fails, the recorder reports the error to stderr.
 
 Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.
 
-Trace Studio opens in **By event** mode, with events spaced evenly in recording order. Choose **By time** to see elapsed time. Switching keeps the selected event, and the browser remembers your choice.
+Trace Studio opens in **By event** mode, with events spaced evenly in recording order. Choose **By time with compressed waits** to shorten shared waits on the timeline, or **By time** to see their full duration. Switching keeps the selected event, and the browser remembers your choice.
 
 ### Export a standalone HTML recording
 

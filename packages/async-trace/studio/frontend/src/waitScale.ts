@@ -20,6 +20,7 @@ export function sharedWaits(events: Entry[], duration: number) {
         waiting.delete(entry.id);
         awake.add(entry.id);
         break;
+      case 'TaskBodyEnded':
       case 'TaskSuspended':
         awake.delete(entry.id);
         waiting.add(entry.id);
