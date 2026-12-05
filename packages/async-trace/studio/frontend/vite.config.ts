@@ -18,6 +18,7 @@ export default defineConfig({
         const licenses = ['inter', 'jetbrains-mono'].map(font =>
           readFileSync(`node_modules/@fontsource-variable/${font}/LICENSE`, 'utf8')
         );
+        licenses.push(readFileSync('node_modules/@lucide/svelte/LICENSE', 'utf8'));
         const html = readFileSync('index.html', 'utf8')
           .replace('/* studio styles */', () => `/*\n${licenses.join('\n')}\n*/\n${styles.source}`)
           .replace('/* studio script */', () => script.code.replace(/<\/script/gi, '<\\/script'));

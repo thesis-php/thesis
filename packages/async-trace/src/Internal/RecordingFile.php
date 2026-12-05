@@ -102,6 +102,12 @@ final readonly class RecordingFile
             for ($index = 0;; ++$index) {
                 $suffix = $index === 0 ? '' : '-' . $index;
                 $path = self::DIRECTORY . "/{$stamp}{$suffix}.ndjson";
+                $html = self::DIRECTORY . "/{$stamp}{$suffix}.html";
+
+                if (file_exists($html) || is_link($html)) {
+                    continue;
+                }
+
                 $stream = self::createExclusive($path);
 
                 if ($stream !== null) {

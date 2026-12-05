@@ -23,8 +23,13 @@ final class TraceTest
             \assert($contents !== false);
             Assert::true(str_contains($contents, '"format":"thesis/async-trace"'));
             Assert::true(str_contains($contents, '"outcome":"Returned"'));
+
+            $html = (string) file_get_contents($file . '.html');
+            Assert::same(preg_match('~<script type="application/json" id="trace-data">(.*?)</script>~s', $html, $data), 1);
+            Assert::same(json_decode($data[1] ?? '', associative: true), ['name' => basename($file), 'contents' => $contents]);
         } finally {
             unlink($file);
+            unlink($file . '.html');
         }
     }
 
@@ -47,12 +52,15 @@ final class TraceTest
             trace(static fn() => async(static fn() => 42));
 
             Assert::same(file_get_contents('var/traces/.gitignore'), "*.ndjson\n");
-            $files = glob('var/traces/*');
+            $files = glob('var/traces/*.ndjson');
             \assert($files !== false);
             Assert::same(\count($files), 2);
 
             foreach ($files as $file) {
                 Assert::same(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.ndjson$/D', basename($file)), 1);
+                $html = substr($file, 0, -7) . '.html';
+                Assert::same(fileperms($html) & 0o077, 0);
+                Assert::true(str_contains((string) file_get_contents($html), 'id="trace-data"'));
                 Assert::same(fileperms($file) & 0o077, 0);
                 Assert::true(str_contains((string) file_get_contents($file), '"outcome":"Returned"'));
             }
@@ -92,6 +100,7 @@ final class TraceTest
             Assert::same(thrown(static fn() => trace(static fn() => throw $error, $file)), $error);
         } finally {
             unlink($file);
+            unlink($file . '.html');
         }
     }
 }

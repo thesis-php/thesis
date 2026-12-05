@@ -1,18 +1,74 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
-  import { taskTree } from './taskTree';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Circle from '@lucide/svelte/icons/circle';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import Diamond from '@lucide/svelte/icons/diamond';
+  import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+  import OctagonX from '@lucide/svelte/icons/octagon-x';
+  import Minus from '@lucide/svelte/icons/minus';
+  import Pause from '@lucide/svelte/icons/pause';
+  import Play from '@lucide/svelte/icons/play';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Triangle from '@lucide/svelte/icons/triangle';
+  import Info from '@lucide/svelte/icons/info';
+  import Settings from '@lucide/svelte/icons/settings';
+  import X from '@lucide/svelte/icons/x';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { sharedWaits, waitScale } from './waitScale';
+  import { taskTree, visibleTaskTree } from './taskTree';
   import { activity, clockLabel, histogram, type Burst } from './activity';
-  import { Recording, ms, phase, describeEvent, type Entry } from './recording';
+  import { Recording, formatEventJson, ms, phase, eventLocation, describeEvent, taskLabel, taskRef, type Entry } from './recording';
   import { canWatch, chooseHandle, readAppend, type FileHandle } from './source';
 
   import logo from '../thesis-logo.png?inline';
   import example from './catalog.ndjson?url&inline';
   import { recentFile, type Recent } from './recent';
 
+  let sources = $state.raw<Record<string, Record<number, string>>>({});
+  const themes = ['day', 'system', 'night'] as const;
+  let theme = $state(document.documentElement.dataset.theme ?? 'system');
+  function selectTheme(value: typeof themes[number]) {
+    theme = value;
+    document.documentElement.dataset.theme = value;
+    try { localStorage.setItem('thesis-trace-theme', value); }
+    catch { /* The theme still applies to this page. */ }
+  }
+  let editor = $state('phpstorm');
+  let recordedRoot = $state('');
+  let localRoot = $state('');
+  try {
+    const saved = JSON.parse(localStorage.getItem('thesis-trace-editor') ?? '{}');
+    if (saved.editor === 'vscode') editor = saved.editor;
+    if (typeof saved.recordedRoot === 'string') recordedRoot = saved.recordedRoot;
+    if (typeof saved.localRoot === 'string') localRoot = saved.localRoot;
+  } catch { /* Preferences are optional for local HTML files. */ }
+  function saveEditor() {
+    try { localStorage.setItem('thesis-trace-editor', JSON.stringify({ editor, recordedRoot, localRoot })); }
+    catch { /* The settings still apply to this page. */ }
+  }
+  function editorLink(file: string, line: number) {
+    const root = recordedRoot.replace(/\/+$/, '');
+    if (recordedRoot.startsWith('/') && localRoot.startsWith('/') && file.startsWith(root + '/')) {
+      file = localRoot.replace(/\/+$/, '') + file.slice(root.length);
+    }
+    return editor === 'vscode'
+      ? 'vscode://file' + file.split('/').map(encodeURIComponent).join('/') + ':' + line + ':1'
+      : 'phpstorm://open?file=' + encodeURIComponent(file) + '&line=' + line;
+  }
   let recent = $state.raw<Recent>();
   const pathHint = new URLSearchParams(location.hash.slice(1)).get('path') ?? new URLSearchParams(location.search).get('path');
+  const embedded = document.getElementById('trace-data');
   onMount(() => {
+    if (embedded) {
+      const { name, contents, sources: snippets } = JSON.parse(embedded.textContent!);
+      sources = snippets ?? {};
+      void openFile(new File([contents], name), false);
+      return;
+    }
     if (['http:', 'https:'].includes(location.protocol) && location.pathname === '/') {
       watchServer();
       return;
@@ -70,30 +126,65 @@
   let data = $state.raw(snapshot());
   let events = $derived(data.events);
   let tasks = $derived(data.tasks);
+  let taskById = $derived(new Map(tasks.map(task => [task.id, task] as const)));
   let tree = $derived(taskTree(tasks));
-  const folded = new SvelteSet<number>();
-  let visibleRows = $derived.by(() => {
-    let hiddenBelow = Infinity;
-    return tree.filter(row => {
-      if (row.depth > hiddenBelow) return false;
-      hiddenBelow = folded.has(row.task.id) ? row.depth : Infinity;
-      return true;
-    });
+  const taskVisibility = new SvelteMap<number, boolean>();
+  let hiddenTasks = $derived.by(() => {
+    const hidden = new Set<number>();
+    for (const task of tasks) {
+      const visible = taskVisibility.get(task.id) ?? !/(?:^|[\\/])vendor[\\/]/.test(task.location?.file ?? '');
+      if (!visible) hidden.add(task.id);
+    }
+    return hidden;
   });
+  let visibleEvents = $derived(hiddenTasks.size ? events.filter(e => !hiddenTasks.has(e.id)) : events);
+  let taskMenu: HTMLDialogElement;
+  function toggleTask(id: number) {
+    taskVisibility.set(id, hiddenTasks.has(id));
+  }
+  const folded = new SvelteSet<number>();
+  let visibleRows = $derived(visibleTaskTree(tree, hiddenTasks, folded));
+  let foldedViewportHeight = $state(0);
   function toggleBranch(id: number) {
     if (folded.has(id)) folded.delete(id);
-    else folded.add(id);
+    else {
+      foldedViewportHeight = timelineScroll.getBoundingClientRect().height;
+      folded.add(id);
+    }
   }
   let duration = $derived(Math.max(1, events.at(-1)?.at ?? 0));
-  let bursts = $derived(activity(events, duration));
-  let activeBurst = $derived(bursts.find(b => position >= b.first.index && position <= b.last.index));
+  let bursts = $derived(activity(visibleEvents, duration));
   let overviewWidth = $state(600);
-  let bins = $derived(histogram(events, duration, Math.max(1, Math.floor(overviewWidth / 4))));
-  let brush: { id: number; x: number; at: number; scrub: boolean; dragged: boolean } | null = null;
-  let visibleEvents = $derived(events.filter(e => e.at >= viewStart && e.at <= viewEnd));
-  let firstVisible = $derived(visibleEvents[0]?.index ?? 0);
-  let lastVisible = $derived(visibleEvents.at(-1)?.index ?? -1);
-  let eventPage = $derived(firstVisible + 20 * Math.floor(Math.max(0, Math.min(position, lastVisible) - firstVisible) / 20));
+  let bins = $derived(histogram(visibleEvents, duration, Math.max(1, Math.floor(overviewWidth / 4))));
+  let brush: { id: number; x: number; at: number; edge: 'start' | 'end' | null; start: number; end: number; dragged: boolean } | null = null;
+  let brushTip = $state<{ x: number; y: number } | null>(null);
+  let journal: HTMLDivElement;
+  let timelineScroll: HTMLDivElement;
+
+  function rangeSeconds(at: number) {
+    const digits = Math.max(3, Math.ceil(Math.log10(1e9 / width)) + 1);
+    return Number((at / 1e9).toFixed(Math.min(9, digits))) + ' s';
+  }
+
+  function clearBrush() {
+    brush = null;
+    brushTip = null;
+  }
+
+  async function scrollJournal(index: number, alignTop = false) {
+    await tick();
+    const row = journal?.querySelector<HTMLElement>('[data-event-index="' + index + '"]');
+    if (!(row instanceof HTMLElement)) return;
+    if (alignTop || row.offsetTop < journal.scrollTop) journal.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > journal.scrollTop + journal.clientHeight) {
+      journal.scrollTop = row.offsetTop + row.offsetHeight - journal.clientHeight;
+    }
+  }
+
+  function scrollToInterval() {
+    const first = visibleEvents.find(e => e.at >= viewStart);
+    if (first && first.at <= viewEnd) void scrollJournal(first.index, true);
+  }
 
   function overviewTime(e: MouseEvent) {
     const bounds = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -103,28 +194,41 @@
     if (brush || e.button !== 0) return;
     pause();
     live = false;
-    brush = { id: e.pointerId, x: e.clientX, at: overviewTime(e), scrub: e.target instanceof Element && !!e.target.closest(".overview-cursor"), dragged: false };
+    const edge = e.target instanceof HTMLElement ? e.target.dataset.edge : null;
+    brush = { id: e.pointerId, x: e.clientX, at: overviewTime(e), edge: edge === 'start' || edge === 'end' ? edge : null,
+      start: viewStart, end: viewEnd, dragged: false };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function updateBrush(e: PointerEvent) {
     if (!brush || brush.id !== e.pointerId) return;
     if (!brush.dragged && Math.abs(e.clientX - brush.x) < 3) return;
     brush.dragged = true;
+    const bounds = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    brushTip = {
+      x: Math.max(0, Math.min(bounds.width, e.clientX - bounds.left)),
+      y: Math.max(0, Math.min(bounds.height, e.clientY - bounds.top)),
+    };
     const at = overviewTime(e);
-    if (brush.scrub) seek(at);
-    else setView(Math.min(at, brush.at), Math.abs(at - brush.at));
+    const delta = at - brush.at;
+    if (brush.edge === 'start') {
+      const start = Math.max(0, Math.min(brush.start + delta, brush.end - minWidth));
+      setView(start, brush.end - start);
+    } else if (brush.edge === 'end') {
+      setView(brush.start, Math.min(duration, brush.end + delta) - brush.start);
+    } else setView(Math.min(at, brush.at), Math.abs(at - brush.at));
   }
   function finishBrush(e: PointerEvent) {
     if (!brush || brush.id !== e.pointerId) return;
     updateBrush(e);
     if (brush.dragged) {
-      if (cursor < viewStart || cursor > viewEnd) move(visibleEvents[0]?.at ?? viewStart);
-    } else {
+      scrollToInterval();
+    } else if (!brush.edge) {
       seek(overviewTime(e));
     }
-    brush = null;
+    clearBrush();
   }
   function zoomToPeak(e: MouseEvent) {
+    if (e.target instanceof HTMLElement && e.target.dataset.edge) return;
     const at = overviewTime(e);
     const bin = bins[Math.min(bins.length - 1, Math.floor(at / duration * bins.length))];
     const burst = bursts.find(b => b.first.index <= bin.first && bin.first <= b.last.index);
@@ -134,10 +238,12 @@
     inspect(burst.first);
     const span = Math.max(100_000, burst.last.at - burst.first.at);
     setView(burst.first.at - span * 0.08, span * 1.16);
+    scrollToInterval();
   }
   function eventSummary(e: Entry) {
-    const owner = model.tasks.get(e.id);
-    if (e.event === 'TaskCreated' && e.parent !== null) return '#' + e.parent + ' created #' + e.id + ' · ' + (owner?.name ?? '');
+    if (e.event === 'TaskSuspended' && e.target != null) return 'Join ' + taskLabel(e.target, taskById);
+    if (e.event === 'TaskEnded') return e.error ? e.error.class + ': ' + e.error.message : '';
+    if (e.event === 'TaskCreated' && e.parent !== null) return taskRef(e.parent, taskById) + ' created ' + taskRef(e.id, taskById);
     return describe(e);
   }
   let selected = $state(0);
@@ -174,7 +280,9 @@
     start = next.start;
     data = snapshot();
     if (reset) {
+      taskVisibility.clear();
       folded.clear();
+      expandedWaits.clear();
       pause();
       drag = null;
       selected = events[0]?.id ?? 0;
@@ -185,7 +293,7 @@
     if (!selected && events.length) selected = events[0].id;
     if (live && events.length) move(events.at(-1)!.at);
   }
-  function describe(entry: Entry) { return describeEvent(entry, model.tasks); }
+  function describe(entry: Entry) { return describeEvent(entry, taskById); }
 
   async function openFile(file: File, save = true) {
     stopWatch();
@@ -292,8 +400,20 @@
   let minWidth = $derived(Math.min(1_000, duration));
   let drag = $state<{ id: number; start: number; end: number } | null>(null);
 
+  let compressWaits = $state(true);
+  const expandedWaits = new SvelteSet<string>();
+  let waits = $derived(sharedWaits(visibleEvents, duration));
+  let foldedWaits = $derived(compressWaits ? waits.filter(gap => !expandedWaits.has(gap.start + ':' + gap.end)) : []);
+  let visibleFolds = $derived(foldedWaits.filter(gap => gap.end > viewStart && gap.start < viewEnd));
+  let scale = $derived(waitScale(foldedWaits));
+  let left = $derived(scale.display(viewStart));
+  let extent = $derived(scale.display(viewEnd) - left);
+
   function percent(time: number) {
-    return (time - viewStart) / width * 100;
+    return (scale.display(time) - left) / extent * 100;
+  }
+  function timeAt(fraction: number) {
+    return scale.real(left + extent * fraction);
   }
   function setView(start: number, size: number) {
     width = Math.min(duration, Math.max(minWidth, Math.round(size)));
@@ -310,28 +430,68 @@
     setView(viewStart + fraction * width, width);
   }
 
+  type Split = 'height' | 'width';
+  let timelineShare = $state<number>();
+  let eventShare = $state(60);
+  let resizing: { id: number; offset: number } | null = null;
+
+  function splitGeometry(handle: HTMLElement, split: Split) {
+    const bounds = handle.parentElement!.getBoundingClientRect();
+    const edge = handle.getBoundingClientRect();
+    return split === 'height'
+      ? { start: bounds.top, size: bounds.height - edge.height, position: edge.top }
+      : { start: bounds.left, size: bounds.width - edge.width, position: edge.left };
+  }
+  function setShare(split: Split, value: number) {
+    if (split === 'height') timelineShare = Math.max(0, Math.min(100, value));
+    else eventShare = Math.max(35, Math.min(75, value));
+  }
+  function startResize(e: PointerEvent, split: Split) {
+    if (resizing || e.button !== 0) return;
+    const handle = e.currentTarget as HTMLElement;
+    const { position } = splitGeometry(handle, split);
+    resizing = { id: e.pointerId, offset: (split === 'height' ? e.clientY : e.clientX) - position };
+    handle.setPointerCapture(e.pointerId);
+  }
+  function resizePane(e: PointerEvent, split: Split) {
+    if (resizing?.id !== e.pointerId) return;
+    const { start, size } = splitGeometry(e.currentTarget as HTMLElement, split);
+    const coordinate = split === 'height' ? e.clientY : e.clientX;
+    setShare(split, (coordinate - resizing.offset - start) / size * 100);
+  }
+  function resizeByKey(e: KeyboardEvent, split: Split) {
+    const keys = split === 'height' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const { start, size, position } = splitGeometry(e.currentTarget as HTMLElement, split);
+    setShare(split, (position - start) / size * 100 + (e.key === keys[0] ? -5 : 5));
+  }
+
   function trackpad(chart: HTMLElement) {
     const ruler = chart.querySelector<HTMLElement>('.ruler')!;
-    let pinch: { width: number; anchor: number; fraction: number } | null = null;
+    let pinch: { extent: number; anchor: number; fraction: number } | null = null;
 
     function fractionAt(x: number) {
       const bounds = ruler.getBoundingClientRect();
       return Math.max(0, Math.min(1, (x - bounds.left) / bounds.width));
     }
     function scaleAt(anchor: number, fraction: number, size: number) {
-      const clamped = Math.max(minWidth, Math.min(duration, size));
-      setView(anchor - fraction * clamped, clamped);
+      const displayWidth = Math.min(scale.display(duration), size);
+      const start = Math.max(0, Math.min(scale.display(duration) - displayWidth, scale.display(anchor) - fraction * displayWidth));
+      const realStart = scale.real(start);
+      setView(realStart, scale.real(start + displayWidth) - realStart);
     }
     function wheel(event: WheelEvent) {
       if (drag || !(event.target instanceof Element) || !event.target.closest('.track, .ruler')) return;
-      const pixels = ruler.clientWidth;
+      const pixels = ruler.getBoundingClientRect().width;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pixels : 1;
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
         if (pinch) return;
         pause();
         const fraction = fractionAt(event.clientX);
-        scaleAt(viewStart + fraction * width, fraction, width * Math.exp(event.deltaY * unit / 100));
+        scaleAt(timeAt(fraction), fraction, extent * Math.exp(event.deltaY * unit / 100));
       } else if (width < duration) {
         const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
         if (!horizontal && !event.shiftKey) return;
@@ -348,13 +508,13 @@
       event.preventDefault();
       pause();
       const fraction = fractionAt((event as Gesture).clientX);
-      pinch = { width, fraction, anchor: viewStart + fraction * width };
+      pinch = { extent, fraction, anchor: timeAt(fraction) };
     }
     function gestureChange(event: Event) {
       if (!pinch) return;
       event.preventDefault();
       const scale = (event as Gesture).scale;
-      if (scale > 0) scaleAt(pinch.anchor, pinch.fraction, pinch.width / scale);
+      if (scale > 0) scaleAt(pinch.anchor, pinch.fraction, pinch.extent / scale);
     }
     function gestureEnd(event: Event) {
       if (pinch) event.preventDefault();
@@ -374,10 +534,10 @@
   function pointerTime(event: PointerEvent) {
     const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const fraction = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
-    return Math.round(viewStart + fraction * width);
+    return Math.round(timeAt(fraction));
   }
   function beginRange(event: PointerEvent) {
-    if (drag || event.button !== 0) return;
+    if (drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
     pause();
     live = false;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -388,22 +548,41 @@
     if (drag?.id !== event.pointerId) return;
     const end = pointerTime(event);
     const size = Math.abs(end - drag.start);
-    const pixels = size / width * (event.currentTarget as HTMLElement).clientWidth;
+    const pixels = Math.abs(percent(end) - percent(drag.start)) / 100 * (event.currentTarget as HTMLElement).clientWidth;
     if (pixels >= 4) {
       const start = Math.min(drag.start, end);
       setView(start, size);
-      if (cursor < viewStart || cursor > viewStart + width) move(start);
+      scrollToInterval();
     } else {
       seek(end);
     }
     drag = null;
   }
-  let task = $derived(tasks.find(t => t.id === selected)!);
+  let task = $derived(tasks.find(t => t.id === selected && !hiddenTasks.has(t.id)) ?? tasks.find(t => !hiddenTasks.has(t.id)));
   let current = $derived(task?.history.findLast(e => e.index <= position));
+  let atDeclaration = $derived(current?.event === 'TaskCreated' || current?.event === 'TaskStarted');
+  let sourceLocation = $derived(current && eventLocation(current, model.tasks));
+  let run = $derived.by(() => {
+    if (!task || !current || current.event !== 'TaskResumed') return null;
+    const start = current;
+    const previous = task.history.findLast(e => e.index < start.index && e.event === 'TaskSuspended');
+    const from = previous?.event === 'TaskSuspended' ? previous.caller : null;
+    const end = task.history.find(e => e.index > start.index && e.event !== 'TaskCancellationRequested');
+    const to = end?.event === 'TaskBodyEnded' || end?.event === 'TaskEnded' ? end.error : null;
+    return {
+      from, to, end,
+      sameLine: from && to && from.file === to.file && from.line === to.line,
+      endLabel: end?.event === 'TaskSuspended' ? null : end ? phase(end) : 'End of run not recorded',
+    };
+  });
   let status = $derived(phase(task?.history.findLast(e => e.index <= position && e.event !== 'TaskCancellationRequested')));
   let cancellation = $derived(task?.history.findLast(e => e.index <= position && e.event === 'TaskCancellationRequested'));
 
-  const outcomeSymbols = { Failed: '!', Cancelled: '×', Returned: '✓' };
+  const outcomeIcons = { Failed: CircleAlert, Cancelled: OctagonX, Returned: Check };
+
+  function eventLabel(entry: Entry) {
+    return entry.event === 'TaskCancellationRequested' ? 'CancelRequested' : entry.event;
+  }
 
   function eventTone(entry?: Entry) {
     if (entry?.event === 'TaskCancellationRequested') return 'cancelled';
@@ -418,7 +597,9 @@
   function move(value: number) {
     reveal(value);
     cursor = value;
-    position = events.findLastIndex(e => e.at <= value);
+    const index = events.findLastIndex(e => e.at <= value);
+    if (index !== position) void scrollJournal(index);
+    position = index;
   }
   function seek(value: number) {
     live = false;
@@ -432,9 +613,31 @@
     selected = entry.id;
     reveal(entry.at);
     cursor = entry.at;
+    void scrollJournal(entry.index);
+  }
+  async function inspectJournalEvent(entry: Entry) {
+    inspect(entry);
+    if (!visibleRows.some(row => row.task.id === entry.id)) {
+      const index = tree.findIndex(row => row.task.id === entry.id);
+      let depth = tree[index].depth;
+      for (let i = index - 1; i >= 0 && depth > 0; --i) {
+        if (tree[i].depth >= depth) continue;
+        depth = tree[i].depth;
+        if (!hiddenTasks.has(tree[i].task.id)) folded.delete(tree[i].task.id);
+      }
+    }
+    await tick();
+    const row = timelineScroll.querySelector<HTMLElement>('[data-task-id="' + entry.id + '"]');
+    if (!row) return;
+    if (timelineShare !== undefined && timelineScroll.clientHeight < row.offsetHeight + 32) {
+      timelineShare = undefined;
+      await tick();
+    }
+    row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   function step(direction: number) {
-    inspect(events[Math.max(0, Math.min(events.length - 1, position + direction))]);
+    const next = direction > 0 ? visibleEvents.find(e => e.index > position) : visibleEvents.findLast(e => e.index < position);
+    if (next) inspect(next);
   }
   function play() {
     live = false;
@@ -450,8 +653,12 @@
     }
     frame = requestAnimationFrame(tick);
   }
+  let showControls = $state(false);
+  let settings: HTMLDialogElement;
+  let help = $state<HTMLDialogElement>(null!);
+
   function handleShortcut(event: KeyboardEvent) {
-    if (!events.length || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (taskMenu?.open || settings?.open || help?.open || !visibleEvents.length || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('select, textarea, input:not([type="range"])'))) return;
 
@@ -459,13 +666,13 @@
 
     switch (event.key) {
       case ' ':
-        if (target instanceof HTMLElement && target.closest('button, a[href]')) return;
+        if (target instanceof HTMLElement && target.closest('button, summary, a[href]')) return;
         if (!event.repeat) play();
         break;
       case 'ArrowLeft':
       case 'ArrowRight': {
         const direction = event.key === 'ArrowLeft' ? -1 : 1;
-        if (event.shiftKey) inspect(direction < 0 ? events[0] : events[events.length - 1]);
+        if (event.shiftKey) inspect(direction < 0 ? visibleEvents[0] : visibleEvents[visibleEvents.length - 1]);
         else step(direction);
         break;
       }
@@ -474,8 +681,8 @@
       case '[': pan(-0.25); break;
       case ']': pan(0.25); break;
       case '0': setView(0, duration); break;
-      case 'Home': inspect(events[0]); break;
-      case 'End': inspect(events[events.length - 1]); break;
+      case 'Home': inspect(visibleEvents[0]); break;
+      case 'End': inspect(visibleEvents[visibleEvents.length - 1]); break;
       default: return;
     }
     event.preventDefault();
@@ -484,154 +691,336 @@
   onDestroy(() => { pause(); stopWatch(); });
 </script>
 
+{#snippet splitter(split: Split)}
+  <div class="splitter {split}" role="separator" tabindex="0"
+    aria-label={split === 'height' ? 'Timeline height' : 'Events width'}
+    aria-orientation={split === 'height' ? 'horizontal' : 'vertical'}
+    aria-valuenow={Math.round(split === 'height' ? timelineShare ?? 50 : eventShare)}
+    aria-valuemin={split === 'height' ? 0 : 35} aria-valuemax={split === 'height' ? 100 : 75}
+    onpointerdown={e => startResize(e, split)} onpointermove={e => resizePane(e, split)}
+    onlostpointercapture={() => resizing = null} onkeydown={e => resizeByKey(e, split)}
+    ondblclick={() => { if (split === 'height') timelineShare = undefined; else eventShare = 60; }}></div>
+{/snippet}
+
+{#snippet filterLabel(item: (typeof tasks)[number])}
+  {@const ref = taskRef(item.id, taskById)}
+  {@const name = item.name === ref ? null : item.name}
+  {@const root = item.roles.includes('root')}
+  <span class="task-ref">{ref}{name || root ? ' ·' : ''}</span>
+  {#if name || root}<span>{name ?? ''}{#if root}<span class="task-role">{name ? ' · root' : 'root'}</span>{/if}</span>{/if}
+{/snippet}
+
+{#snippet sourceLink(location: { file: string; line: number })}
+  <a class="source-link" href={editorLink(location.file, location.line)} title={location.file + ':' + location.line}>{location.file.split('/').at(-1)}:{location.line}</a>
+{/snippet}
+
+{#snippet eventDetail(entry: Entry, text: string)}
+  {@const location = eventLocation(entry, model.tasks)}
+  {text}{#if location}{text ? ' · ' : ''}{@render sourceLink(location)}{/if}
+{/snippet}
+
+{#snippet sourceExcerpt(location: { file: string; line: number })}
+  {#if typeof sources[location.file]?.[location.line] === 'string'}
+    <div class="source-lines" aria-label="Source at export time">
+      {#each [-2, -1, 0, 1, 2] as offset}
+        {@const number = location.line + offset}
+        {@const text = sources[location.file][number]}
+        {#if text !== undefined}<div class:current-line={offset === 0}><span>{number}</span><code>{text}</code></div>{/if}
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <svelte:window onkeydown={handleShortcut} />
 
 <section class="workspace">
   {#if pathHint && !fileName}<p>Select this recording in the file picker: <code>{pathHint}</code></p>{/if}
   <div class="sources">
-    <img class="brand" src={logo} alt="Thesis">
-    <input hidden type="file" bind:this={input} onchange={() => { const file = input.files?.[0]; input.value = ''; if (file) openFile(file); }} />
-    <button onclick={() => input.click()}>Open file…</button>
+    <a class="brand" href="https://github.com/thesis-php/thesis" target="_blank" rel="noreferrer">
+      <img src={logo} alt="Thesis on GitHub">
+    </a>
+    {#if !embedded}
+      <input hidden type="file" bind:this={input} onchange={() => { const file = input.files?.[0]; input.value = ''; if (file) openFile(file); }} />
+      <button onclick={() => input.click()}>Open file…</button>
+    {/if}
     {#if !fileName && recent}
       <button onclick={() => recent && reopen(recent)}>{recent.kind === 'watch' ? 'Resume watching' : 'Reopen'} {recent.name}</button>
     {/if}
     {#if watching}
       <button onclick={() => { stopWatch(); sourceLabel = 'Watch stopped'; }}>Stop watching</button>
-      <label><input type="checkbox" bind:checked={live} onchange={() => { pause(); if (live && events.length) move(events.at(-1)!.at); }} /> Follow latest</label>
-    {:else}
+      <label><span class="check-control"><input type="checkbox" bind:checked={live} onchange={() => { pause(); if (live && events.length) move(events.at(-1)!.at); }} /><Check size={13} aria-hidden="true" /></span> Follow latest</label>
+    {:else if !embedded}
       <button disabled={!canWatch} onclick={() => watchFile()}>Watch file…</button>
       {#if !canWatch}<span>Open in Chrome or Edge to watch a local file.</span>{/if}
     {/if}
-    {#if fileName}<span class="offline"><i></i> {sourceLabel}</span>{/if}
+    {#if embedded && fileName}
+      <div class="snapshot-details">
+        {#if Number.isFinite(startTime)}<time datetime={start} title={start}>{localDate.format(startTime)}</time>{/if}
+        <span title={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
+      </div>
+    {:else if fileName}
+      <span class="offline"><Circle size={8} aria-hidden="true" /> {sourceLabel}</span>
+    {/if}
+    <div class="page-actions">
+      {#if fileName && events.length}
+        <button class="settings-button" aria-haspopup="dialog" title="Choose visible tasks" onclick={() => taskMenu.showModal()}>
+          {hiddenTasks.size ? (tasks.length - hiddenTasks.size) + ' of ' : ''}{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+        </button>
+        <button class="settings-button" aria-haspopup="dialog" aria-label="Trace help" title="Trace help" onclick={() => help.showModal()}>
+          <Info size={16} aria-hidden="true" />
+        </button>
+      {/if}
+      <button class="settings-button" aria-haspopup="dialog" title="Settings" aria-label="Settings" onclick={() => settings.showModal()}>
+        <Settings size={16} aria-hidden="true" />
+      </button>
+    </div>
   </div>
   {#if message}<p role="alert">{message}</p>{/if}
   {#if fileName}
-  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} title={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div><div><b>{tasks.length}</b><span>Tasks</span></div></div></div>
+  {#if !embedded}
+  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} title={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
+  {/if}
   {#if !events.length}<p>{watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
-  <section class="panel">
-    <div class="panelhead"><h2>Task timeline</h2><div class="legend"><span><i class="solid"></i>Running</span><span><i class="line"></i>Suspended</span><span data-tone="cancelled">⚑ Cancel request</span><span data-tone="cancelled">× Cancelled</span><span data-tone="failed">! Failed</span><span data-tone="returned">✓ Returned</span></div></div>
+  <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={timelineShare === undefined ? undefined : `calc(${timelineShare}% - ${12 * timelineShare / 100}px)`}>
+  <section class="panel timeline" class:collapsed={timelineShare === 0}>
+    <dialog class="settings task-menu" bind:this={taskMenu} aria-labelledby="task-filter-title">
+      <div class="panelhead"><h2 id="task-filter-title">Visible tasks</h2>
+        <form method="dialog"><button class="settings-button">Close</button></form>
+      </div>
+      <div class="task-menu-actions">
+        <button class="settings-button" disabled={!hiddenTasks.size} onclick={() => { for (const task of tasks) taskVisibility.set(task.id, true); }}>Show all tasks</button>
+        <button class="settings-button" disabled={hiddenTasks.size === tasks.length}
+          onclick={() => { for (const task of tasks) taskVisibility.set(task.id, false); }}>Hide all tasks</button>
+      </div>
+      <div class="settings-body">
+        {#each tree as { task: item, depth } (item.id)}
+          <label style:padding-left={Math.min(depth * 12, 60) + 'px'}>
+            <span class="check-control"><input type="checkbox" checked={!hiddenTasks.has(item.id)} onchange={() => toggleTask(item.id)} /><Check size={13} aria-hidden="true" /></span>
+            <span class="tree-label">{@render filterLabel(item)}</span>
+          </label>
+        {/each}
+      </div>
+    </dialog>
+    <dialog class="settings" bind:this={help} aria-labelledby="help-title">
+      <div class="panelhead"><h2 id="help-title">Trace help</h2>
+        <form method="dialog"><button class="settings-button">Close</button></form>
+      </div>
+      <div class="settings-body">
+        <h3>Timeline legend</h3>
+        <div class="legend">
+          <span>D · Daemon</span>
+          <span><Circle size={7} fill="currentColor" aria-hidden="true" />Created</span>
+          <span><i class="solid"></i>Running</span>
+          <span><i class="line"></i>Suspended</span>
+          <span data-tone="cancelled"><OctagonAlert size={14} aria-hidden="true" />Cancel request</span>
+          <span data-tone="cancelled"><OctagonX size={14} aria-hidden="true" />Cancelled</span>
+          <span data-tone="failed"><CircleAlert size={14} aria-hidden="true" />Failed</span>
+          <span data-tone="returned"><Check size={14} aria-hidden="true" />Returned</span>
+        </div>
+        <h3>Keyboard and mouse shortcuts</h3>
+        <div class="shortcuts">
+          <span><kbd>+</kbd> <kbd>−</kbd> or <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + wheel to zoom</span>
+          <span><kbd>[</kbd> <kbd>]</kbd> or <kbd>Shift</kbd> + wheel to pan</span>
+          <span><kbd>0</kbd> Fit recording</span>
+          <span><kbd>Space</kbd> Play / pause</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> Step by event</span>
+          <span><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> or <kbd>Home</kbd> / <kbd>End</kbd> First / last event</span>
+          <span>Click the overview to seek, drag to select a time range, or drag either edge to resize it.</span>
+        </div>
+      </div>
+    </dialog>
+    {#if showControls}
     <div class="controls">
     <div class="transport">
-      <button class="play" aria-label={playing ? 'Pause' : 'Play recording'} onclick={play}>{playing ? 'Ⅱ' : '▶'}</button>
-      <button aria-label="Previous event" onclick={() => step(-1)}>‹</button>
-      <button aria-label="Next event" onclick={() => step(1)}>›</button>
+      <button class="play" aria-label={playing ? 'Pause' : 'Play recording'} onclick={play}>{#if playing}<Pause size={14} aria-hidden="true" />{:else}<Play size={14} aria-hidden="true" />{/if}</button>
+      <button aria-label="Previous event" onclick={() => step(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+      <button aria-label="Next event" onclick={() => step(1)}><ChevronRight size={14} aria-hidden="true" /></button>
       <output>{Math.floor(ms(cursor))} ms</output>
-      <select aria-label="Playback speed" bind:value={speed}>
+      <span class="select-control"><select aria-label="Playback speed" bind:value={speed}>
         <option value={0.1}>0.1×</option><option value={0.5}>0.5×</option><option value={1}>1×</option>
-      </select>
+      </select><ChevronDown size={14} aria-hidden="true" /></span>
       <div class="zoom-controls" role="group" aria-label="Timeline zoom">
-        <button aria-label="Zoom out" disabled={width >= duration} onclick={() => zoom(2)}>−</button>
-        <button aria-label="Zoom in" disabled={width <= minWidth} onclick={() => zoom(0.5)}>+</button>
+        <button aria-label="Zoom out" disabled={width >= duration} onclick={() => zoom(2)}><Minus size={14} aria-hidden="true" /></button>
+        <button aria-label="Zoom in" disabled={width <= minWidth} onclick={() => zoom(0.5)}><Plus size={14} aria-hidden="true" /></button>
         <button disabled={width >= duration} onclick={() => setView(0, duration)}>Fit recording</button>
       </div>
-      <div class="overview-head"><label for="activity">Recording activity</label>
-        <select id="activity" value={activeBurst?.first.index} onchange={e => { const b = bursts.find(b => b.first.index === Number(e.currentTarget.value)); if (b) focusBurst(b); }}>
-          {#each bursts as b}<option value={b.first.index}>{clockLabel(b.first.at)} · {b.last.index-b.first.index+1} events</option>{/each}
-        </select>
-      </div>
-    </div>
-    <div class="shortcuts">
-      <span><kbd>+</kbd> <kbd>−</kbd> or <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + wheel to zoom</span>
-      <span><kbd>[</kbd> <kbd>]</kbd> or <kbd>Shift</kbd> + wheel to pan</span>
-      <span><kbd>0</kbd> Fit recording</span>
-      <span><kbd>Space</kbd> Play / pause</span>
-      <span><kbd>←</kbd> <kbd>→</kbd> Step by event</span>
-      <span><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> First / last event</span>
     </div>
     </div>
-    <div class="scroll"><div class="chart" use:trackpad>
-    <div class="row axis"><div class="axisname">TASK TREE</div><div class="ruler" role="group" aria-label="Time ruler" title="Drag or pinch to zoom · Swipe sideways to pan"
+    {/if}
+    <div class="scroll" bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" use:trackpad>
+    <div class="row axis"><h2>Timeline</h2><div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" title="Drag or pinch to zoom · Swipe sideways to pan"
       onpointerdown={beginRange} onpointermove={e => { if (drag?.id === e.pointerId) drag.end = pointerTime(e); }}
       onpointerup={endRange} onlostpointercapture={() => drag = null}>
-      {#each [0, 25, 50, 75, 100] as tick}<span style:left={tick+'%'}>{ms(Math.round(viewStart + width * tick / 100))} ms</span>{/each}
-      {#if drag}<i class="range-preview" style:left={percent(Math.min(drag.start, drag.end))+'%'} style:width={Math.abs(drag.end-drag.start)/width*100+'%'}></i>{/if}
+      {#each [0, 25, 50, 75, 100] as tick}
+        {@const at = Math.round(timeAt(tick / 100))}
+        {@const unit = width >= 1e9 ? 1e9 : 1e6}
+        {@const digits = Math.max(0, Math.ceil(-Math.log10(width / 4 / unit)) + 1)}
+        <span style:left={tick+'%'} title={ms(at) + ' ms'}>{Number((at / unit).toFixed(digits))} {unit === 1e9 ? 's' : 'ms'}</span>
+      {/each}
+      {#each visibleFolds as gap}
+        {@const start = percent(Math.max(viewStart, gap.start))}
+        {@const end = percent(Math.min(viewEnd, gap.end))}
+        <button class="folded-wait" style:left={start+'%'} style:right={(100-end)+'%'}
+          title={'Expand ' + clockLabel(gap.end-gap.start) + ' of waiting'}
+          aria-label={'Expand wait of ' + clockLabel(gap.end-gap.start)} onclick={() => expandedWaits.add(gap.start + ':' + gap.end)}>
+          {Math.round(ms(gap.end-gap.start))} ms
+        </button>
+      {/each}
+      {#if drag}<i class="range-preview" style:left={percent(Math.min(drag.start, drag.end))+'%'} style:right={(100-percent(Math.max(drag.start, drag.end)))+'%'}></i>{/if}
     </div></div>
-    {#each visibleRows as { task: item, depth, last, hasChildren } (item.id)}
-      <div class="row" class:selected={selected === item.id}>
-        <div class="task-label" style:padding-left={'min(' + (6 + depth * 12) + 'px, 65%)'}>
+    {#each visibleRows as { task: item, depth, last, hasChildren, guides } (item.id)}
+      <div class="row" data-task-id={item.id} class:selected={task?.id === item.id}>
+        <div class="task-label" style:--depth={depth}>
+          <div class="tree-lines" aria-hidden="true">
+            {#each guides as level}
+              <i class="tree-guide" style:--level={level}></i>
+            {/each}
+            {#if depth > 0}
+              <i class="tree-guide" class:last style:--level={depth - 1}></i>
+              <i class="tree-arm" style:--level={depth - 1}></i>
+            {/if}
+            {#if hasChildren && !folded.has(item.id)}
+              <i class="tree-guide outgoing" style:--level={depth}></i>
+            {/if}
+          </div>
           {#if hasChildren}
-            <button class="branch" aria-expanded={!folded.has(item.id)} aria-label={(folded.has(item.id) ? 'Expand ' : 'Collapse ') + item.name + ' (#' + item.id + ')'}
-              onclick={() => toggleBranch(item.id)}><span aria-hidden="true">{folded.has(item.id) ? '▸' : '▾'}</span></button>
+            <button class="branch" aria-expanded={!folded.has(item.id)} aria-label={(folded.has(item.id) ? 'Expand ' : 'Collapse ') + taskLabel(item.id, taskById)}
+              onclick={() => toggleBranch(item.id)}>{#if folded.has(item.id)}<ChevronRight size={14} aria-hidden="true" />{:else}<ChevronDown size={14} aria-hidden="true" />{/if}</button>
           {:else}
-            <span class="tree" aria-hidden="true">{depth === 0 ? '◇' : last ? '└' : '├'}</span>
+            <span class="tree" aria-hidden="true">{#if depth === 0}<Diamond size={12} aria-hidden="true" />{/if}</span>
           {/if}
-          <button class="task" aria-pressed={selected === item.id} onclick={() => selected = item.id} title={item.name + ' (#' + item.id + ')'}>
-            {item.name}
-            {#if item.name === '#'+item.id && item.location}<small>{item.location.file.split('/').at(-1)}:{item.location.line}</small>{/if}
+          <div class="task-name"><button class="task" onclick={() => inspect(item.history[0])}>{taskLabel(item.id, taskById)}</button>
+            {#if !item.name && item.location}{@render sourceLink(item.location)}{/if}
+          </div>
+          <button class="hide-task" title="Hide" aria-label={'Hide '+taskRef(item.id, taskById)} onclick={() => toggleTask(item.id)}>
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
         <div class="track">
           {#each item.spans as span}
-            {#if span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
-              <button class="slice" class:wait={span.start.event === 'TaskSuspended'} class:idle={['TaskCreated','TaskBodyEnded'].includes(span.start.event)}
-                style:left={percent(Math.max(viewStart, span.start.at))+'%'} style:width={(Math.min(viewEnd, span.end)-Math.max(viewStart, span.start.at))/width*100+'%'}
-                title={phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
-                aria-label={item.name+' '+span.start.event} onclick={() => inspect(span.start)}></button>
+            {#if span.start.event === 'TaskCreated'}
+              {#if span.start.at >= viewStart && span.start.at <= viewEnd}
+                {@const started = item.history.find(e => e.event === 'TaskStarted')}
+                <button class="creation" style:left={percent(span.start.at)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
+                  title={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
+                  onclick={() => inspect(span.start)}><Circle size={7} fill="currentColor" aria-hidden="true" /></button>
+              {/if}
+            {:else if span.start.event !== 'TaskBodyEnded' && span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
+              <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
+                style:left={percent(Math.max(viewStart, span.start.at))+'%'} style:right={(100-percent(Math.min(viewEnd, span.end)))+'%'}
+                title={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
+                aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => inspect(span.start)}></button>
             {/if}
           {/each}
           {#each item.markers as group}
             {@const e = group.at(-1)!}
             {#if e.at >= viewStart && e.at <= viewEnd}
-              {@const label = group.map(entry => entry.event).join(' → ')}
+              {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
+              {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? OctagonAlert : null}
               <button class="marker" data-tone={eventTone(e)}
-                style:left={percent(e.at)+'%'} title={label} aria-label={item.name+' · '+label}
+                style:left={percent(e.at)+'%'} title={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
                 onclick={() => inspect(group[(group.findIndex(entry => entry.index === position) + 1) % group.length])}>
-                {e.event === 'TaskEnded' ? outcomeSymbols[e.outcome] : e.event === 'TaskCancellationRequested' ? '⚑' : ''}{group.length > 1 ? group.length : ''}
+                {#if Marker}<Marker size={14} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
               </button>
             {/if}
           {/each}
-          {#if cursor >= viewStart && cursor <= viewEnd}<i class="needle" style:left={percent(cursor)+'%'}></i>{/if}
+          {#if cursor >= viewStart && cursor <= viewEnd}<i class="needle" style:left={percent(cursor)+'%'}><Triangle size={9} fill="currentColor" aria-hidden="true" /></i>{/if}
         </div>
       </div>
     {/each}
     </div></div>
     <div class="overview">
-      <div class="overview-track" role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
+      <div class="overview-track" style:--window-midpoint={(viewStart + width / 2) / duration * 100 + '%'} role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
         aria-valuenow={Math.round(cursor)} aria-valuetext={clockLabel(cursor)} ondblclick={zoomToPeak}
         bind:clientWidth={overviewWidth} onpointerdown={startBrush} onpointermove={updateBrush}
-        onpointerup={finishBrush} onlostpointercapture={() => brush = null}>
+        onpointerup={finishBrush} onpointercancel={clearBrush} onlostpointercapture={clearBrush}>
         {#each bins as bin}
           <i class="activity-bin" data-tone={bin.tone || undefined} style:height={bin.height+'%'}></i>
         {/each}
-        <i class="overview-window" style:left={viewStart/duration*100+'%'} style:width={width/duration*100+'%'}></i>
-        <i class="overview-cursor" style:left={cursor/duration*100+'%'}></i>
+        <i class="overview-window" style:left={viewStart/duration*100+'%'} style:right={(100-viewEnd/duration*100)+'%'}></i>
+        <i class="overview-edge" data-edge="start" style:--edge={viewStart/duration*100+'%'} title="Drag start of time range"></i>
+        <i class="overview-edge" data-edge="end" style:--edge={viewEnd/duration*100+'%'} title="Drag end of time range"></i>
+        {#if brushTip}
+          <span class="overview-tip" class:to-left={brushTip.x > overviewWidth / 2}
+            style:left={brushTip.x+'px'} style:top={brushTip.y+'px'}>
+            {rangeSeconds(viewStart)} – {rangeSeconds(viewEnd)}
+          </span>
+        {/if}
       </div>
-      <div class="overview-ends"><span>0 ms</span><span>Click to seek · Drag to select · {clockLabel(viewStart)} – {clockLabel(viewEnd)}</span><span>{clockLabel(duration)}</span></div>
     </div>
 
   </section>
-  <div class="event-workspace">
+  {@render splitter('height')}
+  <div class="event-workspace" style:--events-fr={eventShare + 'fr'} style:--inspector-fr={(100 - eventShare) + 'fr'} style:--event-id-width={String(events.at(-1)?.number ?? 1).length + 1 + 'ch'}>
     {#if events.length}
       <section class="panel">
-        <div class="panelhead"><h2>Events in selection</h2><code>{visibleEvents.length} events</code></div>
-        {#each events.slice(eventPage, Math.min(eventPage+20, lastVisible+1)) as e}
-          <button class="event" class:active={position === e.index} onclick={() => inspect(e)}>
-            <time>{clockLabel(e.at)}</time><strong>#{e.id} {e.event.replace('Task', '')}</strong><span>{eventSummary(e)}</span>
-          </button>
+        <div class="panelhead"><h2>Events</h2><code>{visibleEvents.length} events</code></div>
+        <div class="event-journal" bind:this={journal}>
+        {#each visibleEvents as e (e.index)}
+          <div class="event" data-event-index={e.index} class:active={position === e.index}>
+            <code>E{e.number}</code><time title={e.at + ' ns'}>{clockLabel(e.at)}</time><code>{taskRef(e.id, taskById)}</code><button class="event-select" aria-label={'Inspect E' + e.number} onclick={() => inspectJournalEvent(e)}>{e.event === 'TaskEnded' ? e.outcome : eventLabel(e).replace(/^Task/, '')}</button><span>{@render eventDetail(e, eventSummary(e))}</span>
+          </div>
         {/each}
-        {#if visibleEvents.length > 20}
-          <div class="sources"><button disabled={eventPage === firstVisible} onclick={() => inspect(events[eventPage-20])}>Previous events</button>
-          <button disabled={eventPage+20 > lastVisible} onclick={() => inspect(events[eventPage+20])}>Next events</button></div>
-        {/if}
+        </div>
       </section>
     {/if}
-    {#if task}<section class="panel inspector">
-      <div class="panelhead"><h2>Task inspector</h2><code>#{task.id}</code></div>
+    {#if task}{@render splitter('width')}<section class="panel inspector">
+      <div class="panelhead"><h2>Inspector</h2><time title={cursor + ' ns'}>{clockLabel(cursor)}</time></div>
       <div class="details">
-        <div><div class="eyebrow">SELECTED TASK</div><h3>{task.name}</h3><code>{task.location ? task.location.file + ':' + task.location.line : 'Location unavailable'}</code></div>
-        <div><div class="eyebrow">AT {Math.floor(ms(cursor))} MS</div><h3 class="status" data-tone={status.toLowerCase()}>{status}</h3>
-          {#if cancellation}<span data-tone="cancelled">{describe(cancellation)}</span>{/if}
-        </div>
-        <div><div class="eyebrow">LATEST EVENT</div><h4 data-tone={eventTone(current)}>{current?.event ?? 'Pending'}</h4><span data-tone={eventTone(current)}>{current ? describe(current) : 'Awaiting creation'}</span></div>
+        <h3>{taskLabel(task.id, taskById)} <span class="status" data-tone={status.toLowerCase()}>{status}</span></h3>
+        {#if task.location}{@render sourceLink(task.location)}{/if}
+        {#if cancellation}<p data-tone="cancelled">{describe(cancellation)}</p>{/if}
+        {#if current}
+          <div class="latest"><strong><code>E{current.number}</code> {eventLabel(current)}</strong><time>{ms(current.at)} ms</time></div>
+          {#if !run && !atDeclaration && current !== cancellation}<p>{@render eventDetail(current, describe(current))}</p>{/if}
+          {#if run}
+            <div class="run-boundaries">
+              <p>Resumed after wait{#if run.from}{' · '}{@render sourceLink(run.from)}{/if}</p>
+              {#if run.from && !run.sameLine}{@render sourceExcerpt(run.from)}{/if}
+              {#if run.endLabel}<p>{run.endLabel}{#if run.to}{' · '}{@render sourceLink(run.to)}{/if}
+                {#if run.end}<time> · {clockLabel(run.end.at)}</time>{/if}</p>{/if}
+              {#if run.to}{@render sourceExcerpt(run.to)}{/if}
+            </div>
+          {:else if sourceLocation}
+            {@render sourceExcerpt(sourceLocation)}
+          {/if}
+          <details class="event-json">
+            <summary><ChevronRight size={14} aria-hidden="true" /> Event JSON</summary>
+            <pre>{formatEventJson(current.json)}</pre>
+          </details>
+        {/if}
       </div>
-      <div class="panelhead"><h2>Task events</h2><code>{task.history.length} events</code></div>
-      {#each task.history as e}
-        <button class="event" class:active={current === e} onclick={() => inspect(e)}>
-          <time>{ms(e.at)} ms</time><strong data-tone={eventTone(e)}>{e.event}</strong><span>{describe(e)}</span>
-        </button>
-      {/each}
     </section>{/if}
+  </div>
   </div>
   {/if}
   {:else}<p>Select a trace file to start, or <a href={example} download="catalog.ndjson">download the example recording</a>.</p>{/if}
 </section>
+
+<dialog class="settings" bind:this={settings} aria-labelledby="page-settings">
+  <div class="panelhead"><h2 id="page-settings">Settings</h2>
+    <form method="dialog"><button class="settings-button">Close</button></form>
+  </div>
+  <div class="settings-body">
+    <fieldset class="theme-picker">
+      <legend>Theme</legend>
+      <div class="theme-options">
+        {#each themes as value}
+          <label><input type="radio" name="theme" checked={theme === value} onchange={() => selectTheme(value)} />
+            {value[0].toUpperCase() + value.slice(1)}</label>
+        {/each}
+      </div>
+    </fieldset>
+    <label><span class="check-control"><input type="checkbox" bind:checked={showControls} /><Check size={13} aria-hidden="true" /></span> Show playback and zoom controls</label>
+  {#if waits.length}
+    <label class="wait-toggle"><span class="check-control"><input type="checkbox" bind:checked={compressWaits} onchange={() => expandedWaits.clear()} /><Check size={13} aria-hidden="true" /></span> Compress waits</label>
+  {/if}
+    <h3>Source links</h3>
+    <label>Open in <span class="select-control"><select bind:value={editor} onchange={saveEditor}><option value="phpstorm">PhpStorm</option><option value="vscode">VS Code</option></select><ChevronDown size={14} aria-hidden="true" /></span></label>
+    <fieldset class="project-paths">
+      <legend>Map project paths</legend>
+      <label>Recorded directory <input type="text" bind:value={recordedRoot} onchange={saveEditor} placeholder="/app" /></label>
+      <label>Local directory <input type="text" bind:value={localRoot} onchange={saveEditor} placeholder="/home/me/project" /></label>
+    </fieldset>
+  </div>
+</dialog>

@@ -56,10 +56,26 @@ The name gives the start time in PHP’s default time zone, for example `2026-12
 the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
-Before running the callback, the recorder prints a local viewer link and the recording path to stderr.
-Open the link and select the recording in the file picker. Trace Studio works offline. You can also open
-`vendor/thesis/async-trace/resources/trace.html` directly or copy it to another machine with the recording.
-When PHP runs in a container, open the viewer on the host and choose a recording from a bind mount.
+The recorder prints the NDJSON path before running the callback. When the callback returns or throws,
+it saves a standalone HTML snapshot beside the recording and prints its link. Open `request.html`
+directly or send that file to someone. For paths without the `.ndjson` suffix, the recorder appends `.html`.
+If saving the HTML fails, the recorder reports the error to stderr.
+
+Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.
+
+### Export a standalone HTML recording
+
+After recording finishes, run:
+
+```sh
+php vendor/thesis/async-trace/resources/export.php request.ndjson > request.trace.html
+```
+
+Open `request.trace.html` directly or send it to someone. It contains the viewer and a snapshot of the recording.
+
+To include PHP source snippets, run the exporter from the project root with `--with-source` before the recording path.
+The inspector highlights the recorded line for task creation, suspension and errors. The HTML includes up to two
+neighbouring lines on either side from local `.php` files under the working directory, as they exist at export time.
 
 ### Run Trace Studio over HTTP
 
@@ -131,7 +147,9 @@ observe($dispatcher, static fn() => async($main));
 ## NDJSON format, version 2
 
 The header contains the wall-clock time of the first event. Each event's `at` is integer nanoseconds since
-that event, starting at zero. Each `id` identifies a task in the observation.
+that event, starting at zero. Each `id` identifies a task in the observation. Trace Studio displays task ID 2
+as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first record after the header. Count every event
+record, including unknown event types, and skip blank lines. References are local to the recording.
 
 ```json
 {"format":"thesis/async-trace","version":2,"start":"2026-11-17T04:38:36.250000+00:00"}

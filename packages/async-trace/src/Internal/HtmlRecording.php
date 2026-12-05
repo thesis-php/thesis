@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Async\Trace\Internal;
+
+use function Thesis\exceptionally;
+
+/**
+ * @internal
+ */
+final class HtmlRecording
+{
+    public static function save(string $path): string
+    {
+        $html = str_ends_with($path, '.ndjson') ? substr($path, 0, -7) . '.html' : $path . '.html';
+        $directory = \dirname($html);
+        $temporary = exceptionally(static fn() => tempnam($directory, '.trace-'));
+
+        try {
+            $output = exceptionally(static fn() => fopen($temporary, 'w'));
+
+            try {
+                self::write($path, $output);
+            } finally {
+                exceptionally(static fn() => fclose($output));
+            }
+
+            exceptionally(static fn() => rename($temporary, $html));
+        } finally {
+            @unlink($temporary);
+        }
+
+        return $html;
+    }
+
+    /**
+     * @param resource $output
+     */
+    public static function write(string $path, mixed $output, bool $withSource = false): void
+    {
+        $viewer = exceptionally(static fn() => file_get_contents(\dirname(__DIR__, 2) . '/resources/trace.html'));
+        $parts = explode('<!-- embedded recording -->', $viewer);
+
+        if (\count($parts) !== 2) {
+            throw new \RuntimeException('Missing recording placeholder in the bundled viewer.');
+        }
+
+        $flags = JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR;
+        $name = json_encode(basename($path), $flags);
+        $input = exceptionally(static fn() => fopen($path, 'r'));
+
+        try {
+            $header = '<script type="application/json" id="trace-data">{"name":' . $name . ',"contents":"';
+            self::append($output, $parts[0] . $header);
+
+            $locations = [];
+
+            while (($line = exceptionally(static fn() => ($line = fgets($input)) === false ? null : $line)) !== null) {
+                if ($withSource) {
+                    $decoded = json_decode($line, associative: true);
+                    $event = \is_array($decoded) ? $decoded : [];
+                    $location = match ($event['event'] ?? null) {
+                        'TaskCreated' => $event['location'] ?? null,
+                        'TaskSuspended' => $event['caller'] ?? null,
+                        'TaskEnded', 'TaskBodyEnded' => $event['error'] ?? null,
+                        default => null,
+                    };
+                    $file = \is_array($location) ? ($location['file'] ?? null) : null;
+                    $number = \is_array($location) ? ($location['line'] ?? null) : null;
+
+                    if (\is_string($file) && \is_int($number) && $number > 0) {
+                        $locations[$file][$number] = true;
+                    }
+                }
+
+                self::append($output, substr(json_encode($line, $flags), 1, -1));
+            }
+
+            self::append($output, '"');
+
+            if ($withSource) {
+                self::append($output, ',"sources":' . json_encode((object) self::sourceLines($locations), $flags));
+            }
+
+            self::append($output, '}</script>' . $parts[1]);
+        } finally {
+            @fclose($input);
+        }
+    }
+
+    /**
+     * @param array<string, non-empty-array<int, true>> $locations
+     * @return array<string, array<int, string>>
+     */
+    private static function sourceLines(array $locations): array
+    {
+        $root = exceptionally(static fn() => getcwd());
+        $sources = [];
+
+        foreach ($locations as $file => $numbers) {
+            if (str_contains($file, "\0")) {
+                continue;
+            }
+
+            $path = realpath($file);
+
+            if ($path === false || !str_starts_with($path, rtrim($root, '/') . '/')
+                || !str_ends_with($path, '.php') || !is_file($path)) {
+                continue;
+            }
+
+            $stream = @fopen($path, 'r');
+
+            if ($stream === false) {
+                continue;
+            }
+
+            try {
+                $last = max(array_keys($numbers));
+
+                for ($line = 1; $line <= $last + 2 && ($text = fgets($stream)) !== false; ++$line) {
+                    for ($offset = -2; $offset <= 2; ++$offset) {
+                        if (isset($numbers[$line + $offset])) {
+                            $sources[$file][$line] = rtrim($text, "\r\n");
+                            break;
+                        }
+                    }
+                }
+            } finally {
+                @fclose($stream);
+            }
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param resource $output
+     */
+    private static function append(mixed $output, string $bytes): void
+    {
+        if (exceptionally(static fn() => fwrite($output, $bytes)) !== \strlen($bytes)) {
+            throw new \RuntimeException('Incomplete write to the HTML recording.');
+        }
+    }
+}

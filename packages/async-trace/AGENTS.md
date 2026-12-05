@@ -10,6 +10,7 @@ lives here. The format is described in `README.md`.
 
 - Trace Studio in `studio/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.
   Build it with `make -C packages/async-trace/studio build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.
+- The recorder saves a private HTML snapshot beside the NDJSON after the callback returns or throws. Embedded recordings open before any other source and do not replace the recent file.
 - Trace Studio serves the bundled HTML at `/`. Each SSE connection replays the selected file from its header
   and buffers incomplete lines. A new recording event clears the browser model before replay.
 - Local watching reads the file chosen in the browser's file picker. Advance the byte offset only past a newline:
@@ -21,6 +22,7 @@ lives here. The format is described in `README.md`.
   the first event's loop timestamp. Format errors and task metadata in the listener.
   A tool (`CancellationTracker`) keeps only strings, numbers and `Duration`s, and only of live tasks: a process that
   lives long must not grow with it.
+- Event references count every NDJSON record after the header, including unknown event types. Keep the visible event index separate.
 - The NDJSON is the base every other tool reads, and `README.md` is its specification: a change of the format
   changes the table there in the same commit. A field added or an event added keeps `VERSION`, a field removed
   or one whose meaning changes bumps it.
@@ -52,7 +54,7 @@ lives here. The format is described in `README.md`.
 
 ## Decisions
 
-- Recorder links put the path in the URL fragment so the Pages host never receives it. The viewer also accepts
+- Standalone viewer links can put the path in the URL fragment so the Pages host never receives it. The viewer also accepts
   a `path` query parameter. Both show the path for the browser file picker and take precedence over recent files.
 
 - One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.

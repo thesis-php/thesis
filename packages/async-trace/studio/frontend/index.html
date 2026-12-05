@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trace Studio · Thesis</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const theme = localStorage.getItem('thesis-trace-theme');
+      if (theme === 'day' || theme === 'night') document.documentElement.dataset.theme = theme;
+    } catch { /* Local snapshots can run without storage. */ }
+  </script>
   <style>/* studio styles */</style>
 </head>
-<body><main id="studio"></main><script>/* studio script */</script></body>
+<body><!-- embedded recording --><main id="studio"></main><script>/* studio script */</script></body>
 </html>

@@ -1,18 +1,18 @@
 type Location = { file: string; line: number };
 type Failure = Location & { class: string; message: string };
 type Payload =
-  | { event: 'TaskCreated'; parent: number | null; name: string | null; location: Location | null }
+  | { event: 'TaskCreated'; parent: number | null; daemon: boolean; name: string | null; location: Location | null }
   | { event: 'TaskStarted' | 'TaskResumed' }
   | { event: 'TaskSuspended'; caller: (Location & { callee: string }) | null; target: number | null }
   | { event: 'TaskCancellationRequested'; cause: string; by: number | null }
   | { event: 'TaskBodyEnded'; error: Failure | null }
   | { event: 'TaskEnded'; outcome: 'Returned' | 'Failed' | 'Cancelled'; error: Failure | null };
 
-export type Entry = Payload & { id: number; at: number; index: number };
+export type Entry = Payload & { id: number; at: number; number: number; index: number; json: string };
 export const ms = (at: number) => at / 1_000_000;
 
 type Task = {
-  id: number; parent: number | null; name: string; location: Location | null;
+  id: number; parent: number | null; roles: string[]; name: string | null; location: Location | null;
   history: Entry[]; spans: { start: Entry; end: number }[];
 };
 
@@ -45,15 +45,18 @@ export class Recording {
           case 'TaskCancellationRequested': case 'TaskBodyEnded': break;
           default: continue;
         }
-        const entry: Entry = { ...row, index: this.events.length };
+        const entry: Entry = { ...row, json: line, number: this.lines - 1, index: this.events.length };
         let task = this.tasks.get(entry.id);
         if (!task) {
-          task = { id: entry.id, parent: null, name: '#' + entry.id, location: null, history: [], spans: [] };
+          task = { id: entry.id, parent: null, roles: [], name: null, location: null, history: [], spans: [] };
           this.tasks.set(entry.id, task);
         }
         if (entry.event === 'TaskCreated') {
-          task.name = entry.name ?? task.name;
+          task.name = entry.name ?? null;
           task.parent = entry.parent;
+          task.roles = [];
+          if (entry.parent === null) task.roles.push('root');
+          if (entry.daemon === true) task.roles.push('daemon');
           task.location = entry.location;
         }
         this.events.push(entry);
@@ -70,6 +73,25 @@ export class Recording {
   }
 }
 
+// Format the recorded tokens directly so numeric values and string escapes stay exact.
+export function formatEventJson(json: string) {
+  let indent = '';
+  return json.replace(/"(?:\\.|[^"\\])*"|\{\s*\}|\[\s*\]|[{}\[\],:]|\s+/g, token => {
+    if (token.startsWith('"')) return token;
+    if (token === '{' || token === '[') {
+      indent += '  ';
+      return token + '\n' + indent;
+    }
+    if (token === '}' || token === ']') {
+      indent = indent.slice(2);
+      return '\n' + indent + token;
+    }
+    if (token === ',') return ',\n' + indent;
+    if (token === ':') return ': ';
+    return token.trim().replace(/\s+/g, '');
+  });
+}
+
 export function phase(e?: Entry) {
   switch (e?.event) {
     case 'TaskCreated': return 'Created';
@@ -81,17 +103,34 @@ export function phase(e?: Entry) {
   }
 }
 
-export function describeEvent(e: Entry, tasks: Map<number, Task>) {
-  const name = (id: number) => tasks.get(id)?.name ?? '#' + id;
+export function eventLocation(e: Entry, tasks: Map<number, Task>) {
   switch (e.event) {
-    case 'TaskCreated': return e.location ? e.location.file + ':' + e.location.line : 'Location unavailable';
-    case 'TaskCancellationRequested': return e.cause + (e.by === null ? '' : ' · requested by ' + name(e.by));
-    case 'TaskSuspended': return [e.target === null ? null : 'Join ' + name(e.target), e.caller?.callee, e.caller && e.caller.file + ':' + e.caller.line].filter(Boolean).join(' · ') || 'Suspended';
+    case 'TaskCreated': return e.location;
+    case 'TaskStarted': return tasks.get(e.id)?.location;
+    case 'TaskSuspended': return e.caller;
+    case 'TaskEnded': case 'TaskBodyEnded': return e.error;
+  }
+}
+
+export function taskRef(id: number, tasks: Map<number, Task>) {
+  return (tasks.get(id)?.roles.includes('daemon') ? 'D' : 'T') + id;
+}
+
+export function taskLabel(id: number, tasks: Map<number, Task>) {
+  const ref = taskRef(id, tasks);
+  const name = tasks.get(id)?.name;
+  return name && name !== ref ? ref + ' · ' + name : ref;
+}
+
+export function describeEvent(e: Entry, tasks: Map<number, Task>) {
+  switch (e.event) {
+    case 'TaskCreated': case 'TaskStarted': return eventLocation(e, tasks) ? '' : 'Location unavailable';
+    case 'TaskCancellationRequested': return e.cause + (e.by === null ? '' : ' · requested by ' + taskLabel(e.by, tasks));
+    case 'TaskSuspended': return [e.target === null ? null : 'Join ' + taskLabel(e.target, tasks), e.caller?.callee].filter(Boolean).join(' · ') || 'Suspended';
     case 'TaskBodyEnded': case 'TaskEnded': {
       const result = e.event === 'TaskEnded' ? e.outcome : 'Body ended';
-      return e.error ? result + ' · ' + e.error.class + ': ' + e.error.message + ' · ' + e.error.file + ':' + e.error.line : result;
+      return e.error ? result + ' · ' + e.error.class + ': ' + e.error.message : result;
     }
-    case 'TaskStarted': return 'Started executing';
     case 'TaskResumed': return 'Resumed after suspension';
   }
 }

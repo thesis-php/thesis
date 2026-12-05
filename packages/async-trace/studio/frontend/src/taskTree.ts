@@ -33,3 +33,31 @@ export function taskTree<T extends { id: number; parent: number | null }>(tasks:
   for (const task of tasks) if (!seen.has(task.id)) visit(task);
   return rows;
 }
+
+// Hidden nodes pass their children to the nearest visible ancestor.
+export function visibleTaskTree<T extends { id: number; parent: number | null }>(
+  rows: { task: T; depth: number }[], hidden: ReadonlySet<number>, folded: ReadonlySet<number>,
+) {
+  const parents: (number | null)[] = [];
+  const nodes: { id: number; parent: number | null; task: T }[] = [];
+  for (const { task, depth } of rows) {
+    const parent = parents[depth - 1] ?? null;
+    const visible = !hidden.has(task.id);
+    parents[depth] = visible ? task.id : parent;
+    if (visible) nodes.push({ id: task.id, parent, task });
+  }
+
+  const result = [];
+  const continuations = new Set<number>();
+  let foldedDepth = Infinity;
+  for (const { task: node, depth, last, hasChildren } of taskTree(nodes)) {
+    if (depth > foldedDepth) continue;
+    foldedDepth = folded.has(node.id) ? depth : Infinity;
+    for (const level of continuations) {
+      if (level >= depth - 1) continuations.delete(level);
+    }
+    result.push({ task: node.task, depth, last, hasChildren, guides: [...continuations] });
+    if (depth && !last) continuations.add(depth - 1);
+  }
+  return result;
+}
