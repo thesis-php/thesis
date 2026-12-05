@@ -6,10 +6,9 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Circle from '@lucide/svelte/icons/circle';
-  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Diamond from '@lucide/svelte/icons/diamond';
-  import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
-  import OctagonX from '@lucide/svelte/icons/octagon-x';
+  import ExclamationMark from '@lucide/svelte/icons/exclamation-mark';
+  import Hand from '@lucide/svelte/icons/hand';
   import Minus from '@lucide/svelte/icons/minus';
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
@@ -584,7 +583,7 @@
   let status = $derived(phase(task?.history.findLast(e => e.index <= position && e.event !== 'TaskCancellationRequested')));
   let cancellation = $derived(task?.history.findLast(e => e.index <= position && e.event === 'TaskCancellationRequested'));
 
-  const outcomeIcons = { Failed: CircleAlert, Cancelled: OctagonX, Returned: Check };
+  const outcomeIcons = { Failed: ExclamationMark, Cancelled: X, Returned: Check };
 
   function eventLabel(entry: Entry) {
     return entry.event === 'TaskCancellationRequested' ? 'CancelRequested' : entry.event;
@@ -820,13 +819,17 @@
       <div class="settings-body">
         <h3>Timeline legend</h3>
         <div class="legend">
-          <span>D · Daemon</span>
+          <span>{'E{N}'} · Event</span>
+          <span>{'T{N}'} · Task</span>
+          <span>{'D{N}'} · Daemon</span>
+        </div>
+        <div class="legend">
           <span><Circle size={7} fill="currentColor" aria-hidden="true" />Created</span>
           <span><i class="solid"></i>Running</span>
           <span><i class="line"></i>Suspended</span>
-          <span data-tone="cancelled"><OctagonAlert size={14} aria-hidden="true" />Cancel request</span>
-          <span data-tone="cancelled"><OctagonX size={14} aria-hidden="true" />Cancelled</span>
-          <span data-tone="failed"><CircleAlert size={14} aria-hidden="true" />Failed</span>
+          <span data-tone="cancelled"><Hand size={14} aria-hidden="true" />Cancel request</span>
+          <span data-tone="cancelled"><X size={14} aria-hidden="true" />Cancelled</span>
+          <span data-tone="failed"><ExclamationMark size={14} aria-hidden="true" />Failed</span>
           <span data-tone="returned"><Check size={14} aria-hidden="true" />Returned</span>
         </div>
         <h3>Keyboard and mouse shortcuts</h3>
@@ -919,7 +922,7 @@
               {/if}
             {:else if span.start.event !== 'TaskBodyEnded' && span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
               <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
-                style:left={percent(Math.max(viewStart, span.start.at))+'%'} style:right={(100-percent(Math.min(viewEnd, span.end)))+'%'}
+                style:--span-start={percent(Math.max(viewStart, span.start.at))+'%'} style:--span-end={percent(Math.min(viewEnd, span.end))+'%'}
                 data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
                 aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => inspect(span.start)}></button>
             {/if}
@@ -928,11 +931,11 @@
             {@const e = group.at(-1)!}
             {#if e.at >= viewStart && e.at <= viewEnd}
               {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
-              {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? OctagonAlert : null}
+              {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? Hand : null}
               <button class="marker" data-tone={eventTone(e)}
                 style:left={percent(e.at)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
                 onclick={() => inspect(group[(group.findIndex(entry => entry.index === position) + 1) % group.length])}>
-                {#if Marker}<Marker size={14} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
+                {#if Marker}<Marker size={12} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
               </button>
             {/if}
           {/each}
