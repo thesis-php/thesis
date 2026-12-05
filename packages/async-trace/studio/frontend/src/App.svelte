@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tooltip } from './tooltip';
   import { onDestroy, onMount, tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -13,7 +14,6 @@
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
   import Plus from '@lucide/svelte/icons/plus';
-  import Triangle from '@lucide/svelte/icons/triangle';
   import Info from '@lucide/svelte/icons/info';
   import Settings from '@lucide/svelte/icons/settings';
   import X from '@lucide/svelte/icons/x';
@@ -430,7 +430,8 @@
     setView(viewStart + fraction * width, width);
   }
 
-  type Split = 'height' | 'width';
+  type Split = 'height' | 'width' | 'taskTree';
+  let treeShare = $state<number>();
   let timelineShare = $state<number>();
   let eventShare = $state(60);
   let resizing: { id: number; offset: number } | null = null;
@@ -438,12 +439,17 @@
   function splitGeometry(handle: HTMLElement, split: Split) {
     const bounds = handle.parentElement!.getBoundingClientRect();
     const edge = handle.getBoundingClientRect();
+    if (split === 'taskTree') {
+      const ruler = handle.parentElement!.querySelector<HTMLElement>('.ruler')!.getBoundingClientRect();
+      return { start: bounds.left, size: ruler.right - bounds.left, position: edge.left + edge.width / 2 };
+    }
     return split === 'height'
       ? { start: bounds.top, size: bounds.height - edge.height, position: edge.top }
       : { start: bounds.left, size: bounds.width - edge.width, position: edge.left };
   }
   function setShare(split: Split, value: number) {
     if (split === 'height') timelineShare = Math.max(0, Math.min(100, value));
+    else if (split === 'taskTree') treeShare = Math.max(0, Math.min(100, value));
     else eventShare = Math.max(35, Math.min(75, value));
   }
   function startResize(e: PointerEvent, split: Split) {
@@ -693,25 +699,30 @@
 
 {#snippet splitter(split: Split)}
   <div class="splitter {split}" role="separator" tabindex="0"
-    aria-label={split === 'height' ? 'Timeline height' : 'Events width'}
+    data-tip={split === 'taskTree' ? 'Drag to resize the task tree' : undefined}
+    aria-label={split === 'height' ? 'Timeline height' : split === 'taskTree' ? 'Task tree width' : 'Events width'}
     aria-orientation={split === 'height' ? 'horizontal' : 'vertical'}
-    aria-valuenow={Math.round(split === 'height' ? timelineShare ?? 50 : eventShare)}
-    aria-valuemin={split === 'height' ? 0 : 35} aria-valuemax={split === 'height' ? 100 : 75}
+    aria-valuenow={Math.round(split === 'height' ? timelineShare ?? 50 : split === 'taskTree' ? treeShare ?? 20 : eventShare)}
+    aria-valuemin={split === 'width' ? 35 : 0} aria-valuemax={split === 'width' ? 75 : 100}
     onpointerdown={e => startResize(e, split)} onpointermove={e => resizePane(e, split)}
     onlostpointercapture={() => resizing = null} onkeydown={e => resizeByKey(e, split)}
-    ondblclick={() => { if (split === 'height') timelineShare = undefined; else eventShare = 60; }}></div>
+    ondblclick={() => { if (split === 'height') timelineShare = undefined; else if (split === 'taskTree') treeShare = undefined; else eventShare = 60; }}>
+    {#if split === 'taskTree'}
+      <span class="resize-arrows" aria-hidden="true"><ChevronLeft size={11} /><ChevronRight size={11} /></span>
+    {/if}
+  </div>
 {/snippet}
 
-{#snippet filterLabel(item: (typeof tasks)[number])}
+{#snippet treeLabel(item: (typeof tasks)[number], showRoot = false)}
   {@const ref = taskRef(item.id, taskById)}
   {@const name = item.name === ref ? null : item.name}
-  {@const root = item.roles.includes('root')}
-  <span class="task-ref">{ref}{name || root ? ' ·' : ''}</span>
+  {@const root = showRoot && item.roles.includes('root')}
+  <span class="task-ref">{ref}{#if name || root}<span> ·</span>{/if}</span>
   {#if name || root}<span>{name ?? ''}{#if root}<span class="task-role">{name ? ' · root' : 'root'}</span>{/if}</span>{/if}
 {/snippet}
 
 {#snippet sourceLink(location: { file: string; line: number })}
-  <a class="source-link" href={editorLink(location.file, location.line)} title={location.file + ':' + location.line}>{location.file.split('/').at(-1)}:{location.line}</a>
+  <a class="source-link" href={editorLink(location.file, location.line)} data-tip={location.file + ':' + location.line}>{location.file.split('/').at(-1)}:{location.line}</a>
 {/snippet}
 
 {#snippet eventDetail(entry: Entry, text: string)}
@@ -732,6 +743,7 @@
 {/snippet}
 
 <svelte:window onkeydown={handleShortcut} />
+<div id="studio-tooltip" class="studio-tooltip" role="tooltip" popover="manual" use:tooltip></div>
 
 <section class="workspace">
   {#if pathHint && !fileName}<p>Select this recording in the file picker: <code>{pathHint}</code></p>{/if}
@@ -755,22 +767,22 @@
     {/if}
     {#if embedded && fileName}
       <div class="snapshot-details">
-        {#if Number.isFinite(startTime)}<time datetime={start} title={start}>{localDate.format(startTime)}</time>{/if}
-        <span title={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
+        {#if Number.isFinite(startTime)}<time datetime={start} data-tip={start}>{localDate.format(startTime)}</time>{/if}
+        <span data-tip={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
       </div>
     {:else if fileName}
       <span class="offline"><Circle size={8} aria-hidden="true" /> {sourceLabel}</span>
     {/if}
     <div class="page-actions">
       {#if fileName && events.length}
-        <button class="settings-button" aria-haspopup="dialog" title="Choose visible tasks" onclick={() => taskMenu.showModal()}>
+        <button class="settings-button" aria-haspopup="dialog" data-tip="Choose visible tasks" onclick={() => taskMenu.showModal()}>
           {hiddenTasks.size ? (tasks.length - hiddenTasks.size) + ' of ' : ''}{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
         </button>
-        <button class="settings-button" aria-haspopup="dialog" aria-label="Trace help" title="Trace help" onclick={() => help.showModal()}>
+        <button class="settings-button" aria-haspopup="dialog" aria-label="Trace help" data-tip="Trace help" onclick={() => help.showModal()}>
           <Info size={16} aria-hidden="true" />
         </button>
       {/if}
-      <button class="settings-button" aria-haspopup="dialog" title="Settings" aria-label="Settings" onclick={() => settings.showModal()}>
+      <button class="settings-button" aria-haspopup="dialog" data-tip="Settings" aria-label="Settings" onclick={() => settings.showModal()}>
         <Settings size={16} aria-hidden="true" />
       </button>
     </div>
@@ -778,7 +790,7 @@
   {#if message}<p role="alert">{message}</p>{/if}
   {#if fileName}
   {#if !embedded}
-  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} title={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
+  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} data-tip={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
   {/if}
   {#if !events.length}<p>{watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
   <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={timelineShare === undefined ? undefined : `calc(${timelineShare}% - ${12 * timelineShare / 100}px)`}>
@@ -796,7 +808,7 @@
         {#each tree as { task: item, depth } (item.id)}
           <label style:padding-left={Math.min(depth * 12, 60) + 'px'}>
             <span class="check-control"><input type="checkbox" checked={!hiddenTasks.has(item.id)} onchange={() => toggleTask(item.id)} /><Check size={13} aria-hidden="true" /></span>
-            <span class="tree-label">{@render filterLabel(item)}</span>
+            <span class="tree-label">{@render treeLabel(item, true)}</span>
           </label>
         {/each}
       </div>
@@ -847,21 +859,21 @@
     </div>
     </div>
     {/if}
-    <div class="scroll" bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" use:trackpad>
-    <div class="row axis"><h2>Timeline</h2><div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" title="Drag or pinch to zoom · Swipe sideways to pan"
+    <div class="scroll" bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" style:--tree-width={treeShare === undefined ? undefined : `calc(${treeShare}% - ${24 * treeShare / 100}px)`} use:trackpad>
+    <div class="row axis"><h2>Timeline</h2><div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" data-tip="Drag or pinch to zoom · Swipe sideways to pan"
       onpointerdown={beginRange} onpointermove={e => { if (drag?.id === e.pointerId) drag.end = pointerTime(e); }}
       onpointerup={endRange} onlostpointercapture={() => drag = null}>
       {#each [0, 25, 50, 75, 100] as tick}
         {@const at = Math.round(timeAt(tick / 100))}
         {@const unit = width >= 1e9 ? 1e9 : 1e6}
         {@const digits = Math.max(0, Math.ceil(-Math.log10(width / 4 / unit)) + 1)}
-        <span style:left={tick+'%'} title={ms(at) + ' ms'}>{Number((at / unit).toFixed(digits))} {unit === 1e9 ? 's' : 'ms'}</span>
+        <span style:left={tick+'%'} data-tip={ms(at) + ' ms'}>{Number((at / unit).toFixed(digits))} {unit === 1e9 ? 's' : 'ms'}</span>
       {/each}
       {#each visibleFolds as gap}
         {@const start = percent(Math.max(viewStart, gap.start))}
         {@const end = percent(Math.min(viewEnd, gap.end))}
         <button class="folded-wait" style:left={start+'%'} style:right={(100-end)+'%'}
-          title={'Expand ' + clockLabel(gap.end-gap.start) + ' of waiting'}
+          data-tip={'Expand ' + clockLabel(gap.end-gap.start) + ' of waiting'}
           aria-label={'Expand wait of ' + clockLabel(gap.end-gap.start)} onclick={() => expandedWaits.add(gap.start + ':' + gap.end)}>
           {Math.round(ms(gap.end-gap.start))} ms
         </button>
@@ -889,11 +901,11 @@
           {:else}
             <span class="tree" aria-hidden="true">{#if depth === 0}<Diamond size={12} aria-hidden="true" />{/if}</span>
           {/if}
-          <div class="task-name"><button class="task" onclick={() => inspect(item.history[0])}>{taskLabel(item.id, taskById)}</button>
+          <div class="task-name"><button class="task" data-tip={taskLabel(item.id, taskById)} onclick={() => inspect(item.history[0])}>{taskLabel(item.id, taskById)}</button>
             {#if !item.name && item.location}{@render sourceLink(item.location)}{/if}
           </div>
-          <button class="hide-task" title="Hide" aria-label={'Hide '+taskRef(item.id, taskById)} onclick={() => toggleTask(item.id)}>
-            <X size={16} aria-hidden="true" />
+          <button class="hide-task" data-tip="Hide" aria-label={'Hide '+taskRef(item.id, taskById)} onclick={() => toggleTask(item.id)}>
+            <X size={12} aria-hidden="true" />
           </button>
         </div>
         <div class="track">
@@ -902,13 +914,13 @@
               {#if span.start.at >= viewStart && span.start.at <= viewEnd}
                 {@const started = item.history.find(e => e.event === 'TaskStarted')}
                 <button class="creation" style:left={percent(span.start.at)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
-                  title={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
+                  data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
                   onclick={() => inspect(span.start)}><Circle size={7} fill="currentColor" aria-hidden="true" /></button>
               {/if}
             {:else if span.start.event !== 'TaskBodyEnded' && span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
               <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
                 style:left={percent(Math.max(viewStart, span.start.at))+'%'} style:right={(100-percent(Math.min(viewEnd, span.end)))+'%'}
-                title={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
+                data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
                 aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => inspect(span.start)}></button>
             {/if}
           {/each}
@@ -918,16 +930,17 @@
               {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
               {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? OctagonAlert : null}
               <button class="marker" data-tone={eventTone(e)}
-                style:left={percent(e.at)+'%'} title={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
+                style:left={percent(e.at)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
                 onclick={() => inspect(group[(group.findIndex(entry => entry.index === position) + 1) % group.length])}>
                 {#if Marker}<Marker size={14} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
               </button>
             {/if}
           {/each}
-          {#if cursor >= viewStart && cursor <= viewEnd}<i class="needle" style:left={percent(cursor)+'%'}><Triangle size={9} fill="currentColor" aria-hidden="true" /></i>{/if}
+          {#if cursor >= viewStart && cursor <= viewEnd}<i class="needle" style:left={percent(cursor)+'%'}></i>{/if}
         </div>
       </div>
     {/each}
+    {@render splitter('taskTree')}
     </div></div>
     <div class="overview">
       <div class="overview-track" style:--window-midpoint={(viewStart + width / 2) / duration * 100 + '%'} role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
@@ -938,8 +951,8 @@
           <i class="activity-bin" data-tone={bin.tone || undefined} style:height={bin.height+'%'}></i>
         {/each}
         <i class="overview-window" style:left={viewStart/duration*100+'%'} style:right={(100-viewEnd/duration*100)+'%'}></i>
-        <i class="overview-edge" data-edge="start" style:--edge={viewStart/duration*100+'%'} title="Drag start of time range"></i>
-        <i class="overview-edge" data-edge="end" style:--edge={viewEnd/duration*100+'%'} title="Drag end of time range"></i>
+        <i class="overview-edge" data-edge="start" style:--edge={viewStart/duration*100+'%'} data-tip="Drag start of time range"></i>
+        <i class="overview-edge" data-edge="end" style:--edge={viewEnd/duration*100+'%'} data-tip="Drag end of time range"></i>
         {#if brushTip}
           <span class="overview-tip" class:to-left={brushTip.x > overviewWidth / 2}
             style:left={brushTip.x+'px'} style:top={brushTip.y+'px'}>
@@ -958,14 +971,14 @@
         <div class="event-journal" bind:this={journal}>
         {#each visibleEvents as e (e.index)}
           <div class="event" data-event-index={e.index} class:active={position === e.index}>
-            <code>E{e.number}</code><time title={e.at + ' ns'}>{clockLabel(e.at)}</time><code>{taskRef(e.id, taskById)}</code><button class="event-select" aria-label={'Inspect E' + e.number} onclick={() => inspectJournalEvent(e)}>{e.event === 'TaskEnded' ? e.outcome : eventLabel(e).replace(/^Task/, '')}</button><span>{@render eventDetail(e, eventSummary(e))}</span>
+            <code>E{e.number}</code><button class="event-time" tabindex="-1" data-tip={e.at + ' ns'} onclick={() => inspectJournalEvent(e)}><time>{clockLabel(e.at)}</time></button><code>{taskRef(e.id, taskById)}</code><button class="event-select" aria-label={'Inspect E' + e.number} onclick={() => inspectJournalEvent(e)}>{e.event === 'TaskEnded' ? e.outcome : eventLabel(e).replace(/^Task/, '')}</button><span>{@render eventDetail(e, eventSummary(e))}</span>
           </div>
         {/each}
         </div>
       </section>
     {/if}
     {#if task}{@render splitter('width')}<section class="panel inspector">
-      <div class="panelhead"><h2>Inspector</h2><time title={cursor + ' ns'}>{clockLabel(cursor)}</time></div>
+      <div class="panelhead"><h2>Inspector</h2><time data-tip={cursor + ' ns'}>{clockLabel(cursor)}</time></div>
       <div class="details">
         <h3>{taskLabel(task.id, taskById)} <span class="status" data-tone={status.toLowerCase()}>{status}</span></h3>
         {#if task.location}{@render sourceLink(task.location)}{/if}

@@ -64,23 +64,25 @@ h2 { margin: 0; font-size: 16px; font-weight: 580; }
 .solid { background: var(--brand); height: var(--running-height); border-radius: 2px; }
 .line, .slice.wait::before { height: 2px; background: var(--wait); }
 .scroll { overflow-x: auto; }
-.chart { min-width: 600px; }
-.row { display: grid; padding-right: 24px; grid-template-columns: clamp(170px, 19vw, 260px) 1fr; min-height: 40px; }
+.chart { position: relative; min-width: 600px; --tree-width: clamp(170px, 19vw, 260px); }
+.row { display: grid; grid-template-columns: var(--tree-width) minmax(0, 1fr) 24px; }
+.row[data-task-id] { height: 34px; }
 .row + .row { border-top: 1px solid var(--border); }
 .row.selected .task { font-weight: 700; }
 .row.selected { background: var(--selection); }
 .row.selected .task-label { box-shadow: inset 3px 0 var(--brand); }
 .axis { min-height: 32px; align-items: center; }
-.axis h2 { padding-left: 16px; }
-.ruler, .track { position: relative; height: 100%; }
+.axis h2 { padding-left: 16px; overflow: hidden; }
+.ruler, .track { position: relative; height: 100%; margin-left: min(24px, 100%); }
 .ruler span { white-space: nowrap; position: absolute; top: 9px; font: 10px var(--mono); color: var(--muted); transform: translateX(-50%); }
 .ruler span:first-child { transform: none; }
 .ruler span:last-of-type { transform: translateX(-100%); }
 .task { background: none; border: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; color: var(--text); font: 12px var(--mono); }
-.task-label { position: relative; isolation: isolate; --indent: 14px; padding-left: min(calc(6px + var(--depth) * var(--indent)), 65%); display: flex; align-items: center; min-width: 0; }
-.task-name { flex: 1; min-width: 0; display: grid; justify-items: start; row-gap: 1px; }
+.task-label { overflow: hidden; position: relative; isolation: isolate; --indent: 14px; padding-left: min(calc(6px + var(--depth) * var(--indent)), 65%); display: flex; align-items: center; min-width: 0; }
+.task-name { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: 1px; }
 .tree-label { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; column-gap: .5ch; min-width: 0; overflow-wrap: anywhere; }
 .task-ref { white-space: nowrap; }
+.task-name .task, .task-name .source-link { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-name .task { width: 100%; padding: 0 6px; line-height: 1.2; }
 .branch, .tree { flex: 0 0 24px; text-align: center; color: var(--muted); }
 .branch { height: 28px; background: transparent; border: 0; border-radius: 4px; }
@@ -90,17 +92,15 @@ h2 { margin: 0; font-size: 16px; font-weight: 580; }
 .tree-guide.last { bottom: 50%; }
 .tree-guide.outgoing { top: 50%; }
 .tree-arm { top: 50%; right: calc(100% - 12px - min(6px + var(--depth) * var(--indent), 65%)); border-top: 1px solid; }
-.branch, .task-name .source-link, .hide-task { position: relative; z-index: 1; }
+.branch, .task-name .source-link { position: relative; z-index: 1; }
 .branch svg { background: var(--panel); }
 .row.selected .branch svg { background: var(--selection); }
 .branch:hover, .hide-task:hover { color: var(--brand); }
-.track { box-shadow: inset 1px 0 var(--border); background: repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--border) 25%); }
+.track { background: repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),var(--border) 25%); }
 .slice { position: absolute; display: grid; align-items: center; height: 28px; top: 50%; transform: translateY(-50%); padding: 0; border: 0; background: transparent; }
 .slice::before { content: ''; display: block; height: var(--running-height); background: var(--brand); border-radius: 2px; }
 .slice:hover::before { filter: brightness(.8); }
 .needle { position: absolute; top: -1px; bottom: 0; width: 1px; background: var(--text); pointer-events: none; }
-.needle svg { display: none; }
-.axis + .row .needle svg { display: block; position: absolute; left: -4px; transform: rotate(180deg); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 8px 16px; background: var(--page); border-bottom: 1px solid var(--border); }
 .transport { flex-wrap: wrap; gap: 8px; }
 .transport button,.transport select { background: var(--panel); border: 1px solid var(--control-border); border-radius: 5px; color: var(--text); min-width: 30px; height: 28px; }
@@ -178,7 +178,9 @@ h3 { margin: 6px 0; font: 20px var(--mono); }
 .sources input[type="checkbox"] { margin: 0; }
 [role="alert"] { color: var(--failed); margin-bottom: 12px; }
 .overview { border-top: 1px solid var(--border); }
-.overview-tip { position: absolute; z-index: 4; transform: translate(8px, calc(-100% - 8px)); padding: 3px 6px; border-radius: 4px; background: var(--text); color: var(--panel); font: 11px var(--mono); white-space: nowrap; pointer-events: none; }
+.studio-tooltip, .overview-tip { padding: 3px 6px; border-radius: 4px; background: var(--text); color: var(--panel); font: 11px var(--mono); white-space: nowrap; pointer-events: none; }
+.studio-tooltip { position: fixed; inset: auto; margin: 0; border: 0; max-width: min(42rem, calc(100vw - 16px)); white-space: normal; overflow-wrap: anywhere; }
+.overview-tip { position: absolute; z-index: 4; transform: translate(8px, calc(-100% - 8px)); }
 .overview-tip.to-left { transform: translate(calc(-100% - 8px), calc(-100% - 8px)); }
 .overview-track { display: flex; align-items: end; position: relative; height: 24px; background: var(--page); touch-action: none; user-select: none; cursor: crosshair; }
 .activity-bin { flex: 1 1 0; background: var(--event-color, var(--slate-blue)); pointer-events: none; }
@@ -187,11 +189,15 @@ h3 { margin: 6px 0; font: 20px var(--mono); }
 .overview-window::before { left: -1px; }
 .overview-window::after { right: -1px; }
 .task-role { font-weight: 400; color: var(--muted); }
-.task-name .source-link { margin-inline-start: 6px; font-size: 10px; line-height: 1.2; }
+.task-name .source-link { max-width: calc(100% - 6px); margin-inline-start: 6px; font-size: 10px; line-height: 1.2; }
 
 
 .recording-panes { display: contents; }
 .splitter { display: none; touch-action: none; user-select: none; place-items: center; }
+.splitter.taskTree { display: grid; grid-template-columns: minmax(0, 1fr); position: absolute; z-index: 4; inset-block: 0; left: var(--tree-width); width: 8px; transform: translateX(-50%); cursor: col-resize; }
+.resize-arrows { position: sticky; top: 10px; align-self: start; margin-top: 10px; display: flex; width: max-content; color: var(--muted); }
+.splitter:hover .resize-arrows, .splitter:focus-visible .resize-arrows { color: var(--brand); }
+.splitter.taskTree::after { position: absolute; left: 50%; transform: translateX(-50%); width: 1px; height: 100%; background: var(--border); }
 .splitter::after { content: ''; border-radius: 2px; background: var(--control-border); }
 .splitter:hover::after, .splitter:focus-visible::after { background: var(--brand); }
 @media (min-width: 840px) {
@@ -259,6 +265,7 @@ h3 { margin: 6px 0; font: 20px var(--mono); }
 .event-select { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; }
 .task::before, .event-select::before { content: ""; position: absolute; inset: 0; }
 .event .source-link { position: relative; }
+.event-time { position: relative; z-index: 1; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; }
 
 .event-journal .event { grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
 @media (max-width: 650px) {
@@ -267,7 +274,8 @@ h3 { margin: 6px 0; font: 20px var(--mono); }
   .event-journal .event span { grid-column: 2 / -1; }
 }
 
-.hide-task { display: inline-flex; padding: 4px; opacity: 0; border: 0; background: transparent; color: var(--muted); }
+.hide-task { position: absolute; z-index: 1; right: 4px; display: grid; place-items: center; width: 20px; height: 24px; padding: 0; opacity: 0; border: 0; background: var(--panel); color: var(--muted); }
+.row.selected .hide-task { background: var(--selection); }
 .task-label:hover .hide-task, .hide-task:focus-visible { opacity: 1; }
 
 .overview-edge { position: absolute; inset-block: 0; left: calc(var(--edge) - 6px); right: calc(100% - var(--edge) - 6px); cursor: ew-resize; }
