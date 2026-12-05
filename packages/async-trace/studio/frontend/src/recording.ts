@@ -13,7 +13,7 @@ export const ms = (at: number) => at / 1_000_000;
 
 type Task = {
   id: number; parent: number | null; roles: string[]; name: string | null; location: Location | null;
-  history: Entry[]; spans: { start: Entry; end: number }[];
+  history: Entry[]; spans: { start: Entry; end?: Entry }[];
 };
 
 export class Recording {
@@ -63,8 +63,8 @@ export class Recording {
         task.history.push(entry);
         if (entry.event !== 'TaskCancellationRequested') {
           const previous = task.spans.at(-1);
-          if (previous) previous.end = entry.at;
-          if (entry.event !== 'TaskEnded') task.spans.push({ start: entry, end: Infinity });
+          if (previous) previous.end = entry;
+          if (entry.event !== 'TaskEnded') task.spans.push({ start: entry });
         }
       } catch (error) {
         throw Error('Line ' + this.lines + ': ' + (error instanceof Error ? error.message : 'Invalid record'));

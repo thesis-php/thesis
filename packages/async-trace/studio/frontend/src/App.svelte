@@ -5,13 +5,17 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Clock from '@lucide/svelte/icons/clock';
+  import ListOrdered from '@lucide/svelte/icons/list-ordered';
   import Circle from '@lucide/svelte/icons/circle';
   import Diamond from '@lucide/svelte/icons/diamond';
   import ExclamationMark from '@lucide/svelte/icons/exclamation-mark';
   import Hand from '@lucide/svelte/icons/hand';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
+  import Flag from '@lucide/svelte/icons/flag';
   import Pause from '@lucide/svelte/icons/pause';
+  import Plus from '@lucide/svelte/icons/plus';
   import Play from '@lucide/svelte/icons/play';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import Info from '@lucide/svelte/icons/info';
@@ -114,6 +118,14 @@
   }
 
   let model = new Recording();
+  function markerIcon(entry: Entry) {
+    switch (entry.event) {
+      case 'TaskStarted': return Play;
+      case 'TaskEnded': return outcomeIcons[entry.outcome];
+      case 'TaskCancellationRequested': return Hand;
+      case 'TaskBodyEnded': return Flag;
+    }
+  }
   function markers(history: Entry[]) {
     const groups: Entry[][] = [];
     for (const entry of history) {
@@ -121,7 +133,7 @@
       if (previous && previous[0].at === entry.at) previous.push(entry);
       else groups.push([entry]);
     }
-    return groups.filter(group => group.length > 1 || group.some(e => e.event === 'TaskEnded' || e.event === 'TaskCancellationRequested'));
+    return groups.filter(group => group.length > 1 || group.some(markerIcon));
   }
   function snapshot() {
     return { events: model.events.slice(), tasks: Array.from(model.tasks.values(), t => ({ ...t, history: t.history.slice(), spans: t.spans.slice(), markers: markers(t.history) })) };
@@ -155,16 +167,34 @@
       folded.add(id);
     }
   }
-  let duration = $derived(Math.max(1, events.at(-1)?.at ?? 0));
-  let bursts = $derived(activity(visibleEvents, duration));
+  let byEvent = $state(readToggle('thesis-trace-by-event', true));
+  $effect(() => savePreference('thesis-trace-by-event', byEvent, true));
+  function coordinate(entry: Entry) {
+    return byEvent ? entry.index : entry.at;
+  }
+  function changeAxis(eventAxis: boolean) {
+    if (byEvent === eventAxis) return;
+    pause();
+    byEvent = eventAxis;
+    cursor = events[position] ? coordinate(events[position]) : 0;
+    setView(0, duration);
+  }
+  function eventRef(index: number) {
+    const entry = events[Math.round(index)];
+    return entry ? 'E' + entry.number : '';
+  }
+  let elapsed = $derived(events.at(-1)?.at ?? 0);
+  let duration = $derived(Math.max(1, byEvent ? events.length - 1 : elapsed));
+  let bursts = $derived(activity(visibleEvents, elapsed));
   let overviewWidth = $state(600);
-  let bins = $derived(histogram(visibleEvents, duration, Math.max(1, Math.floor(overviewWidth / 4))));
+  let bins = $derived(histogram(visibleEvents, duration, Math.max(1, Math.floor(overviewWidth / 4)), coordinate));
   let brush: { id: number; x: number; at: number; edge: 'start' | 'end' | null; start: number; end: number; dragged: boolean } | null = null;
   let brushTip = $state<{ x: number; y: number } | null>(null);
   let journal: HTMLDivElement;
   let timelineScroll: HTMLDivElement;
 
-  function rangeSeconds(at: number) {
+  function rangeLabel(at: number) {
+    if (byEvent) return eventRef(at);
     const digits = Math.max(3, Math.ceil(Math.log10(1e9 / width)) + 1);
     return Number((at / 1e9).toFixed(Math.min(9, digits))) + ' s';
   }
@@ -185,8 +215,8 @@
   }
 
   function scrollToInterval() {
-    const first = visibleEvents.find(e => e.at >= viewStart);
-    if (first && first.at <= viewEnd) void scrollJournal(first.index, true);
+    const first = visibleEvents.find(e => coordinate(e) >= viewStart);
+    if (first && coordinate(first) <= viewEnd) void scrollJournal(first.index, true);
   }
 
   function overviewTime(e: MouseEvent) {
@@ -243,8 +273,8 @@
   }
   function focusBurst(burst: Burst) {
     inspect(burst.first);
-    const span = Math.max(100_000, burst.last.at - burst.first.at);
-    setView(burst.first.at - span * 0.08, span * 1.16);
+    const span = Math.max(byEvent ? 1 : 100_000, coordinate(burst.last) - coordinate(burst.first));
+    setView(coordinate(burst.first) - span * 0.08, span * 1.16);
     scrollToInterval();
   }
   function eventSummary(e: Entry) {
@@ -306,7 +336,7 @@
       setView(0, duration);
     } else if (full) setView(0, duration);
     if (!selected && events.length) selected = events[0].id;
-    if (live && events.length) move(events.at(-1)!.at);
+    if (live && events.length) move(coordinate(events.at(-1)!));
   }
   function describe(entry: Entry) { return describeEvent(entry, taskById); }
 
@@ -417,7 +447,7 @@
   let viewStart = $state(0);
   let width = $state(1);
   let viewEnd = $derived(viewStart + width);
-  let minWidth = $derived(Math.min(1_000, duration));
+  let minWidth = $derived(Math.min(byEvent ? 1 : 1_000, duration));
   let drag = $state<{ id: number; start: number; end: number } | null>(null);
 
   function readToggle(key: string, fallback: boolean) {
@@ -436,12 +466,26 @@
   let compressWaits = $state(readToggle('thesis-trace-compress-waits', true));
   $effect(() => savePreference('thesis-trace-compress-waits', compressWaits, true));
   const expandedWaits = new SvelteSet<string>();
-  let waits = $derived(sharedWaits(visibleEvents, duration));
+  let waits = $derived(byEvent ? [] : sharedWaits(visibleEvents, duration));
   let foldedWaits = $derived(compressWaits ? waits.filter(gap => !expandedWaits.has(gap.start + ':' + gap.end)) : []);
   let visibleFolds = $derived(foldedWaits.filter(gap => gap.end > viewStart && gap.start < viewEnd));
   let scale = $derived(waitScale(foldedWaits));
   let left = $derived(scale.display(viewStart));
   let extent = $derived(scale.display(viewEnd) - left);
+
+  let rulerWidth = $state(0);
+  let eventTicks = $derived.by(() => {
+    if (!byEvent || !events.length || !rulerWidth) return [];
+    const labelWidth = 24 + 7 * String(events.at(-1)!.number).length;
+    const minimumStep = Math.max(1, width * labelWidth / rulerWidth);
+    const magnitude = 10 ** Math.floor(Math.log10(minimumStep));
+    const step = [1, 2, 5, 10].find(factor => factor * magnitude >= minimumStep)! * magnitude;
+    const ticks: number[] = [];
+    for (let i = Math.ceil(viewStart / step) * step; i <= viewEnd && i < events.length; i += step) {
+      ticks.push(i);
+    }
+    return ticks;
+  });
 
   function percent(time: number) {
     return (scale.display(time) - left) / extent * 100;
@@ -450,8 +494,8 @@
     return scale.real(left + extent * fraction);
   }
   function setView(start: number, size: number) {
-    width = Math.min(duration, Math.max(minWidth, Math.round(size)));
-    viewStart = Math.max(0, Math.min(duration - width, Math.round(start)));
+    width = Math.min(duration, Math.max(minWidth, size));
+    viewStart = Math.max(0, Math.min(duration - width, start));
   }
   function zoom(factor: number) {
     const anchor = cursor >= viewStart && cursor <= viewEnd ? cursor : viewStart + width / 2;
@@ -461,7 +505,31 @@
   function pan(fraction: number) {
     live = false;
     pause();
-    setView(viewStart + fraction * width, width);
+    panTo(left + fraction * extent);
+  }
+  function panTo(start: number) {
+    const maximum = Math.max(0, scale.display(duration) - extent);
+    const next = Math.max(0, Math.min(maximum, start));
+    const real = scale.real(next);
+    setView(real, scale.real(next + extent) - real);
+  }
+
+  let scrollbar = $state<HTMLDivElement>();
+  let scrollbarWidth = $state(0);
+  let scrollable = $derived(Math.max(0, scale.display(duration) - extent));
+  let contentWidth = $derived(Math.min(1_000_000, scrollbarWidth * scale.display(duration) / extent));
+  $effect(() => {
+    if (!scrollbar || !scrollable) return;
+    const target = left / scrollable * (scrollbar.scrollWidth - scrollbar.clientWidth);
+    if (Math.abs(scrollbar.scrollLeft - target) > 0.5) scrollbar.scrollLeft = target;
+  });
+  function scrollTimeline(event: Event) {
+    const bar = event.currentTarget as HTMLElement;
+    const travel = bar.scrollWidth - bar.clientWidth;
+    if (!travel || !scrollable || Math.abs(bar.scrollLeft - left / scrollable * travel) <= 0.5) return;
+    live = false;
+    pause();
+    panTo(bar.scrollLeft / travel * scrollable);
   }
 
   type Split = 'height' | 'width' | 'taskTree';
@@ -682,7 +750,7 @@
   function move(value: number) {
     reveal(value);
     cursor = value;
-    const index = events.findLastIndex(e => e.at <= value);
+    const index = byEvent ? Math.min(events.length - 1, Math.floor(value)) : events.findLastIndex(e => e.at <= value);
     if (index !== position) void scrollJournal(index);
     position = index;
   }
@@ -696,8 +764,8 @@
     pause();
     position = entry.index;
     selected = entry.id;
-    reveal(entry.at);
-    cursor = entry.at;
+    cursor = coordinate(entry);
+    reveal(cursor);
     void scrollJournal(entry.index);
   }
   async function inspectJournalEvent(entry: Entry) {
@@ -731,7 +799,7 @@
     playing = true;
     let last = performance.now();
     function tick(now: number) {
-      move(Math.min(duration, cursor + (now - last) * speed * 1_000_000));
+      move(Math.min(duration, cursor + (now - last) * speed * (byEvent ? 0.01 : 1_000_000)));
       last = now;
       if (cursor === duration) pause();
       else frame = requestAnimationFrame(tick);
@@ -752,6 +820,7 @@
     editor = 'phpstorm';
     recordedRoot = localRoot = '';
     speed = 0.1;
+    changeAxis(true);
     compressWaits = true;
     expandedWaits.clear();
     recent = undefined;
@@ -872,7 +941,7 @@
     {/if}
     {#if watching}
       <button onclick={() => { stopWatch(); sourceLabel = 'Watch stopped'; }}>Stop watching</button>
-      <label><span class="check-control"><input type="checkbox" bind:checked={live} onchange={() => { pause(); if (live && events.length) move(events.at(-1)!.at); }} /><Check size={13} aria-hidden="true" /></span> Follow latest</label>
+      <label><span class="check-control"><input type="checkbox" bind:checked={live} onchange={() => { pause(); if (live && events.length) move(coordinate(events.at(-1)!)); }} /><Check size={13} aria-hidden="true" /></span> Follow latest</label>
     {:else if !embedded}
       <button disabled={!canWatch} onclick={() => watchFile()}>Watch file…</button>
       {#if !canWatch}<span>Open in Chrome or Edge to watch a local file.</span>{/if}
@@ -887,6 +956,10 @@
     {/if}
     <div class="page-actions">
       {#if fileName && events.length}
+        <div class="axis-mode segmented" role="group" aria-label="Timeline scale">
+          <button aria-label="By event" data-tip="By event" aria-pressed={byEvent} onclick={() => changeAxis(true)}><ListOrdered size={14} aria-hidden="true" /></button>
+          <button aria-label="By time" data-tip="By time" aria-pressed={!byEvent} onclick={() => changeAxis(false)}><Clock size={14} aria-hidden="true" /></button>
+        </div>
         <button class="settings-button" aria-haspopup="dialog" aria-label="Trace help" data-tip="Trace help" onclick={() => help.showModal()}>
           <Info size={16} aria-hidden="true" />
         </button>
@@ -899,12 +972,12 @@
   {#if message}<p role="alert">{message}</p>{/if}
   {#if fileName}
   {#if !embedded}
-  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} data-tip={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
+  <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Recording started · <time datetime={start} data-tip={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
   {/if}
   {#if !events.length}<p>{watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
   <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={`calc(${timelinePercent}% - ${8 * timelinePercent / 100}px)`}>
   <section class="panel timeline" class:collapsed={timelineShare === 0}>
-    <dialog class="settings task-menu" bind:this={taskMenu} aria-labelledby="task-filter-title">
+    <dialog closedby="any" class="settings task-menu" bind:this={taskMenu} aria-labelledby="task-filter-title">
       <div class="panelhead"><h2 id="task-filter-title">Visible tasks</h2>
         <form method="dialog"><button class="settings-button">Close</button></form>
       </div>
@@ -927,7 +1000,7 @@
         {/each}
       </div>
     </dialog>
-    <dialog class="settings" bind:this={help} aria-labelledby="help-title">
+    <dialog closedby="any" class="settings" bind:this={help} aria-labelledby="help-title">
       <div class="panelhead"><h2 id="help-title">Trace help</h2>
         <form method="dialog"><button class="settings-button">Close</button></form>
       </div>
@@ -939,9 +1012,11 @@
           <span>{'D{N}'} · Daemon</span>
         </div>
         <div class="legend">
-          <span><Circle size={7} fill="currentColor" aria-hidden="true" />Created</span>
+          <span><Plus size={12} aria-hidden="true" />Created</span>
+          <span><Play size={12} aria-hidden="true" />Started</span>
           <span><i class="solid"></i>Running</span>
           <span><i class="line"></i>Suspended</span>
+          <span><Flag size={14} aria-hidden="true" />Body ended</span>
           <span data-tone="cancelled"><Hand size={14} aria-hidden="true" />Cancel request</span>
           <span data-tone="cancelled"><X size={14} aria-hidden="true" />Cancelled</span>
           <span data-tone="failed"><ExclamationMark size={14} aria-hidden="true" />Failed</span>
@@ -960,7 +1035,7 @@
         </div>
       </div>
     </dialog>
-    <div class="scroll" use:trackpad bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" style:--tree-width={treeShare === undefined ? undefined : `calc(${treeShare}% - ${24 * treeShare / 100}px)`}>
+    <div class="scroll" use:trackpad bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" class:event-axis={byEvent} style:--tree-width={treeShare === undefined ? undefined : `calc(${treeShare}% - ${24 * treeShare / 100}px)`}>
     <div class="row axis">
       <div class="timeline-heading">
         <h2>Timeline</h2>
@@ -968,15 +1043,21 @@
           {hiddenTasks.size ? (tasks.length - hiddenTasks.size) + ' of ' : ''}{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
         </button>
       </div>
-      <div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" data-tip="Drag or pinch to zoom · Swipe sideways to pan"
+      <div class="ruler" bind:clientWidth={rulerWidth} class:with-folds={visibleFolds.length > 0} role="group" aria-label={byEvent ? "Event ruler" : "Time ruler"} data-tip="Drag or pinch to zoom · Swipe sideways to pan"
       onpointerdown={beginRange} onpointermove={moveOnRuler}
       onpointerup={endRange} onlostpointercapture={() => drag = null}>
+      {#if byEvent}
+        {#each eventTicks as index (index)}
+          <span style:left={percent(index)+'%'}>{eventRef(index)}</span>
+        {/each}
+      {:else}
       {#each [0, 25, 50, 75, 100] as tick}
         {@const at = Math.round(timeAt(tick / 100))}
         {@const unit = width >= 1e9 ? 1e9 : 1e6}
         {@const digits = Math.max(0, Math.ceil(-Math.log10(width / 4 / unit)) + 1)}
         <span style:left={tick+'%'} data-tip={ms(at) + ' ms'}>{Number((at / unit).toFixed(digits))} {unit === 1e9 ? 's' : 'ms'}</span>
       {/each}
+      {/if}
       {#each visibleFolds as gap}
         {@const start = percent(Math.max(viewStart, gap.start))}
         {@const end = percent(Math.min(viewEnd, gap.end))}
@@ -1020,28 +1101,34 @@
           </button>
         </div>
         <div class="track">
+          {#each eventTicks as index (index)}
+            <i class="event-gridline" aria-hidden="true" style:left={percent(index)+'%'}></i>
+          {/each}
           {#each item.spans as span}
+            {@const start = coordinate(span.start)}
+            {@const end = span.end ? coordinate(span.end) : duration}
             {#if span.start.event === 'TaskCreated'}
-              {#if span.start.at >= viewStart && span.start.at <= viewEnd}
+              {#if start >= viewStart && start <= viewEnd}
                 {@const started = item.history.find(e => e.event === 'TaskStarted')}
-                <button class="creation" style:z-index={span.start.index} style:left={percent(span.start.at)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
+                <button class="marker" style:z-index={span.start.index} style:left={percent(start)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
                   data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
-                  onclick={() => inspect(span.start)}><Circle size={7} fill="currentColor" aria-hidden="true" /></button>
+                  onclick={() => inspect(span.start)}><Plus size={12} aria-hidden="true" /></button>
               {/if}
-            {:else if span.start.event !== 'TaskBodyEnded' && span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
+            {:else if span.start.event !== 'TaskBodyEnded' && end > start && end > viewStart && start < viewEnd}
               <button class="slice" style:z-index={span.start.index} class:wait={span.start.event === 'TaskSuspended'}
-                style:--span-start={percent(Math.max(viewStart, span.start.at))+'%'} style:--span-end={percent(Math.min(viewEnd, span.end))+'%'}
-                data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
+                class:joined-end={span.start.event !== 'TaskSuspended' && span.end && markerIcon(span.end) && end <= viewEnd}
+                style:--span-start={percent(Math.max(viewStart, start))+'%'} style:--span-end={percent(Math.min(viewEnd, end))+'%'}
+                data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms((span.end?.at ?? elapsed)-span.start.at)+' ms'}
                 aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => inspect(span.start)}></button>
             {/if}
           {/each}
-          {#each item.markers as group}
+          {#each (byEvent ? item.history.filter(markerIcon).map(e => [e]) : item.markers) as group}
             {@const e = group.at(-1)!}
-            {#if e.at >= viewStart && e.at <= viewEnd}
+            {#if coordinate(e) >= viewStart && coordinate(e) <= viewEnd}
               {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
-              {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? Hand : null}
+              {@const Marker = markerIcon(e)}
               <button class="marker" style:z-index={e.index} data-tone={eventTone(e)}
-                style:left={percent(e.at)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
+                style:left={percent(coordinate(e))+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
                 onclick={() => inspect(group[(group.findIndex(entry => entry.index === position) + 1) % group.length])}>
                 {#if Marker}<Marker size={12} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
               </button>
@@ -1053,15 +1140,23 @@
     {#if cursor >= viewStart && cursor <= viewEnd}
       <div class="cursor-track" aria-hidden="true"><i class="needle" style:left={percent(cursor)+'%'}></i></div>
     {/if}
+    {#if width < duration}
+      <div class="scrollbar-row">
+        <div class="plot-scrollbar" role="region" aria-label="Scroll timeline" tabindex="0"
+          bind:this={scrollbar} bind:clientWidth={scrollbarWidth} onscroll={scrollTimeline}>
+          <div style:width={contentWidth+'px'}></div>
+        </div>
+      </div>
+    {/if}
     {@render splitter('taskTree')}
     </div></div>
     <div class="controls transport">
-      <div class="event-steps" role="group" aria-label="Event navigation">
+      <div class="segmented" role="group" aria-label="Event navigation">
         <button aria-label="Previous event" data-tip="Previous event" data-shortcut="←" onclick={() => step(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
         <button aria-label="Next event" data-tip="Next event" data-shortcut="→" onclick={() => step(1)}><ChevronRight size={14} aria-hidden="true" /></button>
       </div>
       <div class="playback" role="group" aria-label="Playback">
-        <output data-tip="Playback position">{(cursor / 1e9).toFixed(3)} s</output>
+        <output data-tip="Playback position">{byEvent ? eventRef(position) : (cursor / 1e9).toFixed(3) + ' s'}</output>
         <div class="play-split">
           <button class="play" data-tip={playing ? 'Pause' : 'Play recording'} data-shortcut="Space" aria-label={playing ? 'Pause' : 'Play recording'} onclick={play}>{#if playing}<Pause size={14} aria-hidden="true" />{:else}<Play size={14} aria-hidden="true" />{/if}</button>
           <span class="speed-picker"><select aria-label="Playback speed" data-tip={`Playback speed · ${speed}×`} bind:this={speedSelect} bind:value={speed}>
@@ -1071,14 +1166,14 @@
           </select><ChevronDown size={14} aria-hidden="true" /></span>
         </div>
       </div>
-      <div class="zoom-controls" role="group" aria-label="Timeline zoom">
+      <div class="segmented" role="group" aria-label="Timeline zoom">
         <button aria-label="Zoom out" data-tip="Zoom out" data-shortcut="−" disabled={width >= duration} onclick={() => zoom(2)}><ZoomOut size={14} aria-hidden="true" /></button>
         <button aria-label="Zoom in" data-tip="Zoom in" data-shortcut="+" disabled={width <= minWidth} onclick={() => zoom(0.5)}><ZoomIn size={14} aria-hidden="true" /></button>
         <button aria-label="Fit recording" data-tip="Fit recording" data-shortcut="0" disabled={width >= duration} onclick={() => setView(0, duration)}><MoveHorizontal size={14} aria-hidden="true" /></button>
       </div>
       <div class="overview">
         <div class="overview-track" style:--window-midpoint={(viewStart + width / 2) / duration * 100 + '%'} role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
-          aria-valuenow={Math.round(cursor)} aria-valuetext={clockLabel(cursor)} ondblclick={toggleOverviewZoom}
+          aria-valuenow={Math.round(cursor)} aria-valuetext={byEvent ? eventRef(position) : clockLabel(cursor)} ondblclick={toggleOverviewZoom}
           bind:clientWidth={overviewWidth} onpointerdown={startBrush} onpointermove={updateBrush}
           onpointerup={finishBrush} onpointercancel={clearBrush} onlostpointercapture={clearBrush}>
           {#each bins as bin}
@@ -1090,7 +1185,7 @@
           {#if brushTip}
             <span class="overview-tip" class:to-left={brushTip.x > overviewWidth / 2}
               style:left={brushTip.x+'px'} style:top={brushTip.y+'px'}>
-              {rangeSeconds(viewStart)} – {rangeSeconds(viewEnd)}
+              {rangeLabel(viewStart)} – {rangeLabel(viewEnd)}
             </span>
           {/if}
         </div>
@@ -1145,7 +1240,7 @@
   {:else}<p>Select a trace file to start, or <a href={example} download="catalog.ndjson">download the example recording</a>.</p>{/if}
 </section>
 
-<dialog class="settings" bind:this={settings} aria-labelledby="page-settings">
+<dialog closedby="any" class="settings" bind:this={settings} aria-labelledby="page-settings">
   <div class="panelhead"><h2 id="page-settings">Settings</h2>
     <form method="dialog"><button class="settings-button">Close</button></form>
   </div>

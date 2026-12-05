@@ -8,6 +8,8 @@ lives here. The format is described in `README.md`.
 - The recorder creates `./var/traces/.gitignore` with a single `*` line when it creates its default directory.
   Create the ignore file exclusively so concurrent recorders preserve existing Git rules.
 
+- On the event axis, use the same recording indices for ruler labels and grid lines. Zoom changes the tick spacing.
+- Place the left edge of every timeline event icon at its event coordinate on both scales.
 - Trace Studio shows keyboard focus without an extra outline. Use the existing border or text for focus cues.
 - Trace Studio in `studio/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.
   Build it with `make -C packages/async-trace/studio build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.

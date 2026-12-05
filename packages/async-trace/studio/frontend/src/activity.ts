@@ -21,11 +21,11 @@ export function clockLabel(at: number) {
   return at >= 1e9 ? (at / 1e9).toFixed(3) + ' s' : Number((at / 1e6).toFixed(3)) + ' ms';
 }
 
-export function histogram(events: Entry[], duration: number, count: number) {
+export function histogram(events: Entry[], duration: number, count: number, coordinate: (entry: Entry) => number) {
   const bins = Array.from({ length: count }, () => ({ count: 0, tone: '', first: -1 }));
   let peak = 1;
   for (const e of events) {
-    const bin = bins[Math.min(count - 1, Math.floor(e.at / duration * count))];
+    const bin = bins[Math.min(count - 1, Math.floor(coordinate(e) / duration * count))];
     if (!bin.count) bin.first = e.index;
     bin.count++;
     peak = Math.max(peak, bin.count);
