@@ -9,10 +9,11 @@
   import Diamond from '@lucide/svelte/icons/diamond';
   import ExclamationMark from '@lucide/svelte/icons/exclamation-mark';
   import Hand from '@lucide/svelte/icons/hand';
-  import Minus from '@lucide/svelte/icons/minus';
+  import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
+  import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import Pause from '@lucide/svelte/icons/pause';
   import Play from '@lucide/svelte/icons/play';
-  import Plus from '@lucide/svelte/icons/plus';
+  import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import Info from '@lucide/svelte/icons/info';
   import Settings from '@lucide/svelte/icons/settings';
   import X from '@lucide/svelte/icons/x';
@@ -25,7 +26,7 @@
 
   import logo from '../thesis-logo.png?inline';
   import example from './catalog.ndjson?url&inline';
-  import { recentFile, type Recent } from './recent';
+  import { clearRecentFiles, recentFile, type Recent } from './recent';
 
   let sources = $state.raw<Record<string, Record<number, string>>>({});
   const themes = ['day', 'system', 'night'] as const;
@@ -45,10 +46,13 @@
     if (typeof saved.recordedRoot === 'string') recordedRoot = saved.recordedRoot;
     if (typeof saved.localRoot === 'string') localRoot = saved.localRoot;
   } catch { /* Preferences are optional for local HTML files. */ }
-  function saveEditor() {
-    try { localStorage.setItem('thesis-trace-editor', JSON.stringify({ editor, recordedRoot, localRoot })); }
+  $effect(() => {
+    try {
+      if (editor === 'phpstorm' && !recordedRoot && !localRoot) localStorage.removeItem('thesis-trace-editor');
+      else localStorage.setItem('thesis-trace-editor', JSON.stringify({ editor, recordedRoot, localRoot }));
+    }
     catch { /* The settings still apply to this page. */ }
-  }
+  });
   function editorLink(file: string, line: number) {
     const root = recordedRoot.replace(/\/+$/, '');
     if (recordedRoot.startsWith('/') && localRoot.startsWith('/') && file.startsWith(root + '/')) {
@@ -226,7 +230,11 @@
     }
     clearBrush();
   }
-  function zoomToPeak(e: MouseEvent) {
+  function toggleOverviewZoom(e: MouseEvent) {
+    if (width < duration) {
+      setView(0, duration);
+      return;
+    }
     if (e.target instanceof HTMLElement && e.target.dataset.edge) return;
     const at = overviewTime(e);
     const bin = bins[Math.min(bins.length - 1, Math.floor(at / duration * bins.length))];
@@ -249,6 +257,14 @@
   let position = $state(-1);
   let cursor = $state(0);
   let fileName = $state('');
+  let journalPath = $derived.by(() => {
+    if (!fileName) return;
+    if (embedded && location.protocol === 'file:') {
+      const sibling = new URL(encodeURIComponent(fileName), location.href);
+      return decodeURIComponent(sibling.pathname);
+    }
+    if (pathHint?.startsWith('/') && pathHint.split('/').at(-1) === fileName) return pathHint;
+  });
   let sourceLabel = $state('Local recording');
   let start = $state('');
   const localDate = new Intl.DateTimeFormat(undefined, {
@@ -304,8 +320,6 @@
       if (!next.start) throw Error('Empty recording');
       if (token !== generation) return;
       publish(next, true);
-      const firstWork = bursts.slice(1).find(b => b.createsTask);
-      if (firstWork && duration > 1e9) focusBurst(firstWork);
       fileName = file.name;
       sourceLabel = 'Local recording';
       message = '';
@@ -391,7 +405,14 @@
     await poll();
   }
   let playing = $state(false);
+  let speedSelect: HTMLSelectElement;
+  const playbackRates = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1];
   let speed = $state(0.1);
+  try {
+    const saved = Number(localStorage.getItem('thesis-trace-speed'));
+    if (playbackRates.includes(saved)) speed = saved;
+  } catch { /* Local snapshots can run without storage. */ }
+  $effect(() => savePreference('thesis-trace-speed', speed, 0.1));
   let frame = 0;
   let viewStart = $state(0);
   let width = $state(1);
@@ -399,7 +420,21 @@
   let minWidth = $derived(Math.min(1_000, duration));
   let drag = $state<{ id: number; start: number; end: number } | null>(null);
 
-  let compressWaits = $state(true);
+  function readToggle(key: string, fallback: boolean) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value === 'true';
+    } catch { return fallback; }
+  }
+  function savePreference(key: string, value: boolean | number, fallback: boolean | number) {
+    try {
+      if (value === fallback) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(value));
+    }
+    catch { /* Settings still apply when storage is unavailable. */ }
+  }
+  let compressWaits = $state(readToggle('thesis-trace-compress-waits', true));
+  $effect(() => savePreference('thesis-trace-compress-waits', compressWaits, true));
   const expandedWaits = new SvelteSet<string>();
   let waits = $derived(sharedWaits(visibleEvents, duration));
   let foldedWaits = $derived(compressWaits ? waits.filter(gap => !expandedWaits.has(gap.start + ':' + gap.end)) : []);
@@ -431,7 +466,9 @@
 
   type Split = 'height' | 'width' | 'taskTree';
   let treeShare = $state<number>();
+  const defaultTimelineShare = 65;
   let timelineShare = $state<number>();
+  let timelinePercent = $derived(timelineShare ?? defaultTimelineShare);
   let eventShare = $state(60);
   let resizing: { id: number; offset: number } | null = null;
 
@@ -473,9 +510,40 @@
     setShare(split, (position - start) / size * 100 + (e.key === keys[0] ? -5 : 5));
   }
 
-  function trackpad(chart: HTMLElement) {
-    const ruler = chart.querySelector<HTMLElement>('.ruler')!;
+  function trackpad(viewport: HTMLElement) {
+    const ruler = viewport.querySelector<HTMLElement>('.ruler')!;
     let pinch: { extent: number; anchor: number; fraction: number } | null = null;
+
+    let scrub: { id: number; x: number; moved: boolean } | null = null;
+    let skipClick = false;
+
+    function nearCursor(event: PointerEvent) {
+      const line = viewport.querySelector('.needle');
+      return line && Math.abs(event.clientX - line.getBoundingClientRect().left) <= 5;
+    }
+    function grabCursor(event: PointerEvent) {
+      skipClick = false;
+      if (scrub || drag || resizing || event.button !== 0 || !nearCursor(event)) return;
+      if (!(event.target instanceof Element)) return;
+      event.target.setPointerCapture(event.pointerId);
+      scrub = { id: event.pointerId, x: event.clientX, moved: false };
+      pause();
+      live = false;
+      event.stopPropagation();
+    }
+    function dragCursor(event: PointerEvent) {
+      viewport.classList.toggle('over-cursor', Boolean(scrub || nearCursor(event)));
+      if (scrub?.id !== event.pointerId) return;
+      if (Math.abs(event.clientX - scrub.x) >= 2) scrub.moved = true;
+      if (scrub.moved) move(Math.round(timeAt(fractionAt(event.clientX))));
+    }
+    function releaseCursor(event: PointerEvent) {
+      if (scrub?.id !== event.pointerId) return;
+      skipClick = event.type === 'pointerup' && scrub.moved;
+      if (skipClick) move(Math.round(timeAt(fractionAt(event.clientX))));
+      scrub = null;
+      viewport.classList.remove('over-cursor');
+    }
 
     function fractionAt(x: number) {
       const bounds = ruler.getBoundingClientRect();
@@ -488,7 +556,7 @@
       setView(realStart, scale.real(start + displayWidth) - realStart);
     }
     function wheel(event: WheelEvent) {
-      if (drag || !(event.target instanceof Element) || !event.target.closest('.track, .ruler')) return;
+      if (drag || scrub || resizing) return;
       const pixels = ruler.getBoundingClientRect().width;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pixels : 1;
       if (event.ctrlKey || event.metaKey) {
@@ -509,7 +577,7 @@
     // Safari sends cumulative gesture scales from the start of a pinch.
     type Gesture = MouseEvent & { scale: number };
     function gestureStart(event: Event) {
-      if (drag || !(event.target instanceof Element) || !event.target.closest('.track, .ruler')) return;
+      if (drag || scrub || resizing) return;
       event.preventDefault();
       pause();
       const fraction = fractionAt((event as Gesture).clientX);
@@ -527,10 +595,21 @@
     }
     const listeners = new AbortController();
     const options = { passive: false, signal: listeners.signal };
-    chart.addEventListener('wheel', wheel, options);
-    chart.addEventListener('gesturestart', gestureStart, options);
-    chart.addEventListener('gesturechange', gestureChange, options);
-    chart.addEventListener('gestureend', gestureEnd, options);
+    const capture = { capture: true, signal: listeners.signal };
+    viewport.addEventListener('pointerdown', grabCursor, capture);
+    viewport.addEventListener('pointermove', dragCursor, capture);
+    viewport.addEventListener('pointerup', releaseCursor, capture);
+    viewport.addEventListener('lostpointercapture', releaseCursor, capture);
+    viewport.addEventListener('click', event => {
+      if (!skipClick || !event.detail) return;
+      skipClick = false;
+      event.stopPropagation();
+      event.preventDefault();
+    }, capture);
+    viewport.addEventListener('wheel', wheel, options);
+    viewport.addEventListener('gesturestart', gestureStart, options);
+    viewport.addEventListener('gesturechange', gestureChange, options);
+    viewport.addEventListener('gestureend', gestureEnd, options);
     return { destroy: () => listeners.abort() };
   }
   function reveal(time: number) {
@@ -549,6 +628,10 @@
     const time = pointerTime(event);
     drag = { id: event.pointerId, start: time, end: time };
   }
+  function moveOnRuler(event: PointerEvent) {
+    if (drag?.id !== event.pointerId) return;
+    drag.end = pointerTime(event);
+  }
   function endRange(event: PointerEvent) {
     if (drag?.id !== event.pointerId) return;
     const end = pointerTime(event);
@@ -565,7 +648,6 @@
   }
   let task = $derived(tasks.find(t => t.id === selected && !hiddenTasks.has(t.id)) ?? tasks.find(t => !hiddenTasks.has(t.id)));
   let current = $derived(task?.history.findLast(e => e.index <= position));
-  let atDeclaration = $derived(current?.event === 'TaskCreated' || current?.event === 'TaskStarted');
   let sourceLocation = $derived(current && eventLocation(current, model.tasks));
   let run = $derived.by(() => {
     if (!task || !current || current.event !== 'TaskResumed') return null;
@@ -580,8 +662,6 @@
       endLabel: end?.event === 'TaskSuspended' ? null : end ? phase(end) : 'End of run not recorded',
     };
   });
-  let status = $derived(phase(task?.history.findLast(e => e.index <= position && e.event !== 'TaskCancellationRequested')));
-  let cancellation = $derived(task?.history.findLast(e => e.index <= position && e.event === 'TaskCancellationRequested'));
 
   const outcomeIcons = { Failed: ExclamationMark, Cancelled: X, Returned: Check };
 
@@ -658,20 +738,50 @@
     }
     frame = requestAnimationFrame(tick);
   }
-  let showControls = $state(false);
+
   let settings: HTMLDialogElement;
   let help = $state<HTMLDialogElement>(null!);
+
+  let resetting = $state(false);
+  let resetStatus = $state('');
+  async function resetSettings() {
+    resetting = true;
+    resetStatus = '';
+    theme = 'system';
+    delete document.documentElement.dataset.theme;
+    editor = 'phpstorm';
+    recordedRoot = localRoot = '';
+    speed = 0.1;
+    compressWaits = true;
+    expandedWaits.clear();
+    recent = undefined;
+    try {
+      await Promise.all([
+        clearRecentFiles(),
+        Promise.resolve().then(() => {
+          for (const key of Object.keys(localStorage)) {
+            if (key.startsWith('thesis-trace-')) localStorage.removeItem(key);
+          }
+        }),
+      ]);
+      resetStatus = 'Settings cleared.';
+    } catch {
+      resetStatus = 'Defaults restored. Some browser storage could not be cleared.';
+    } finally {
+      resetting = false;
+    }
+  }
 
   function handleShortcut(event: KeyboardEvent) {
     if (taskMenu?.open || settings?.open || help?.open || !visibleEvents.length || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
-    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('select, textarea, input:not([type="range"])'))) return;
+    if (target instanceof HTMLSelectElement && (target !== speedSelect || event.key !== ' ' || target.matches(':open'))) return;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.closest('textarea, input:not([type="range"])'))) return;
 
     if (event.shiftKey && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== '+') return;
 
     switch (event.key) {
       case ' ':
-        if (target instanceof HTMLElement && target.closest('button, summary, a[href]')) return;
         if (!event.repeat) play();
         break;
       case 'ArrowLeft':
@@ -701,7 +811,7 @@
     data-tip={split === 'taskTree' ? 'Drag to resize the task tree' : undefined}
     aria-label={split === 'height' ? 'Timeline height' : split === 'taskTree' ? 'Task tree width' : 'Events width'}
     aria-orientation={split === 'height' ? 'horizontal' : 'vertical'}
-    aria-valuenow={Math.round(split === 'height' ? timelineShare ?? 50 : split === 'taskTree' ? treeShare ?? 20 : eventShare)}
+    aria-valuenow={Math.round(split === 'height' ? timelinePercent : split === 'taskTree' ? treeShare ?? 20 : eventShare)}
     aria-valuemin={split === 'width' ? 35 : 0} aria-valuemax={split === 'width' ? 75 : 100}
     onpointerdown={e => startResize(e, split)} onpointermove={e => resizePane(e, split)}
     onlostpointercapture={() => resizing = null} onkeydown={e => resizeByKey(e, split)}
@@ -712,16 +822,12 @@
   </div>
 {/snippet}
 
-{#snippet treeLabel(item: (typeof tasks)[number], showRoot = false)}
-  {@const ref = taskRef(item.id, taskById)}
-  {@const name = item.name === ref ? null : item.name}
-  {@const root = showRoot && item.roles.includes('root')}
-  <span class="task-ref">{ref}{#if name || root}<span> ·</span>{/if}</span>
-  {#if name || root}<span>{name ?? ''}{#if root}<span class="task-role">{name ? ' · root' : 'root'}</span>{/if}</span>{/if}
+{#snippet locationLabel(location: { file: string; line: number })}
+  {location.file.split('/').at(-1)}:{location.line}
 {/snippet}
 
-{#snippet sourceLink(location: { file: string; line: number })}
-  <a class="source-link" href={editorLink(location.file, location.line)} data-tip={location.file + ':' + location.line}>{location.file.split('/').at(-1)}:{location.line}</a>
+{#snippet sourceLink(location: { file: string; line: number }, name?: string | null)}
+  <a class="source-link" href={editorLink(location.file, location.line)} data-tip={location.file + ':' + location.line}>{#if name}{name}{:else}{@render locationLabel(location)}{/if}</a>
 {/snippet}
 
 {#snippet eventDetail(entry: Entry, text: string)}
@@ -739,6 +845,13 @@
       {/each}
     </div>
   {/if}
+{/snippet}
+
+{#snippet sourceBlock(location: { file: string; line: number }, label?: string)}
+  <div class="source-block">
+    <p class="source-caption">{#if label}{label} · {/if}{@render sourceLink(location)}</p>
+    {@render sourceExcerpt(location)}
+  </div>
 {/snippet}
 
 <svelte:window onkeydown={handleShortcut} />
@@ -774,9 +887,6 @@
     {/if}
     <div class="page-actions">
       {#if fileName && events.length}
-        <button class="settings-button" aria-haspopup="dialog" data-tip="Choose visible tasks" onclick={() => taskMenu.showModal()}>
-          {hiddenTasks.size ? (tasks.length - hiddenTasks.size) + ' of ' : ''}{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
-        </button>
         <button class="settings-button" aria-haspopup="dialog" aria-label="Trace help" data-tip="Trace help" onclick={() => help.showModal()}>
           <Info size={16} aria-hidden="true" />
         </button>
@@ -792,7 +902,7 @@
   <div class="intro"><div><h1>{fileName}</h1>{#if Number.isFinite(startTime)}<p>Начало записи · <time datetime={start} data-tip={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
   {/if}
   {#if !events.length}<p>{watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
-  <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={timelineShare === undefined ? undefined : `calc(${timelineShare}% - ${12 * timelineShare / 100}px)`}>
+  <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={`calc(${timelinePercent}% - ${8 * timelinePercent / 100}px)`}>
   <section class="panel timeline" class:collapsed={timelineShare === 0}>
     <dialog class="settings task-menu" bind:this={taskMenu} aria-labelledby="task-filter-title">
       <div class="panelhead"><h2 id="task-filter-title">Visible tasks</h2>
@@ -805,10 +915,15 @@
       </div>
       <div class="settings-body">
         {#each tree as { task: item, depth } (item.id)}
-          <label style:padding-left={Math.min(depth * 12, 60) + 'px'}>
-            <span class="check-control"><input type="checkbox" checked={!hiddenTasks.has(item.id)} onchange={() => toggleTask(item.id)} /><Check size={13} aria-hidden="true" /></span>
-            <span class="tree-label">{@render treeLabel(item, true)}</span>
-          </label>
+          {@const label = taskLabel(item.id, taskById)}
+          {@const location = label === taskRef(item.id, taskById) ? item.location : null}
+          <div class="task-option" style:padding-left={Math.min(depth * 12, 60) + 'px'}>
+            <label>
+              <span class="check-control"><input type="checkbox" checked={!hiddenTasks.has(item.id)} onchange={() => toggleTask(item.id)} /><Check size={13} aria-hidden="true" /></span>
+              <span class="tree-label">{label}{location ? ' ·' : ''}</span>
+            </label>
+            {#if location}{@render sourceLink(location)}{/if}
+          </div>
         {/each}
       </div>
     </dialog>
@@ -841,30 +956,20 @@
           <span><kbd>←</kbd> <kbd>→</kbd> Step by event</span>
           <span><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd> or <kbd>Home</kbd> / <kbd>End</kbd> First / last event</span>
           <span>Click the overview to seek, drag to select a time range, or drag either edge to resize it.</span>
+          <span>Double-click an activity peak to zoom in. When zoomed in, double-click anywhere on the overview to fit the recording.</span>
         </div>
       </div>
     </dialog>
-    {#if showControls}
-    <div class="controls">
-    <div class="transport">
-      <button class="play" aria-label={playing ? 'Pause' : 'Play recording'} onclick={play}>{#if playing}<Pause size={14} aria-hidden="true" />{:else}<Play size={14} aria-hidden="true" />{/if}</button>
-      <button aria-label="Previous event" onclick={() => step(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
-      <button aria-label="Next event" onclick={() => step(1)}><ChevronRight size={14} aria-hidden="true" /></button>
-      <output>{Math.floor(ms(cursor))} ms</output>
-      <span class="select-control"><select aria-label="Playback speed" bind:value={speed}>
-        <option value={0.1}>0.1×</option><option value={0.5}>0.5×</option><option value={1}>1×</option>
-      </select><ChevronDown size={14} aria-hidden="true" /></span>
-      <div class="zoom-controls" role="group" aria-label="Timeline zoom">
-        <button aria-label="Zoom out" disabled={width >= duration} onclick={() => zoom(2)}><Minus size={14} aria-hidden="true" /></button>
-        <button aria-label="Zoom in" disabled={width <= minWidth} onclick={() => zoom(0.5)}><Plus size={14} aria-hidden="true" /></button>
-        <button disabled={width >= duration} onclick={() => setView(0, duration)}>Fit recording</button>
+    <div class="scroll" use:trackpad bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" style:--tree-width={treeShare === undefined ? undefined : `calc(${treeShare}% - ${24 * treeShare / 100}px)`}>
+    <div class="row axis">
+      <div class="timeline-heading">
+        <h2>Timeline</h2>
+        <button aria-haspopup="dialog" data-tip="Choose visible tasks" onclick={() => taskMenu.showModal()}>
+          {hiddenTasks.size ? (tasks.length - hiddenTasks.size) + ' of ' : ''}{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}
+        </button>
       </div>
-    </div>
-    </div>
-    {/if}
-    <div class="scroll" bind:this={timelineScroll} style:height={folded.size ? foldedViewportHeight + 'px' : undefined}><div class="chart" style:--tree-width={treeShare === undefined ? undefined : `calc(${treeShare}% - ${24 * treeShare / 100}px)`} use:trackpad>
-    <div class="row axis"><h2>Timeline</h2><div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" data-tip="Drag or pinch to zoom · Swipe sideways to pan"
-      onpointerdown={beginRange} onpointermove={e => { if (drag?.id === e.pointerId) drag.end = pointerTime(e); }}
+      <div class="ruler" class:with-folds={visibleFolds.length > 0} role="group" aria-label="Time ruler" data-tip="Drag or pinch to zoom · Swipe sideways to pan"
+      onpointerdown={beginRange} onpointermove={moveOnRuler}
       onpointerup={endRange} onlostpointercapture={() => drag = null}>
       {#each [0, 25, 50, 75, 100] as tick}
         {@const at = Math.round(timeAt(tick / 100))}
@@ -884,6 +989,8 @@
       {#if drag}<i class="range-preview" style:left={percent(Math.min(drag.start, drag.end))+'%'} style:right={(100-percent(Math.max(drag.start, drag.end)))+'%'}></i>{/if}
     </div></div>
     {#each visibleRows as { task: item, depth, last, hasChildren, guides } (item.id)}
+      {@const label = taskLabel(item.id, taskById)}
+      {@const ref = taskRef(item.id, taskById)}
       <div class="row" data-task-id={item.id} class:selected={task?.id === item.id}>
         <div class="task-label" style:--depth={depth}>
           <div class="tree-lines" aria-hidden="true">
@@ -904,8 +1011,9 @@
           {:else}
             <span class="tree" aria-hidden="true">{#if depth === 0}<Diamond size={12} aria-hidden="true" />{/if}</span>
           {/if}
-          <div class="task-name"><button class="task" data-tip={taskLabel(item.id, taskById)} onclick={() => inspect(item.history[0])}>{taskLabel(item.id, taskById)}</button>
-            {#if !item.name && item.location}{@render sourceLink(item.location)}{/if}
+          <div class="task-name">
+            <button class="task" aria-label={label} data-tip={label} onclick={() => inspect(item.history[0])}>{item.location ? ref + ' ·' : label}</button>
+            {#if item.location}{@render sourceLink(item.location, item.name === ref ? null : item.name)}{/if}
           </div>
           <button class="hide-task" data-tip="Hide" aria-label={'Hide '+taskRef(item.id, taskById)} onclick={() => toggleTask(item.id)}>
             <X size={12} aria-hidden="true" />
@@ -916,12 +1024,12 @@
             {#if span.start.event === 'TaskCreated'}
               {#if span.start.at >= viewStart && span.start.at <= viewEnd}
                 {@const started = item.history.find(e => e.event === 'TaskStarted')}
-                <button class="creation" style:left={percent(span.start.at)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
+                <button class="creation" style:z-index={span.start.index} style:left={percent(span.start.at)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
                   data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
                   onclick={() => inspect(span.start)}><Circle size={7} fill="currentColor" aria-hidden="true" /></button>
               {/if}
             {:else if span.start.event !== 'TaskBodyEnded' && span.end > span.start.at && span.end > viewStart && span.start.at < viewEnd}
-              <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
+              <button class="slice" style:z-index={span.start.index} class:wait={span.start.event === 'TaskSuspended'}
                 style:--span-start={percent(Math.max(viewStart, span.start.at))+'%'} style:--span-end={percent(Math.min(viewEnd, span.end))+'%'}
                 data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms(Math.min(duration, span.end)-span.start.at)+' ms'}
                 aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => inspect(span.start)}></button>
@@ -932,36 +1040,60 @@
             {#if e.at >= viewStart && e.at <= viewEnd}
               {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
               {@const Marker = e.event === 'TaskEnded' ? outcomeIcons[e.outcome] : e.event === 'TaskCancellationRequested' ? Hand : null}
-              <button class="marker" data-tone={eventTone(e)}
+              <button class="marker" style:z-index={e.index} data-tone={eventTone(e)}
                 style:left={percent(e.at)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
                 onclick={() => inspect(group[(group.findIndex(entry => entry.index === position) + 1) % group.length])}>
                 {#if Marker}<Marker size={12} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
               </button>
             {/if}
           {/each}
-          {#if cursor >= viewStart && cursor <= viewEnd}<i class="needle" style:left={percent(cursor)+'%'}></i>{/if}
         </div>
       </div>
     {/each}
+    {#if cursor >= viewStart && cursor <= viewEnd}
+      <div class="cursor-track" aria-hidden="true"><i class="needle" style:left={percent(cursor)+'%'}></i></div>
+    {/if}
     {@render splitter('taskTree')}
     </div></div>
-    <div class="overview">
-      <div class="overview-track" style:--window-midpoint={(viewStart + width / 2) / duration * 100 + '%'} role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
-        aria-valuenow={Math.round(cursor)} aria-valuetext={clockLabel(cursor)} ondblclick={zoomToPeak}
-        bind:clientWidth={overviewWidth} onpointerdown={startBrush} onpointermove={updateBrush}
-        onpointerup={finishBrush} onpointercancel={clearBrush} onlostpointercapture={clearBrush}>
-        {#each bins as bin}
-          <i class="activity-bin" data-tone={bin.tone || undefined} style:height={bin.height+'%'}></i>
-        {/each}
-        <i class="overview-window" style:left={viewStart/duration*100+'%'} style:right={(100-viewEnd/duration*100)+'%'}></i>
-        <i class="overview-edge" data-edge="start" style:--edge={viewStart/duration*100+'%'} data-tip="Drag start of time range"></i>
-        <i class="overview-edge" data-edge="end" style:--edge={viewEnd/duration*100+'%'} data-tip="Drag end of time range"></i>
-        {#if brushTip}
-          <span class="overview-tip" class:to-left={brushTip.x > overviewWidth / 2}
-            style:left={brushTip.x+'px'} style:top={brushTip.y+'px'}>
-            {rangeSeconds(viewStart)} – {rangeSeconds(viewEnd)}
-          </span>
-        {/if}
+    <div class="controls transport">
+      <div class="event-steps" role="group" aria-label="Event navigation">
+        <button aria-label="Previous event" data-tip="Previous event" data-shortcut="←" onclick={() => step(-1)}><ChevronLeft size={14} aria-hidden="true" /></button>
+        <button aria-label="Next event" data-tip="Next event" data-shortcut="→" onclick={() => step(1)}><ChevronRight size={14} aria-hidden="true" /></button>
+      </div>
+      <div class="playback" role="group" aria-label="Playback">
+        <output data-tip="Playback position">{(cursor / 1e9).toFixed(3)} s</output>
+        <div class="play-split">
+          <button class="play" data-tip={playing ? 'Pause' : 'Play recording'} data-shortcut="Space" aria-label={playing ? 'Pause' : 'Play recording'} onclick={play}>{#if playing}<Pause size={14} aria-hidden="true" />{:else}<Play size={14} aria-hidden="true" />{/if}</button>
+          <span class="speed-picker"><select aria-label="Playback speed" data-tip={`Playback speed · ${speed}×`} bind:this={speedSelect} bind:value={speed}>
+            {#each playbackRates as rate}
+              <option value={rate}>{rate}×</option>
+            {/each}
+          </select><ChevronDown size={14} aria-hidden="true" /></span>
+        </div>
+      </div>
+      <div class="zoom-controls" role="group" aria-label="Timeline zoom">
+        <button aria-label="Zoom out" data-tip="Zoom out" data-shortcut="−" disabled={width >= duration} onclick={() => zoom(2)}><ZoomOut size={14} aria-hidden="true" /></button>
+        <button aria-label="Zoom in" data-tip="Zoom in" data-shortcut="+" disabled={width <= minWidth} onclick={() => zoom(0.5)}><ZoomIn size={14} aria-hidden="true" /></button>
+        <button aria-label="Fit recording" data-tip="Fit recording" data-shortcut="0" disabled={width >= duration} onclick={() => setView(0, duration)}><MoveHorizontal size={14} aria-hidden="true" /></button>
+      </div>
+      <div class="overview">
+        <div class="overview-track" style:--window-midpoint={(viewStart + width / 2) / duration * 100 + '%'} role="slider" tabindex="0" aria-label="Recording position" aria-valuemin={0} aria-valuemax={duration}
+          aria-valuenow={Math.round(cursor)} aria-valuetext={clockLabel(cursor)} ondblclick={toggleOverviewZoom}
+          bind:clientWidth={overviewWidth} onpointerdown={startBrush} onpointermove={updateBrush}
+          onpointerup={finishBrush} onpointercancel={clearBrush} onlostpointercapture={clearBrush}>
+          {#each bins as bin}
+            <i class="activity-bin" data-tone={bin.tone || undefined} style:height={bin.height+'%'}></i>
+          {/each}
+          <i class="overview-window" style:left={viewStart/duration*100+'%'} style:right={(100-viewEnd/duration*100)+'%'}></i>
+          <i class="overview-edge" data-edge="start" style:--edge={viewStart/duration*100+'%'} data-tip="Drag start of time range"></i>
+          <i class="overview-edge" data-edge="end" style:--edge={viewEnd/duration*100+'%'} data-tip="Drag end of time range"></i>
+          {#if brushTip}
+            <span class="overview-tip" class:to-left={brushTip.x > overviewWidth / 2}
+              style:left={brushTip.x+'px'} style:top={brushTip.y+'px'}>
+              {rangeSeconds(viewStart)} – {rangeSeconds(viewEnd)}
+            </span>
+          {/if}
+        </div>
       </div>
     </div>
 
@@ -970,7 +1102,12 @@
   <div class="event-workspace" style:--events-fr={eventShare + 'fr'} style:--inspector-fr={(100 - eventShare) + 'fr'} style:--event-id-width={String(events.at(-1)?.number ?? 1).length + 1 + 'ch'}>
     {#if events.length}
       <section class="panel">
-        <div class="panelhead"><h2>Events</h2><code>{visibleEvents.length} events</code></div>
+        <div class="panelhead journal-heading">
+          <h2>Events <span class="event-count">({visibleEvents.length})</span></h2>
+          {#if journalPath}
+            <a class="source-link" href={editorLink(journalPath, 1)} data-tip={`Open in ${editor === 'vscode' ? 'VS Code' : 'PhpStorm'} · ${journalPath}`}>{fileName}</a>
+          {/if}
+        </div>
         <div class="event-journal" bind:this={journal}>
         {#each visibleEvents as e (e.index)}
           <div class="event" data-event-index={e.index} class:active={position === e.index}>
@@ -981,29 +1118,24 @@
       </section>
     {/if}
     {#if task}{@render splitter('width')}<section class="panel inspector">
-      <div class="panelhead"><h2>Inspector</h2><time data-tip={cursor + ' ns'}>{clockLabel(cursor)}</time></div>
+      <div class="panelhead"><h2>Source</h2><span class="inspector-task">{taskLabel(task.id, taskById)}</span></div>
       <div class="details">
-        <h3>{taskLabel(task.id, taskById)} <span class="status" data-tone={status.toLowerCase()}>{status}</span></h3>
-        {#if task.location}{@render sourceLink(task.location)}{/if}
-        {#if cancellation}<p data-tone="cancelled">{describe(cancellation)}</p>{/if}
         {#if current}
-          <div class="latest"><strong><code>E{current.number}</code> {eventLabel(current)}</strong><time>{ms(current.at)} ms</time></div>
-          {#if !run && !atDeclaration && current !== cancellation}<p>{@render eventDetail(current, describe(current))}</p>{/if}
           {#if run}
-            <div class="run-boundaries">
-              <p>Resumed after wait{#if run.from}{' · '}{@render sourceLink(run.from)}{/if}</p>
-              {#if run.from && !run.sameLine}{@render sourceExcerpt(run.from)}{/if}
-              {#if run.endLabel}<p>{run.endLabel}{#if run.to}{' · '}{@render sourceLink(run.to)}{/if}
-                {#if run.end}<time> · {clockLabel(run.end.at)}</time>{/if}</p>{/if}
-              {#if run.to}{@render sourceExcerpt(run.to)}{/if}
-            </div>
+            {#if run.from}{@render sourceBlock(run.from, 'Resumed after wait')}{:else}<p>Resumed after wait</p>{/if}
+            {#if run.endLabel}
+              <p>{run.endLabel}{#if run.end}<time> · {clockLabel(run.end.at)}</time>{/if}</p>
+            {/if}
+            {#if run.to && !run.sameLine}{@render sourceBlock(run.to)}{/if}
           {:else if sourceLocation}
-            {@render sourceExcerpt(sourceLocation)}
+            {@render sourceBlock(sourceLocation)}
           {/if}
           <details class="event-json">
             <summary><ChevronRight size={14} aria-hidden="true" /> Event JSON</summary>
             <pre>{formatEventJson(current.json)}</pre>
           </details>
+        {:else if task.location}
+          {@render sourceBlock(task.location)}
         {/if}
       </div>
     </section>{/if}
@@ -1017,26 +1149,31 @@
   <div class="panelhead"><h2 id="page-settings">Settings</h2>
     <form method="dialog"><button class="settings-button">Close</button></form>
   </div>
-  <div class="settings-body">
-    <fieldset class="theme-picker">
-      <legend>Theme</legend>
-      <div class="theme-options">
-        {#each themes as value}
-          <label><input type="radio" name="theme" checked={theme === value} onchange={() => selectTheme(value)} />
-            {value[0].toUpperCase() + value.slice(1)}</label>
-        {/each}
-      </div>
-    </fieldset>
-    <label><span class="check-control"><input type="checkbox" bind:checked={showControls} /><Check size={13} aria-hidden="true" /></span> Show playback and zoom controls</label>
-  {#if waits.length}
-    <label class="wait-toggle"><span class="check-control"><input type="checkbox" bind:checked={compressWaits} onchange={() => expandedWaits.clear()} /><Check size={13} aria-hidden="true" /></span> Compress waits</label>
-  {/if}
-    <h3>Source links</h3>
-    <label>Open in <span class="select-control"><select bind:value={editor} onchange={saveEditor}><option value="phpstorm">PhpStorm</option><option value="vscode">VS Code</option></select><ChevronDown size={14} aria-hidden="true" /></span></label>
-    <fieldset class="project-paths">
-      <legend>Map project paths</legend>
-      <label>Recorded directory <input type="text" bind:value={recordedRoot} onchange={saveEditor} placeholder="/app" /></label>
-      <label>Local directory <input type="text" bind:value={localRoot} onchange={saveEditor} placeholder="/home/me/project" /></label>
-    </fieldset>
+  <div class="preferences">
+    <section aria-labelledby="display-settings">
+      <h3 id="display-settings">Display</h3>
+      <fieldset class="theme-picker">
+        <legend>Theme</legend>
+        <div class="theme-options">
+          {#each themes as value}
+            <label><input type="radio" name="theme" checked={theme === value} onchange={() => selectTheme(value)} />
+              {value[0].toUpperCase() + value.slice(1)}</label>
+          {/each}
+        </div>
+      </fieldset>
+      {#if waits.length}
+        <label class="wait-toggle"><span class="check-control"><input type="checkbox" bind:checked={compressWaits} onchange={() => expandedWaits.clear()} /><Check size={13} aria-hidden="true" /></span> Compress waits</label>
+      {/if}
+    </section>
+    <section aria-labelledby="source-settings">
+      <h3 id="source-settings">Source links</h3>
+      <label class="preference-row">Open in <span class="select-control"><select bind:value={editor}><option value="phpstorm">PhpStorm</option><option value="vscode">VS Code</option></select><ChevronDown size={14} aria-hidden="true" /></span></label>
+      <label class="preference-row">Recorded directory <input type="text" bind:value={recordedRoot} placeholder="/app" /></label>
+      <label class="preference-row">Local directory <input type="text" bind:value={localRoot} placeholder="/home/me/project" /></label>
+    </section>
   </div>
+  <footer class="settings-footer">
+    <button class="settings-button" disabled={resetting} data-tip="Clears saved preferences from this browser." onclick={resetSettings}>Reset all settings</button>
+    {#if resetStatus}<p role="status">{resetStatus}</p>{/if}
+  </footer>
 </dialog>

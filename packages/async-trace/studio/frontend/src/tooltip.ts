@@ -3,6 +3,12 @@ export function tooltip(popup: HTMLElement) {
   const options = { capture: true, signal: listeners.signal };
   let owner: HTMLElement | null = null;
 
+  const label = document.createTextNode('');
+  const shortcut = document.createElement('span');
+  const key = document.createElement('kbd');
+  shortcut.append(' · Shortcut ', key);
+  popup.append(label, shortcut);
+
   let timer: number | undefined;
   let anchor = { x: 0, y: 0, below: 0 };
 
@@ -22,7 +28,10 @@ export function tooltip(popup: HTMLElement) {
       owner.setAttribute('aria-describedby', popup.id);
       popup.showPopover();
     }
-    if (popup.textContent !== owner.dataset.tip) popup.textContent = owner.dataset.tip;
+    if (label.data !== owner.dataset.tip) label.data = owner.dataset.tip;
+    const binding = owner.dataset.shortcut ?? '';
+    shortcut.hidden = !binding;
+    if (key.textContent !== binding) key.textContent = binding;
     const { x, y, below } = anchor;
     const { width, height } = popup.getBoundingClientRect();
     const gap = 8;

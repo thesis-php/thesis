@@ -1,6 +1,6 @@
 import type { Entry } from './recording';
 
-export type Burst = { first: Entry; last: Entry; createsTask: boolean };
+export type Burst = { first: Entry; last: Entry };
 
 export function activity(events: Entry[], duration: number) {
   const bursts: Burst[] = [];
@@ -9,11 +9,10 @@ export function activity(events: Entry[], duration: number) {
   for (const entry of events) {
     let burst = bursts.at(-1);
     if (!burst || entry.at - burst.last.at > gap) {
-      burst = { first: entry, last: entry, createsTask: false };
+      burst = { first: entry, last: entry };
       bursts.push(burst);
     }
     burst.last = entry;
-    if (entry.event === 'TaskCreated') burst.createsTask = true;
   }
   return bursts;
 }

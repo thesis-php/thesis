@@ -3,9 +3,19 @@ import type { FileHandle } from './source';
 export type Recent = { kind: 'snapshot'; name: string; contents: Blob }
   | { kind: 'watch'; name: string; handle: FileHandle };
 
+const databaseName = 'thesis-async-trace-viewer';
+
+export function clearRecentFiles(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(databaseName);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
 function connect(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('thesis-async-trace-viewer', 1);
+    const request = indexedDB.open(databaseName, 1);
     request.onupgradeneeded = () => request.result.createObjectStore('recordings');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);

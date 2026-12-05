@@ -21,7 +21,7 @@ final class HtmlRecording
             $output = exceptionally(static fn() => fopen($temporary, 'w'));
 
             try {
-                self::write($path, $output);
+                self::write($path, $output, withSource: true);
             } finally {
                 exceptionally(static fn() => fclose($output));
             }

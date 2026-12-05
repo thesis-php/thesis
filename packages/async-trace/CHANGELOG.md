@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.ndjson` extension in `./var/traces/` by default) and saves a standalone HTML snapshot beside the recording.
+- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.ndjson` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording.
+- Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace and remembers the wait compression setting.
+- Settings can clear all saved Studio preferences and the recent file from browser storage.
+- Pinch to zoom and swipe to pan anywhere in the timeline viewport, including below the last task. Drag the playback cursor anywhere along its vertical line to scrub through events.
+- Overlapping timeline marks follow recording order, with later events and spans drawn on top.
+- Task names in the timeline link to their declaration in the configured editor.
+- The Events header links a local HTML snapshot to its sibling recording in the configured editor.
+- Recordings open at full zoom range with playback controls and a minimap below the timeline. Double-click the minimap to restore the full recording after zooming in. Tooltips show keyboard shortcuts.
+- Trace Studio remembers the selected playback speed (0.001× to 1×). Space toggles playback after selecting an event, changing speed or using a timeline button.
 - Trace Studio labels events, ordinary tasks and daemons with recording-wide references such as `E6`, `T2` and `D5`.
 - The Trace Studio task filter initially hides tasks created in a `vendor` directory.
 - Trace Studio follows the system colour scheme by default and remembers an explicit day or night theme.

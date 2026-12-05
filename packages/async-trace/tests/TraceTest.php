@@ -18,6 +18,7 @@ final class TraceTest
         \assert($file !== false);
 
         try {
+            $line = __LINE__ + 1;
             Assert::same(trace(static fn() => async(static fn() => 42), file: $file), 42);
             $contents = file_get_contents($file);
             \assert($contents !== false);
@@ -26,7 +27,10 @@ final class TraceTest
 
             $html = (string) file_get_contents($file . '.html');
             Assert::same(preg_match('~<script type="application/json" id="trace-data">(.*?)</script>~s', $html, $data), 1);
-            Assert::same(json_decode($data[1] ?? '', associative: true), ['name' => basename($file), 'contents' => $contents]);
+            $snapshot = json_decode($data[1] ?? '', associative: true);
+            Assert::same($snapshot['name'], basename($file));
+            Assert::same($snapshot['contents'], $contents);
+            Assert::same($snapshot['sources'][__FILE__][$line], file(__FILE__, FILE_IGNORE_NEW_LINES)[$line - 1]);
         } finally {
             unlink($file);
             unlink($file . '.html');
