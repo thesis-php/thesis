@@ -28,7 +28,8 @@
   import { Recording, formatEventJson, ms, phase, eventLocation, describeEvent, taskLabel, taskRef, type Entry } from './recording';
   import { canWatch, chooseHandle, readAppend, type FileHandle } from './source';
 
-  import logo from '../thesis-logo.png?inline';
+  import dayLogo from '../thesis-day.svg?inline';
+  import nightLogo from '../thesis-night.svg?inline';
   import example from './catalog.ndjson?url&inline';
   import { clearRecentFiles, recentFile, type Recent } from './recent';
 
@@ -930,7 +931,10 @@
   {#if pathHint && !fileName}<p>Select this recording in the file picker: <code>{pathHint}</code></p>{/if}
   <div class="sources">
     <a class="brand" href="https://github.com/thesis-php/thesis" target="_blank" rel="noreferrer">
-      <img src={logo} alt="Thesis on GitHub">
+      <picture>
+        <source media={theme === 'system' ? '(prefers-color-scheme: dark)' : theme === 'night' ? 'all' : 'not all'} srcset={nightLogo}>
+        <img src={dayLogo} alt="Thesis on GitHub">
+      </picture>
     </a>
     {#if !embedded}
       <input hidden type="file" bind:this={input} onchange={() => { const file = input.files?.[0]; input.value = ''; if (file) openFile(file); }} />

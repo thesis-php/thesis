@@ -29,10 +29,6 @@
 }
 html[data-theme="day"] { color-scheme: light; }
 html[data-theme="night"] { color-scheme: dark; }
-html[data-theme="night"] .brand img { filter: brightness(0) invert(1); }
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="day"]) .brand img { filter: brightness(0) invert(1); }
-}
 * { box-sizing: border-box; font-variant-ligatures: none !important; }
 body { margin: 0; }
 button, select { font: inherit; cursor: pointer; }
