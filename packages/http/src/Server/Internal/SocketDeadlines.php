@@ -38,10 +38,16 @@ final class SocketDeadlines
      */
     public function read(Socket $socket, int $max): ?string
     {
+        $contended = $this->waiting !== [];
+
+        if (!$contended) {
+            checkpoint();
+        }
+
         $key = $this->start($socket);
 
         try {
-            if (\count($this->waiting) > 1) {
+            if ($contended) {
                 // Serve other ready clients while this one receives the response and sends its next request.
                 checkpoint();
                 $bytes = $socket->tryRead($max);

@@ -20,6 +20,67 @@
 - For codec experiments see the [HTTP/1 codec decisions](#http1-codec-performance).
   For timer tradeoffs see the [async package decisions](../async/AGENTS.md).
 
+### Keep-alive after the Async migration
+
+The HTTP migration in `e58003c` replaced a cancellation check with an unconditional
+`Connection::run()` checkpoint. A keep-alive read with another operation in the shared
+deadline queue could then yield again in `SocketDeadlines::read()`. Established connections
+reuse their task across requests, and an immediate socket read avoids a readiness wait.
+The extra checkpoint ran on that path even when task creation and readiness registration did no work.
+In an isolated control, 256 tasks each ran 4096 checkpoints. The median time per
+checkpoint fell from 976 ns at `c7694ab` before the Net migration to 724 ns at
+`e58003c` with AsyncX. Each revision ran twice in opposite order on the same vCPU.
+
+An instrumented 256-client GET run counted about 300,000 optimistic reads and 514
+socket read waits on stock. The single-checkpoint variant counted about 309,000
+optimistic reads and 536 waits. The wait counts include the first request on each
+connection. These counters explain why faster readiness waits have limited impact
+on this workload and show that the optimization keeps the optimistic path in use.
+
+Use the idle reader's checkpoint for a keep-alive socket with an empty buffer. This gives
+other tasks a turn before the socket read and keeps the optimistic probe under the shared
+deadline. First requests, buffered requests and other readers yield in the head reader.
+
+Against `e55bdf7`, a routed local TCP comparison used PHP 8.6.0 ZTS on Linux x86_64,
+CLI OPcache with tracing JIT, and Xdebug and access logging off. Pin one PHP process to one
+vCPU and the client to separate vCPUs. Start a fresh server for each sample, warm it for two
+seconds and measure for four. Compare in ABBA order. The client checked HTTP status,
+Content-Length and the response body. The mix assigned GET, Content-Length POST and
+chunked POST to approximately one third of the connections each. Each connection kept one
+request outstanding except during the depth-16 pipeline control. Pipeline p99 measures time
+to the final reply in the batch.
+
+| Workload | Pairs | Replies/s before → after | Replies/s change | CPU/reply change | p99 change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 256 keep-alive clients, mix | 4 | 54,709 → 57,126 | +5.81% | −5.59% | −10.17% |
+| 256 keep-alive clients, GET | 4 | 58,603 → 61,619 | +6.51% | −5.99% | −3.76% |
+| 16 clients, depth-16 GET pipeline | 2 | 65,221 → 67,531 | +3.86% | −3.53% | −18.41% |
+
+The percentage changes are paired medians. Throughput rose in three of four pairs for
+each 256-client workload and in both pipeline pairs. The ten pairs covered 4.8 million
+timed responses.
+
+With one keep-alive GET client, six pairs of four- or five-second samples showed
+−2.71% throughput and +2.43% CPU per reply at the paired medians. Throughput fell
+in five pairs. The median p99 across samples was 50.5 µs before and 55 µs after.
+This is a tradeoff for the concurrent workloads above.
+
+On the migration revision itself, replacing the outer checkpoint with a cancellation
+check as a diagnostic changed mixed throughput by +4.4% and −3.4% in two pairs.
+The result varied in direction across the two pairs. The current change keeps a yield
+before buffered and uncontended reads.
+
+- Rejected the direct `Socket::read()` retest for the mixed load. It keeps the outer
+  checkpoint and removes the second checkpoint and optimistic read. Two pairs on current
+  Async changed throughput by +5.1% and −4.0%. The earlier two screening pairs also
+  split in direction.
+- Rejected dropping only the inner checkpoint. Two mixed screening pairs changed
+  throughput by −0.8% and +4.1%. In the instrumented GET run almost all exchanges
+  took the ordinary read path. Only 1601 of about 294,000 idle reads took the optimistic path.
+- Rechecked an exact head match before the prefix check to skip the empty buffer write.
+  Two mixed pairs gained 3.2% and 10.3% on the stock scheduler. A preliminary comparison
+  lost 0.9%. This leaves the effect of combining it with the scheduling change unmeasured.
+
 ### Peer disconnect cancellation
 
 The connection registers a callback on the event loop after the handshake. On Linux epoll,

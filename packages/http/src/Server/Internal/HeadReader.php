@@ -12,6 +12,7 @@ use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
+use function Thesis\Async\checkpoint;
 
 /**
  * @internal
@@ -42,6 +43,11 @@ final class HeadReader
 
     public function read(bool $isKeepAlive): ?RequestHead
     {
+        // The socket idle read yields before reading. Other paths may already have the whole head buffered.
+        if (!$isKeepAlive || $this->buffer->count() !== 0 || $this->idle === null || !$this->input instanceof Socket) {
+            checkpoint();
+        }
+
         try {
             if ($isKeepAlive && $this->buffer->count() === 0) {
                 $this->buffer->drain();

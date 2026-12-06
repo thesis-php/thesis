@@ -219,8 +219,11 @@ contract for streaming bytes and trailers. Server implementation details live in
   With a zero socket timeout, try the operation immediately. Expire it if it needs to wait.
 - For a positive body idle timeout, probe the socket before starting a timed read. Check cancellation before
   consuming bytes. Limit immediate probes to two per connection per tick to keep short requests responsive.
-- While waiting for the next request, yield if other socket operations are pending: the peer can send its
-  request while other clients run. If the first bytes match the last head including its final delimiter,
+- Give other tasks a turn before reading each request head. For a keep-alive socket with an empty buffer and a shared
+  deadline queue, let the idle reader yield. When another socket operation is pending, start the idle
+  deadline before yielding and try one immediate read afterwards. This gives the peer time to send its
+  next request while other clients run. A lone read starts its deadline after yielding.
+  If the first bytes match the last head including its final delimiter,
   keep only the trailing bytes in the buffer. They may include a body and a pipelined request.
   After a read below 2 KiB, ask for 2 KiB next time. A full 2 KiB read restores the usual 8 KiB size.
 - The keep-alive read can receive a whole head under the idle timeout. Keep bytes after its delimiter

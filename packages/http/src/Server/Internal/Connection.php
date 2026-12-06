@@ -22,7 +22,6 @@ use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\Time\WallClock;
-use function Thesis\Async\checkpoint;
 use function Thesis\Async\queue;
 use function Thesis\Io\close;
 
@@ -89,8 +88,6 @@ final class Connection
         $reused = false;
 
         while (true) {
-            checkpoint();
-
             $head = $this->readHead($headReader, $reused);
 
             if ($head === null || $this->requestsRemaining === 0) {
