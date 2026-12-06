@@ -79,7 +79,153 @@ before buffered and uncontended reads.
   took the ordinary read path. Only 1601 of about 294,000 idle reads took the optimistic path.
 - Rechecked an exact head match before the prefix check to skip the empty buffer write.
   Two mixed pairs gained 3.2% and 10.3% on the stock scheduler. A preliminary comparison
-  lost 0.9%. This leaves the effect of combining it with the scheduling change unmeasured.
+  lost 0.9%. See the [retest after the scheduling change](#skipping-empty-buffer-writes-on-head-cache-hits).
+
+### Batching buffered requests on one connection
+
+The prototypes against `76461b5` processed batches of at most two, four or eight
+requests on the original connection task. They skipped a checkpoint only for a
+complete buffered head and checked cancellation before consuming it. They yielded
+at the batch limit or before waiting for a partial head. Each exchange wrote its
+response before the next handler ran.
+
+The local TCP setup used PHP 8.6.0 ZTS on Linux x86_64 with tracing JIT and one pinned
+server vCPU. A load generator on separate vCPUs checked status, length and body for
+each response. After two seconds of warm-up, each version ran for three seconds
+per sample. Two pairs per workload reversed the order. The pipeline-only workload
+used 64 clients sending batches of 16. The mixed workload used 32 clients at depth
+16 and 32 at depth one. The mixed p99 measures only the depth-one clients.
+
+| Maximum requests per batch | Pipeline-only replies/s change | Mixed total replies/s change | Mixed depth-one p99 before → after |
+| ---: | ---: | ---: | ---: |
+| 2 | +5.12% | +9.37% | 1.78 → 2.03 ms |
+| 4 | +16.67% | +13.54% | 1.78 → 3.17 ms |
+| 8 | +17.38% | +27.20% | 1.78 → 5.22 ms |
+
+Throughput changes are paired medians. The p99 columns give the median of each arm.
+Reject the batch sizes of four and eight for raising mixed tail latency in both pairs.
+
+Two more ABBA pairs used four-second samples and tracked how much throughput the
+depth-one clients received. They repeated the two-request prototype and tried four
+requests per connection with a shared Async pacer. The pacer limited skipped
+checkpoints across the listener to either four or 16 per tick.
+
+| Prototype | Mixed total replies/s change | Mixed depth-one replies/s change | Mixed depth-one p99 before → after | Pipeline-only replies/s change |
+| --- | ---: | ---: | ---: | ---: |
+| Two requests per connection | +10.35% | −26.43% | 1.74 → 2.09 ms | — |
+| Four requests, four skips per tick | +0.20% | −5.82% | 1.74 → 2.06 ms | −5.45% |
+| Four requests, 16 skips per tick | +9.35% | −12.44% | 1.74 → 1.67 ms | −3.52% |
+
+Reject the remaining prototypes. Depth-one throughput fell in both mixed pairs for
+each. The pacer also reduced pipeline-only throughput in both pairs at both budgets.
+
+### Skipping empty buffer writes on head cache hits
+
+Retested on `76461b5` with the same PHP setup and TCP response checks. There were
+256 keep-alive clients and two interleaved pairs per workload. Each sample ran for
+four seconds after two seconds of warm-up. The mix repeated GET, fixed-length POST
+or chunked POST on each connection. In the cache-miss control, each client alternated
+between two GET query strings that produced the same response.
+
+| Prototype | Mixed replies/s changes | Mixed p99 changes | Cache-miss replies/s changes |
+| --- | ---: | ---: | ---: |
+| Check for an exact match before the prefix check | −7.05%, +5.29% | +50.30%, −5.63% | +29.74%, +12.65% |
+| Check the suffix length inside the prefix match | −0.67%, +2.68% | +8.66%, +5.75% | +19.84%, +27.17% |
+
+Reject both prototypes for the mixed workload. In the cache-miss control, the
+empty write cannot be skipped. Repeating the suffix-length comparison with both
+classes explicitly loaded changed miss throughput by +14.16% and −3.35% with
+tracing JIT, and +15.00% and −2.82% with JIT off. The gains in the first
+cache-miss comparison did not hold across these controls.
+
+### CPU profiles of short GET and chunked POST
+
+Profiled `76461b5` on PHP 8.6.0 ZTS with tracing JIT and one pinned Linux x86_64
+server vCPU. A process CPU timer (`ITIMER_PROF`) sampled the PHP stack on separate
+eight-second localhost runs. There were 256 keep-alive clients with one request
+outstanding per client. The routed handler added two query parameters and, on
+the POST, read a one-byte chunked body and included its value in the sum.
+
+| PHP frame | GET, 2019 samples | Chunked POST, 2011 samples |
+| --- | ---: | ---: |
+| `fwrite()` as the leaf | 43.7% | 40.4% |
+| `fread()` as the leaf | 5.2% | 4.1% |
+| Router, including its handler | 12.2% | 15.6% |
+| Whole-body collection, including decoding | — | 5.4% |
+| Chunk-size parsing and its callees | — | 1.8% |
+
+The socket frames include system calls. A PHP stack sample cannot split time
+spent in a stream function from time spent in the kernel. A/B samples used fresh
+processes without the profiler. The client checked status, length and body.
+
+Two four-second pairs per workload compared a plaintext `tryWrite()` using
+`stream_socket_sendto()` before falling back to `fwrite()` after a failed or empty
+send. GET replies/s rose by 3.98% and 6.02%, and CPU per reply fell by 4.30% and
+5.68%. Chunked POST replies/s changed by −3.17% and +10.09%. In two GET/POST
+mix pairs, replies/s changed by +0.36% and −5.77%. Median paired CPU per reply
+rose by 3.25%, and p99 rose by 10.46% and 7.72%. Reject this write path for the mix.
+
+Skipping size-line substrings when the chunk size has no extensions changed
+chunked POST throughput by −4.16% and +5.82%. p99 rose by 6.92% and 2.45%.
+Reject the size-line shortcut.
+
+The router profile motivated two query-parser probes. Checking for a percent sign
+once before decoding any fields raised mix throughput by 2.71% and 5.68%,
+but unique plain queries lost 31.72% and 1.10% in two pairs. The encoded-query
+control split direction (+6.11% and −8.87%). Reject this shortcut.
+
+Caching one parsed query object for raw strings up to 64 bytes raised mix throughput
+by 8.82% and 3.12%, while unique queries changed by −23.88% and +9.88%. The cache
+also extended the lifetime of the first returned object. A variant caching the raw
+string and parsed pairs gives each caller a fresh `Query`. In two isolated JIT pairs,
+parsing and looking up the same query took 470.2 → 174.6 ns at the arm medians.
+Unique queries took 516.5 → 531.7 ns. Each sample did one million parses and
+checked the sum of both values.
+
+The TCP confirmation explicitly loaded both variants' `Query` classes and ran
+four pairs in two ABBA blocks per workload. Each sample used 256 clients for five seconds
+after a two-second warm-up.
+
+| Workload with the parsed-pair cache | Replies/s change | CPU/reply change | p99 change |
+| --- | ---: | ---: | ---: |
+| Mixed GET and POST, repeated query | −2.01% | +2.23% | +11.19% |
+| GET, unique query strings | −5.75% | +6.18% | +8.26% |
+
+These are paired medians across 4.12 million checked replies. The cached variant
+lost throughput in three of four pairs for each workload. Reject the worker
+cache of parsed pairs.
+
+### Cost of the exchange after reading a GET head
+
+At `76461b5`, 256 keep-alive clients repeatedly requested
+`/baseline11?a=1&b=2` over loopback. The server used PHP 8.6.0 with tracing JIT
+on one pinned vCPU. Four pairs ran in two ABBA blocks, each sample for four
+seconds after a two-second warm-up.
+
+A diagnostic exchange served the first request normally and reused its encoded
+response for subsequent requests, refreshing Date every second. It still used
+the listener, connection task, head reader, disconnect monitoring, write deadline
+and socket writer. Both the first and repeated responses matched the stock bytes
+after normalizing Date. Every load client checked status, length and body.
+
+The median rate rose from 61,211 to 81,817 replies/s, CPU per reply fell from
+16.48 to 12.34 µs, and p99 fell from 6.58 to 4.69 ms. The median paired CPU
+saving was 25.16%, with savings in all four pairs. This measures the combined
+cost of constructing and dispatching the request, running the application and
+preparing its response for this fixed input.
+
+A separate control constructed the ordinary request and returned a fresh Response
+with the same headers and body, bypassing routing, parameter lookup and addition.
+It used the normal response encoder and writer. CPU per reply fell by 13.63% at
+the paired median and p99 by 15.18%. Three of four pairs improved. Host throughput
+varied between blocks, so compare each diagnostic with its own interleaved stock
+samples.
+
+Passing the same calculating handler directly to the server isolated routing on
+this known endpoint. Across four further pairs it saved 4.63% CPU per reply at
+the paired median. Throughput rose by 4.83% and p99 changed by +1.26%. In one
+pair the direct handler used more CPU. A general router must also handle
+unmatched paths, methods, route context and events.
 
 ### Peer disconnect cancellation
 
@@ -573,6 +719,25 @@ JSON Compressed reopened each connection after 25 requests. The other workloads 
 reconnects. The official Arena host uses different hardware and a different worker count.
 
 ### Worker count at a fixed request rate
+
+On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
+across 1024 keep-alive sockets. Each PHP 8.6 tracing-JIT worker had its own vCPU
+and shared the listening port. The client had a separate vCPU. Runs used three
+seconds of warm-up and eight seconds of measurement, first with one, two and
+four workers, then in reverse order. All 480,000 scheduled requests returned the
+expected status and body, with zero skipped sends.
+
+| Workers | Scheduled-send p99 (ms) | Actual-send p99 (ms) | Server CPU (µs/reply) | Summed RSS (MiB) | Summed PSS (MiB) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.653 | 0.414 | 62.55 | 71.34 | 59.50 |
+| 2 | 0.410 | 0.247 | 68.52 | 123.25 | 90.68 |
+| 4 | 0.566 | 0.301 | 72.76 | 220.71 | 141.78 |
+
+Values are medians of two runs. CPU comes from the workers' Linux scheduler
+counters. RSS and PSS were sampled with the clients still connected. Two workers
+lowered p99 against one in both orders. Four-worker scheduled-send p99 ranged
+from 0.302 to 0.830 ms. One worker sustained the offered rate at the lowest CPU
+and memory cost. These runs measure latency and resource use at fixed load.
 
 At `a9bc752` on Docker arm64, each PHP worker had a dedicated vCPU. The generator used two other
 vCPUs. Two passes in opposite orders targeted 10,000 GET/s with 1024 keep-alive connections, then
