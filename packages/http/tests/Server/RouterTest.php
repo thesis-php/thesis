@@ -15,7 +15,6 @@ use Thesis\Http\Response;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
-use Thesis\Net\UnixAddress;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\getRequest;
 
@@ -26,8 +25,7 @@ final readonly class RouterTest
 
     public function __construct()
     {
-        $address = new UnixAddress('');
-        $this->context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
     }
 
     public function listsOriginalRoutesInRegistrationOrder(): void
@@ -104,8 +102,7 @@ final readonly class RouterTest
     public function formatsRoutingErrorsAndPreservesAllow(): void
     {
         $router = new Router([new Route(Method::POST, '/', static fn() => new Response())]);
-        $address = new UnixAddress('');
-        $context = new Context($address, $address, null, new TextErrorHandler(), new Dispatcher());
+        $context = new Context(new TextErrorHandler(), new Dispatcher());
 
         $response = $router(getRequest('/'), $context);
         Assert::same($response->takeBody()->readAll(), 'GET 405');

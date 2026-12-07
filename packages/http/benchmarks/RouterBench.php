@@ -16,7 +16,6 @@ use Thesis\Http\Server\DefaultErrorHandler;
 use Thesis\Http\Server\Route;
 use Thesis\Http\Server\RouteMatch;
 use Thesis\Http\Server\Router;
-use Thesis\Net\UnixAddress;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\Server\routeMatch;
 
@@ -46,8 +45,7 @@ final class RouterBench
         ]);
         $request = new Request(Method::GET, new Uri('/users/42'));
 
-        $address = new UnixAddress('');
-        $context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
 
         for ($i = 0; $i < $count; ++$i) {
             if ($router($request, $context)->takeBody()->readAll() !== '42') {

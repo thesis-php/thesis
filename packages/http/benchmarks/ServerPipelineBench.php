@@ -14,7 +14,6 @@ use Thesis\Http\Server\Context;
 use Thesis\Http\Server\DefaultErrorHandler;
 use Thesis\Http\Server\Pipeline;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
-use Thesis\Net\InetAddress;
 use Uri\Rfc3986\Uri;
 
 /**
@@ -35,8 +34,7 @@ final class ServerPipelineBench
 
     public function __construct()
     {
-        $address = new InetAddress('127.0.0.1', 80);
-        $this->context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
         $this->request = new Request('GET', new Uri('/'));
     }
 

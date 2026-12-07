@@ -12,7 +12,6 @@ use Thesis\Dispatcher;
 use Thesis\Http\Request;
 use Thesis\Http\Response;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
-use Thesis\Net\InetAddress;
 use function Thesis\Http\getRequest;
 
 #[Test]
@@ -22,8 +21,7 @@ final readonly class PipelineTest
 
     public function __construct()
     {
-        $address = new InetAddress('127.0.0.1', 80);
-        $this->context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
     }
 
     public function emptyMiddlewareReturnsTheOriginalHandler(): void

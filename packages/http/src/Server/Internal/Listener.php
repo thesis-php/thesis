@@ -11,7 +11,6 @@ use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\TrustedProxy;
 use Thesis\Net\Address;
@@ -76,16 +75,15 @@ final class Listener
         private readonly Config $config,
         private readonly ?ServerTls $tls,
         private readonly int $maxConnections,
-        private readonly Dispatcher $dispatcher,
-        private readonly ErrorHandler $errorHandler,
+        private readonly Context $context,
         private readonly ClockInterface $clock,
         private readonly ?TrustedProxy $trustedProxy = null,
     ) {
         $this->connections = new \SplObjectStorage();
-        $this->connectionAccepted = $dispatcher->for(Event\ConnectionAccepted::class);
-        $this->connectionClosed = $dispatcher->for(Event\ConnectionClosed::class);
-        $this->requestStarted = $dispatcher->for(Event\RequestStarted::class);
-        $this->requestEnded = $dispatcher->for(Event\RequestEnded::class);
+        $this->connectionAccepted = $context->dispatcher->for(Event\ConnectionAccepted::class);
+        $this->connectionClosed = $context->dispatcher->for(Event\ConnectionClosed::class);
+        $this->requestStarted = $context->dispatcher->for(Event\RequestStarted::class);
+        $this->requestEnded = $context->dispatcher->for(Event\RequestEnded::class);
     }
 
     public function run(): void
@@ -94,7 +92,7 @@ final class Listener
             async($this->serve(...), name: 'HTTP listener tasks');
         } finally {
             $this->socketListener->close();
-            $this->dispatcher->dispatch(new Event\ServerStopped(
+            $this->context->dispatcher->dispatch(new Event\ServerStopped(
                 address: $this->socketListener->address,
                 forcedConnections: $this->forcedConnections,
             ));
@@ -121,7 +119,7 @@ final class Listener
 
         try {
             $this->isReady = true;
-            $this->dispatcher->dispatch(new Event\ServerStarted(
+            $this->context->dispatcher->dispatch(new Event\ServerStarted(
                 address: $this->socketListener->address,
                 tls: $this->tls !== null,
             ));
@@ -130,7 +128,7 @@ final class Listener
                 $this->socketListener->awaitClose();
             } finally {
                 $this->stop();
-                $this->dispatcher->dispatch(new Event\ServerStopping(
+                $this->context->dispatcher->dispatch(new Event\ServerStopping(
                     address: $this->socketListener->address,
                     connections: $this->connections->count(),
                     timeout: $this->config->shutdownTimeout,
@@ -190,12 +188,12 @@ final class Listener
                 input: $socket,
                 output: $socket,
                 config: $this->config,
-                errorHandler: $this->errorHandler,
+                errorHandler: $this->context->errorHandler,
                 idle: $idle,
                 writes: $writes,
                 requestStarted: $this->requestStarted,
                 requestEnded: $this->requestEnded,
-                dispatcher: $this->dispatcher,
+                dispatcher: $this->context->dispatcher,
                 clock: $this->clock,
             );
             $this->connections[$connection] = $socket;
@@ -262,7 +260,7 @@ final class Listener
                 return false;
             }
 
-            $this->dispatcher->dispatch(new Event\TlsHandshakeFailed(
+            $this->context->dispatcher->dispatch(new Event\TlsHandshakeFailed(
                 localAddress: $socket->localAddress,
                 remoteAddress: $socket->remoteAddress,
                 error: $error,
@@ -277,15 +275,8 @@ final class Listener
     private function handleRequests(Socket $socket, Connection $connection): void
     {
         try {
-            $context = new Context(
-                localAddress: $socket->localAddress,
-                remoteAddress: $socket->remoteAddress,
-                tls: $socket->tls,
-                errorHandler: $this->errorHandler,
-                dispatcher: $this->dispatcher,
-            );
             $connection->run(
-                context: $context,
+                context: $this->context,
                 handler: $this->handler,
                 scheme: $socket->tls === null ? 'http' : 'https',
                 fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
@@ -294,7 +285,7 @@ final class Listener
             throw $cancelled;
         } catch (\Throwable $error) {
             if (!($error instanceof SocketClosed && $this->socketListener->isClosed)) {
-                $this->dispatcher->dispatch(new Event\ConnectionHandlingFailed(
+                $this->context->dispatcher->dispatch(new Event\ConnectionHandlingFailed(
                     localAddress: $socket->localAddress,
                     remoteAddress: $socket->remoteAddress,
                     error: $error,

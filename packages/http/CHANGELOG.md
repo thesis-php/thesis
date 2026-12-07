@@ -15,6 +15,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
+- Move socket addresses, TLS and client IP from the server context to the request. Share one context across all listeners.
+
 - Name the server, listener, accept, connection and socket deadline tasks in async traces.
 
 - Run the HTTP server on `thesis/async`. Pass a `Thesis\Async\Group` to `Server::start()`.
@@ -70,7 +72,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
   RequestStarted, RouteMatched and RequestEnded carry the request object. The server emits RequestEnded with duration, status and response write outcome.
   Handlers and middleware can publish application events through `Context::$dispatcher`.
 
-- Server middleware receives the connection context as the second argument of `handle()`, before `$next`.
+- Server middleware receives the server context as the second argument of `handle()`, before `$next`.
 - Serve a default HTML page for routing errors and server-generated 500 responses.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.

@@ -19,7 +19,6 @@ use Thesis\Http\Status;
 use Thesis\Http\StringBody;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
-use Thesis\Net\InetAddress;
 
 #[Test]
 final readonly class GzipTest
@@ -28,8 +27,7 @@ final readonly class GzipTest
 
     public function __construct()
     {
-        $address = new InetAddress('127.0.0.1', 80);
-        $this->context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
     }
 
     public function refusesExcludedRepresentations(): void

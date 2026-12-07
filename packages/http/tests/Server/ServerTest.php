@@ -53,8 +53,11 @@ final class ServerTest
                 trustedProxy: TrustedProxy::xForwardedFrom('127.0.0.1'),
             );
             $seen = [];
-            $handler = static function (Request $request, Context $context) use (&$seen) {
-                $seen[] = [$request->uri->toRawString(), $context->clientIp, (string) $context->remoteAddress];
+            $firstContext = null;
+            $handler = static function (Request $request, Context $context) use (&$seen, &$firstContext) {
+                $firstContext ??= $context;
+                Assert::same($context, $firstContext);
+                $seen[] = [$request->uri->toRawString(), $request->clientIp, (string) $request->remoteAddress];
 
                 return new Response();
             };
@@ -358,7 +361,7 @@ final class ServerTest
     public function drainsAnActiveResponseWhenTheListenerClosesAtCapacity(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<Context> */
+            /** @var Deferred<Request> */
             $entered = new Deferred();
             /** @var Deferred<null> */
             $release = new Deferred();
@@ -367,8 +370,8 @@ final class ServerTest
                     new TcpEndpoint(new InetAddress('127.0.0.1', 0), maxConnections: 1),
                     new TcpEndpoint(new InetAddress('127.0.0.1', 0)),
                 ]),
-                handler: static function (Request $request, Context $context) use ($entered, $release) {
-                    $entered->complete($context);
+                handler: static function (Request $request) use ($entered, $release) {
+                    $entered->complete($request);
                     $release->await();
 
                     return new Response(Status::NO_CONTENT);
@@ -382,10 +385,10 @@ final class ServerTest
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
-                $context = $entered->await();
-                Assert::same((string) $address, (string) $context->localAddress);
-                Assert::same((string) $client->localAddress, (string) $context->remoteAddress);
-                Assert::null($context->tls);
+                $request = $entered->await();
+                Assert::same((string) $address, (string) $request->localAddress);
+                Assert::same((string) $client->localAddress, (string) $request->remoteAddress);
+                Assert::null($request->tls);
 
                 /** @var Deferred<null> */
                 $waiting = new Deferred();
@@ -660,9 +663,9 @@ final class ServerTest
                         new TcpEndpoint(new InetAddress('127.0.0.1', 0)),
                         new TcpEndpoint(new InetAddress('127.0.0.1', 0), tls: $tls),
                     ]),
-                    handler: static function (Request $request, Context $context) use ($received) {
-                        if ($context->tls !== null) {
-                            $received->complete([$request->uri->getScheme(), $context->tls->alpnProtocol]);
+                    handler: static function (Request $request) use ($received) {
+                        if ($request->tls !== null) {
+                            $received->complete([$request->uri->getScheme(), $request->tls->alpnProtocol]);
                         }
 
                         return new Response(Status::NO_CONTENT);

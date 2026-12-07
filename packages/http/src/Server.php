@@ -74,16 +74,19 @@ final class Server implements Service
      */
     private readonly \Closure $handler;
 
+    private readonly Context $context;
+
     /**
      * @param Handler $handler
      */
     public function __construct(
         public readonly Config $config,
         callable $handler,
-        private readonly Dispatcher $dispatcher = new Dispatcher(),
-        private readonly ErrorHandler $errorHandler = new DefaultErrorHandler(),
+        Dispatcher $dispatcher = new Dispatcher(),
+        ErrorHandler $errorHandler = new DefaultErrorHandler(),
         private readonly ClockInterface $clock = new WallClock(),
     ) {
+        $this->context = new Context($errorHandler, $dispatcher);
         $this->handler = $handler(...);
     }
 
@@ -187,8 +190,7 @@ final class Server implements Service
             config: $this->config,
             tls: $endpoint->tls ?? $this->config->tls,
             maxConnections: $endpoint->maxConnections ?? $this->config->maxConnections,
-            dispatcher: $this->dispatcher,
-            errorHandler: $this->errorHandler,
+            context: $this->context,
             clock: $this->clock,
             trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
         );

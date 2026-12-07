@@ -21,6 +21,7 @@ use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
+use Thesis\Net\Socket;
 use function Thesis\Async\now;
 use const Thesis\Http\EMPTY_BODY;
 
@@ -53,6 +54,7 @@ final class Exchange
         private readonly BodyInput $input,
         private readonly ResponseWriter $output,
         private readonly Connection $connection,
+        private readonly ?Socket $socket,
     ) {}
 
     /**
@@ -70,9 +72,21 @@ final class Exchange
             $expect !== null && strcasecmp($expect, '100-continue') !== 0 => Status::EXPECTATION_FAILED,
             default => null,
         };
-        $request = $rejection === null
-            ? $this->createRequest($expect)
-            : new Request($this->head->method, $this->head->uri, $this->head->headers);
+
+        if ($rejection === null) {
+            $this->prepareBody($expect);
+        }
+
+        $request = new Request(
+            method: $this->head->method,
+            uri: $this->head->uri,
+            headers: $this->head->headers,
+            body: $this->bodyReader ?? $this->decoder ?? EMPTY_BODY,
+            localAddress: $this->socket?->localAddress,
+            remoteAddress: $this->socket?->remoteAddress,
+            tls: $this->socket?->tls,
+            clientIp: $this->head->clientIp,
+        );
 
         if ($requestEnded !== null) {
             $startedAt = now();
@@ -133,7 +147,7 @@ final class Exchange
         }
     }
 
-    private function createRequest(?string $expect): Request
+    private function prepareBody(?string $expect): void
     {
         $this->continue = $this->head->version === Version::Http11 && $expect !== null && $this->head->length !== 0
             ? new ContinueResponse($this->output)
@@ -145,13 +159,6 @@ final class Exchange
         } elseif ($this->decoder !== null && ($this->continue !== null || !$this->decoder->isFullyBuffered)) {
             $this->bodyReader = new BodyReader($this->decoder, $this->continue);
         }
-
-        return new Request(
-            method: $this->head->method,
-            uri: $this->head->uri,
-            headers: $this->head->headers,
-            body: $this->bodyReader ?? $this->decoder ?? EMPTY_BODY,
-        );
     }
 
     private function sendResponse(Response $response, Body $body): bool

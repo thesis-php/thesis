@@ -86,7 +86,8 @@ final class Connection
         string $scheme = 'http',
         bool $fromTrustedProxy = false,
     ): void {
-        $this->recheckOnNextRequest = $this->input instanceof Socket && $this->task !== null;
+        $socket = $this->input instanceof Socket ? $this->input : null;
+        $this->recheckOnNextRequest = $socket !== null && $this->task !== null;
 
         $headReader = new HeadReader(
             buffer: $this->buffer,
@@ -110,10 +111,7 @@ final class Connection
             }
 
             try {
-                $requestContext = $head->clientIp === null
-                    ? $context
-                    : clone($context, ['clientIp' => $head->clientIp]);
-                $exchange = $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this);
+                $exchange = $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this, $socket);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.
                 unset($head);
 
@@ -121,7 +119,7 @@ final class Connection
                     $this->scheduleDisconnectProbe();
                     $this->recheckOnNextRequest = false;
                 }
-                $canReuse = $exchange->run($handler, $requestContext, $this->requestStarted, $this->requestEnded);
+                $canReuse = $exchange->run($handler, $context, $this->requestStarted, $this->requestEnded);
             } finally {
                 $this->exchange = null;
                 unset($exchange);

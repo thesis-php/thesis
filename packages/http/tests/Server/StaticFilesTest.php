@@ -10,7 +10,6 @@ use Thesis\Dispatcher;
 use Thesis\Http\Method;
 use Thesis\Http\Request;
 use Thesis\Http\Status;
-use Thesis\Net\UnixAddress;
 
 #[Test]
 final class StaticFilesTest
@@ -21,8 +20,7 @@ final class StaticFilesTest
         mkdir($directory);
         mkdir($directory . '/first');
         mkdir($directory . '/second');
-        $address = new UnixAddress('');
-        $context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
 
         try {
             file_put_contents($directory . '/first/message', 'old');
@@ -53,8 +51,7 @@ final class StaticFilesTest
         $directory = sys_get_temp_dir() . '/document-root-' . bin2hex(random_bytes(8));
         mkdir($directory);
         mkdir($directory . '/public');
-        $address = new UnixAddress('');
-        $context = new Context($address, $address, null, new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
 
         $types = [
             'css' => 'text/css',

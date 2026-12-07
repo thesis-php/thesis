@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Thesis\Http\Server\Internal\PendingBody;
+use Thesis\Net\Address;
+use Thesis\Net\InetAddress;
+use Thesis\Net\TlsInfo;
 use Uri\InvalidUriException;
 use Uri\Rfc3986\Uri;
 
@@ -16,6 +19,8 @@ use Uri\Rfc3986\Uri;
  */
 final class Request
 {
+    public readonly ?string $clientIp;
+
     public readonly Headers $headers;
 
     private readonly PendingBody $pendingBody;
@@ -44,7 +49,12 @@ final class Request
         string|Uri $uri,
         array|Headers $headers = EMPTY_HEADERS,
         string|Body $body = EMPTY_BODY,
+        public readonly ?Address $localAddress = null,
+        public readonly ?Address $remoteAddress = null,
+        public readonly ?TlsInfo $tls = null,
+        ?string $clientIp = null,
     ) {
+        $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);
         $this->pendingBody = new PendingBody($body);

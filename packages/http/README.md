@@ -141,7 +141,8 @@ foreach ($headers as $name => $lines) {
 
 Serve HTTP/1 requests on one or more TCP or Unix listeners. Each connection runs in its own task.
 Requests on the same connection run in order. The handler receives a `Thesis\Http\Request`
-and a `Thesis\Http\Server\Context` with connection information. It returns a `Thesis\Http\Response`.
+and a `Thesis\Http\Server\Context` shared by all requests to the server. The request exposes the accepted socket’s
+`localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Response`.
 `Thesis\Http\Server` defines two PHPStan types for this signature. The server constructor accepts
 `Handler` and stores the resulting closure as `HandlerClosure`. Import the latter with
 `@phpstan-import-type HandlerClosure from \Thesis\Http\Server`.
@@ -150,7 +151,7 @@ and a `Thesis\Http\Server\Context` with connection information. It returns a `Th
 
 Build a `Router` once and pass it directly to `Server`. The constructor accepts an iterable of routes. Pass one method, a non-empty list of methods, or `null` to each `Route`. Named constructors such as `Route::get()` and `Route::post()` cover every method in `Method`.
 Use `Route::any()` for the fallback. Each route handler receives the request
-and the connection context. Inside the route handler and its middleware, `Thesis\Http\Server\routeMatch($request)` returns the active match.
+and the server context. Inside the route handler and its middleware, `Thesis\Http\Server\routeMatch($request)` returns the active match.
 Use `Thesis\Http\Server\routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
 Outside dispatch `routeMatch()` returns null. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
@@ -295,7 +296,7 @@ Server middleware can return a response directly or call `$next()`. After that c
 the middleware can call `$next()` again while its own `handle()` is running. Overlapping calls to the
 same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
-Each call starts at the same next layer with the same request and connection context.
+Each call starts at the same next layer with the same request and server context.
 The server streams incoming bodies and the pipeline does not buffer them for replay. Once a layer calls
 `takeBody()`, another call on the same request throws a `LogicException`, even if the reader consumed
 no bytes. A `ReplayableBody` lets its owner open another reader, but the request still hands off its body only once.
@@ -415,7 +416,7 @@ The proxy must overwrite both fields for every request. Missing, repeated or inv
 400, including address lists. Other peers' forwarding fields have no effect. For a path with Host,
 `$request->uri` uses the external scheme. An absolute target with a conflicting scheme receives 400.
 An HTTP/1.0 path without Host and an authority-form CONNECT target retain their schemeless URI.
-The handler reads the client IP from `$context->clientIp`. For direct TCP requests the client IP
+The handler reads the client IP from `$request->clientIp`. For direct TCP requests the client IP
 is the peer IP, and for Unix sockets it is null. The remote address and TLS details describe the socket.
 
 ### Limits
@@ -440,7 +441,7 @@ Sizes count bytes. Durations use `Time\Duration`, for example `Thesis\Time\sec(5
 
 Pass a `Thesis\Net\ServerTls` configuration through the `tls` argument of `Config` to enable HTTPS.
 The TLS handshake runs in the task for the accepted socket. The handler can inspect the negotiated details
-through `$context->tls`. Use `http/1.1` when configuring ALPN for this server.
+through `$request->tls`. Use `http/1.1` when configuring ALPN for this server.
 
 For HTTP/1.1 uploads with `Expect: 100-continue`, a handler can reject a request from its headers or read
 its body. A body read sends the interim response if the client is waiting. A successful streaming response

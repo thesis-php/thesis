@@ -14,6 +14,7 @@ contract for streaming bytes and trailers. Server implementation details live in
 
 ## Invariants
 
+- One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
 - Server middleware calls `$next()` without arguments. It can call again after the previous call returns or throws.
   Each call passes the original request and context. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Pipeline`
@@ -142,7 +143,7 @@ contract for streaming bytes and trailers. Server implementation details live in
   `Router::$list` contains each registered Route once in input order.
 - Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
-- Route handlers receive the request and the connection context. routeMatch($request) reads the active match from a WeakMap keyed by request identity.
+- Route handlers receive the request and the server context. routeMatch($request) reads the active match from a WeakMap keyed by request identity.
   The local type in routeMatch() is needed because PHPStan 2.3.7 ignores dynamicConstantNames for object values.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
 - Special targets have no route match. A default handler can handle them. Without one, dispatch answers
