@@ -49,8 +49,12 @@ final readonly class RequestHead
      *     would make the parsing quadratic
      * @throws MalformedMessage
      */
-    public static function parse(string $bytes, string $scheme = 'http', int $maxFields = 100): self
-    {
+    public static function parse(
+        string $bytes,
+        string $scheme = 'http',
+        int $maxFields = 100,
+        bool $fromTrustedProxy = false,
+    ): self {
         $lines = explode("\r\n", $bytes);
         $requestLine = array_shift($lines);
         $parts = explode(' ', $requestLine);
@@ -95,9 +99,34 @@ final readonly class RequestHead
             $lastValidHost = \strlen($host) <= 255 ? $host : null;
         }
 
+        $clientIp = null;
+
+        if ($fromTrustedProxy) {
+            $addresses = $fields->endToEnd['x-forwarded-for'] ?? [];
+            $schemes = $fields->endToEnd['x-forwarded-proto'] ?? [];
+
+            if (\count($addresses) !== 1 || filter_var($addresses[0], FILTER_VALIDATE_IP) === false) {
+                throw new MalformedMessage('The trusted proxy must send one client IP in X-Forwarded-For.');
+            }
+
+            if (\count($schemes) !== 1 || !\in_array($schemes[0], ['http', 'https'], strict: true)) {
+                throw new MalformedMessage('The trusted proxy must send http or https in X-Forwarded-Proto.');
+            }
+
+            $clientIp = $addresses[0];
+            $scheme = $schemes[0];
+        }
+
+        $uri = self::uri($method, $target, $scheme, $host);
+
+        if ($fromTrustedProxy && $uri->getScheme() !== null && $uri->getScheme() !== $scheme) {
+            throw new MalformedMessage('The absolute request target conflicts with X-Forwarded-Proto.');
+        }
+
         return new self(
             method: $method,
-            uri: self::uri($method, $target, $scheme, $host),
+            uri: $uri,
+            clientIp: $clientIp,
             headers: $fields->toHeaders(withoutHost: true),
             version: $version,
             framing: match (true) {
@@ -113,7 +142,8 @@ final readonly class RequestHead
 
     /**
      * @param non-empty-string $method
-     * @param Uri $uri the target with the scheme of the connection and the host from `Host`. An HTTP/1.0 request
+     * @param Uri $uri the parsed target. A path with `Host` uses the transport scheme or, for a trusted peer,
+     *     the forwarded scheme. An HTTP/1.0 request
      *     without `Host` has only the target. `OPTIONS *` has an empty path, `CONNECT` has only a host and a port
      * @param Headers $headers without the fields that belong to the connection and the fields that `Connection`
      *     names: a proxy must not forward them
@@ -124,6 +154,7 @@ final readonly class RequestHead
     private function __construct(
         public string $method,
         public Uri $uri,
+        public ?string $clientIp,
         public Headers $headers,
         public Version $version,
         public Framing $framing,

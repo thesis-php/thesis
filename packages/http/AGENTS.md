@@ -152,6 +152,8 @@ contract for streaming bytes and trailers. Server implementation details live in
   Dispatch error events directly when the error occurs.
   The router checks for listeners before creating RouteMatched.
   RequestStarted, RouteMatched and RequestEnded carry the same Request as the handler. Correlate these events by request identity. A cached request head and URI can serve several keep-alive requests.
+- Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
+  request because the proxy can reuse a connection across clients.
 - Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.
   The default error page contains only the status and its standard reason phrase. The router owns Allow. Error handlers format responses before the final head. If formatting a 500 fails,
   preserve the original failure for ConnectionHandlingFailed and attempt an empty 500 only before writing starts.
@@ -214,7 +216,8 @@ contract for streaming bytes and trailers. Server implementation details live in
   reads the same request limit when deciding which persistence headers to send.
   Tests and benchmarks run the same connection loop with an in-memory reader and writer.
 - Each connection keeps its last parsed head if the wire head fits in 1 KiB, excluding the final delimiter.
-  A byte-for-byte match can reuse the immutable head. The scheme belongs to the connection after the TLS handshake.
+  A byte-for-byte match can reuse the immutable head. The connection fixes the transport scheme and proxy trust.
+  For a trusted peer, the cached head includes the forwarding fields.
   Create the request and its body reader anew even when two heads match.
 - The listener tracks socket operations with the same positive timeout in start order. A keep-alive read and
   a response write can share a timer when their timeouts match. Different durations need separate queues.

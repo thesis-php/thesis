@@ -330,6 +330,36 @@ final class RequestHeadParseTest
         Assert::same($head->uri->getPort(), 65535);
     }
 
+    public function ignoresForwardingFieldsForDirectRequests(): void
+    {
+        $head = RequestHead::parse(self::get('X-Forwarded-For: 192.0.2.1', 'X-Forwarded-Proto: https'));
+
+        Assert::null($head->clientIp);
+        Assert::same($head->uri->getScheme(), 'http');
+    }
+
+    public function rejectsAmbiguousOrMissingProxyFields(): void
+    {
+        $ip = 'X-Forwarded-For: 192.0.2.1';
+        $scheme = 'X-Forwarded-Proto: https';
+
+        $invalidIp = '400: The trusted proxy must send one client IP in X-Forwarded-For.';
+        $invalidScheme = '400: The trusted proxy must send http or https in X-Forwarded-Proto.';
+
+        foreach ([
+            [[$scheme], $invalidIp],
+            [[$ip], $invalidScheme],
+            [[$ip, $ip, $scheme], $invalidIp],
+            [[$ip, $scheme, $scheme], $invalidScheme],
+            [['X-Forwarded-For: 192.0.2.1, 192.0.2.2', $scheme], $invalidIp],
+            [['X-Forwarded-For: example.com', $scheme], $invalidIp],
+            [[$ip, 'X-Forwarded-Proto: ftp'], $invalidScheme],
+        ] as [$fields, $expected]) {
+            $failure = rejection(static fn() => RequestHead::parse(self::get(...$fields), fromTrustedProxy: true));
+            Assert::same($failure, $expected);
+        }
+    }
+
     public function acceptsAsManyFieldsAsLimit(): void
     {
         $head = RequestHead::parse(head('GET / HTTP/1.1', 'Host: example.com', 'A: 1', 'B: 2'), maxFields: 3);

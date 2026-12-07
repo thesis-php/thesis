@@ -13,6 +13,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
+use Thesis\Http\Server\TrustedProxy;
 use Thesis\Net\Address;
 use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
@@ -78,6 +79,7 @@ final class Listener
         private readonly Dispatcher $dispatcher,
         private readonly ErrorHandler $errorHandler,
         private readonly ClockInterface $clock,
+        private readonly ?TrustedProxy $trustedProxy = null,
     ) {
         $this->connections = new \SplObjectStorage();
         $this->connectionAccepted = $dispatcher->for(Event\ConnectionAccepted::class);
@@ -286,6 +288,7 @@ final class Listener
                 context: $context,
                 handler: $this->handler,
                 scheme: $socket->tls === null ? 'http' : 'https',
+                fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
             );
         } catch (Cancelled $cancelled) {
             throw $cancelled;

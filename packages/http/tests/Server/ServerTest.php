@@ -37,6 +37,59 @@ use function Thesis\Time\sec;
 #[Test]
 final class ServerTest
 {
+    public function trustsOnlyTheConfiguredPeerAddress(): void
+    {
+        $proxy = TrustedProxy::xForwardedFrom('2001:db8::1');
+
+        Assert::true($proxy->matches(new InetAddress('2001:0db8:0:0:0:0:0:1', 443)));
+        Assert::false($proxy->matches(new InetAddress('2001:db8::2', 443)));
+    }
+
+    public function resolvesProxyHeadersForEachRequestOnOneConnection(): void
+    {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
+            $endpoint = new TcpEndpoint(
+                address: new InetAddress('127.0.0.1', 0),
+                trustedProxy: TrustedProxy::xForwardedFrom('127.0.0.1'),
+            );
+            $seen = [];
+            $handler = static function (Request $request, Context $context) use (&$seen) {
+                $seen[] = [$request->uri->toRawString(), $context->clientIp, (string) $context->remoteAddress];
+
+                return new Response();
+            };
+            $server = new Server(new Config($endpoint), $handler);
+            $server->start($group);
+            $address = $server->address;
+            \assert($address instanceof InetAddress);
+            $socket = connect('127.0.0.1', $address->port);
+
+            try {
+                $peer = $socket->localAddress;
+                $head = "GET /path?q=1 HTTP/1.1\r\nHost: example.com\r\n";
+                $socket->write(
+                    $head . "X-Forwarded-For: 192.0.2.1\r\nX-Forwarded-Proto: https\r\n\r\n"
+                    . $head . "X-Forwarded-For: 2001:db8::1\r\nX-Forwarded-Proto: http\r\n\r\n"
+                    . $head . "\r\n",
+                );
+                $bytes = '';
+
+                while (($chunk = $socket->read(8192)) !== null) {
+                    $bytes .= $chunk;
+                }
+
+                Assert::true(str_contains($bytes, '400 Bad Request'));
+                Assert::same($seen, [
+                    ['https://example.com/path?q=1', '192.0.2.1', (string) $peer],
+                    ['http://example.com/path?q=1', '2001:db8::1', (string) $peer],
+                ]);
+            } finally {
+                $socket->close();
+                $server->stop();
+            }
+        }));
+    }
+
     public function disconnectCancelsAWaitingHandlerAfterItsRequestBody(): void
     {
         foreach ([

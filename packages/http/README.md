@@ -388,6 +388,36 @@ use Thesis\Http\Server\ServerLogger;
 $server = new Server($config, $handler, dispatcher: new Dispatcher([new ServerLogger($logger, accessLog: true)]));
 ```
 
+### Behind Nginx
+
+Configure one trusted peer on the TCP endpoint. Use the public authority (including a non-default port)
+as the Host sent upstream. For a site at `https://example.com`:
+
+```php
+$endpoint = new TcpEndpoint(
+    address: new InetAddress('127.0.0.1', 8080),
+    trustedProxy: TrustedProxy::xForwardedFrom('127.0.0.1'),
+);
+```
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host example.com;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+The proxy must overwrite both fields for every request. Missing, repeated or invalid values receive
+400, including address lists. Other peers' forwarding fields have no effect. For a path with Host,
+`$request->uri` uses the external scheme. An absolute target with a conflicting scheme receives 400.
+An HTTP/1.0 path without Host and an authority-form CONNECT target retain their schemeless URI.
+The handler reads the client IP from `$context->clientIp`. For direct TCP requests the client IP
+is the peer IP, and for Unix sockets it is null. The remote address and TLS details describe the socket.
+
 ### Limits
 
 Pass limits and timeouts as named arguments of `Config`, for example `new Config($endpoint, maxConnections: 256)`.

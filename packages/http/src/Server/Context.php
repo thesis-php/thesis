@@ -6,6 +6,7 @@ namespace Thesis\Http\Server;
 
 use Thesis\Dispatcher;
 use Thesis\Net\Address;
+use Thesis\Net\InetAddress;
 use Thesis\Net\TlsInfo;
 
 /**
@@ -16,6 +17,11 @@ use Thesis\Net\TlsInfo;
 final readonly class Context
 {
     /**
+     * The forwarded client IP, the direct TCP peer IP, or null for a Unix socket.
+     */
+    public public(set) ?string $clientIp;
+
+    /**
      * @param ?TlsInfo $tls the negotiated TLS details, or null for a plaintext connection
      */
     public function __construct(
@@ -24,5 +30,7 @@ final readonly class Context
         public ?TlsInfo $tls,
         public ErrorHandler $errorHandler,
         public Dispatcher $dispatcher,
-    ) {}
+    ) {
+        $this->clientIp = $remoteAddress instanceof InetAddress ? $remoteAddress->ip : null;
+    }
 }

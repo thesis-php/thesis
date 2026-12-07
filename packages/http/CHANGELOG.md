@@ -30,6 +30,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Trust one reverse proxy per TCP endpoint for the client IP and external request scheme.
+
 - Read request cookies through `$request->cookies` and append `Set-Cookie` fields with `Response::withAddedCookie()`.
 
 - Stream responses from an iterable of strings or a generator factory with `IterableBody`. Generators can return trailer fields.

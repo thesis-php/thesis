@@ -20,6 +20,7 @@ final readonly class TcpEndpoint
      * @param bool $reusePort lets several processes listen on the same port
      * @param bool $noDelay disables Nagle's algorithm on accepted sockets
      * @param positive-int|null $maxConnections connection limit for this endpoint, or null to use the config default
+     * @param ?TrustedProxy $trustedProxy the peer trusted to supply the client IP and scheme, or null to trust no peer
      */
     public function __construct(
         public InetAddress $address,
@@ -28,5 +29,6 @@ final readonly class TcpEndpoint
         public bool $noDelay = true,
         public ?ServerTls $tls = null,
         public ?int $maxConnections = null,
+        public ?TrustedProxy $trustedProxy = null,
     ) {}
 }

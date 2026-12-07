@@ -190,6 +190,7 @@ final class Server implements Service
             dispatcher: $this->dispatcher,
             errorHandler: $this->errorHandler,
             clock: $this->clock,
+            trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
         );
     }
 }

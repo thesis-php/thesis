@@ -39,6 +39,7 @@ final class HeadReader
         private readonly Config $config,
         private readonly string $scheme,
         private readonly ?SocketDeadlines $idle,
+        private readonly bool $fromTrustedProxy = false,
     ) {}
 
     public function read(bool $isKeepAlive): ?RequestHead
@@ -123,7 +124,7 @@ final class HeadReader
             $this->lastWire = null;
             $this->lastHead = null;
 
-            return RequestHead::parse($bytes, $this->scheme);
+            return RequestHead::parse($bytes, $this->scheme, fromTrustedProxy: $this->fromTrustedProxy);
         }
 
         $wire = $bytes . self::END;
@@ -132,7 +133,7 @@ final class HeadReader
             return $this->lastHead;
         }
 
-        $head = RequestHead::parse($bytes, $this->scheme);
+        $head = RequestHead::parse($bytes, $this->scheme, fromTrustedProxy: $this->fromTrustedProxy);
         $this->lastWire = $wire;
         $this->lastHead = $head;
 
