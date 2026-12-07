@@ -1,12 +1,11 @@
 {
     "name": "thesis/exceptionally",
-    "description": "Turns PHP errors into exceptions around a callable, safe when the callable suspends a fiber.",
+    "description": "Turns PHP errors into exceptions from a synchronous callable.",
     "keywords": [
         "php",
         "error-handling",
         "exceptions",
-        "warnings",
-        "fibers"
+        "warnings"
     ],
     "license": "MIT",
     "type": "library",
@@ -30,8 +29,7 @@
         "security": "https://github.com/thesis-php/thesis/security/policy"
     },
     "require": {
-        "php": "^8.2.2",
-        "symfony/polyfill-php85": "^1.32"
+        "php": "^8.2"
     },
     "autoload": {
         "psr-4": {
@@ -43,7 +41,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.4.x-dev"
+            "dev-main": "0.5.x-dev"
         }
     }
 }

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BC break:** Wrap only synchronous operations in `exceptionally()`. Keep fiber switches outside the callable
+  and restore any handlers it installs before it returns or throws.
+- Requires PHP 8.2+ and no longer needs `symfony/polyfill-php85`.
+
 ## [0.4.1] - 2026-12-03
 
 ### Changed

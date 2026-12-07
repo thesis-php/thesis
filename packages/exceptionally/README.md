@@ -22,7 +22,8 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-`exceptionally()` turns PHP errors into exceptions, even when the callable suspends a fiber.
+`exceptionally()` turns PHP errors into exceptions, for a synchronous callable. You can call it in any fiber.
+The callable must stay in that fiber and restore any error handlers it installs before it returns or throws.
 
 ```php
 use function Thesis\exceptionally;
@@ -37,4 +38,4 @@ $content = exceptionally(static fn() => file_get_contents('/path/to/file'));
 composer require thesis/exceptionally
 ```
 
-Requires PHP 8.2.2+. No extensions. Below PHP 8.5 `get_error_handler()` comes from `symfony/polyfill-php85`.
+Requires PHP 8.2+. No extensions.

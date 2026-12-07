@@ -8,6 +8,7 @@ A bare call is never right: it warns and goes on. Such a function is called in o
 
 - `exceptionally()` of thesis/exceptionally where any warning is a failure and the path is cold: files, HTTP,
   a sequence of such calls, setup (`tools/monorepo`). The `\ErrorException` becomes an exception of the package.
+  Keep fiber switches outside the callable and restore any handlers it installs in `finally`.
   It throws on `false` too, so no `=== false` after it. Where `false` is an answer (`fgets()` at the end),
   the function returns `null` for it (`=== false ? null : $line`, not `?: null`, which takes `'0'` too).
 - `error_clear_last()`, `@call()`, then `Internal\lastError($default)` on a hot path (`fread()`/`fwrite()`

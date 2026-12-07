@@ -8,9 +8,8 @@ The model of tasks, scopes and cancellation is in `packages/async/README.md`.
 - Per-fiber state is keyed by `\Fiber::getCurrent()` (and an object of its own for {main}), and the key is
   never kept in a local variable across code that may suspend: the fiber's stack then references the fiber
   itself, a cycle, and a fiber suspended there outlives its last reference, with all it holds, until the cycle
-  collector runs. Get the key again every time it is needed, in `finally` too. A test catches it: start a fiber
-  that suspends inside, drop it, assert that its `\WeakReference` is null
-  (`fiberSuspendedInsideGoesAwayWithLastReference`).
+  collector runs. Get the key again every time it is needed, in `finally` too. To test this, start a fiber
+  that suspends inside the call, drop it and assert that its `\WeakReference` is null.
 - A fiber runs many tasks one after another (the pool of `Internal\Loop`): per-fiber state is gone when the code
   that has set it ends, restored in `finally` as `Scope::run()` and `Context` do, never left for the end of the fiber.
   `bindingInTaskDoesNotLeakIntoNextTaskInSameFiber` checks it for scoped values.

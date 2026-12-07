@@ -8,8 +8,8 @@ use Thesis\Exceptionally\Internal\ErrorHandler;
 
 /**
  * Calls the function and throws its errors at the levels as \ErrorException, and its false too.
- * Other errors (suppressed, at other levels, of other fibers) go to the previous handler.
- * The function may suspend the fiber.
+ * Suppressed errors and errors at other levels go to the previous handler.
+ * The callable must stay in the current fiber and restore any error handlers it installs.
  *
  * @api
  * @template T
@@ -19,43 +19,12 @@ use Thesis\Exceptionally\Internal\ErrorHandler;
  */
 function exceptionally(callable $fn, int $levels = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED): mixed
 {
-    // Per fiber: while a call is suspended, other fibers run under its handler
-    /** @var \WeakMap<object, int> $levelsOfFibers */
-    static $levelsOfFibers = new \WeakMap();
-    // {main} has no \Fiber, so it gets a key of its own
-    /** @var \stdClass */
-    static $main = new \stdClass();
-
-    // NEVER keep the key in a variable: kept while the fiber is suspended in $fn(), it is a reference
-    // from the stack of the fiber to the fiber itself, a cycle that outlives the last reference to the fiber
-    $outerLevels = $levelsOfFibers[\Fiber::getCurrent() ?? $main] ?? null;
-    $levelsOfFibers[\Fiber::getCurrent() ?? $main] = $levels;
-
-    $handler = get_error_handler();
-
-    if (!$handler instanceof ErrorHandler) {
-        $handler = new ErrorHandler(previous: $handler, levelsOfFibers: $levelsOfFibers, main: $main);
-    }
-
-    set_error_handler($handler);
+    new ErrorHandler($levels);
 
     try {
         $result = $fn();
     } finally {
-        // The top may be a handler of other code or none (a handler runs): only ours of finished calls go
-        ++$handler->finishedCalls;
-
-        // NOTHING may come between reading the number and restore_error_handler(): see AGENTS.md
-        while (($top = get_error_handler()) instanceof ErrorHandler && $top->finishedCalls > 0) {
-            restore_error_handler();
-            --$top->finishedCalls;
-        }
-
-        if ($outerLevels === null) {
-            unset($levelsOfFibers[\Fiber::getCurrent() ?? $main]);
-        } else {
-            $levelsOfFibers[\Fiber::getCurrent() ?? $main] = $outerLevels;
-        }
+        restore_error_handler();
     }
 
     if ($result === false) {

@@ -47,20 +47,14 @@ As in PHP, `@` does not suppress `E_USER_ERROR` and `E_RECOVERABLE_ERROR`.
 
 ## Fibers
 
-The function may suspend the fiber, for example to wait for I/O. Errors of other fibers, including the ones
-started inside the function, are not thrown: they go to the previous handler.
+Call `exceptionally()` around the synchronous operation that can warn. Do any async waits outside the call.
+PHP shares one error handler stack across fibers. Suspending the current fiber or starting or resuming another
+fiber inside the callable exposes that fiber to the temporary handler.
 
 ## Other error handlers
 
-The error handlers of PHP form one stack for all fibers. `exceptionally()` takes off only its own handlers,
-and only from the top. So:
+The callable may install a handler of its own. Restore it in `finally` before the callable returns or throws.
+Leave handlers installed before the call in place. On exit, `exceptionally()` pops the top handler.
+If the callable leaves its handler on top, PHP pops that handler and leaves the temporary one installed.
 
-- A handler set while the function runs (by the function or by another fiber while it is suspended) stays.
-  It gets the errors first, and they are thrown only if it passes them on. Set the handler of the application
-  before such calls start.
-- Do not restore a handler set before a call while the call runs: `restore_error_handler()` takes off the handler
-  of `exceptionally()` instead, its errors are not thrown anymore, and the handler you meant stays.
-- The previous handler must not suspend the fiber: while a handler runs, PHP has none, and if another fiber
-  sets a handler in the meantime, PHP forgets the handler that was running. This breaks with or without
-  `exceptionally()`.
-- `exit()` and a fatal error do not finish the call: errors of the shutdown functions at its levels are thrown.
+`exit()` and fatal errors skip cleanup. The temporary handler can still receive errors during shutdown.
