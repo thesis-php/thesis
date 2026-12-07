@@ -493,6 +493,9 @@ an unexplained client EOF. All 24 samples in the subsequent four-way TLS compari
   the same idle deadline. A checkpoint with 4096 runnable fibers cost 1.60 µs in isolation, but
   the mixed Arena median fell from 48.9k to 44.0k replies/s across three pairs. Both versions passed
   the Baseline and fragmentation checks.
+  At `77310666`, four alternating pairs on four pinned PHP workers with 4096 mixed Arena clients
+  still favoured yielding before the read. Direct reads lost 65.3%, 12.2%, 18.1% and 13.3% throughput.
+  Control runs ranged from 55k to 150k replies/s. All 5,404,584 timed responses were 2xx.
 - On the same one-vCPU mixed workload at `ab4b259`, throwing a preallocated `UnexpectedEof` on
   normal completion of fixed-length and chunked HTTP bodies raised throughput in all three pairs
   (median 49.5k to 58.3k replies/s, p99 101.8 to 87.3 ms). The handler still drained each body.
