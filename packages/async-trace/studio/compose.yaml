@@ -4,3 +4,8 @@ services:
     working_dir: /package/studio/frontend
     volumes:
       - ..:/package
+  browser:
+    image: mcr.microsoft.com/playwright:v1.56.1-noble
+    working_dir: /package/studio/frontend
+    volumes:
+      - ..:/package

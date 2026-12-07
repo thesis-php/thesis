@@ -11,7 +11,7 @@ export type FileHandle = {
   queryPermission(options: { mode: 'read' }): Promise<PermissionState>;
   requestPermission(options: { mode: 'read' }): Promise<PermissionState>;
 };
-const browser = window as Window & {
+const browser = globalThis as typeof globalThis & {
   showOpenFilePicker?: (options: { multiple: boolean }) => Promise<FileHandle[]>
 };
 export const canWatch = typeof browser.showOpenFilePicker === 'function';

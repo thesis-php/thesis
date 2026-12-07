@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.ndjson` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording.
-- Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace.
+- Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace. Opening an invalid file keeps the current recording active.
 - Click outside the settings, help or task selection dialog to close it.
 - Settings can clear all saved Studio preferences and the recent file from browser storage.
 - Pinch to zoom and swipe to pan anywhere in the timeline viewport, including below the last task. The horizontal scrollbar spans the plot when zoomed in. Drag the playback cursor anywhere along its vertical line to scrub through events.

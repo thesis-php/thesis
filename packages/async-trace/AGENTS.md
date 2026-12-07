@@ -20,6 +20,8 @@ lives here. The format is described in `README.md`.
 - The recorder saves a private HTML snapshot with PHP snippets from the working directory beside the NDJSON after the callback returns or throws. Embedded recordings open before any other source and do not replace the recent file.
 - Trace Studio serves the bundled HTML at `/`. Each SSE connection replays the selected file from its header
   and buffers incomplete lines. A new recording event clears the browser model before replay.
+- Run the Studio model and browser tests with `make -C packages/async-trace/studio test`. The browser opens the shipping HTML.
+  Validate a replacement snapshot before stopping the current reader. A failed open leaves the previous recording live.
 - Local watching reads the file chosen in the browser's file picker. Advance the byte offset only past a newline:
   one write can end in the middle of a record or a UTF-8 character. Pausing playback keeps the reader active.
 - On startup the viewer opens the last saved snapshot. It resumes a watched file when read access is still granted.

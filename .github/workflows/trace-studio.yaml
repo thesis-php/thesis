@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: make -C packages/async-trace/studio build
+      - run: make -C packages/async-trace/studio test
       - run: git diff --exit-code -- packages/async-trace/resources/trace.html
       - name: Stage Trace Studio
         run: |

@@ -11,7 +11,7 @@ type Payload =
 export type Entry = Payload & { id: number; at: number; number: number; index: number; json: string };
 export const ms = (at: number) => at / 1_000_000;
 
-type Task = {
+export type Task = {
   id: number; parent: number | null; roles: string[]; name: string | null; location: Location | null;
   history: Entry[]; spans: { start: Entry; end?: Entry }[];
 };

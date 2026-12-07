@@ -28,9 +28,16 @@ final class TraceTest
             $html = (string) file_get_contents($file . '.html');
             Assert::same(preg_match('~<script type="application/json" id="trace-data">(.*?)</script>~s', $html, $data), 1);
             $snapshot = json_decode($data[1] ?? '', associative: true);
-            Assert::same($snapshot['name'], basename($file));
-            Assert::same($snapshot['contents'], $contents);
-            Assert::same($snapshot['sources'][__FILE__][$line], file(__FILE__, FILE_IGNORE_NEW_LINES)[$line - 1]);
+            \assert(\is_array($snapshot));
+            $sources = $snapshot['sources'] ?? null;
+            \assert(\is_array($sources));
+            $snippet = $sources[__FILE__] ?? null;
+            \assert(\is_array($snippet));
+            $lines = file(__FILE__, FILE_IGNORE_NEW_LINES);
+            \assert($lines !== false && isset($lines[$line - 1]));
+            Assert::same($snapshot['name'] ?? null, basename($file));
+            Assert::same($snapshot['contents'] ?? null, $contents);
+            Assert::same($snippet[$line] ?? null, $lines[$line - 1]);
         } finally {
             unlink($file);
             unlink($file . '.html');
