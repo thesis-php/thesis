@@ -17,7 +17,17 @@ lives here. The format is described in `README.md`.
 - Trace Studio shows keyboard focus without an extra outline. Use the existing border or text for focus cues.
 - Trace Studio in `studio/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.
   Build it with `make -C packages/async-trace/studio build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.
-- The recorder saves a private HTML snapshot with PHP snippets from the working directory beside the NDJSON after the callback returns or throws. Embedded recordings open before any other source and do not replace the recent file.
+- When the callback returns or throws, the recorder saves a private HTML snapshot with PHP snippets from the working
+  directory beside the NDJSON. Embedded recordings open before any other source and do not replace the recent file.
+- One shutdown handler exports each active NDJSON in a separate PHP process and links to the NDJSON if export fails.
+  PHP can skip destructors on fatal errors. Exporting in the dying process can exhaust memory and change its exit status.
+  A suspended fiber can run its finally block after the shutdown handler, so finishing twice must be safe. Every process closes its own stream. Only the process
+  that opened the recording publishes the link or saves the snapshot.
+  Active recordings share a five-second shutdown deadline. The parent owns the temporary file and publishes it
+  after the worker confirms completion through a private pipe. Composer bootstrap code can print to stdout,
+  and ignoring SIGCHLD can discard the child's exit status.
+  After renaming the snapshot, unlinking its former path would replace the fatal error in `error_get_last()`.
+  A caller's error handler may throw on a closed stderr even under `@`. Reporting must preserve the program's exit.
 - Trace Studio serves the bundled HTML at `/`. Each SSE connection replays the selected file from its header
   and buffers incomplete lines. A new recording event clears the browser model before replay.
 - Run the Studio model and browser tests with `make -C packages/async-trace/studio test`. The browser opens the shipping HTML.

@@ -8,10 +8,12 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $args = $argv ?? [];
+$snapshot = ($args[1] ?? '') === '--snapshot';
 $withSource = ($args[1] ?? '') === '--with-source';
-$file = $args[$withSource ? 2 : 1] ?? '';
+$index = $snapshot || $withSource ? 2 : 1;
+$file = $args[$index] ?? '';
 
-if (isset($args[$withSource ? 3 : 2]) || !is_file($file)) {
+if (isset($args[$index + 1]) || !is_file($file)) {
     fwrite(STDERR, "Usage: php export.php [--with-source] <recording.jsonl> > recording.trace.html\n");
     exit(1);
 }
@@ -20,7 +22,22 @@ $root = dirname(__DIR__, 3);
 require is_file($root . '/autoload.php') ? $root . '/autoload.php' : $root . '/vendor/autoload.php';
 
 try {
-    HtmlRecording::write($file, STDOUT, $withSource);
+    if ($snapshot) {
+        $output = @fopen('php://fd/3', 'w');
+        $ack = @fopen('php://fd/4', 'w');
+
+        if ($output === false || $ack === false) {
+            exit(1);
+        }
+
+        HtmlRecording::write($file, $output, withSource: true);
+
+        if (!fclose($output) || fwrite($ack, '1') !== 1) {
+            exit(1);
+        }
+    } else {
+        HtmlRecording::write($file, STDOUT, $withSource);
+    }
 } catch (Throwable $error) {
     fwrite(STDERR, $error->getMessage() . "\n");
     exit(1);

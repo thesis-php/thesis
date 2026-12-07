@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Trace;
 
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Test;
 use function Thesis\Async\async;
 use function Thesis\Async\Trace\Tests\thrown;
@@ -25,10 +26,7 @@ final class TraceTest
             Assert::true(str_contains($contents, '"format":"thesis/async-trace"'));
             Assert::true(str_contains($contents, '"outcome":"Returned"'));
 
-            $html = (string) file_get_contents($file . '.html');
-            Assert::same(preg_match('~<script type="application/json" id="trace-data">(.*?)</script>~s', $html, $data), 1);
-            $snapshot = json_decode($data[1] ?? '', associative: true);
-            \assert(\is_array($snapshot));
+            $snapshot = self::snapshot($file);
             $sources = $snapshot['sources'] ?? null;
             \assert(\is_array($sources));
             $snippet = $sources[__FILE__] ?? null;
@@ -108,10 +106,143 @@ final class TraceTest
         $error = new \RuntimeException('Callback failed.');
 
         try {
-            Assert::same(thrown(static fn() => trace(static fn() => throw $error, $file)), $error);
+            $run = static fn() => async(static fn() => throw $error);
+            Assert::same(thrown(static fn() => trace($run, $file)), $error);
+            Assert::true(str_contains((string) file_get_contents($file), '"outcome":"Failed"'));
         } finally {
             unlink($file);
             unlink($file . '.html');
         }
+    }
+
+    #[DataSet(['exit(23);', 23])]
+    #[DataSet(['pcntl_signal(SIGCHLD, SIG_IGN); exit(23);', 23])]
+    #[DataSet([
+        'fclose(STDERR); set_error_handler(static fn() => throw new ErrorException()); exit(23);',
+        23,
+        '',
+        'closed stderr',
+    ])]
+    #[DataSet(['exit(23);', 23, '', 'blocked destination'])]
+    #[DataSet(['exit(23);', 23, '', 'disabled proc_open'])]
+    #[DataSet(['putenv("PHPRC=" . $GLOBALS["argv"][2] . ".config"); exit(23);', 23, 'timed out', 'timeout'])]
+    #[DataSet([
+        <<<'PHP'
+            register_shutdown_function(static function () {
+                if (!str_contains(error_get_last()['message'] ?? '', 'Cannot redeclare')) {
+                    fwrite(STDERR, "The application shutdown handler lost the fatal error.\n");
+                }
+            });
+            function duplicate() {}
+            eval('function duplicate() {}');
+            PHP,
+        255,
+        'Cannot redeclare',
+    ])]
+    #[DataSet(['function duplicate() {} eval("function duplicate() {}");', 255, 'Cannot redeclare', 'blocked destination'])]
+    #[DataSet(['while (true) { $GLOBALS["blocks"][] = str_repeat("x", 8192); }', 255, 'Allowed memory size'])]
+    #[DataSet([
+        'while (memory_get_usage() < 31.3 * 1024 * 1024) { $GLOBALS["b"][] = str_repeat("x", 8192); } exit(23);',
+        23,
+    ])]
+    public function savesTheActiveTaskAndPrintsTheLinkOnShutdown(
+        string $body,
+        int $status,
+        string $error = '',
+        string $failure = '',
+    ): void {
+        $file = tempnam(sys_get_temp_dir(), 'record-test-');
+        \assert($file !== false);
+        $code = <<<'PHP'
+            require $argv[1];
+            Thesis\Async\Trace\trace(static fn() => Thesis\Async\async(static fn() => eval($argv[3])), $argv[2]);
+            PHP;
+
+        try {
+            if ($failure === 'blocked destination') {
+                mkdir($file . '.html');
+            }
+
+            if ($failure === 'timeout') {
+                // PHP waits for a writer before it can read the exporter's configuration.
+                mkdir($file . '.config');
+                posix_mkfifo($file . '.config/php.ini', 0o600);
+            }
+            $disabled = $failure === 'disabled proc_open' ? 'proc_open' : '';
+            $process = proc_open(
+                command: [
+                    PHP_BINARY, '-d', 'memory_limit=32M', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr',
+                    '-d', 'disable_functions=' . $disabled, '-r', $code, \dirname(__DIR__, 3) . '/vendor/autoload.php',
+                    $file, $body,
+                ],
+                descriptor_spec: [2 => ['pipe', 'w']],
+                pipes: $pipes,
+            );
+            \assert(\is_resource($process) && isset($pipes[2]));
+            stream_set_timeout($pipes[2], 15);
+            $output = stream_get_contents($pipes[2]);
+
+            if ($failure === 'timeout' && stream_get_meta_data($pipes[2])['timed_out']) {
+                // Release the exporter so a regression fails the test and the runner can continue.
+                $config = fopen($file . '.config/php.ini', 'r+');
+                \assert($config !== false);
+                fclose($config);
+            }
+
+            fclose($pipes[2]);
+            Assert::same(proc_close($process), $status);
+            \assert($output !== false);
+
+            if ($error !== '') {
+                Assert::true(str_contains($output, $error));
+            }
+
+            $contents = (string) file_get_contents($file);
+            Assert::true(str_contains($contents, '"event":"TaskStarted"'));
+
+            if ($failure === 'closed stderr') {
+                Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
+
+                return;
+            }
+
+            $url = 'file://' . implode('/', array_map(rawurlencode(...), explode('/', $file)));
+            $link = $failure === '' ? "Trace Studio: {$url}.html\n" : "Trace recording: {$url}\n";
+            Assert::same(substr_count($output, $link), 1);
+            Assert::true(str_ends_with($output, $link));
+
+            if ($failure === '') {
+                Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
+            } else {
+                Assert::false(is_file($file . '.html'));
+            }
+        } finally {
+            @unlink($file);
+
+            if ($failure === 'timeout') {
+                @unlink($file . '.config/php.ini');
+                @rmdir($file . '.config');
+            }
+
+            if ($failure === 'blocked destination') {
+                @rmdir($file . '.html');
+            } else {
+                @unlink($file . '.html');
+            }
+        }
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function snapshot(string $file): array
+    {
+        $html = (string) file_get_contents($file . '.html');
+        $pattern = '~<script type="application/json" id="trace-data">(.*?)</script>~s';
+        Assert::same(preg_match($pattern, $html, $data), 1);
+        $snapshot = json_decode($data[1] ?? '', associative: true);
+        \assert(\is_array($snapshot));
+
+        return $snapshot;
     }
 }

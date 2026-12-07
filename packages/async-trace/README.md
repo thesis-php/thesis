@@ -62,6 +62,11 @@ The recorder prints the NDJSON path before running the callback. When the callba
 it saves a standalone HTML snapshot beside the recording and prints its link. The snapshot includes PHP source snippets
 for recorded locations under the current working directory. Open `request.html`
 directly or send that file to someone. The snapshot replaces either recording suffix (`.jsonl` or `.ndjson`) with `.html`. For other paths it appends `.html`.
+On `exit()` or a PHP fatal error, a separate PHP process builds the HTML from the partial NDJSON.
+The recorder prints the HTML link on success. If the exporter cannot start or save the snapshot,
+it prints a link to the NDJSON, which you can open through the Trace Studio file picker.
+Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the exporter,
+removes the incomplete snapshot and links to the NDJSON. An application that handles `SIGCHLD` can receive it when the exporter exits.
 If saving the HTML fails, the recorder reports the error to stderr.
 
 Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.

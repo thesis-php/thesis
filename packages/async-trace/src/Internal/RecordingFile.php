@@ -9,9 +9,17 @@ use function Thesis\exceptionally;
 /**
  * @internal
  */
-final readonly class RecordingFile
+final class RecordingFile
 {
     private const string DIRECTORY = 'var/traces';
+    private const int EXPORT_TIMEOUT_NS = 5 * 1_000_000_000;
+
+    /**
+     * @var array<int, self>|null
+     */
+    private static ?array $active = null;
+
+    private static ?string $shutdownMemory = null;
 
     /**
      * @param ?non-empty-string $file
@@ -39,7 +47,9 @@ final readonly class RecordingFile
     /**
      * @var non-empty-string
      */
-    public string $path;
+    private readonly string $path;
+
+    private readonly int|false $pid;
 
     /**
      * @param non-empty-string $path
@@ -47,15 +57,71 @@ final readonly class RecordingFile
      */
     private function __construct(
         string $path,
-        public mixed $stream,
+        public readonly mixed $stream,
     ) {
+        $this->pid = getmypid();
         $resolved = realpath($path);
         $this->path = $resolved === false ? $path : $resolved;
+
+        if (self::$active === null) {
+            self::$active = [];
+            register_shutdown_function(static function () {
+                self::$shutdownMemory = null;
+                $deadline = hrtime(true) + self::EXPORT_TIMEOUT_NS;
+
+                foreach (self::$active ?? [] as $recording) {
+                    $recording->finish($deadline);
+                }
+            });
+        }
+
+        // Leave room to start and supervise the exporter after a PHP memory-limit error.
+        self::$shutdownMemory ??= str_repeat(' ', 128 * 1024);
+        self::$active[spl_object_id($this)] = $this;
+        self::report("Recording: {$this->path}");
     }
 
-    public function close(): void
+    public function finish(?float $deadline = null): void
     {
+        if (!\is_resource($this->stream)) {
+            return;
+        }
+
+        unset(self::$active[spl_object_id($this)]);
+
+        if (self::$active === []) {
+            self::$shutdownMemory = null;
+        }
+
         @fclose($this->stream);
+
+        if (getmypid() !== $this->pid) {
+            return;
+        }
+
+        try {
+            $html = HtmlRecording::save($this->path, $deadline);
+            $link = self::fileUrl($html);
+            self::report("Trace Studio: {$link}");
+        } catch (\Throwable $error) {
+            self::report("Cannot save Trace Studio HTML: {$error->getMessage()}");
+            $link = self::fileUrl($this->path);
+            self::report("Trace recording: {$link}");
+        }
+    }
+
+    private static function report(string $message): void
+    {
+        try {
+            @file_put_contents('php://stderr', $message . "\n");
+        } catch (\Throwable) {
+            // A caller's error handler can throw even for a suppressed warning on a closed stderr.
+        }
+    }
+
+    private static function fileUrl(string $path): string
+    {
+        return 'file://' . str_replace('%2F', '/', rawurlencode($path));
     }
 
     private static function prepareDirectory(): void

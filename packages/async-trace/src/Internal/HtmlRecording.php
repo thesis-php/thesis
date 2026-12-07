@@ -15,7 +15,7 @@ use function Thesis\exceptionally;
  */
 final class HtmlRecording
 {
-    public static function save(string $path): string
+    public static function save(string $path, ?float $deadline = null): string
     {
         $html = match (true) {
             str_ends_with($path, '.jsonl') => substr($path, 0, -\strlen('.jsonl')) . '.html',
@@ -29,14 +29,20 @@ final class HtmlRecording
             $output = exceptionally(static fn() => fopen($temporary, 'w'));
 
             try {
-                self::write($path, $output, withSource: true);
+                if ($deadline === null) {
+                    self::write($path, $output, withSource: true);
+                } else {
+                    self::export($path, $output, $deadline);
+                }
             } finally {
                 exceptionally(static fn() => fclose($output));
             }
 
             exceptionally(static fn() => rename($temporary, $html));
-        } finally {
+        } catch (\Throwable $error) {
             @unlink($temporary);
+
+            throw $error;
         }
 
         return $html;
@@ -85,6 +91,61 @@ final class HtmlRecording
             self::append($output, '}</script>' . $parts[1]);
         } finally {
             @fclose($input);
+        }
+    }
+
+    /**
+     * @param resource $output
+     */
+    private static function export(string $path, mixed $output, float $deadline): void
+    {
+        if (hrtime(true) >= $deadline) {
+            throw new \RuntimeException('The HTML export timed out.');
+        }
+
+        if (!\function_exists('proc_terminate') || !\function_exists('proc_get_status')) {
+            throw new \RuntimeException('Cannot supervise the HTML exporter.');
+        }
+
+        $php = \PHP_SAPI === 'cli' ? PHP_BINARY : PHP_BINDIR . '/php';
+        $script = \dirname(__DIR__, 2) . '/resources/export.php';
+        $process = @proc_open(
+            command: [$php, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=', $script, '--snapshot', $path],
+            descriptor_spec: [
+                0 => ['file', '/dev/null', 'r'],
+                1 => ['file', '/dev/null', 'w'],
+                2 => ['file', '/dev/null', 'w'],
+                3 => $output,
+                4 => ['pipe', 'w'],
+            ],
+            pipes: $pipes,
+        );
+
+        if ($process === false) {
+            throw new \RuntimeException('Cannot start the HTML exporter.');
+        }
+
+        \assert(isset($pipes[4]));
+
+        try {
+            while (proc_get_status($process)['running']) {
+                if (hrtime(true) >= $deadline) {
+                    @proc_terminate($process, 9);
+
+                    throw new \RuntimeException('The HTML export timed out.');
+                }
+
+                usleep(10_000);
+            }
+
+            stream_set_blocking($pipes[4], false);
+
+            if (fread($pipes[4], 1) !== '1') {
+                throw new \RuntimeException('The HTML exporter failed.');
+            }
+        } finally {
+            @fclose($pipes[4]);
+            proc_close($process);
         }
     }
 

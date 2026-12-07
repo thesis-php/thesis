@@ -22,18 +22,8 @@ function trace(callable $fn, ?string $file = null): mixed
     $recording = Internal\RecordingFile::open($file);
 
     try {
-        @file_put_contents('php://stderr', "Recording: {$recording->path}\n");
-
         return observe(new Dispatcher([new JsonWriter($recording->stream)]), $fn);
     } finally {
-        $recording->close();
-
-        try {
-            $html = Internal\HtmlRecording::save($recording->path);
-            $link = 'file://' . str_replace('%2F', '/', rawurlencode($html));
-            @file_put_contents('php://stderr', "Trace Studio: {$link}\n");
-        } catch (\Throwable $error) {
-            @file_put_contents('php://stderr', "Cannot save Trace Studio HTML: {$error->getMessage()}\n");
-        }
+        $recording->finish();
     }
 }
