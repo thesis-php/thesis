@@ -33,7 +33,7 @@ if ((@include __DIR__ . '/vendor/autoload.php') === false) {
     require dirname(__DIR__, 2) . '/vendor/autoload.php';
 }
 
-$index = exceptionally(static fn() => file_get_contents(__DIR__ . '/index.html'));
+$index = exceptionally(static fn() => file_get_contents(__DIR__ . '/public/index.html'));
 
 $router = new Router([
     Route::get('/', static fn() => Response::html($index)),

@@ -34,11 +34,11 @@ php app.php
 
 Install the development dependencies to run the demo. Its entry point uses `thesis/async-trace` to record server tasks.
 
-To restart the installed server automatically whenever you save `app.php` or [index.html](index.html), start it with
+To restart the installed server automatically whenever you save `app.php` or [public/index.html](public/index.html), start it with
 [thesis/hot-reload](https://github.com/thesis-php/hot-reload).
 
 ```sh
-vendor/bin/hot-reload --watch app.php --watch index.html -- php app.php
+vendor/bin/hot-reload --watch app.php --watch public/index.html -- php app.php
 ```
 
 The server listens on all IPv4 interfaces on ports 18080 (HTTP) and 18443 (HTTPS).
@@ -69,7 +69,7 @@ To watch the demo in Docker, run this from the same directory:
 
 ```sh
 docker compose run --rm -p 127.0.0.1:18080:18080 -p 127.0.0.1:18443:18443 php \
-    packages/hot-reload/bin/hot-reload --watch packages/demo/app.php --watch packages/demo/index.html \
+    packages/hot-reload/bin/hot-reload --watch packages/demo/app.php --watch packages/demo/public/index.html \
     -- php packages/demo/app.php
 ```
 

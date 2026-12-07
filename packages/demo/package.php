@@ -24,7 +24,7 @@ return new Manifest(
         'thesis/async-trace' => '*',
         'thesis/hot-reload' => '*',
     ],
-    dist: ['app.php', 'index.html', 'tls'],
+    dist: ['app.php', 'public', 'tls'],
     type: 'project',
     devMain: true,
 );
