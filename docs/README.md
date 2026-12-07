@@ -8,5 +8,4 @@ The sidebar lists components and the page outline links to the headings in the R
 The site uses the default VitePress theme and builds its search index locally.
 
 GitHub Pages publishes the documentation at <https://thesis-php.github.io/thesis/>.
-The workflow builds with `make docs DOCS_BASE=/thesis/` and includes Trace Studio
-at `/thesis/trace/` in the same Pages artifact.
+The workflow builds with `make docs DOCS_BASE=/thesis/` and publishes `docs/.vitepress/dist/`.

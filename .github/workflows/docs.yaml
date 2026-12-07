@@ -1,0 +1,61 @@
+name: Component documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - packages/*/README.md
+      - packages/*/package.php
+      - tools/monorepo/**
+      - monorepo.php
+      - composer.json
+      - composer.lock
+      - Makefile
+      - compose.yaml
+      - .github/workflows/docs.yaml
+  pull_request:
+    paths:
+      - docs/**
+      - packages/*/README.md
+      - packages/*/package.php
+      - tools/monorepo/**
+      - monorepo.php
+      - composer.json
+      - composer.lock
+      - Makefile
+      - compose.yaml
+      - .github/workflows/docs.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: make docs DOCS_BASE=/thesis/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/.vitepress/dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
