@@ -20,6 +20,7 @@ return new Manifest(
         'tls',
         'http-message',
         'http-headers',
+        'cookies',
         'router',
         'static-files',
         'query-string',
@@ -28,6 +29,7 @@ return new Manifest(
     require: [
         // Content-Length and chunk sizes can exceed 2^31.
         'php-64bit' => '*',
+        'ext-filter' => '*',
         'league/mime-type-detection' => '^1.16',
         'psr/clock' => '^1.0',
         'psr/log' => '^3.0',

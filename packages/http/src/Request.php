@@ -22,6 +22,12 @@ final class Request
 
     public readonly Uri $uri;
 
+    private ?Cookies $parsedCookies = null;
+
+    public Cookies $cookies {
+        get => $this->parsedCookies ??= new Cookies($this->headers);
+    }
+
     private ?Query $parsedQuery = null;
 
     public Query $query {

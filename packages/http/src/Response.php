@@ -154,6 +154,11 @@ final readonly class Response
         return $this->withHeaders($this->headers->withAdded($name, $values));
     }
 
+    public function withAddedCookie(SetCookie $cookie): self
+    {
+        return $this->withAddedHeader('set-cookie', $cookie->toString());
+    }
+
     public function withoutHeader(string $name): self
     {
         return $this->withHeaders($this->headers->without($name));

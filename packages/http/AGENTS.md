@@ -94,6 +94,7 @@ contract for streaming bytes and trailers. Server implementation details live in
   made construction with one size read 3% faster and with two reads 12% faster. Construction alone cost 13% more.
   Storing both size and trailer presence did not give a repeatable gain on the tracing-JIT Arena mix.
   In five alternating pairs before the time limit, the candidate lost three; the median paired change was −9.5%.
+- Read Cookie fields separately and preserve repeated names in arrival order. Each SetCookie adds its own response header line.
 - A request parses its query on first access.
 - Rejected: PSR-7 as the shared message contract. `StreamInterface` permits sequential reads, but an arbitrary
   implementation can block the event loop. PSR-7 has no standard access to trailers, which can arrive at EOF.

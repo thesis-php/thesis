@@ -30,6 +30,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Read request cookies through `$request->cookies` and append `Set-Cookie` fields with `Response::withAddedCookie()`.
+
 - Stream responses from an iterable of strings or a generator factory with `IterableBody`. Generators can return trailer fields.
   Use `Response::eventStream()` to stream formatted server-sent events with `Cache-Control: no-cache`.
 

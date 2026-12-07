@@ -83,6 +83,27 @@ If you need trailers, use `takeBody()`, read the body to the end, then call `tra
 JSON objects decode to associative arrays by default. Pass `associative: false` for `stdClass`.
 `takeJson()` adds `JSON_THROW_ON_ERROR` to the supplied flags, so decoding failures throw `JsonException`.
 
+## Cookies
+
+Read the first value with `$request->cookies->get('theme')` or every value in arrival order with
+`$request->cookies->all('theme')`. Names are case-sensitive. A missing cookie returns null or an empty list.
+Use `$request->cookies->has('theme')` to check whether the cookie is present, even if its value is empty.
+Values retain their original encoding, including plus signs and percent escapes.
+
+~~~php
+return Response::seeOther('/settings')->withAddedCookie(new SetCookie('theme', 'dark'));
+
+// To delete it on a later request:
+return Response::seeOther('/settings')->withAddedCookie(SetCookie::expire('theme'));
+~~~
+
+Defaults are `Path=/`, the current host, `Secure`, `HttpOnly` and `SameSite=Lax`. A cookie lasts for the
+browser session unless you pass a `Time\Duration` as `maxAge`. Positive fractions round up to a whole
+second. To expire a cookie, use the same path and domain you used to set it. For plain HTTP pass
+`secure: false` when setting and expiring it. Pass `httpOnly: false` for access from JavaScript.
+SetCookie accepts wire-format values. Encode application values containing spaces or other
+unsupported bytes before passing them to the constructor.
+
 ## `Headers`
 
 `Headers` is immutable. It treats names as case-insensitive and can store several lines under the same name.
