@@ -6,6 +6,7 @@ on:
     paths:
       - docs/**
       - packages/*/README.md
+      - packages/*/docs/**
       - packages/*/package.php
       - tools/monorepo/**
       - monorepo.php
@@ -18,6 +19,7 @@ on:
     paths:
       - docs/**
       - packages/*/README.md
+      - packages/*/docs/**
       - packages/*/package.php
       - tools/monorepo/**
       - monorepo.php

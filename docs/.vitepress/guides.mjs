@@ -1,4 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 const directory = resolve('.generated');
 
@@ -12,11 +13,19 @@ export async function prepareGuides(packages, base) {
   await rm(directory, { recursive: true, force: true });
   for (const { dir } of packages) {
     const readme = await readFile('../packages/' + dir + '/README.md', 'utf8');
-    const [header, body] = readme.split('<!-- head:end -->');
+    const [header, body] = readme.split('<!-- #endregion repository -->');
     if (!body?.trim()) throw new Error('Missing guide in packages/' + dir + '/README.md');
-    // A Markdown include lets VitePress watch the source README while skipping its generated header.
+    const source = `@/../../packages/${dir}`;
     const start = header.split('\n').length + 1;
-    await writePage('/' + dir + '/', `# thesis/${dir}\n\n<!--@include: @/../../packages/${dir}/README.md{${start},}-->\n`);
+    const sections = [
+      `<!--@include: ${source}/README.md#title-->`,
+      `<!--@include: ${source}/README.md#badges-->\n{style="display: flex; flex-wrap: wrap; gap: 4px"}`,
+      `<!--@include: ${source}/README.md{${start},}-->`,
+    ];
+    if (existsSync(`../packages/${dir}/docs/reference.md`)) {
+      sections.push(`<!--@include: ${source}/docs/reference.md-->`);
+    }
+    await writePage('/' + dir + '/', sections.join('\n\n') + '\n');
   }
   if (packages.length === 1) {
     const url = '/' + packages[0].dir + '/';

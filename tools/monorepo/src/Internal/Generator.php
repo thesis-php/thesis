@@ -500,20 +500,29 @@ final class Generator
         $level = $this->phpstanLevel();
         $coverage = $package->hasTests ? "\n" . self::coverageBadge($package) : '';
         $mutation = $package->isMutationTested ? "\n" . self::mutationBadge($package) : '';
+        $documentation = $package->manifest->documentation
+            ? "\n[Documentation](https://thesis-php.github.io/thesis/{$package->dir}/)\n"
+            : '';
         $head = <<<MD
+            <!-- #region title -->
             # {$package->title}
+            <!-- #endregion title -->
 
+            <!-- #region badges -->
             [![PHP](https://img.shields.io/packagist/dependency-v/{$package->name}/php)]({$packagist})
             [![Release](https://img.shields.io/github/v/release/{$split})](https://github.com/{$split}/releases)
             [![License](https://img.shields.io/packagist/l/{$package->name})]({$license})
             [![PHPStan](https://img.shields.io/badge/PHPStan-level%20{$level}-brightgreen)](https://github.com/{$monorepo}/blob/{$branch}/phpstan.neon){$coverage}{$mutation}
+            <!-- #endregion badges -->
 
+            <!-- #region repository -->{$documentation}
             > This read-only repository mirrors
             > [`{$package->path}`](https://github.com/{$monorepo}/tree/{$branch}/{$package->path}).
             > Open issues and pull requests in the [{$monorepo}](https://github.com/{$monorepo}) monorepo.
             >
             > [Report a bug]({$bug}) · [Request a feature]({$feature}) · [Changelog](CHANGELOG.md)
             > · [Contributing](CONTRIBUTING.md)
+            <!-- #endregion repository -->
             MD;
 
         return self::withHead($readme, $head);
@@ -811,16 +820,27 @@ final class Generator
         $start = strpos($readme, self::HEAD_START);
         $end = strpos($readme, self::HEAD_END);
 
-        if ($start !== false && $end !== false && $start < $end) {
+        if (str_starts_with($readme, '<!-- #region title -->')) {
+            foreach (['title', 'badges', 'repository'] as $region) {
+                $closing = "<!-- #endregion {$region} -->";
+                $offset = strpos($readme, $closing);
+
+                if (!str_starts_with($readme, "<!-- #region {$region} -->") || $offset === false) {
+                    throw new MonorepoException("Expected README region {$region}.");
+                }
+
+                $readme = ltrim(substr($readme, $offset + \strlen($closing)), "\r\n");
+            }
+        } elseif ($start !== false && $end !== false && $start < $end) {
             $before = rtrim(substr($readme, 0, $start));
             $after = ltrim(substr($readme, $end + \strlen(self::HEAD_END)));
-            $readme = $before . "\n\n" . $after;
+            $readme = ltrim($before . "\n\n" . $after);
         } elseif (str_starts_with(ltrim($readme), '# ')) {
             $afterTitle = strstr(ltrim($readme), "\n");
-            $readme = $afterTitle === false ? '' : $afterTitle;
+            $readme = $afterTitle === false ? '' : ltrim($afterTitle);
         }
 
-        return self::HEAD_START . "\n\n" . $head . "\n\n" . self::HEAD_END . "\n\n" . ltrim($readme);
+        return $head . "\n\n" . $readme;
     }
 
     private static function isOutsideOfPackage(string $link): bool

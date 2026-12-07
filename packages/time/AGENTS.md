@@ -127,7 +127,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   the caller of `toMs()` is. Rejected: `TowardsZero` by default (the getters of Go, Java, Rust): no caller
   in the monorepo used it. Rejected: a function per direction: `\RoundingMode` already names them.
   A default can be added later without a break.
-- The table "Passing to other APIs" of `README.md` is the case for that decision: every int in it rounds up.
+- The table "Passing to other APIs" of `docs/reference.md` is the case for that decision: every int in it rounds up.
   Each row is checked against the source or by a run, the docs do not say it all: the curl handlers of Guzzle
   and Symfony HttpClient multiply float seconds by 1000 for `curl_setopt()`, which truncates (0.9 ms is no limit),
   `PDO::ATTR_TIMEOUT` means what its driver makes of it. Check a new row the same way.
@@ -194,7 +194,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
 - Accepted: at the ends of int64 timestamps (year ±292 billion), on 64-bit too. Within 512 seconds of them
   `roundTimeTo()` may return a time that is not a multiple of the unit: a doubled multiple overflows to the float
   2^63, which is equal to any int that close to `PHP_INT_MAX`. `shiftTime()` beyond them returns a wrong time
-  or fails with the error of `modify()`. The docblocks and `README.md` say so. Rejected: checks of the range
+  or fails with the error of `modify()`. The docblocks and `docs/reference.md` say so. Rejected: checks of the range
   for dates nobody has, with a branch by `PHP_INT_SIZE` (a float is an overflow on 64-bit and a timestamp
   on 32-bit), while `DateTimeImmutable::add()` itself wraps around there.
 - `WallClock` and `FrozenClock` live here: a clock and a duration go together (`$clock->advance(sec(30))`),
@@ -214,7 +214,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   a reference between values (rejected by it), `__unserialize([])` on a live duration (a no-op there).
   It costs the unmangling, scopes and references of `object_properties_load()` for input nobody makes.
   What `serialize()` writes, wrong types and values, missing and extra keys behave as in 8.6.
-- Rejected: matching the C class where a userland class cannot, `README.md` lists these differences instead.
+- Rejected: matching the C class where a userland class cannot, `docs/reference.md` lists these differences instead.
   `null` for an int in coercive mode is a `TypeError` (8.6 deprecates it and takes 0): `?int` would take `null`
   in strict mode too, and a method does not know the mode of its caller. `var_dump()` and an `(array)` cast show
   `$signedSeconds` and `$signedNanoseconds`, which the comparison needs, and reflection sees `__serialize()`,
