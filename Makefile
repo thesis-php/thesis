@@ -176,7 +176,10 @@ DOCS_BASE ?= /
 docs: docs-catalog docs/node_modules/.installed ## Build the VitePress documentation
 	$(DOCKER_COMPOSE) run --rm -e THESIS_DOCS_BASE="$(DOCS_BASE)" docs npm run build
 
+docs-dev: docs-catalog docs/node_modules/.installed ## Edit documentation with live updates on localhost:5174
+	$(DOCKER_COMPOSE) run --rm -p 127.0.0.1:5174:5174 docs npm run dev
+
 docs-preview: docs ## Serve VitePress on localhost:5173
 	$(DOCKER_COMPOSE) run --rm -p 127.0.0.1:5173:5173 docs npm run preview
 
-.PHONY: docs docs-preview docs-catalog
+.PHONY: docs docs-dev docs-preview docs-catalog

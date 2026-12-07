@@ -12,9 +12,11 @@ export async function prepareGuides(packages, base) {
   await rm(directory, { recursive: true, force: true });
   for (const { dir } of packages) {
     const readme = await readFile('../packages/' + dir + '/README.md', 'utf8');
-    const [, body] = readme.split('<!-- head:end -->');
+    const [header, body] = readme.split('<!-- head:end -->');
     if (!body?.trim()) throw new Error('Missing guide in packages/' + dir + '/README.md');
-    await writePage('/' + dir + '/', '# thesis/' + dir + '\n\n' + body.trim() + '\n');
+    // A Markdown include lets VitePress watch the source README while skipping its generated header.
+    const start = header.split('\n').length + 1;
+    await writePage('/' + dir + '/', `# thesis/${dir}\n\n<!--@include: @/../../packages/${dir}/README.md{${start},}-->\n`);
   }
   if (packages.length === 1) {
     const url = '/' + packages[0].dir + '/';
