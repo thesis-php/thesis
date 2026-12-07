@@ -158,6 +158,10 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
 
 ### Strings
 
+- Decimal nanosecond strings split at the last nine digits so both parts fit in int on either platform.
+  The parser takes a string so callers can pass unvalidated input. The formatter returns a `numeric-string`.
+  PHPStan’s `decimal-int-string` must fit in an integer array key, which a nanosecond count can exceed on 32-bit PHP.
+  Rejected: optional BCMath for these conversions. The decimal split covers the full range by itself.
 - `parseDuration()` takes the grammar of `time.ParseDuration()` of Go and nothing else: one known contract,
   which reads what `formatDuration()` writes and the strings of Go services and Kubernetes. Hence `0` alone,
   units in any order and twice, `.5s`, and no spaces, no days (`1d`), no `sec` or `min`. A string

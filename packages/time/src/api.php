@@ -20,6 +20,7 @@ use function Thesis\Time\Internal\toFloatMultiples;
 use function Thesis\Time\Internal\toFractions;
 use function Thesis\Time\Internal\toMultiples;
 use function Thesis\Time\Internal\whole;
+use const Thesis\Time\Internal\MAX_SECONDS;
 use const Thesis\Time\Internal\MICROSECONDS_PER_SECOND;
 use const Thesis\Time\Internal\MILLISECONDS_PER_SECOND;
 use const Thesis\Time\Internal\NANOSECONDS_PER_MICROSECOND;
@@ -43,6 +44,33 @@ require_once \dirname(__DIR__) . '/polyfill/load.php';
 function ns(int $nanoseconds): Duration
 {
     return fromFractions($nanoseconds, NANOSECONDS_PER_SECOND);
+}
+
+/**
+ * Reads an integer count of nanoseconds with an optional sign and leading zeros.
+ *
+ * @api
+ * @throws TimeException if the string is not a decimal integer or the duration is out of range
+ */
+function fromNsString(string $nanoseconds): Duration
+{
+    if (preg_match('/\A[+-]?[0-9]+\z/', $nanoseconds) !== 1) {
+        throw new TimeException('Expected decimal nanoseconds');
+    }
+
+    $digits = ltrim($nanoseconds, '+-0');
+    $seconds = substr($digits, 0, -9);
+    $maximum = (string) MAX_SECONDS;
+
+    if (\strlen($seconds) > \strlen($maximum)
+        || (\strlen($seconds) === \strlen($maximum) && strcmp($seconds, $maximum) > 0)
+    ) {
+        throw outOfRange();
+    }
+
+    $duration = Duration::fromSeconds((int) $seconds, (int) substr($digits, -9));
+
+    return $nanoseconds[0] === '-' ? $duration->negate() : $duration;
 }
 
 /**
@@ -149,6 +177,22 @@ function toNs(Duration $duration): int
         negative: $duration->negative,
         rounding: \RoundingMode::TowardsZero,
     );
+}
+
+/**
+ * Writes the exact count of nanoseconds as a decimal integer.
+ *
+ * @api
+ * @return numeric-string
+ */
+function toNsString(Duration $duration): string
+{
+    $digits = $duration->seconds === 0
+        ? (string) $duration->nanoseconds
+        : \sprintf('%d%09d', $duration->seconds, $duration->nanoseconds);
+
+    /** @phpstan-ignore return.type */
+    return $duration->negative ? '-' . $digits : $digits;
 }
 
 /**

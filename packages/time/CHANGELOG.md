@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `toNsString()` and `fromNsString()` convert durations to and from exact decimal nanosecond counts.
+
 ## [0.4.2] - 2026-12-02
 
 ### Added

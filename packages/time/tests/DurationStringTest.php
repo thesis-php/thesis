@@ -16,6 +16,46 @@ use const Thesis\Time\Internal\MAX_SECONDS;
 final class DurationStringTest
 {
     /**
+     * @return iterable<string, array{string, Duration, string}>
+     */
+    public static function decimalNanoseconds(): iterable
+    {
+        yield 'signed zero' => ['-000', ZERO_DURATION, '0'];
+        yield 'negative fraction' => ['-00042', ns(-42), '-42'];
+        yield 'whole second' => ['1000000000', sec(1), '1000000000'];
+        yield 'above 2^53' => ['+09007199254740993', signed(9_007_199, 254_740_993), '9007199254740993'];
+
+        $maximum = \PHP_INT_SIZE === 4 ? '2147483647999999999' : '9223372035999999999';
+        $duration = Duration::fromSeconds(MAX_SECONDS, 999_999_999);
+        yield 'maximum' => [$maximum, $duration, $maximum];
+        yield 'minimum' => ['-' . $maximum, $duration->negate(), '-' . $maximum];
+    }
+
+    #[DataProvider('decimalNanoseconds')]
+    public function convertsDecimalNanoseconds(string $input, Duration $duration, string $expected): void
+    {
+        Assert::equals(fromNsString($input), $duration);
+        Assert::same(toNsString($duration), $expected);
+    }
+
+    public function rejectsNanosecondsOutsideTheRange(): void
+    {
+        $overflow = \PHP_INT_SIZE === 4 ? '2147483648000000000' : '9223372036000000000';
+
+        foreach ([$overflow, '-' . $overflow, str_repeat('9', 100)] as $input) {
+            Assert::same(outcome(static fn() => fromNsString($input)), OUT_OF_RANGE);
+        }
+    }
+
+    public function rejectsInvalidDecimalNanoseconds(): void
+    {
+        foreach (['', '+', '-', '++1', ' 1', "1\n", '1.0', '1e2', '1ns', '١'] as $input) {
+            $result = outcome(static fn() => fromNsString($input));
+            Assert::same($result, 'Time\TimeException: Expected decimal nanoseconds');
+        }
+    }
+
+    /**
      * @return iterable<string, array{Duration, string}>
      */
     public static function formats(): iterable

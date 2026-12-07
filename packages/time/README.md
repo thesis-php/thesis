@@ -146,6 +146,19 @@ On 64-bit PHP every duration fits in an int of any unit, nanoseconds too. On 32-
 of nanoseconds, 35 minutes of microseconds, 24 days of milliseconds, and a larger result throws `Time\TimeException`.
 The float conversions never throw.
 
+### Converting to a nanosecond string
+
+`toNsString()` writes an exact decimal count of nanoseconds on both 32-bit and 64-bit PHP.
+`fromNsString()` accepts ASCII digits with an optional leading `+` or `-` and any number of leading zeros.
+Invalid input and values outside the platform's duration range throw `Time\TimeException`.
+
+```php
+use function Thesis\Time\{fromNsString, toNsString};
+
+toNsString(fromNsString('-003000000001')); // '-3000000001'
+toNsString(fromNsString('-0'));            // '0'
+```
+
 ### Converting to float
 
 ```php
