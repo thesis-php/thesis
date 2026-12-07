@@ -199,14 +199,13 @@ An explicit HEAD wins over the GET fallback. A route with `methods: null` handle
 for the selected path and reports the request's method in `RouteMatch`. Only one such route may occupy a path shape.
 For example, `Route::any('/storage/{path+}', $proxy)` forwards custom methods such as PROPFIND.
 A more specific path still owns its 405. A method mismatch yields 405 with Allow.
-Pass a default handler to serve unknown paths, for example `new Router($routes, defaultHandler: $staticHandler)`.
-It receives the request and context. If omitted, the context's error handler handles the 404.
+The context's error handler handles unknown paths (404). To serve files on remaining paths, register a GET route for `/{path*}`.
 
 Matching uses the raw URI path. Dot segments, plus signs and trailing slashes keep their meaning.
 End a pattern with `[/]` to accept one optional slash. For example, `/docs[/]` matches both `/docs` and `/docs/`.
 A remainder must end its pattern and captures trailing slashes itself.
 An absolute URI with an empty path matches `/`. The special targets `OPTIONS *` and authority-form `CONNECT` have no route path.
-Without a default handler, the router answers the former with 204 and the latter with 501.
+The router answers the former with 204 and the latter with 501.
 Percent escapes are decoded once. An invalid escape, an encoded slash or a NUL yields 400.
 For example, `/users/a%252Fb` passes `a%2Fb` to the handler.
 

@@ -16,8 +16,6 @@ use const Thesis\Http\Server\Internal\ROUTE_MATCHES;
 
 /**
  * @api
- * @phpstan-import-type Handler from \Thesis\Http\Server
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
  */
 final class Router
 {
@@ -25,11 +23,6 @@ final class Router
      * @var list<Route> original routes in registration order
      */
     public readonly array $list;
-
-    /**
-     * @var HandlerClosure|null
-     */
-    private readonly ?\Closure $defaultHandler;
 
     private readonly RouteNode $root;
 
@@ -50,12 +43,10 @@ final class Router
 
     /**
      * @param iterable<Route> $routes
-     * @param Handler|null $defaultHandler handles an unknown path, or null to use the context's error handler
      * @throws \InvalidArgumentException for duplicate routes, invalid patterns or methods
      */
-    public function __construct(iterable $routes, ?callable $defaultHandler = null)
+    public function __construct(iterable $routes)
     {
-        $this->defaultHandler = $defaultHandler === null ? null : $defaultHandler(...);
         $this->root = new RouteNode();
         $registered = [];
 
@@ -156,9 +147,6 @@ final class Router
         }
 
         if ($match === RouteFailure::NotFound) {
-            if ($this->defaultHandler !== null) {
-                return ($this->defaultHandler)($request, $context);
-            }
             $emptyPath = $request->uri->getRawPath() === '';
 
             if ($emptyPath && $request->method === Method::OPTIONS && $request->uri->getRawQuery() === null) {

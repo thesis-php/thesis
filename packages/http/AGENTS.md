@@ -139,14 +139,14 @@ contract for streaming bytes and trailers. Server implementation details live in
 
 - The Router constructor calls a private register() once per route.
   Registration parses the pattern once and indexes the route by each method. All requests share them.
-  Dispatch calls the optional default handler only for RouteFailure::NotFound. match() still reports the lookup result.
+  Use a remainder route for catch-all dispatch so it appears in match() and the route list.
   `Router::$list` contains each registered Route once in input order.
 - Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
 - Route handlers receive the request and the server context. routeMatch($request) reads the active match from a WeakMap keyed by request identity.
   The local type in routeMatch() is needed because PHPStan 2.3.7 ignores dynamicConstantNames for object values.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
-- Special targets have no route match. A default handler can handle them. Without one, dispatch answers
+- Special targets have no route match. Dispatch answers
   `OPTIONS *` with 204 and rejects authority-form `CONNECT` with 501 because the server does not implement tunnels.
 - A method can be a numeric token. PHP casts decimal string array keys to integers, so convert method keys back to strings in MethodNotAllowed. Dispatch joins that list for the Allow header.
 - Resolve RequestStarted, RequestEnded, ConnectionAccepted and ConnectionClosed once per listener with Dispatcher::for().

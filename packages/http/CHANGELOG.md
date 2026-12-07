@@ -29,7 +29,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Add Date to final HTTP/1 responses, distinguish malformed request framing from unsupported transfer codings,
   and report a method that exhausts the request head limit as 501.
 
-- Return 204 for server-wide OPTIONS and 501 for CONNECT when the router has no default handler.
+- Return 204 for server-wide OPTIONS and 501 for CONNECT.
 
 ### Added
 
@@ -62,7 +62,6 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
 - Set a JSON body with `withJson()` and take and decode it with `takeJson()` on requests and responses. Both methods enable `JSON_THROW_ON_ERROR` with any supplied flags.
 
-- Pass a default handler to `Router` to handle requests for unknown paths.
 - Use `Router::$list` to read the original routes in registration order.
 - Cancel the active server exchange when the peer disconnects after sending the request body.
 
