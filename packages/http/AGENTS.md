@@ -96,7 +96,7 @@ contract for streaming bytes and trailers. Server implementation details live in
   Storing both size and trailer presence did not give a repeatable gain on the tracing-JIT Arena mix.
   In five alternating pairs before the time limit, the candidate lost three; the median paired change was −9.5%.
 - Read Cookie fields separately and preserve repeated names in arrival order. Each SetCookie adds its own response header line.
-- A request parses its query on first access.
+- A request parses its query with PHP’s `parse_str()` on first access. Read the raw query from the URI.
 - Rejected: PSR-7 as the shared message contract. `StreamInterface` permits sequential reads, but an arbitrary
   implementation can block the event loop. PSR-7 has no standard access to trailers, which can arrive at EOF.
   It requires preserving header name case, while `Headers` stores lowercase names. Interoperability belongs in adapters at the

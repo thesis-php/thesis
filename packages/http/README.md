@@ -26,6 +26,10 @@ Install with `composer require thesis/http` on 64-bit PHP 8.6+.
 
 Handlers receive a non-cloneable `Request` and return a `Response`. Response copies share one body handoff.
 
+`$request->query` is a PHP array parsed on first access with `parse_str()`.
+For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
+Use `$request->uri->getRawQuery()` for the original query string.
+
 Message constructors, `withHeaders()` and `StringBody` trailers accept a `Headers` object or an array
 mapping each field name to a string or list of strings.
 

@@ -44,8 +44,8 @@ $dataset = json_decode(
 $maxBodyBytes = 16 * 1024 * 1024;
 $router = new Router([
     new Route([Method::GET, Method::POST], '/baseline11', static function (Request $request) {
-        $a = filter_var($request->query->get('a'), FILTER_VALIDATE_INT);
-        $b = filter_var($request->query->get('b'), FILTER_VALIDATE_INT);
+        $a = filter_var($request->query['a'] ?? null, FILTER_VALIDATE_INT);
+        $b = filter_var($request->query['b'] ?? null, FILTER_VALIDATE_INT);
 
         if ($a === false || $b === false) {
             return new Response(status: Status::BAD_REQUEST);
@@ -89,7 +89,7 @@ $router = new Router([
     Route::get('/json/{count}', Pipeline::wrap(
         handler: static function (Request $request) use ($dataset) {
             $count = filter_var(routeParam($request, 'count'), FILTER_VALIDATE_INT);
-            $multiplier = filter_var($request->query->get('m'), FILTER_VALIDATE_INT);
+            $multiplier = filter_var($request->query['m'] ?? null, FILTER_VALIDATE_INT);
 
             if ($count === false || $count < 1 || $count > count($dataset) || $multiplier === false) {
                 return new Response(status: Status::BAD_REQUEST);

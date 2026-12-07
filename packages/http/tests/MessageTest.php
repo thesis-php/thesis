@@ -12,7 +12,6 @@ use Testo\Test;
 #[Test]
 #[Covers(Request::class)]
 #[Covers(Response::class)]
-#[Covers(Query::class)]
 #[Covers(StringBody::class)]
 final class MessageTest
 {
@@ -32,26 +31,13 @@ final class MessageTest
         Assert::same(new StringBody('', $fields)->trailers()->all('x-test'), ['a', 'b']);
     }
 
-    public function readsRepeatedQueryParametersAndPreservesTheirOrder(): void
+    public function readsQueryParametersUsingPhpArraySyntax(): void
     {
-        $request = new Request('GET', '/search?tag=%61&sort=C++&Tag=x&tag=b');
-        Assert::same($request->query->all('tag'), ['a', 'b']);
-        Assert::same($request->query->get('sort'), 'C++');
-        $updated = $request->query->with('tag', 'a & b')->withAdded('tag', 'd')->without('sort');
-        Assert::same($updated->toString(), 'tag=a%20%26%20b&Tag=x&tag=d');
-        Assert::same($request->query->all('tag'), ['a', 'b']);
-    }
-
-    public function acceptsEmptyQueryParameterNames(): void
-    {
-        $query = Query::parse('=one&=two');
-        Assert::same($query->get(''), 'one');
-        Assert::same($query->all(''), ['one', 'two']);
-        Assert::same(new Query(['' => ['one', 'two']])->toString(), $query->toString());
-
-        $updated = $query->with('', 'three')->withAdded('', 'four');
-        Assert::same($updated->toString(), '=three&=four');
-        Assert::null($updated->without('')->get(''));
+        $raw = 'tag=a&tag=b&filter%5Btags%5D%5B%5D=c+d&filter%5Btags%5D%5B%5D=e%2Bf';
+        $request = new Request('GET', '/search?' . $raw);
+        Assert::same($request->query, ['tag' => 'b', 'filter' => ['tags' => ['c d', 'e+f']]]);
+        Assert::same($request->uri->getRawQuery(), $raw);
+        Assert::same(new Request('GET', '/')->query, []);
     }
 
     public function jsonResponseEncodesValuesAndSetsTheMediaType(): void

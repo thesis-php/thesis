@@ -15,6 +15,7 @@ use Uri\Rfc3986\Uri;
  * Incoming HTTP request.
  *
  * @api
+ * @phpstan-type QueryParams array<array-key, string|QueryParams>
  * @phpstan-import-type HeadersInput from Headers
  */
 final class Request
@@ -33,10 +34,24 @@ final class Request
         get => $this->parsedCookies ??= new Cookies($this->headers);
     }
 
-    private ?Query $parsedQuery = null;
+    /**
+     * @var QueryParams|null
+     */
+    private ?array $parsedQuery = null;
 
-    public Query $query {
-        get => $this->parsedQuery ??= Query::parse($this->uri->getRawQuery() ?? '');
+    /**
+     * @var QueryParams
+     */
+    public array $query {
+        get {
+            if ($this->parsedQuery === null) {
+                parse_str($this->uri->getRawQuery() ?? '', $parameters);
+                /** @var QueryParams $parameters */
+                $this->parsedQuery = $parameters;
+            }
+
+            return $this->parsedQuery;
+        }
     }
 
     /**

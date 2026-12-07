@@ -22,6 +22,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Run the HTTP server on `thesis/async`. Pass a `Thesis\Async\Group` to `Server::start()`.
 
 - Server handlers receive a non-cloneable `Request` with read-only metadata.
+  `$request->query` returns a PHP array parsed with `parse_str()` on first access.
 
 ### Fixed
 
@@ -56,8 +57,6 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Supply headers and string body trailers as arrays, request URIs as strings, and queries as encoded strings or parameter arrays.
 - Append field lines with `Response::withAddedHeaders()`.
-- Append or remove query parameters with `Query::withAdded()` and `without()`. Parameter names may be empty.
-
 - Redirect with `Response::movedPermanently()` (301), `Response::found()` (302), `Response::seeOther()` (303),
   `Response::temporaryRedirect()` (307) or `Response::permanentRedirect()` (308).
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
@@ -84,7 +83,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
   Inspect the selected route and match or the failure reason (including allowed methods for 405) with `Router::match()` and accept an optional trailing slash with `[/]`. Dispatch supports HEAD fallback and 405 with Allow.
 - Copies of `Response` share a single `takeBody()` handoff.
 - Forwarding a message preserves the reader and its final trailer fields.
-- Share immutable headers, ordered query parameters, HTTP methods and status codes across roles.
+- Share immutable headers, HTTP methods and status codes across roles.
 - Read streaming bodies incrementally or collect a whole unread payload. Replayable bodies can open independent readers.
 - Intercept server exchanges with `Server\Middleware`.
   Pass an iterable to `Server\Pipeline::wrap()` to run ordered middleware and retry after the next handler returns or throws.
