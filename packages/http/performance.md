@@ -81,6 +81,26 @@ before buffered and uncontended reads.
   Two mixed pairs gained 3.2% and 10.3% on the stock scheduler. A preliminary comparison
   lost 0.9%. See the [retest after the scheduling change](#skipping-empty-buffer-writes-on-head-cache-hits).
 
+### Yielding before each HTTP/1 request
+
+Commit `e58003c7` made the connection yield before every request, including a complete head already in
+the input buffer. At `43e3aae8`, replacing just that checkpoint with `throwIfCancelled()` kept the
+keep-alive read checkpoint and socket pacing. Four pinned PHP workers served 4096 local Arena clients.
+Two pairs ran in opposite order, with eight seconds to settle and ten seconds of measurement per run.
+
+| Workload | Throughput change in each pair | Median p99 before and after |
+| --- | --- | --- |
+| Pipelined, depth 16 | +56.1%, +42.1% | 334.1 to 173.0 ms |
+| GET and two POST framings, depth 1 | +18.9%, +0.6% | 50.7 to 28.3 ms |
+
+All 21,748,531 timed responses were 2xx, with zero errors or reconnects. This probe isolates the cost
+of the unconditional yield. It does not measure fairness between a busy pipeline and a sparse client.
+
+Four further pairs compared the pre-refactor stack at `18163c3d` with `43e3aae8` plus this change.
+Median pipelined throughput was 421.5k and 421.7k replies/s respectively, with p99 of 189 and 169 ms.
+On the GET/POST mix, throughput was 169.3k and 166.1k replies/s, with p99 of 71 and 97 ms.
+All four pairs had higher GET/POST p99 on the newer stack.
+
 ### Batching buffered requests on one connection
 
 The prototypes against `76461b5` processed batches of at most two, four or eight
