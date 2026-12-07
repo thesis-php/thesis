@@ -29,3 +29,13 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+
+  docs:
+    profiles: [docs]
+    image: node:22-bookworm-slim
+    working_dir: /workspace/docs
+    user: ${DOCKER_USER:-}
+    environment:
+      npm_config_cache: /tmp/npm
+    volumes:
+      - .:/workspace

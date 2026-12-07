@@ -1,14 +1,32 @@
-name: Trace Studio
+name: Documentation and Trace Studio
 
 on:
   push:
     branches: [main]
     paths:
+      - docs/**
+      - packages/*/README.md
+      - packages/*/package.php
+      - tools/monorepo/**
+      - monorepo.php
+      - composer.json
+      - composer.lock
+      - Makefile
+      - compose.yaml
       - packages/async-trace/studio/**
       - .github/workflows/trace-studio.yaml
       - packages/async-trace/resources/trace.html
   pull_request:
     paths:
+      - docs/**
+      - packages/*/README.md
+      - packages/*/package.php
+      - tools/monorepo/**
+      - monorepo.php
+      - composer.json
+      - composer.lock
+      - Makefile
+      - compose.yaml
       - packages/async-trace/studio/**
       - packages/async-trace/resources/trace.html
       - .github/workflows/trace-studio.yaml
@@ -29,8 +47,10 @@ jobs:
           persist-credentials: false
       - run: make -C packages/async-trace/studio test
       - run: git diff --exit-code -- packages/async-trace/resources/trace.html
-      - name: Stage Trace Studio
+      - run: make docs DOCS_BASE=/thesis/
+      - name: Stage documentation and Trace Studio
         run: |
+          cp -R docs/.vitepress/dist "$RUNNER_TEMP/site"
           mkdir -p "$RUNNER_TEMP/site/trace"
           cp packages/async-trace/resources/trace.html "$RUNNER_TEMP/site/trace/index.html"
       - uses: actions/upload-pages-artifact@v4
@@ -46,7 +66,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}trace/
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4

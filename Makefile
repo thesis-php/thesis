@@ -162,3 +162,21 @@ help:
 .PHONY: help
 
 .DEFAULT_GOAL := help
+
+docs-catalog: vendor
+	$(RUN) php docs/catalog.php > docs/catalog.json.tmp
+	mv docs/catalog.json.tmp docs/catalog.json
+
+docs/node_modules/.installed: docs/package.json docs/package-lock.json compose.yaml
+	$(DOCKER_COMPOSE) run --rm docs npm ci
+	@touch $@
+
+DOCS_BASE ?= /
+
+docs: docs-catalog docs/node_modules/.installed ## Build the VitePress documentation
+	$(DOCKER_COMPOSE) run --rm -e THESIS_DOCS_BASE="$(DOCS_BASE)" docs npm run build
+
+docs-preview: docs ## Serve VitePress on localhost:5173
+	$(DOCKER_COMPOSE) run --rm -p 127.0.0.1:5173:5173 docs npm run preview
+
+.PHONY: docs docs-preview docs-catalog

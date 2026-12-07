@@ -21,19 +21,7 @@
 This library provides PHP 8.6's [`Time\Duration`](https://wiki.php.net/rfc/duration_class) on PHP 8.2 to 8.5.
 It also provides helpers for durations and [PSR-20](https://www.php-fig.org/psr/psr-20/) clocks.
 
-```php
-use function Thesis\Time\{formatDuration, parseDuration, sec, toMs, toSecFloat};
-
-$timeout = sec(1.5);
-
-toMs($timeout, RoundingMode::PositiveInfinity); // 1500
-toSecFloat($timeout); // 1.5
-formatDuration($timeout); // 1.5s
-
-$timeout = parseDuration($_ENV['HTTP_TIMEOUT'] ?? '1.5s');
-```
-
-## Installation
+Install the package with Composer:
 
 ```shell
 composer require thesis/time
@@ -42,7 +30,28 @@ composer require thesis/time
 This package requires PHP 8.2.2+ and runs on 32-bit and 64-bit PHP without extensions.
 Below PHP 8.4 `\RoundingMode` comes from `symfony/polyfill-php84`.
 
-## Time\Duration polyfill
+### Configure an HTTP timeout
+
+Suppose an HTTP client reads its timeout from an environment variable. Keep the value as a
+duration until you pass it to cURL, which expects a whole number of milliseconds:
+
+```php
+use function Thesis\Time\{formatDuration, parseDuration, toMs};
+
+$timeout = parseDuration($_ENV['HTTP_TIMEOUT'] ?? '1.5005s');
+$client = curl_init();
+curl_setopt($client, CURLOPT_TIMEOUT_MS, toMs($timeout, RoundingMode::PositiveInfinity));
+
+echo formatDuration($timeout); // 1.5005s with the default setting
+```
+
+With the default setting, cURL receives 1501 milliseconds. Rounding up preserves the
+requested wait. It also keeps a positive timeout below one millisecond from becoming
+zero, which would disable cURL's timeout.
+
+## Durations
+
+### Time\Duration polyfill
 
 `Time\Duration` is elapsed time with nanosecond precision: a timeout, a delay, a TTL. On PHP 8.2 to 8.5
 the package declares `Time\Duration` and `Time\TimeException`, on PHP 8.6 the built-in classes work, so code written
@@ -82,9 +91,9 @@ on random input. What differs: `var_dump()` and an `(array)` cast show two more 
 reflection sees `__serialize()`, and a wrong call fails as with a userland method (extra arguments are ignored,
 `null` for an int is a `TypeError` in coercive mode too).
 
-## Functions
+### Functions
 
-### Creating
+#### Creating
 
 Unlike the factories of the class, the functions take a negative value, and all but `ns()` a float,
 rounded to the nearest nanosecond, half away from zero.
@@ -119,7 +128,7 @@ function retry(Duration $delay = ZERO_DURATION): void
 To let PHPStan infer `Time\Duration` for `ZERO_DURATION`, install
 [thesis/phpstan-extension](https://github.com/thesis-php/phpstan-extension).
 
-### Converting to int
+#### Converting to int
 
 ```php
 use function Thesis\Time\{sec, toHours, toMinutes, toMs, toNs, toSec, toUs};
@@ -146,7 +155,7 @@ On 64-bit PHP every duration fits in an int of any unit, nanoseconds too. On 32-
 of nanoseconds, 35 minutes of microseconds, 24 days of milliseconds, and a larger result throws `Time\TimeException`.
 The float conversions never throw.
 
-### Converting to a nanosecond string
+#### Converting to a nanosecond string
 
 `toNsString()` writes an exact decimal count of nanoseconds on both 32-bit and 64-bit PHP.
 `fromNsString()` accepts ASCII digits with an optional leading `+` or `-` and any number of leading zeros.
@@ -159,7 +168,7 @@ toNsString(fromNsString('-003000000001')); // '-3000000001'
 toNsString(fromNsString('-0'));            // '0'
 ```
 
-### Converting to float
+#### Converting to float
 
 ```php
 use function Thesis\Time\{sec, toHoursFloat, toMinutesFloat, toMsFloat, toNsFloat, toSecFloat, toUsFloat};
@@ -178,7 +187,7 @@ For APIs that take float seconds, like the timeout of `stream_socket_client()`, 
 The result is the float nearest to the duration up to 104 days (2^53 nanoseconds), and at most a unit
 in the last place off above. `toNsFloat()` is for 32-bit PHP, where `toNs()` throws.
 
-### Sleeping
+#### Sleeping
 
 `Thesis\Time\sleep()` blocks the current thread for the given duration. If a signal interrupts the wait,
 it sleeps for the remaining time. Zero and negative durations return immediately.
@@ -192,7 +201,7 @@ Time\sleep(Time\ms(250));
 Use `Time\sleepUntilSignal($duration)` when a signal handler needs to wake the caller. It returns the remaining
 duration after an interruption, or `Time\ZERO_DURATION` when the wait completes or the input is zero or negative.
 
-### Passing to other APIs
+#### Passing to other APIs
 
 What to pass where a timeout or a TTL is a number, and what `0` means there: rarely "at once".
 
@@ -222,7 +231,7 @@ What to pass where a timeout or a TTL is a number, and what `0` means there: rar
 - **Postgres.** A number without a unit is milliseconds, also in `lock_timeout`
   and `idle_in_transaction_session_timeout`.
 
-### Checking, comparing, multiplying, dividing
+#### Checking, comparing, multiplying, dividing
 
 ```php
 use function Thesis\Time\{isZero, multiply, ratio};
@@ -256,7 +265,7 @@ PHP CS Fixer rewrites `==` to `===`.
 to the quotient while both are up to 104 days, so durations that divide evenly give a whole number.
 A zero divisor throws `\DivisionByZeroError`.
 
-### Rounding
+#### Rounding
 
 ```php
 use function Thesis\Time\{formatDuration, minutes, ms, roundDurationTo};
@@ -271,7 +280,7 @@ roundDurationTo($timeout, minutes(1), RoundingMode::PositiveInfinity);
 The unit is any positive duration, `ms(1500)` too, anything else throws `\ValueError`. The `\RoundingMode`
 has no default, as in the [conversions to int](#converting-to-int).
 
-### Formatting and parsing
+#### Formatting and parsing
 
 `formatDuration()` writes a duration like `Duration.String()` of Go, and `parseDuration()` reads it back
 in the grammar of `time.ParseDuration()`: for logs, and for a timeout in an environment variable, a config
@@ -295,7 +304,7 @@ in any of them and no spaces. Only `0` has no unit. A number is a float converte
 and a number is as precise as a float, to 15 significant digits. A string that is not a duration
 or is out of range throws `Time\TimeException`.
 
-### Points in time
+#### Points in time
 
 `durationBetween()` and `shiftTime()` count elapsed time between timestamps, so a change of the UTC offset (DST)
 does not count. `shiftTime()` drops the nanoseconds below a microsecond, which `DateTimeImmutable` cannot hold.
@@ -330,7 +339,9 @@ The ends of int64 timestamps (the year ±292 billion) are out of reach: `shiftTi
 or an error, as `DateTimeImmutable::add()` wraps around there, and `roundTimeTo()` within 512 seconds of them
 may give a time that is not a multiple of the unit.
 
-## PSR-20 clocks
+## Clocks and elapsed time
+
+### PSR-20 clocks
 
 `WallClock` and `FrozenClock` implement
 [`Psr\Clock\ClockInterface`](https://www.php-fig.org/psr/psr-20/#21-clockinterface).
@@ -349,7 +360,7 @@ $clock->now = new DateTimeImmutable('2027-01-01 00:00:00 UTC');
 
 `FrozenClock` moves only when told: by `advance()` or by assigning `$clock->now`.
 
-## Stopwatch
+### Stopwatch
 
 `Thesis\Time\Stopwatch` measures real elapsed time on the system's monotonic clock, even under virtual time.
 Each reading is a `Time\Duration`.

@@ -61,6 +61,7 @@ final readonly class Manifest
      * @param bool $bit32Testing CI tests the package on 32-bit PHP, which the package then guarantees.
      *     The tests run on the package's minimum PHP version and on the monorepo's PHP version (agents/platform.md).
      * @param bool $nestedNamespace each hyphen in the package name starts a namespace segment
+     * @param bool $documentation publish the package guide on the documentation site
      */
     public function __construct(
         public string $description,
@@ -86,6 +87,7 @@ final readonly class Manifest
         public bool $mutationTesting = true,
         public bool $bit32Testing = false,
         public bool $nestedNamespace = false,
+        public bool $documentation = false,
     ) {}
 
 }

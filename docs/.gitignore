@@ -1,0 +1,6 @@
+node_modules/
+.generated/
+.vitepress/cache/
+.vitepress/dist/
+catalog.json
+catalog.json.tmp
