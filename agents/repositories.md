@@ -36,11 +36,10 @@ a change made there would be lost on the next split or would diverge from the mo
   and the topics, from `description` and `keywords` of `monorepo.php`: the rest of it is set by hand (below).
   GitHub itself is the state, the command is idempotent and deletes nothing.
   CI runs it before the split, so a new package gets its repository with its first push.
-- **The monorepo is set by hand**, once. Three rulesets, which let nobody through, the owners included:
-  - `main is never rewritten`: no force push and no deletion of `main`. The splits copy its history
+- **The monorepo is set by hand.** It has three rulesets:
+  - `linear history`: every branch requires linear history. Nobody can bypass this rule.
+  - `main`: only `@vudaltsov` can bypass the restrictions on creating, deleting or force-pushing `main`. The splits copy its history
     and are never force-pushed, so a rewritten `main` could not be pushed to any package.
-  - `no other branches`: no branch but `main` is created (the rule of the root `AGENTS.md`).
-    A pull request of a fork is not a branch. Delete it once branches are allowed.
   - `tags of the release only`: tags are made, moved and deleted by the app alone: they repeat the releases
     (`releases.md`). A release that the monorepo lacks cannot be added by hand.
 
