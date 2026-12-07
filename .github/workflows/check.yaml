@@ -33,6 +33,24 @@ jobs:
 
   # A package that runs on an older PHP than the monorepo (thesis/time on 8.2 with the polyfill of Time\Duration)
   # is installed alone and tested on every older PHP it allows: the matrices are of the manifests.
+  trace-studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Trace Studio
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- \
+            packages/async-trace/studio packages/async-trace/resources/trace.html .github/workflows/check.yaml; then
+            exit 0
+          fi
+          make -C packages/async-trace/studio test
+          git diff --exit-code -- packages/async-trace/resources/trace.html
+
   test-alone:
     runs-on: ubuntu-latest
     strategy:
