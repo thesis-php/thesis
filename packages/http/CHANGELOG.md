@@ -60,6 +60,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Redirect with `Response::movedPermanently()` (301), `Response::found()` (302), `Response::seeOther()` (303),
   `Response::temporaryRedirect()` (307) or `Response::permanentRedirect()` (308).
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
+- Decode URL-encoded request bodies with `Request::takeUrlEncodedForm()`.
+
 - Set a JSON body with `withJson()` and take and decode it with `takeJson()` on requests and responses. Both methods enable `JSON_THROW_ON_ERROR` with any supplied flags.
 
 - Use `Router::$list` to read the original routes in registration order.

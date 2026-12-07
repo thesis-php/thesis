@@ -193,6 +193,29 @@ final class MessageTest
         $request->takeBody();
     }
 
+    public function requestDecodesUrlEncodedFieldsOnce(): void
+    {
+        $request = new Request('POST', '/?id=query', body: 'id=old&id=new&tag[]=a+b&tag[]=%2B%26');
+        Assert::same($request->takeUrlEncodedForm(), ['id' => 'new', 'tag' => ['a b', '+&']]);
+        Assert::same($request->query, ['id' => 'query']);
+        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+    }
+
+    public function formRejectsPayloadAboveByteLimit(): void
+    {
+        $request = new Request('POST', '/', body: 'x=1');
+        Assert::instanceOf(thrown(static fn() => $request->takeUrlEncodedForm(limit: 2)), \OverflowException::class);
+        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+    }
+
+    public function formRejectsFieldsAbovePhpInputLimit(): void
+    {
+        $bytes = str_repeat('x=1&', (int) \ini_get('max_input_vars')) . 'last=2';
+        $request = new Request('POST', '/', body: $bytes);
+        Assert::instanceOf(thrown($request->takeUrlEncodedForm(...)), \OverflowException::class);
+        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+    }
+
     public function messagesShareTheEmptyReaderAndHandItOffSeparately(): void
     {
         $response = new Response();

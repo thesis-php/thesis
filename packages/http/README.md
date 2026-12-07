@@ -71,6 +71,11 @@ $value = $request->takeJson(associative: false, limit: 64 * 1024);
 return Response::json($value);
 ```
 
+For an `application/x-www-form-urlencoded` request, call `$request->takeUrlEncodedForm()` after checking
+the media type in your handler. It takes the body once and returns an array with the same field rules as
+`$request->query`. Pass `limit:` to change the byte limit (8 MiB by default).
+Exceeding the byte limit or PHP's input limits throws `OverflowException`.
+
 Use `Response::movedPermanently('/new')` for a 301 redirect or `Response::found('/new')` for a 302.
 Clients may follow either with a GET after a POST.
 After handling a POST, return `Response::seeOther('/result')` (303) to direct the client to GET the result page.

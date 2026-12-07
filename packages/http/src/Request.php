@@ -105,6 +105,35 @@ final class Request
     }
 
     /**
+     * Takes the body and decodes application/x-www-form-urlencoded fields with PHP's query rules.
+     *
+     * @param non-negative-int $limit maximum payload bytes to collect
+     * @return QueryParams
+     * @throws \LogicException if the body has already been taken or partially read
+     * @throws \OverflowException if the payload exceeds the byte limit or PHP's input limits
+     */
+    public function takeUrlEncodedForm(int $limit = Body::DEFAULT_BUFFER_LIMIT): array
+    {
+        $body = $this->takeBody();
+        $bytes = $body->readAll($limit);
+        $body->close();
+
+        // parse_str() warns and drops fields when a PHP input limit is exceeded.
+        set_error_handler(static function (int $level, string $message): never {
+            throw new \OverflowException($message);
+        }, E_WARNING);
+
+        try {
+            parse_str($bytes, $fields);
+        } finally {
+            restore_error_handler();
+        }
+
+        /** @var QueryParams $fields */
+        return $fields;
+    }
+
+    /**
      * Transfers the request body and its trailers to a streaming 200 response.
      *
      * @throws \LogicException if the request already handed off its body
