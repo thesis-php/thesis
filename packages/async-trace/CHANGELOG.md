@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.ndjson` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording.
+- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.jsonl` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording.
 - Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace. Opening an invalid file keeps the current recording active.
 - Click outside the settings, help or task selection dialog to close it.
 - Settings can clear all saved Studio preferences and the recent file from browser storage.
@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Trace Studio task filter initially hides tasks created in a `vendor` directory.
 - Trace Studio follows the system colour scheme by default and remembers an explicit day or night theme.
 - Export a completed NDJSON recording as a standalone Trace Studio HTML file, optionally with PHP source snippets.
-- `NdjsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 2. Each record carries a task ID. Body completion and final task outcome have separate records.
+- `NdjsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 0.1.0. Each event carries its task ID in `taskId`. Nanosecond timestamps and timeout limits are decimal strings. Body completion and final task outcome have separate records.
 - `TextLog` stores each event as a text line for tests on virtual time, including task names, join targets and final outcomes.
 - `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.
 - `BlockingDetector` reports code that blocks the event loop past a threshold and records the surrounding waits.

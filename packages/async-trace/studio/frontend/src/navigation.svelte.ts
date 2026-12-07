@@ -21,7 +21,7 @@ export function createNavigation(options: {
   $effect(() => savePreference('thesis-trace-compress-waits', axisMode !== 'time', true));
   $effect(() => savePreference('thesis-trace-by-event', byEvent, true));
   function coordinate(entry: Entry) {
-    return byEvent ? entry.index : entry.at;
+    return byEvent ? entry.index : Number(entry.at);
   }
   function changeAxis(mode: AxisMode) {
     if (mode === axisMode) return;
@@ -33,8 +33,13 @@ export function createNavigation(options: {
     cursor = options.events[position] ? coordinate(options.events[position]) : 0;
     setView(0, duration);
   }
-  let elapsed = $derived(options.events.at(-1)?.at ?? 0);
-  let duration = $derived(Math.max(1, byEvent ? options.events.length - 1 : elapsed));
+  let elapsed = $derived(options.events.at(-1)?.at ?? 0n);
+  let duration = $derived.by(() => {
+    if (byEvent) return Math.max(1, options.events.length - 1);
+    const end = Number(elapsed);
+    // Round the overview outwards so its last event stays inside the viewport.
+    return end < elapsed ? end + 2 ** (Math.floor(Math.log2(end)) - 52) : Math.max(1, end);
+  });
   let frame = 0;
   let viewStart = $state(0);
   let width = $state(1);
@@ -72,7 +77,7 @@ export function createNavigation(options: {
     options.stopFollowing();
     pause();
     position = entry.index;
-    selected = entry.id;
+    selected = entry.taskId;
     cursor = coordinate(entry);
     reveal(cursor);
     options.scrollJournal(entry.index);
@@ -99,12 +104,12 @@ export function createNavigation(options: {
   function recordingChanged(reset: boolean, full: boolean, follow: boolean) {
     if (reset) {
       pause();
-      selected = options.events[0]?.id ?? 0;
+      selected = options.events[0]?.taskId ?? 0;
       cursor = 0;
       position = options.events.length ? 0 : -1;
     }
     if (reset || full) setView(0, duration);
-    if (!selected && options.events.length) selected = options.events[0].id;
+    if (!selected && options.events.length) selected = options.events[0].taskId;
     if (follow && options.events.length) move(coordinate(options.events.at(-1)!));
   }
 

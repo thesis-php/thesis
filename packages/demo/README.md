@@ -58,11 +58,11 @@ docker compose run --rm -p 127.0.0.1:18080:18080 -p 127.0.0.1:18443:18443 php ph
 To save the recording in the checkout and watch it from the host, run:
 
 ```sh
-docker compose run --rm -p 127.0.0.1:18080:18080 -e THESIS_TRACE_FILE=/workspace/demo.ndjson php php packages/demo/app.php
+docker compose run --rm -p 127.0.0.1:18080:18080 -e THESIS_TRACE_FILE=/workspace/demo.jsonl php php packages/demo/app.php
 ```
 
 Each request handler runs in a task named after its method and path, such as `GET /wait/250ms`.
-Open the link printed to stderr and select `demo.ndjson` in the checkout. Without the environment variable,
+Open the link printed to stderr and select `demo.jsonl` in the checkout. Without the environment variable,
 the demo writes its recording under `var/traces/` in the checkout.
 
 To watch the demo in Docker, run this from the same directory:

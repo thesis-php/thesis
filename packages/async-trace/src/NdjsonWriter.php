@@ -22,7 +22,7 @@ use function Thesis\Time\toNs;
 
 /**
  * Writes every event of `Thesis\Async\Event` to a stream as a line of JSON: `new Dispatcher([$writer])`.
- * A header line `{"format":"thesis/async-trace","version":2,"start":...}` goes before the first event.
+ * A header line `{"format":"thesis/async-trace","version":"0.1.0","start":...}` goes before the first event.
  * The values, the errors and the tasks are formatted at once, nothing of an event is kept.
  *
  * It writes synchronously, as a listener of `observe()` must: the stream is blocking (a file, `php://stderr`),
@@ -33,7 +33,7 @@ use function Thesis\Time\toNs;
  */
 final class NdjsonWriter implements Subscriber
 {
-    public const int VERSION = 2;
+    public const string VERSION = '0.1.0';
     private const int FLAGS = JSON_THROW_ON_ERROR
         | JSON_UNESCAPED_SLASHES
         | JSON_UNESCAPED_UNICODE
@@ -77,7 +77,7 @@ final class NdjsonWriter implements Subscriber
             'parent' => $event->parent,
             'daemon' => $event->daemon,
             'name' => $event->name,
-            'limit' => $event->limit === null ? null : toNs($event->limit),
+            'limit' => $event->limit === null ? null : (string) toNs($event->limit),
             'location' => self::location($event->location),
         ]);
     }
@@ -168,8 +168,8 @@ final class NdjsonWriter implements Subscriber
 
         $this->writeLine([
             'event' => $type,
-            'id' => $event->id,
-            'at' => toNs($event->at->sub($origin)),
+            'taskId' => $event->id,
+            'at' => (string) toNs($event->at->sub($origin)),
             ...$fields,
         ]);
     }

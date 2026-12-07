@@ -27,7 +27,7 @@
   let overviewStart = $derived(scale.display(viewStart) / overviewDuration * 100);
   let overviewEnd = $derived(scale.display(viewEnd) / overviewDuration * 100);
   let bins = $derived(byEvent ? [] : histogram(visibleEvents, overviewDuration,
-    Math.max(1, Math.floor(overviewWidth / 4)), e => scale.display(e.at)));
+    Math.max(1, Math.floor(overviewWidth / 4)), e => scale.display(Number(e.at))));
   let overviewMarks = $derived(byEvent ? visibleEvents.flatMap(e => {
     const tone = overviewTone(e);
     return tone ? [{ index: e.index, tone }] : [];

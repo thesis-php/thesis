@@ -13,7 +13,11 @@ final class HtmlRecording
 {
     public static function save(string $path): string
     {
-        $html = str_ends_with($path, '.ndjson') ? substr($path, 0, -7) . '.html' : $path . '.html';
+        $html = match (true) {
+            str_ends_with($path, '.jsonl') => substr($path, 0, -\strlen('.jsonl')) . '.html',
+            str_ends_with($path, '.ndjson') => substr($path, 0, -\strlen('.ndjson')) . '.html',
+            default => $path . '.html',
+        };
         $directory = \dirname($html);
         $temporary = exceptionally(static fn() => tempnam($directory, '.trace-'));
 

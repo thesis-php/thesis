@@ -46,20 +46,20 @@ Wrap the task that starts the application:
 use function Thesis\Async\async;
 use function Thesis\Async\Trace\trace;
 
-$result = trace(static fn() => async($main), file: 'request.ndjson');
+$result = trace(static fn() => async($main), file: 'request.jsonl');
 ```
 
 The explicit path takes precedence over `THESIS_TRACE_FILE`. With neither set, or with an empty environment
 variable, the recorder creates a private file under `./var/traces/` in the current working directory.
 When it creates the directory, it adds a `.gitignore` containing `*` and preserves any existing ignore file.
-The name gives the start time in PHP’s default time zone, for example `2026-12-04T18-30-05.ndjson`. Recordings started in
+The name gives the start time in PHP’s default time zone, for example `2026-12-04T18-30-05.jsonl`. Recordings started in
 the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
 The recorder prints the NDJSON path before running the callback. When the callback returns or throws,
 it saves a standalone HTML snapshot beside the recording and prints its link. The snapshot includes PHP source snippets
 for recorded locations under the current working directory. Open `request.html`
-directly or send that file to someone. For paths without the `.ndjson` suffix, the recorder appends `.html`.
+directly or send that file to someone. The snapshot replaces either recording suffix (`.jsonl` or `.ndjson`) with `.html`. For other paths it appends `.html`.
 If saving the HTML fails, the recorder reports the error to stderr.
 
 Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.
@@ -71,7 +71,7 @@ Trace Studio opens in **By event** mode, with events spaced evenly in recording 
 After recording finishes, run:
 
 ```sh
-php vendor/thesis/async-trace/resources/export.php request.ndjson > request.trace.html
+php vendor/thesis/async-trace/resources/export.php request.jsonl > request.trace.html
 ```
 
 Open `request.trace.html` directly or send it to someone. It contains the viewer and a snapshot of the recording.
@@ -85,7 +85,7 @@ neighbouring lines on either side from local `.php` files under the working dire
 From the Thesis monorepo checkout with Composer dependencies installed:
 
 ```sh
-php packages/async-trace/studio/server/index.php var/traces/request.ndjson
+php packages/async-trace/studio/server/index.php var/traces/request.jsonl
 ```
 
 Open the printed URL. The server listens on `127.0.0.1:8080` by default and accepts a listen address
@@ -147,17 +147,18 @@ observe($dispatcher, static fn() => async($main));
   pending watchdog. The report includes the `wait` and elapsed `duration`. At the exact threshold, delivery
   depends on callback order. Direct waits in the main program have no task events.
 
-## NDJSON format, version 2
+## JSON Lines format, version 0.1.0
 
-The header contains the wall-clock time of the first event. Each event's `at` is integer nanoseconds since
-that event, starting at zero. Each `id` identifies a task in the observation. Trace Studio displays task ID 2
+The header contains the wall-clock time of the first event. Each event's `at` is a decimal string counting nanoseconds since
+the first event, starting at `"0"`. A non-null `limit` uses the same encoding. JavaScript readers can use
+`BigInt(record.at)` to compare timestamps and subtract them exactly. Each `taskId` identifies a task in the observation. Trace Studio displays task ID 2
 as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first record after the header. Count every event
 record, including unknown event types, and skip blank lines. References are local to the recording.
 
 ```json
-{"format":"thesis/async-trace","version":2,"start":"2026-11-17T04:38:36.250000+00:00"}
-{"event":"TaskCreated","id":1,"at":0,"parent":null,"daemon":false,"name":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
-{"event":"TaskStarted","id":1,"at":0}
+{"format":"thesis/async-trace","version":"0.1.0","start":"2026-11-17T04:38:36.250000+00:00"}
+{"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"name":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
+{"event":"TaskStarted","taskId":1,"at":"0"}
 ```
 
 | Event | Additional fields |
@@ -173,5 +174,3 @@ record, including unknown event types, and skip blank lines. References are loca
 A location contains the full `file` path and `line`. A caller also contains `callee`. An error contains
 `class`, `message`, `file` and `line`. Absent metadata is JSON null. A task can finish its body successfully
 and later fail because a child failed. Return values are unavailable in async task events.
-
-Version 1 described scopes of thesis/async. Readers should select the schema using the header version.

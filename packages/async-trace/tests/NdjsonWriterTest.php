@@ -28,38 +28,39 @@ final class NdjsonWriterTest
         $line = __LINE__ + 1;
         $records = self::write(static fn() => async(static fn() => delay(sec(1)), name: 'answer'));
         Assert::same($records, [
-            ['format' => 'thesis/async-trace', 'version' => 2, 'start' => '2026-11-17T04:38:36.250000+00:00'],
+            ['format' => 'thesis/async-trace', 'version' => '0.1.0', 'start' => '2026-11-17T04:38:36.250000+00:00'],
             [
                 'event' => 'TaskCreated',
-                'id' => 1,
-                'at' => 0,
+                'taskId' => 1,
+                'at' => '0',
                 'parent' => null,
                 'daemon' => false,
                 'name' => 'answer',
                 'limit' => null,
                 'location' => ['file' => __FILE__, 'line' => $line],
             ],
-            ['event' => 'TaskStarted', 'id' => 1, 'at' => 0],
+            ['event' => 'TaskStarted', 'taskId' => 1, 'at' => '0'],
             [
                 'event' => 'TaskSuspended',
-                'id' => 1,
-                'at' => 0,
+                'taskId' => 1,
+                'at' => '0',
                 'caller' => ['callee' => 'Thesis\Async\delay', 'file' => __FILE__, 'line' => $line],
                 'target' => null,
             ],
-            ['event' => 'TaskResumed', 'id' => 1, 'at' => 1_000_000_000],
-            ['event' => 'TaskBodyEnded', 'id' => 1, 'at' => 1_000_000_000, 'error' => null],
-            ['event' => 'TaskEnded', 'id' => 1, 'at' => 1_000_000_000, 'outcome' => 'Returned', 'error' => null],
+            ['event' => 'TaskResumed', 'taskId' => 1, 'at' => '1000000000'],
+            ['event' => 'TaskBodyEnded', 'taskId' => 1, 'at' => '1000000000', 'error' => null],
+            ['event' => 'TaskEnded', 'taskId' => 1, 'at' => '1000000000', 'outcome' => 'Returned', 'error' => null],
         ]);
     }
 
     public function writesDeadlineAndFailure(): void
     {
         $records = self::write(static fn() => timeoutOr(ms(1), static fn() => delay(sec(1))));
+        Assert::same(self::ofEvent($records, 'TaskCreated')[0]['limit'] ?? null, '1000000');
         Assert::same(self::ofEvent($records, 'TaskCancellationRequested'), [[
             'event' => 'TaskCancellationRequested',
-            'id' => 1,
-            'at' => 1_000_000,
+            'taskId' => 1,
+            'at' => '1000000',
             'cause' => 'Deadline',
             'by' => null,
         ]]);
@@ -74,8 +75,8 @@ final class NdjsonWriterTest
         ];
         Assert::same(self::ofEvent($records, 'TaskEnded'), [[
             'event' => 'TaskEnded',
-            'id' => 1,
-            'at' => 0,
+            'taskId' => 1,
+            'at' => '0',
             'outcome' => 'Failed',
             'error' => $failure,
         ]]);

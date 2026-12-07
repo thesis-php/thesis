@@ -12,7 +12,7 @@ $withSource = ($args[1] ?? '') === '--with-source';
 $file = $args[$withSource ? 2 : 1] ?? '';
 
 if (isset($args[$withSource ? 3 : 2]) || !is_file($file)) {
-    fwrite(STDERR, "Usage: php export.php [--with-source] <recording.ndjson> > recording.trace.html\n");
+    fwrite(STDERR, "Usage: php export.php [--with-source] <recording.jsonl> > recording.trace.html\n");
     exit(1);
 }
 

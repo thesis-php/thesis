@@ -57,19 +57,19 @@ final class TraceTest
             putenv('THESIS_TRACE_FILE');
             trace(static fn() => async(static fn() => 42));
             Assert::same(file_get_contents('var/traces/.gitignore'), "*\n");
-            file_put_contents('var/traces/.gitignore', "*.ndjson\n");
+            file_put_contents('var/traces/.gitignore', "*.jsonl\n");
 
             putenv('THESIS_TRACE_FILE=');
             trace(static fn() => async(static fn() => 42));
 
-            Assert::same(file_get_contents('var/traces/.gitignore'), "*.ndjson\n");
-            $files = glob('var/traces/*.ndjson');
+            Assert::same(file_get_contents('var/traces/.gitignore'), "*.jsonl\n");
+            $files = glob('var/traces/*.jsonl');
             \assert($files !== false);
             Assert::same(\count($files), 2);
 
             foreach ($files as $file) {
-                Assert::same(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.ndjson$/D', basename($file)), 1);
-                $html = substr($file, 0, -7) . '.html';
+                Assert::same(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.jsonl$/D', basename($file)), 1);
+                $html = substr($file, 0, -\strlen('.jsonl')) . '.html';
                 Assert::same(fileperms($html) & 0o077, 0);
                 Assert::true(str_contains((string) file_get_contents($html), 'id="trace-data"'));
                 Assert::same(fileperms($file) & 0o077, 0);

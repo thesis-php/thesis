@@ -33,9 +33,9 @@ lives here. The format is described in `README.md`.
   lives long must not grow with it.
 - Event references count every NDJSON record after the header, including unknown event types. Keep the visible event index separate.
 - The NDJSON is the base every other tool reads, and `README.md` is its specification: a change of the format
-  changes the table there in the same commit. A field added or an event added keeps `VERSION`, a field removed
-  or one whose meaning changes bumps it.
-- NDJSON `at` and `limit` are integer nanoseconds: exact and the same on every run
+  changes the table there in the same commit. Before the first publication, keep the header version at the string `0.1.0`
+  while the format evolves.
+- NDJSON `at` and `limit` are decimal strings of integer nanoseconds: exact and the same on every run
   of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
   (an arbitrary monotonic origin). The wall clock is read once, for `start` of the header,
   from the injected `ClockInterface`, so a test fixes it.

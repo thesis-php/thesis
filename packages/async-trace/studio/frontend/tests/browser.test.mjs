@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 const viewer = new URL('../../../resources/trace.html', import.meta.url).href;
-const fixture = await readFile(new URL('../src/catalog.ndjson', import.meta.url), 'utf8');
+const fixture = await readFile(new URL('../src/catalog.jsonl', import.meta.url), 'utf8');
 
 async function openViewer(t) {
   const browser = await chromium.launch();
@@ -39,13 +39,13 @@ test('a failed open keeps following the previous file', async t => {
   await page.addInitScript(initial => {
     window.contents = initial;
     window.showOpenFilePicker = async () => [{
-      name: 'live.ndjson', getFile: async () => new File([window.contents], 'live.ndjson', { lastModified: 1 }),
+      name: 'live.jsonl', getFile: async () => new File([window.contents], 'live.jsonl', { lastModified: 1 }),
     }];
   }, fixture.split('\n').slice(0, 2).join('\n') + '\n');
   await page.goto(viewer);
   await page.getByRole('button', { name: 'Watch file…' }).click();
   await page.getByRole('button', { name: 'Inspect E1', exact: true }).waitFor();
-  await openSnapshot(page, 'broken.ndjson', 'invalid');
+  await openSnapshot(page, 'broken.jsonl', 'invalid');
   await page.getByText(/Line 1:/).waitFor();
   await page.evaluate(next => { window.contents = next; }, fixture);
   await page.getByRole('button', { name: 'Inspect E3', exact: true }).waitFor();
@@ -56,14 +56,14 @@ test('switching recordings ignores an outstanding read from the previous watch',
   await page.addInitScript(initial => {
     let first = true;
     window.showOpenFilePicker = async () => [{
-      name: 'previous.ndjson',
+      name: 'previous.jsonl',
       async getFile() {
         if (first) {
           first = false;
-          return new File([initial], 'previous.ndjson');
+          return new File([initial], 'previous.jsonl');
         }
         return new Promise(resolve => {
-          window.finishRead = () => resolve(new File([initial + '{"event":"TaskStarted","at":1,"id":99}\n'], 'previous.ndjson'));
+          window.finishRead = () => resolve(new File([initial + '{"event":"TaskStarted","at":"1","taskId":99}\n'], 'previous.jsonl'));
         });
       },
     }];
@@ -71,8 +71,8 @@ test('switching recordings ignores an outstanding read from the previous watch',
   await page.goto(viewer);
   await page.getByRole('button', { name: 'Watch file…' }).click();
   await page.waitForFunction(() => typeof window.finishRead === 'function');
-  await openSnapshot(page, 'replacement.ndjson');
-  await page.getByRole('heading', { name: 'replacement.ndjson' }).waitFor();
+  await openSnapshot(page, 'replacement.jsonl');
+  await page.getByRole('heading', { name: 'replacement.jsonl' }).waitFor();
   await page.evaluate(async () => {
     window.finishRead();
     await new Promise(requestAnimationFrame);
@@ -93,18 +93,18 @@ test('a new recording on the server clears the previous timeline and follows the
   await page.goto('http://studio.test/');
   const header = fixture.split('\n')[0];
   await page.evaluate(header => {
-    window.stream.dispatchEvent(new MessageEvent('recording', { data: '"first.ndjson"' }));
+    window.stream.dispatchEvent(new MessageEvent('recording', { data: '"first.jsonl"' }));
     const rows = Array.from({ length: 80 }, (_, i) =>
-      JSON.stringify({ event: 'TaskStarted', at: i, id: 99 }));
+      JSON.stringify({ event: 'TaskStarted', at: String(i), taskId: 99 }));
     window.stream.onmessage({ data: JSON.stringify([header, ...rows].join('\n')) });
   }, header);
   await page.waitForFunction(() => document.querySelector('.event-journal')?.scrollTop > 0);
   assert.equal(await page.locator('.event.active code').first().textContent(), 'E80');
   await page.evaluate(contents => {
-    window.stream.dispatchEvent(new MessageEvent('recording', { data: '"second.ndjson"' }));
+    window.stream.dispatchEvent(new MessageEvent('recording', { data: '"second.jsonl"' }));
     window.stream.onmessage({ data: JSON.stringify(contents) });
   }, fixture);
-  await page.getByRole('heading', { name: 'second.ndjson' }).waitFor();
+  await page.getByRole('heading', { name: 'second.jsonl' }).waitFor();
   assert.equal(await page.locator('[data-task-id="99"]').count(), 0);
   assert.equal(await page.locator('.event').count(), fixture.trim().split('\n').length - 1);
 });
@@ -114,37 +114,37 @@ test('an error in the watch leaves a pending replacement free to open', async t 
   await page.addInitScript(initial => {
     const text = File.prototype.text;
     File.prototype.text = async function () {
-      if (this.name === 'slow.ndjson') await new Promise(resolve => { window.finishOpen = resolve; });
+      if (this.name === 'slow.jsonl') await new Promise(resolve => { window.finishOpen = resolve; });
       return text.call(this);
     };
     window.showOpenFilePicker = async () => [{
-      name: 'live.ndjson',
+      name: 'live.jsonl',
       getFile: async () => {
         if (window.finishOpen) throw Error('Reader disconnected');
-        return new File([initial], 'live.ndjson', { lastModified: 1 });
+        return new File([initial], 'live.jsonl', { lastModified: 1 });
       },
     }];
   }, fixture);
   await page.goto(viewer);
   await page.getByRole('button', { name: 'Watch file…' }).click();
   await page.getByRole('button', { name: 'Inspect E3', exact: true }).waitFor();
-  await openSnapshot(page, 'slow.ndjson');
+  await openSnapshot(page, 'slow.jsonl');
   await page.getByRole('alert').filter({ hasText: 'Reader disconnected' }).waitFor();
   await page.evaluate(() => window.finishOpen());
-  await page.getByRole('heading', { name: 'slow.ndjson' }).waitFor();
+  await page.getByRole('heading', { name: 'slow.jsonl' }).waitFor();
 });
 
 test('cancelling a picker during startup restores the saved recording', async t => {
   const page = await openViewer(t);
   await page.goto(viewer);
-  await openSnapshot(page, 'recent.ndjson');
-  await page.getByRole('heading', { name: 'recent.ndjson' }).waitFor();
+  await openSnapshot(page, 'recent.jsonl');
+  await page.getByRole('heading', { name: 'recent.jsonl' }).waitFor();
   await page.waitForFunction(() => new Promise(resolve => {
     const open = indexedDB.open('thesis-async-trace-viewer');
     open.onsuccess = () => {
       const db = open.result;
       const get = db.transaction('recordings').objectStore('recordings').get('last');
-      get.onsuccess = () => { db.close(); resolve(get.result?.name === 'recent.ndjson'); };
+      get.onsuccess = () => { db.close(); resolve(get.result?.name === 'recent.jsonl'); };
     };
   }));
   await page.addInitScript(() => {
@@ -163,5 +163,5 @@ test('cancelling a picker during startup restores the saved recording', async t 
   await page.reload();
   await page.waitForFunction(() => typeof window.cancelPicker === 'function');
   await page.evaluate(() => window.cancelPicker());
-  await page.getByRole('heading', { name: 'recent.ndjson' }).waitFor();
+  await page.getByRole('heading', { name: 'recent.jsonl' }).waitFor();
 });

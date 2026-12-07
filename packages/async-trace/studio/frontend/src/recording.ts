@@ -1,15 +1,15 @@
 type Location = { file: string; line: number };
 type Failure = Location & { class: string; message: string };
 type Payload =
-  | { event: 'TaskCreated'; parent: number | null; daemon: boolean; name: string | null; location: Location | null }
+  | { event: 'TaskCreated'; parent: number | null; daemon: boolean; name: string | null; limit: string | null; location: Location | null }
   | { event: 'TaskStarted' | 'TaskResumed' }
   | { event: 'TaskSuspended'; caller: (Location & { callee: string }) | null; target: number | null }
   | { event: 'TaskCancellationRequested'; cause: string; by: number | null }
   | { event: 'TaskBodyEnded'; error: Failure | null }
   | { event: 'TaskEnded'; outcome: 'Returned' | 'Failed' | 'Cancelled'; error: Failure | null };
 
-export type Entry = Payload & { id: number; at: number; number: number; index: number; json: string };
-export const ms = (at: number) => at / 1_000_000;
+export type Entry = Payload & { taskId: number; at: bigint; number: number; index: number; json: string };
+export const ms = (at: number | bigint) => Number(at) / 1_000_000;
 
 export type Task = {
   id: number; parent: number | null; roles: string[]; name: string | null; location: Location | null;
@@ -29,27 +29,34 @@ export class Recording {
       try {
         const row = JSON.parse(line);
         if (this.lines === 1) {
-          if (row?.format !== 'thesis/async-trace' || row.version !== 2 || typeof row.start !== 'string') {
-            throw Error('Expected a thesis/async-trace v2 header');
+          if (row?.format !== 'thesis/async-trace' || row.version !== '0.1.0' || typeof row.start !== 'string') {
+            throw Error('Expected a thesis/async-trace 0.1.0 header');
           }
           this.start = row.start;
           continue;
         }
-        if (!Number.isSafeInteger(row?.at) || row.at < (this.events.at(-1)?.at ?? 0)
-          || !Number.isSafeInteger(row.id) || row.id < 1) throw Error('Invalid event timestamp or task ID');
+        if (typeof row?.at !== 'string' || !/^(0|[1-9][0-9]*)$/.test(row.at)) throw Error('Invalid event timestamp');
+        const at = BigInt(row.at);
+        if (at < (this.events.at(-1)?.at ?? 0n)
+          || !Number.isSafeInteger(row.taskId) || row.taskId < 1) throw Error('Invalid event timestamp or task ID');
         switch (row.event) {
           case 'TaskEnded':
             if (!['Failed', 'Returned', 'Cancelled'].includes(row.outcome)) throw Error('Invalid task outcome');
             break;
-          case 'TaskCreated': case 'TaskStarted': case 'TaskResumed': case 'TaskSuspended':
+          case 'TaskCreated':
+            if (row.limit !== null && (typeof row.limit !== 'string' || !/^(0|-?[1-9][0-9]*)$/.test(row.limit))) {
+              throw Error('Invalid task timeout');
+            }
+            break;
+          case 'TaskStarted': case 'TaskResumed': case 'TaskSuspended':
           case 'TaskCancellationRequested': case 'TaskBodyEnded': break;
           default: continue;
         }
-        const entry: Entry = { ...row, json: line, number: this.lines - 1, index: this.events.length };
-        let task = this.tasks.get(entry.id);
+        const entry: Entry = { ...row, at, json: line, number: this.lines - 1, index: this.events.length };
+        let task = this.tasks.get(entry.taskId);
         if (!task) {
-          task = { id: entry.id, parent: null, roles: [], name: null, location: null, history: [], spans: [] };
-          this.tasks.set(entry.id, task);
+          task = { id: entry.taskId, parent: null, roles: [], name: null, location: null, history: [], spans: [] };
+          this.tasks.set(entry.taskId, task);
         }
         if (entry.event === 'TaskCreated') {
           task.name = entry.name ?? null;
@@ -106,7 +113,7 @@ export function phase(e?: Entry) {
 export function eventLocation(e: Entry, tasks: Map<number, Task>) {
   switch (e.event) {
     case 'TaskCreated': return e.location;
-    case 'TaskStarted': return tasks.get(e.id)?.location;
+    case 'TaskStarted': return tasks.get(e.taskId)?.location;
     case 'TaskSuspended': return e.caller;
     case 'TaskEnded': case 'TaskBodyEnded': return e.error;
   }

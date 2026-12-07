@@ -6,11 +6,22 @@ import { readAppend } from '../src/source.ts';
 
 test('unknown records consume a reference without a visible event', () => {
   const recording = new Recording();
-  recording.append('{"format":"thesis/async-trace","version":2,"start":"now"}');
+  recording.append('{"format":"thesis/async-trace","version":"0.1.0","start":"now"}');
   for (const event of ['TaskStarted', 'FutureEvent', 'TaskResumed']) {
-    recording.append(JSON.stringify({ id: 1, at: 1, event }));
+    recording.append(JSON.stringify({ taskId: 1, at: '1', event }));
   }
   assert.deepEqual(recording.events.map(e => [e.number, e.index]), [[1, 0], [3, 1]]);
+});
+
+test('timestamps one nanosecond apart remain ordered after 105 days', () => {
+  const recording = new Recording();
+  recording.append('{"format":"thesis/async-trace","version":"0.1.0","start":"now"}');
+  const append = at => recording.append(JSON.stringify({ event: 'TaskStarted', taskId: 1, at }));
+  append('9072000000000000');
+  append('9072000000000001');
+  assert.equal(recording.events[1].at - recording.events[0].at, 1n);
+  assert.throws(() => append('9072000000000000'), /timestamp/);
+  assert.throws(() => append(9072000000000002), /timestamp/);
 });
 
 test('a partial UTF-8 character is read once the line is complete', async () => {

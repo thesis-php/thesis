@@ -2,10 +2,10 @@ import type { Entry } from './recording';
 
 export type Burst = { first: Entry; last: Entry };
 
-export function activity(events: Entry[], duration: number) {
+export function activity(events: Entry[], duration: bigint) {
   const bursts: Burst[] = [];
   // A gap of 20 ms usually separates independent wakeups. Bound the overview on long traces.
-  const gap = Math.max(20_000_000, duration / 10000);
+  const gap = duration / 10000n > 20_000_000n ? duration / 10000n : 20_000_000n;
   for (const entry of events) {
     let burst = bursts.at(-1);
     if (!burst || entry.at - burst.last.at > gap) {
@@ -17,7 +17,8 @@ export function activity(events: Entry[], duration: number) {
   return bursts;
 }
 
-export function clockLabel(at: number) {
+export function clockLabel(time: number | bigint) {
+  const at = Number(time);
   return at >= 1e9 ? (at / 1e9).toFixed(3) + ' s' : Number((at / 1e6).toFixed(3)) + ' ms';
 }
 

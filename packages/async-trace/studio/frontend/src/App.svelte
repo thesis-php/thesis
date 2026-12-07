@@ -36,7 +36,7 @@
 
   import dayLogo from '../thesis-day.svg?inline';
   import nightLogo from '../thesis-night.svg?inline';
-  import example from './catalog.ndjson?url&inline';
+  import example from './catalog.jsonl?url&inline';
   import { clearRecentFiles, recentFile } from './recent';
 
   let sources = $state.raw<Record<string, Record<number, string>>>({});
@@ -123,7 +123,7 @@
     }
     return hidden;
   });
-  let visibleEvents = $derived(hiddenTasks.size ? events.filter(e => !hiddenTasks.has(e.id)) : events);
+  let visibleEvents = $derived(hiddenTasks.size ? events.filter(e => !hiddenTasks.has(e.taskId)) : events);
   let taskMenu = $state<HTMLDialogElement>(null!);
   function toggleTask(id: number) {
     taskVisibility.set(id, hiddenTasks.has(id));
@@ -153,7 +153,6 @@
   let playing = $derived(navigation.playing);
   let byEvent = $derived(navigation.byEvent);
   let axisMode = $derived(navigation.axisMode);
-  let elapsed = $derived(navigation.elapsed);
   let duration = $derived(navigation.duration);
   let viewStart = $derived(navigation.viewStart);
   let viewEnd = $derived(navigation.viewEnd);
@@ -179,7 +178,7 @@
   function eventSummary(e: Entry) {
     if (e.event === 'TaskSuspended' && e.target != null) return 'Join ' + taskLabel(e.target, taskById);
     if (e.event === 'TaskEnded') return e.error ? e.error.class + ': ' + e.error.message : '';
-    if (e.event === 'TaskCreated' && e.parent !== null) return taskRef(e.parent, taskById) + ' created ' + taskRef(e.id, taskById);
+    if (e.event === 'TaskCreated' && e.parent !== null) return taskRef(e.parent, taskById) + ' created ' + taskRef(e.taskId, taskById);
     return describe(e);
   }
   let journalPath = $derived.by(() => {
@@ -223,12 +222,22 @@
 
   const expandedWaits = new SvelteSet<string>();
   let foldedWaits = $derived(axisMode === 'compressed'
-    ? sharedWaits(visibleEvents, duration).filter(gap => !expandedWaits.has(gap.start + ':' + gap.end))
+    ? sharedWaits(visibleEvents, navigation.elapsed).filter(gap => !expandedWaits.has(gap.start + ':' + gap.end))
     : []);
   let visibleFolds = $derived(foldedWaits.filter(gap => gap.end > viewStart && gap.start < viewEnd));
-  let scale = $derived(waitScale(foldedWaits));
+  const numericGap = (gap: { start: bigint; end: bigint }) => ({ start: Number(gap.start), end: Number(gap.end) });
+  let scale = $derived(waitScale(foldedWaits.map(numericGap)));
   let left = $derived(scale.display(viewStart));
-  let extent = $derived(scale.display(viewEnd) - left);
+  let origin = $derived(BigInt(Math.floor(viewStart)));
+  function offset(at: bigint) {
+    return Number(at - origin) - (viewStart - Math.floor(viewStart));
+  }
+  let localScale = $derived(waitScale(visibleFolds.map(gap => {
+    const start = Math.max(0, offset(gap.start));
+    const end = Math.min(width, offset(gap.end));
+    return { start, end, displayWidth: (end - start) / Number(gap.end - gap.start) * 1_000_000 };
+  })));
+  let extent = $derived(localScale.display(width));
 
   let rulerWidth = $state(0);
   let eventTicks = $derived.by(() => {
@@ -246,10 +255,13 @@
   });
 
   function percent(time: number) {
-    return (scale.display(time) - left) / extent * 100;
+    return localScale.display(time - viewStart) / extent * 100;
+  }
+  function eventPercent(entry: Entry) {
+    return byEvent ? percent(entry.index) : localScale.display(offset(entry.at)) / extent * 100;
   }
   function timeAt(fraction: number) {
-    return scale.real(left + extent * fraction);
+    return viewStart + localScale.real(extent * fraction);
   }
   function pan(fraction: number) {
     source.live = false;
@@ -481,15 +493,15 @@
     if (entry?.event === 'TaskCancellationRequested') return 'cancelled';
     if (entry?.event === 'TaskEnded') return entry.outcome.toLowerCase();
     if (entry?.event === 'TaskBodyEnded') {
-      const last = taskById.get(entry.id)?.history.at(-1);
+      const last = taskById.get(entry.taskId)?.history.at(-1);
       return last?.event === 'TaskEnded' ? last.outcome.toLowerCase() : 'pending';
     }
   }
 
   async function inspectJournalEvent(entry: Entry) {
     inspect(entry);
-    if (!visibleRows.some(row => row.task.id === entry.id)) {
-      const index = tree.findIndex(row => row.task.id === entry.id);
+    if (!visibleRows.some(row => row.task.id === entry.taskId)) {
+      const index = tree.findIndex(row => row.task.id === entry.taskId);
       let depth = tree[index].depth;
       for (let i = index - 1; i >= 0 && depth > 0; --i) {
         if (tree[i].depth >= depth) continue;
@@ -498,7 +510,7 @@
       }
     }
     await tick();
-    const row = timelineScroll.querySelector<HTMLElement>('[data-task-id="' + entry.id + '"]');
+    const row = timelineScroll.querySelector<HTMLElement>('[data-task-id="' + entry.taskId + '"]');
     if (!row) return;
     if (timelineShare !== undefined && timelineScroll.clientHeight < row.offsetHeight + 32) {
       timelineShare = undefined;
@@ -769,8 +781,8 @@
       {/each}
       {/if}
       {#each visibleFolds as gap}
-        {@const start = percent(Math.max(viewStart, gap.start))}
-        {@const end = percent(Math.min(viewEnd, gap.end))}
+        {@const start = percent(Math.max(viewStart, Number(gap.start)))}
+        {@const end = percent(Math.min(viewEnd, Number(gap.end)))}
         <button class="folded-wait" style:left={start+'%'} style:right={(100-end)+'%'}
           data-tip={'Expand ' + clockLabel(gap.end-gap.start) + ' of waiting'}
           aria-label={'Expand wait of ' + clockLabel(gap.end-gap.start)} onclick={() => expandedWaits.add(gap.start + ':' + gap.end)}>
@@ -780,7 +792,7 @@
       {#if drag}<i class="range-preview" style:left={percent(Math.min(drag.start, drag.end))+'%'} style:right={(100-percent(Math.max(drag.start, drag.end)))+'%'}></i>{/if}
     </div></div>
     <TimelineRows {visibleRows} {navigation} {taskById} selectedId={task?.id} {folded} {toggleBranch}
-      {sourceLink} {toggleTask} {eventTicks} {percent} {eventTone} />
+      {sourceLink} {toggleTask} {eventTicks} {percent} {eventPercent} {eventTone} />
     {#if cursor >= viewStart && cursor <= viewEnd}
       <div class="cursor-track" aria-hidden="true"><i class="needle" style:left={percent(cursor)+'%'}></i></div>
     {/if}
@@ -858,7 +870,7 @@
   </div>
   </div>
   {/if}
-  {:else}<p>Select a trace file to start, or <a href={example} download="catalog.ndjson">download the example recording</a>.</p>{/if}
+  {:else}<p>Select a trace file to start, or <a href={example} download="catalog.jsonl">download the example recording</a>.</p>{/if}
 </section>
 
 <dialog closedby="any" class="settings" bind:this={settings} aria-labelledby="page-settings">

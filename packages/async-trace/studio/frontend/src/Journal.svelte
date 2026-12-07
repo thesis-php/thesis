@@ -41,7 +41,7 @@
   <div class="event-journal" bind:this={journal}>
   {#each visibleEvents as e (e.index)}
     <div class="event" data-event-index={e.index} class:active={position === e.index}>
-      <code>E{e.number}</code><button class="event-time" tabindex="-1" data-tip={e.at + ' ns'} onclick={() => inspect(e)}><time>{clockLabel(e.at)}</time></button><code>{taskReference(e.id)}</code><button class="event-select" aria-label={'Inspect E' + e.number} onclick={() => inspect(e)}>{e.event === 'TaskEnded' ? e.outcome : eventLabel(e).replace(/^Task/, '')}</button><span>{@render detail(e)}</span>
+      <code>E{e.number}</code><button class="event-time" tabindex="-1" data-tip={e.at + ' ns'} onclick={() => inspect(e)}><time>{clockLabel(e.at)}</time></button><code>{taskReference(e.taskId)}</code><button class="event-select" aria-label={'Inspect E' + e.number} onclick={() => inspect(e)}>{e.event === 'TaskEnded' ? e.outcome : eventLabel(e).replace(/^Task/, '')}</button><span>{@render detail(e)}</span>
     </div>
   {/each}
   </div>

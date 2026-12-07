@@ -14,7 +14,7 @@
   type TimelineTask = Task & { markers: Entry[][] };
 
   let { visibleRows, navigation, taskById, selectedId, folded, toggleBranch, sourceLink, toggleTask,
-    eventTicks, percent, eventTone }: {
+    eventTicks, percent, eventPercent, eventTone }: {
     visibleRows: ReturnType<typeof visibleTaskTree<TimelineTask>>;
     navigation: Navigation;
     taskById: Map<number, Task>;
@@ -25,6 +25,7 @@
     toggleTask(id: number): void;
     eventTicks: number[];
     percent(at: number): number;
+    eventPercent(entry: Entry): number;
     eventTone(entry: Entry): string | undefined;
   } = $props();
 </script>
@@ -65,30 +66,30 @@
         <i class="event-gridline" aria-hidden="true" style:left={percent(index)+'%'}></i>
       {/each}
       {#each item.spans as span}
-        {@const start = navigation.coordinate(span.start)}
-        {@const end = span.end ? navigation.coordinate(span.end) : navigation.duration}
+        {@const start = eventPercent(span.start)}
+        {@const end = span.end ? eventPercent(span.end) : percent(navigation.duration)}
         {#if span.start.event === 'TaskCreated'}
-          {#if start >= navigation.viewStart && start <= navigation.viewEnd}
+          {#if start >= 0 && start <= 100}
             {@const started = item.history.find(e => e.event === 'TaskStarted')}
-            <button class="marker created" style:z-index={2 + span.start.index} style:left={percent(start)+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
+            <button class="marker created" style:z-index={2 + span.start.index} style:left={start+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
               data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
               onclick={() => navigation.inspect(span.start)}><Plus size={12} aria-hidden="true" /></button>
           {/if}
-        {:else if span.start.event !== 'TaskBodyEnded' && end > start && end > navigation.viewStart && start < navigation.viewEnd}
+        {:else if span.start.event !== 'TaskBodyEnded' && end > start && end > 0 && start < 100}
           <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
-            class:joined-end={span.start.event !== 'TaskSuspended' && span.end && markerIcon(span.end) && end <= navigation.viewEnd}
-            style:--span-start={percent(Math.max(navigation.viewStart, start))+'%'} style:--span-end={percent(Math.min(navigation.viewEnd, end))+'%'}
+            class:joined-end={span.start.event !== 'TaskSuspended' && span.end && markerIcon(span.end) && end <= 100}
+            style:--span-start={Math.max(0, start)+'%'} style:--span-end={Math.min(100, end)+'%'}
             data-tip={'E'+span.start.number+' · '+phase(span.start)+' · '+ms((span.end?.at ?? navigation.elapsed)-span.start.at)+' ms'}
             aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => navigation.inspect(span.start)}></button>
         {/if}
       {/each}
       {#each (navigation.byEvent ? item.history.filter(markerIcon).map(e => [e]) : item.markers) as group}
         {@const e = group.at(-1)!}
-        {#if navigation.coordinate(e) >= navigation.viewStart && navigation.coordinate(e) <= navigation.viewEnd}
+        {#if eventPercent(e) >= 0 && eventPercent(e) <= 100}
           {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
           {@const Marker = markerIcon(e)}
           <button class="marker" style:z-index={2 + e.index} data-tone={eventTone(e)}
-            style:left={percent(navigation.coordinate(e))+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
+            style:left={eventPercent(e)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
             onclick={() => navigation.inspect(group[(group.findIndex(entry => entry.index === navigation.position) + 1) % group.length])}>
             {#if Marker}<Marker size={12} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
           </button>

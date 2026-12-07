@@ -31,7 +31,7 @@ $address = $argv[2] ?? '127.0.0.1:8080';
 
 if ($address === '' || !is_file($file) || !is_readable($file)) {
     $script = $argv[0] ?? __FILE__;
-    fwrite(STDERR, "Usage: php {$script} <trace.ndjson> [listen-address]\n");
+    fwrite(STDERR, "Usage: php {$script} <trace.jsonl> [listen-address]\n");
     exit(1);
 }
 

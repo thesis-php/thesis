@@ -101,7 +101,7 @@ final readonly class RecordingFile
         try {
             for ($index = 0;; ++$index) {
                 $suffix = $index === 0 ? '' : '-' . $index;
-                $path = self::DIRECTORY . "/{$stamp}{$suffix}.ndjson";
+                $path = self::DIRECTORY . "/{$stamp}{$suffix}.jsonl";
                 $html = self::DIRECTORY . "/{$stamp}{$suffix}.html";
 
                 if (file_exists($html) || is_link($html)) {
