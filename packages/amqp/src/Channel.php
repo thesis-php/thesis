@@ -370,7 +370,6 @@ final class Channel
                 BasicConsumeOk::class,
             ));
         } catch (\Throwable $exception) {
-            // @phpstan-ignore nullCoalesce.initializedProperty (the reader may have removed the tag during the RPC)
             if (($this->consumers[$tag] ?? null) === $consumer) {
                 unset($this->consumers[$tag]);
             }

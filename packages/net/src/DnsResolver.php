@@ -153,8 +153,6 @@ final class DnsResolver implements Resolver
             }
 
             if ($addresses !== []) {
-                \assert($expiresAt !== null);
-
                 if ($expiresAt > toNs(now())) {
                     $this->store($cacheKey, $addresses, $expiresAt);
                 }

@@ -176,6 +176,7 @@ function some(string $function, int $count, array $tasks): array
         ));
     }
 
+    /** @var array<K, T> */
     $results = [];
 
     async(static function (Group $group) use ($count, $tasks, &$results) {

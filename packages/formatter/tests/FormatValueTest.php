@@ -24,7 +24,7 @@ final class FormatValueTest
     #[DataSet([INF, 'INF'])]
     #[DataSet([-INF, '-INF'])]
     #[DataSet([NAN, 'NAN'])]
-    #[DataSet([Suit::Hearts, 'Thesis\Formatter\Suit::Hearts'])]
+    #[DataSet([Suit::Hearts, Suit::class . '::Hearts'])]
     #[DataSet([new Service(), Service::class])]
     public function formatsScalarsAndObjects(mixed $value, string $expected): void
     {

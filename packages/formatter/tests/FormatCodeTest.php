@@ -101,7 +101,7 @@ final class FormatCodeTest
     {
         $method = 'Thesis\Formatter\Service::create()';
 
-        Assert::same(formatFunction('Thesis\Formatter\Service::create'), $method);
+        Assert::same(formatFunction(Service::class . '::create'), $method);
         Assert::same(formatFunction([Service::class, 'create']), $method);
         Assert::same(formatFunction(Service::create(...)), $method);
         Assert::same(formatFunction([new Service(), 'handle']), 'Thesis\Formatter\Service::handle()');
