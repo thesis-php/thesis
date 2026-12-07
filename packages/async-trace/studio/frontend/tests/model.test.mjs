@@ -6,7 +6,7 @@ import { readAppend } from '../src/source.ts';
 
 test('unknown records consume a reference without a visible event', () => {
   const recording = new Recording();
-  recording.append('{"format":"thesis/async-trace","version":"0.1.0","start":"now"}');
+  recording.append('{"format":"thesis/async-trace","version":"0.1.0","schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","start":"now"}');
   for (const event of ['TaskStarted', 'FutureEvent', 'TaskResumed']) {
     recording.append(JSON.stringify({ taskId: 1, at: '1', event }));
   }
@@ -15,7 +15,7 @@ test('unknown records consume a reference without a visible event', () => {
 
 test('timestamps one nanosecond apart remain ordered after 105 days', () => {
   const recording = new Recording();
-  recording.append('{"format":"thesis/async-trace","version":"0.1.0","start":"now"}');
+  recording.append('{"format":"thesis/async-trace","version":"0.1.0","schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","start":"now"}');
   const append = at => recording.append(JSON.stringify({ event: 'TaskStarted', taskId: 1, at }));
   append('9072000000000000');
   append('9072000000000001');

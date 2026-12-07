@@ -72,7 +72,7 @@ lives here. The format is described in `README.md`.
 - One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.
   Its namespace is `Thesis\Async\Trace` so a later move into thesis/async can keep the same imports.
   Rejected: `thesis/trace` (it reads as tracing in general, like OpenTelemetry).
-- A header line carries the format, the version and the wall-clock start, the events carry no version.
+- The header carries the format, version, schema URL and wall-clock start. Use the raw URL of the package’s versioned schema file for both the header’s `schema` and the schema’s `$id`. Write the URL once per trace.
   Rejected: `"v":1` on every line. It lengthens every line to repeat the version of the header line.
 - The event is named by the short name of its class (`TaskCreated`), the same as in the PHP API.
 - A method per event, given by `listeners()` of a `Subscriber`: each method says what it listens to,

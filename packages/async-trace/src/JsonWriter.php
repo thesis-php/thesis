@@ -19,7 +19,7 @@ use Time\Duration;
 
 /**
  * Writes every event of `Thesis\Async\Event` to a stream as a line of JSON: `new Dispatcher([$writer])`.
- * A header line `{"format":"thesis/async-trace","version":"0.1.0","start":...}` goes before the first event.
+ * The first line contains the format, version, schema URL and wall-clock start.
  * The values, the errors and the tasks are formatted at once, nothing of an event is kept.
  *
  * It writes synchronously, as a listener of `observe()` must: the stream is blocking (a file, `php://stderr`),

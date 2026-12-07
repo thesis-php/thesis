@@ -149,8 +149,8 @@ observe($dispatcher, static fn() => async($main));
 
 ## JSON Lines format, version 0.1.0
 
-The [JSON Schema for version 0.1.0](resources/trace-0.1.0.schema.json) describes one JSONL line
-using Draft 2020-12. The header identifies the schema by `format` and `version`. Each event selects
+The [JSON Schema for version 0.1.0](https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json) describes one JSONL line
+using Draft 2020-12. The header’s `schema` field gives the URL of the schema for this version. Its value matches the schema’s `$id`. Each event selects
 its definition by `event`. Parse each nonblank line as JSON. Validate the first line against
 `#/$defs/Header` and subsequent lines against `#/$defs/Event`, resolving both references
 against the schema file. The root accepts a header or an event. To validate a complete recording, check that the first event
@@ -162,7 +162,7 @@ the first event, starting at `"0"`. A non-null `limit` uses the same encoding. J
 as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first event after the header. Count every event, including unknown event types, and skip blank lines. References are local to the recording.
 
 ```json
-{"format":"thesis/async-trace","version":"0.1.0","start":"2026-11-17T04:38:36.250000+00:00"}
+{"format":"thesis/async-trace","version":"0.1.0","schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","start":"2026-11-17T04:38:36.250000+00:00"}
 {"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"name":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
 {"event":"TaskStarted","taskId":1,"at":"0"}
 ```

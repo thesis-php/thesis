@@ -9,9 +9,13 @@ namespace Thesis\Async\Trace;
  */
 final readonly class Header
 {
+    public const string SCHEMA = 'https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json';
+
     public string $format;
 
     public string $version;
+
+    public string $schema;
 
     public function __construct(
         public string $start,
@@ -26,5 +30,6 @@ final readonly class Header
 
         $this->format = 'thesis/async-trace';
         $this->version = JsonWriter::VERSION;
+        $this->schema = self::SCHEMA;
     }
 }
