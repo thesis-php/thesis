@@ -7,7 +7,7 @@ namespace Thesis\Async\Trace;
 /**
  * @api
  */
-final readonly class Header
+final readonly class Header implements \JsonSerializable
 {
     public const string SCHEMA = 'https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json';
 
@@ -31,5 +31,18 @@ final readonly class Header
         $this->format = 'thesis/async-trace';
         $this->version = JsonWriter::VERSION;
         $this->schema = self::SCHEMA;
+    }
+
+    /**
+     * @return array{format: string, version: string, '$schema': string, start: string}
+     */
+    public function jsonSerialize(): array
+    {
+        return [
+            'format' => $this->format,
+            'version' => $this->version,
+            '$schema' => $this->schema,
+            'start' => $this->start,
+        ];
     }
 }

@@ -60,7 +60,7 @@ final class TaskEventCodecTest
             '{"event":"TaskSuspended","taskId":1,"at":"0","caller":[],"target":null}',
             '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"Exception"}}',
             '{"format":"thesis/async-trace","version":"0.1.0","start":"2026-12-07T12:00:00Z"}',
-            '{"format":"thesis/async-trace","version":"0.1.0","schema":"wrong","start":"2026-12-07T12:00:00Z"}',
+            '{"format":"thesis/async-trace","version":"0.1.0","$schema":"wrong","start":"2026-12-07T12:00:00Z"}',
             '{"format":"thesis/async-trace","version":"0.1.1","start":"2026-12-07T12:00:00Z"}',
         ] as $json) {
             Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode($json)), \InvalidArgumentException::class);

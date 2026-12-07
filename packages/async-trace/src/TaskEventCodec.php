@@ -210,7 +210,7 @@ final readonly class TaskEventCodec
     private static function decodeHeader(array $fields): Header
     {
         if (\count($fields) !== 4 || ($fields['format'] ?? null) !== 'thesis/async-trace'
-            || ($fields['version'] ?? null) !== JsonWriter::VERSION || ($fields['schema'] ?? null) !== Header::SCHEMA
+            || ($fields['version'] ?? null) !== JsonWriter::VERSION || ($fields['$schema'] ?? null) !== Header::SCHEMA
             || !\is_string($fields['start'] ?? null)) {
             throw new \InvalidArgumentException('Invalid trace header.');
         }
