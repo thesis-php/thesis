@@ -55,20 +55,20 @@ final readonly class LongWaitDetector implements Subscriber
     private function onTaskCreated(TaskCreated $event, Dispatcher $dispatcher): void
     {
         $this->tasks[$dispatcher] ??= [];
-        $this->tasks[$dispatcher][$event->id] = Describe::scope($event);
+        $this->tasks[$dispatcher][$event->taskId] = Describe::scope($event);
     }
 
     private function onTaskSuspended(TaskSuspended $event, Dispatcher $dispatcher): void
     {
         $timers = $this->timers[$dispatcher] ??= new \ArrayObject();
 
-        if (isset($timers[$event->id])) {
+        if (isset($timers[$event->taskId])) {
             return;
         }
 
         $wait = new Wait(
-            scope: $event->id,
-            what: $this->tasks[$dispatcher][$event->id] ?? '#' . $event->id,
+            scope: $event->taskId,
+            what: $this->tasks[$dispatcher][$event->taskId] ?? '#' . $event->taskId,
             at: $event->at,
             wait: $event->caller === null ? 'a wait of unknown code' : (string) $event->caller,
         );
@@ -95,10 +95,10 @@ final readonly class LongWaitDetector implements Subscriber
     private function onTaskResumed(TaskResumed $event, Dispatcher $dispatcher): void
     {
         $timers = $this->timers[$dispatcher] ?? null;
-        $cancel = $timers[$event->id] ?? null;
+        $cancel = $timers[$event->taskId] ?? null;
 
         if ($cancel !== null) {
-            unset($timers[$event->id]);
+            unset($timers[$event->taskId]);
             $cancel();
         }
     }
@@ -106,7 +106,7 @@ final readonly class LongWaitDetector implements Subscriber
     private function onTaskEnded(TaskEnded $event, Dispatcher $dispatcher): void
     {
         if (isset($this->tasks[$dispatcher])) {
-            unset($this->tasks[$dispatcher][$event->id]);
+            unset($this->tasks[$dispatcher][$event->taskId]);
         }
     }
 

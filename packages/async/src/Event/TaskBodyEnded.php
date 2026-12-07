@@ -11,8 +11,11 @@ use Time\Duration;
  */
 final readonly class TaskBodyEnded implements TaskEvent
 {
+    /**
+     * @param positive-int $taskId
+     */
     public function __construct(
-        public int $id,
+        public int $taskId,
         public Duration $at,
         public ?\Throwable $error,
     ) {}

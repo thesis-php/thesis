@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Trace\Internal;
 
+use Thesis\Async\Event;
+use Thesis\Async\Trace\Header;
+use Thesis\Async\Trace\TaskEventCodec;
+use Thesis\SourceLocation\Location;
 use function Thesis\exceptionally;
 
 /**
@@ -62,19 +66,10 @@ final class HtmlRecording
 
             while (($line = exceptionally(static fn() => ($line = fgets($input)) === false ? null : $line)) !== null) {
                 if ($withSource) {
-                    $decoded = json_decode($line, associative: true);
-                    $event = \is_array($decoded) ? $decoded : [];
-                    $location = match ($event['event'] ?? null) {
-                        'TaskCreated' => $event['location'] ?? null,
-                        'TaskSuspended' => $event['caller'] ?? null,
-                        'TaskEnded', 'TaskBodyEnded' => $event['error'] ?? null,
-                        default => null,
-                    };
-                    $file = \is_array($location) ? ($location['file'] ?? null) : null;
-                    $number = \is_array($location) ? ($location['line'] ?? null) : null;
+                    $location = self::sourceLocation($line);
 
-                    if (\is_string($file) && \is_int($number) && $number > 0) {
-                        $locations[$file][$number] = true;
+                    if ($location !== null) {
+                        $locations[$location->file][$location->line] = true;
                     }
                 }
 
@@ -91,6 +86,31 @@ final class HtmlRecording
         } finally {
             @fclose($input);
         }
+    }
+
+    private static function sourceLocation(string $line): ?Location
+    {
+        try {
+            $event = TaskEventCodec::decode($line);
+        } catch (\InvalidArgumentException|\JsonException) {
+            // Keep the original line in the snapshot even when its source is unknown.
+            return null;
+        }
+
+        if (($event instanceof Event\TaskBodyEnded || $event instanceof Event\TaskEnded) && $event->error !== null) {
+            $file = $event->error->getFile();
+            $lineNumber = $event->error->getLine();
+
+            return $file !== '' && $lineNumber > 0 ? new Location($file, $lineNumber) : null;
+        }
+
+        return match (true) {
+            $event instanceof Event\TaskCreated => $event->location,
+            $event instanceof Event\TaskSuspended => $event->caller?->location,
+            $event instanceof Header, $event instanceof Event\TaskStarted, $event instanceof Event\TaskResumed,
+            $event instanceof Event\TaskEnded, $event instanceof Event\TaskBodyEnded,
+            $event instanceof Event\TaskCancellationRequested => null,
+        };
     }
 
     /**

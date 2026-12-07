@@ -22,6 +22,7 @@ return new Manifest(
         'thesis/time' => '*',
     ],
     requireDev: [
+        'justinrainbow/json-schema' => '^6.15.1',
         'testo/assert' => '^0.1.17',
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',

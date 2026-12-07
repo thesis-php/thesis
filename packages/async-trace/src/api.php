@@ -24,7 +24,7 @@ function trace(callable $fn, ?string $file = null): mixed
     try {
         @file_put_contents('php://stderr', "Recording: {$recording->path}\n");
 
-        return observe(new Dispatcher([new NdjsonWriter($recording->stream)]), $fn);
+        return observe(new Dispatcher([new JsonWriter($recording->stream)]), $fn);
     } finally {
         $recording->close();
 

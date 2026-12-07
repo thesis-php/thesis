@@ -26,13 +26,13 @@ composer require thesis/async-trace
 ```
 
 ```php
-use Thesis\Async\Trace\NdjsonWriter;
+use Thesis\Async\Trace\JsonWriter;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use function Thesis\Async\async;
 use function Thesis\Async\observe;
 
-$writer = new NdjsonWriter(STDERR);
+$writer = new JsonWriter(STDERR);
 observe(new Dispatcher([$writer]), static fn() => async(static function (Group $group) use ($fetch) {
     $group->task($fetch, name: 'fetch');
 }, name: 'request'));
@@ -94,7 +94,7 @@ complete lines over server-sent events. Reconnecting rebuilds the timeline from 
 
 ## Writers
 
-`NdjsonWriter` writes one header and one JSON object per task event. Give it a blocking stream.
+`JsonWriter` writes one header and one JSON object per task event. Give it a blocking stream.
 It writes synchronously, counts unwritten lines in `$lost` and substitutes invalid UTF-8.
 Pass a PSR clock as its second argument to control the header timestamp. Wrap the observation in
 `Thesis\Async\virtualTime()` to use virtual time for the events.
@@ -149,11 +149,17 @@ observe($dispatcher, static fn() => async($main));
 
 ## JSON Lines format, version 0.1.0
 
+The [JSON Schema for version 0.1.0](resources/trace-0.1.0.schema.json) describes one JSONL line
+using Draft 2020-12. The header identifies the schema by `format` and `version`. Each event selects
+its definition by `event`. Parse each nonblank line as JSON. Validate the first line against
+`#/$defs/Header` and subsequent lines against `#/$defs/Event`, resolving both references
+against the schema file. The root accepts a header or an event. To validate a complete recording, check that the first event
+starts at zero and timestamps never decrease across events.
+
 The header contains the wall-clock time of the first event. Each event's `at` is a decimal string counting nanoseconds since
 the first event, starting at `"0"`. A non-null `limit` uses the same encoding. JavaScript readers can use
-`BigInt(record.at)` to compare timestamps and subtract them exactly. Each `taskId` identifies a task in the observation. Trace Studio displays task ID 2
-as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first record after the header. Count every event
-record, including unknown event types, and skip blank lines. References are local to the recording.
+`BigInt(event.at)` to compare timestamps and subtract them exactly. Each `taskId` identifies a task in the observation. Trace Studio displays task ID 2
+as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first event after the header. Count every event, including unknown event types, and skip blank lines. References are local to the recording.
 
 ```json
 {"format":"thesis/async-trace","version":"0.1.0","start":"2026-11-17T04:38:36.250000+00:00"}
@@ -174,3 +180,32 @@ record, including unknown event types, and skip blank lines. References are loca
 A location contains the full `file` path and `line`. A caller also contains `callee`. An error contains
 `class`, `message`, `file` and `line`. Absent metadata is JSON null. A task can finish its body successfully
 and later fail because a child failed. Return values are unavailable in async task events.
+
+### PHP task event codec
+
+`TaskEventCodec::decode()` returns a `Thesis\Async\Event\TaskEvent` or a `Thesis\Async\Trace\Header`.
+The event's `at` is a `Time\Duration` measured from the first observed event. `TaskCreated::$limit`
+is a nullable duration. Both must fit in PHP's `Time\Duration`.
+
+```php
+use Thesis\Async\Event\TaskSuspended;
+use Thesis\Async\Trace\TaskEventCodec;
+use function Thesis\Time\toNsString;
+
+$event = TaskEventCodec::decode('{"event":"TaskSuspended","taskId":7,"at":"9007199254740993","caller":null,"target":9}');
+if ($event instanceof TaskSuspended) {
+    echo "Task {$event->taskId} suspended at ", toNsString($event->at), " ns.";
+}
+
+$json = TaskEventCodec::encode($event); // Append "\n" when writing JSONL.
+```
+
+When encoding live events, pass the first observed event's time as `firstEventAt:` on every call.
+The default is `Thesis\Time\ZERO_DURATION` for events whose timestamps already start at zero.
+Decoded failures carry a `Thesis\Async\Trace\CapturedError`. Its `class` property preserves the
+original exception class name and its getters return the recorded message, file and line.
+Encoding this event again preserves those four fields.
+`encode()` replaces invalid UTF-8 in strings with the Unicode replacement character (U+FFFD).
+
+Invalid JSON raises `JsonException`. An unsupported header, unknown event, missing or unexpected field,
+or invalid field value raises `InvalidArgumentException`. Task IDs and line numbers must fit a PHP integer.

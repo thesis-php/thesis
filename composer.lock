@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4bc7d583145b8edbf265ff3efda5ff7f",
+    "content-hash": "877627c4452950bbf956b5a8541f1997",
     "packages": [
         {
             "name": "internal/container",

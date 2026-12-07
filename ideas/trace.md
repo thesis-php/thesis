@@ -100,7 +100,7 @@ of the losses: the program never slows down for its observer.
 
 ## Order
 
-Done: the NDJSON record (`NdjsonWriter`), the text format (`TextLog`), `CancellationTracker`, `BlockingDetector`,
+Done: the NDJSON record (`JsonWriter`), the text format (`TextLog`), `CancellationTracker`, `BlockingDetector`,
 `LongWaitDetector`, each with the part of the model of the state it needs. Next:
 
 1. The export to Perfetto: the course and debugging for a small price.

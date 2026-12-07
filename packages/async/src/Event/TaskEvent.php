@@ -12,7 +12,10 @@ use Time\Duration;
  */
 interface TaskEvent
 {
-    public int $id { get; }
+    /**
+     * @var positive-int
+     */
+    public int $taskId { get; }
 
     public Duration $at { get; }
 }

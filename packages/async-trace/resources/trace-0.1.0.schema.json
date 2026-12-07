@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Thesis async trace header or task event (0.1.0)",
+  "oneOf": [{"$ref": "#/$defs/Header"}, {"$ref": "#/$defs/Event"}],
+  "$defs": {
+    "Header": {
+      "type": "object",
+      "properties": {
+        "format": {"const": "thesis/async-trace"},
+        "version": {"const": "0.1.0"},
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Wall-clock time of the first event."
+        }
+      },
+      "required": ["format", "version", "start"],
+      "additionalProperties": false
+    },
+    "Event": {
+      "oneOf": [
+        {"$ref": "#/$defs/TaskCreated"},
+        {"$ref": "#/$defs/TaskStarted"},
+        {"$ref": "#/$defs/TaskSuspended"},
+        {"$ref": "#/$defs/TaskResumed"},
+        {"$ref": "#/$defs/TaskCancellationRequested"},
+        {"$ref": "#/$defs/TaskBodyEnded"},
+        {"$ref": "#/$defs/TaskEnded"}
+      ]
+    },
+    "TaskId": {"type": "integer", "minimum": 1},
+    "ElapsedNanoseconds": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$",
+      "description": "Nanoseconds since the first observed event."
+    },
+    "Location": {
+      "type": "object",
+      "properties": {"file": {"type": "string", "minLength": 1}, "line": {"type": "integer", "minimum": 1}},
+      "required": ["file", "line"],
+      "additionalProperties": false
+    },
+    "Caller": {
+      "type": "object",
+      "properties": {
+        "callee": {"type": "string", "minLength": 1},
+        "file": {"type": "string", "minLength": 1},
+        "line": {"type": "integer", "minimum": 1}
+      },
+      "required": ["callee", "file", "line"],
+      "additionalProperties": false
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "class": {"type": "string", "minLength": 1},
+        "message": {"type": "string"},
+        "file": {"type": "string"},
+        "line": {"type": "integer"}
+      },
+      "required": ["class", "message", "file", "line"],
+      "additionalProperties": false
+    },
+    "TaskCreated": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskCreated"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
+        "parent": {"anyOf": [{"$ref": "#/$defs/TaskId"}, {"type": "null"}]},
+        "daemon": {"type": "boolean"},
+        "name": {"type": ["string", "null"]},
+        "limit": {"type": ["string", "null"], "pattern": "^(0|-?[1-9][0-9]*)$"},
+        "location": {"anyOf": [{"$ref": "#/$defs/Location"}, {"type": "null"}]}
+      },
+      "required": ["event", "taskId", "at", "parent", "daemon", "name", "limit", "location"],
+      "additionalProperties": false
+    },
+    "TaskStarted": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskStarted"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"}
+      },
+      "required": ["event", "taskId", "at"],
+      "additionalProperties": false
+    },
+    "TaskSuspended": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskSuspended"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
+        "caller": {"anyOf": [{"$ref": "#/$defs/Caller"}, {"type": "null"}]},
+        "target": {"anyOf": [{"$ref": "#/$defs/TaskId"}, {"type": "null"}]}
+      },
+      "required": ["event", "taskId", "at", "caller", "target"],
+      "additionalProperties": false
+    },
+    "TaskResumed": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskResumed"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"}
+      },
+      "required": ["event", "taskId", "at"],
+      "additionalProperties": false
+    },
+    "TaskCancellationRequested": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskCancellationRequested"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
+        "cause": {
+          "enum": [
+            "Handle",
+            "CancelChildren",
+            "Parent",
+            "ChildFailure",
+            "Deadline",
+            "DaemonsAfterTasks"
+          ]
+        },
+        "by": {"anyOf": [{"$ref": "#/$defs/TaskId"}, {"type": "null"}]}
+      },
+      "required": ["event", "taskId", "at", "cause", "by"],
+      "additionalProperties": false
+    },
+    "TaskBodyEnded": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskBodyEnded"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
+        "error": {"anyOf": [{"$ref": "#/$defs/Error"}, {"type": "null"}]}
+      },
+      "required": ["event", "taskId", "at", "error"],
+      "additionalProperties": false
+    },
+    "TaskEnded": {
+      "type": "object",
+      "properties": {
+        "event": {"const": "TaskEnded"},
+        "taskId": {"$ref": "#/$defs/TaskId"},
+        "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
+        "outcome": {"enum": ["Returned", "Failed", "Cancelled"]},
+        "error": {"anyOf": [{"$ref": "#/$defs/Error"}, {"type": "null"}]}
+      },
+      "required": ["event", "taskId", "at", "outcome", "error"],
+      "additionalProperties": false
+    }
+  }
+}

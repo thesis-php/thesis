@@ -90,9 +90,9 @@ final class BlockingDetectorTest
         };
         $dispatcher = new Dispatcher([new BlockingDetector(threshold: ms(50)), $listener]);
 
-        $dispatcher->dispatch(new TaskStarted(id: 9, at: now()));
+        $dispatcher->dispatch(new TaskStarted(taskId: 9, at: now()));
         block(ms(100));
-        $dispatcher->dispatch(new TaskSuspended(id: 9, at: now(), caller: null, target: null));
+        $dispatcher->dispatch(new TaskSuspended(taskId: 9, at: now(), caller: null, target: null));
 
         Assert::same($reports, ['#9 #9 has run 0.1s without a wait: from the start of the task to a wait of unknown code']);
     }

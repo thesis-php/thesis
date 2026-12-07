@@ -12,8 +12,12 @@ use Time\Duration;
  */
 final readonly class TaskCreated implements TaskEvent
 {
+    /**
+     * @param positive-int $taskId
+     * @param ?positive-int $parent
+     */
     public function __construct(
-        public int $id,
+        public int $taskId,
         public Duration $at,
         public ?int $parent,
         public bool $daemon,

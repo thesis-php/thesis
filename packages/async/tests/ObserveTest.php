@@ -20,7 +20,7 @@ final class ObserveTest
             if ($event instanceof Event\TaskCreated) {
                 Assert::same($event->location?->file, __FILE__);
                 Assert::false($event->daemon);
-                Assert::same([$event->id, $event->parent], $event->name === 'root' ? [1, null] : [2, 1]);
+                Assert::same([$event->taskId, $event->parent], $event->name === 'root' ? [1, null] : [2, 1]);
             }
 
             if ($event instanceof Event\TaskSuspended) {
@@ -176,7 +176,7 @@ final class ObserveTest
         $sources = [];
         $dispatcher = new Dispatcher([
             static function (Event\TaskCancellationRequested $event) use (&$sources) {
-                $sources[] = [$event->id, $event->by];
+                $sources[] = [$event->taskId, $event->by];
             },
             static function (Event\TaskCreated $event) {},
         ]);

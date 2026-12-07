@@ -26,20 +26,20 @@ lives here. The format is described in `README.md`.
   one write can end in the middle of a record or a UTF-8 character. Pausing playback keeps the reader active.
 - On startup the viewer opens the last saved snapshot. It resumes a watched file when read access is still granted.
   A new permission request needs a click on Resume watching.
-- A listener only observes (`observe()` of thesis/async): `NdjsonWriter` and `TextLog` never throw (a failed write
+- A listener only observes (`observe()` of thesis/async): `JsonWriter` and `TextLog` never throw (a failed write
   is counted in `$lost`), never suspend (a synchronous `fwrite()`, no thesis/io), and keep nothing of an event but
   the first event's loop timestamp. Format errors and task metadata in the listener.
   A tool (`CancellationTracker`) keeps only strings, numbers and `Duration`s, and only of live tasks: a process that
   lives long must not grow with it.
 - Event references count every NDJSON record after the header, including unknown event types. Keep the visible event index separate.
-- The NDJSON is the base every other tool reads, and `README.md` is its specification: a change of the format
-  changes the table there in the same commit. Before the first publication, keep the header version at the string `0.1.0`
+- The NDJSON is the base every other tool reads, and its schema in `resources/` describes each record.
+  Update the schema and the format section of `README.md` together. Before the first publication, keep the header version at the string `0.1.0`
   while the format evolves.
 - NDJSON `at` and `limit` are decimal strings of integer nanoseconds: exact and the same on every run
   of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
   (an arbitrary monotonic origin). The wall clock is read once, for `start` of the header,
   from the injected `ClockInterface`, so a test fixes it.
-- A writer of the events (`NdjsonWriter`, `TextLog`) has a listener for every event class of `Thesis\Async\Event`,
+- A writer of the events (`JsonWriter`, `TextLog`) has a listener for every event class of `Thesis\Async\Event`,
   never one of `TaskEvent`: an event added to async in a minor reaches an older async-trace, and the dispatcher
   does not route it to methods of other classes (`takesNoEventOfNewerAsyncItDoesNotKnow`). A new event of async
   gets its method here in the same change: `unheardEvents()` of `tests/helpers.php` reads the `@phpstan-sealed`
@@ -58,7 +58,10 @@ lives here. The format is described in `README.md`.
   and `class_exists()` on `api.php` included it again (composer's PSR-4 uses `include`): a fatal redeclaration.
 - The lines of `TextLog` are a public format too, compared by the tests of its users: a change of a line changes
   the table of `README.md` and is a break in `CHANGELOG.md`.
-- Every string goes through `JSON_INVALID_UTF8_SUBSTITUTE`: a name, a message and a path come from the user
+- `TaskEventCodec` encodes and decodes the event classes from async directly. The writer supplies the recording origin.
+  Copy task IDs directly from events when encoding. Validate IDs when decoding JSON.
+  Decode error metadata as `CapturedError` and preserve its original class name when encoding. HTML and SSE encode their enclosing payload separately.
+- Every string encoded by `TaskEventCodec` goes through `JSON_INVALID_UTF8_SUBSTITUTE`: a name, a message and a path come from the user
   and may be any bytes, and an exception from `json_encode()` would break a listener.
 
 ## Decisions

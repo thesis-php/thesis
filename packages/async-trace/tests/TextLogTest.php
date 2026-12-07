@@ -39,7 +39,7 @@ final class TextLogTest
     {
         $log = new TextLog();
 
-        new Dispatcher([$log])->dispatch(new TaskSuspended(id: 1, at: now(), caller: null, target: null));
+        new Dispatcher([$log])->dispatch(new TaskSuspended(taskId: 1, at: now(), caller: null, target: null));
 
         Assert::same($log->lines, ['0 #1 suspended']);
     }

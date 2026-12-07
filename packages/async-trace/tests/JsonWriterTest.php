@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Trace;
 
+use JsonSchema\Validator;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\TaskBodyEnded;
@@ -21,13 +22,13 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
 #[Test]
-final class NdjsonWriterTest
+final class JsonWriterTest
 {
     public function writesHeaderAndLifecycleOfTask(): void
     {
         $line = __LINE__ + 1;
-        $records = self::write(static fn() => async(static fn() => delay(sec(1)), name: 'answer'));
-        Assert::same($records, [
+        $entries = self::write(static fn() => async(static fn() => delay(sec(1)), name: 'answer'));
+        Assert::same($entries, [
             ['format' => 'thesis/async-trace', 'version' => '0.1.0', 'start' => '2026-11-17T04:38:36.250000+00:00'],
             [
                 'event' => 'TaskCreated',
@@ -55,9 +56,9 @@ final class NdjsonWriterTest
 
     public function writesDeadlineAndFailure(): void
     {
-        $records = self::write(static fn() => timeoutOr(ms(1), static fn() => delay(sec(1))));
-        Assert::same(self::ofEvent($records, 'TaskCreated')[0]['limit'] ?? null, '1000000');
-        Assert::same(self::ofEvent($records, 'TaskCancellationRequested'), [[
+        $entries = self::write(static fn() => timeoutOr(ms(1), static fn() => delay(sec(1))));
+        Assert::same(self::ofEvent($entries, 'TaskCreated')[0]['limit'] ?? null, '1000000');
+        Assert::same(self::ofEvent($entries, 'TaskCancellationRequested'), [[
             'event' => 'TaskCancellationRequested',
             'taskId' => 1,
             'at' => '1000000',
@@ -66,14 +67,14 @@ final class NdjsonWriterTest
         ]]);
 
         $error = new \RuntimeException('boom');
-        $records = self::write(static fn() => thrown(static fn() => async(static fn() => throw $error)));
+        $entries = self::write(static fn() => thrown(static fn() => async(static fn() => throw $error)));
         $failure = [
             'class' => $error::class,
             'message' => 'boom',
             'file' => $error->getFile(),
             'line' => $error->getLine(),
         ];
-        Assert::same(self::ofEvent($records, 'TaskEnded'), [[
+        Assert::same(self::ofEvent($entries, 'TaskEnded'), [[
             'event' => 'TaskEnded',
             'taskId' => 1,
             'at' => '0',
@@ -82,42 +83,59 @@ final class NdjsonWriterTest
         ]]);
     }
 
+    public function schemaRejectsMalformedEvents(): void
+    {
+        $validator = new Validator();
+        $schema = (object) ['$ref' => self::schema() . '#/$defs/Event'];
+
+        foreach ([
+            '{"event":"TaskStarted","taskId":1,"at":0}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null}',
+            '{"event":"Unknown","taskId":1,"at":"0"}',
+            '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
+        ] as $line) {
+            $entry = json_decode($line, flags: JSON_THROW_ON_ERROR);
+            $validator->validate($entry, $schema);
+            Assert::false($validator->isValid());
+        }
+    }
+
     public function replacesInvalidUtf8(): void
     {
-        $records = self::write(static fn() => async(static fn() => null, name: "bad \xFF"));
+        $entries = self::write(static fn() => async(static fn() => null, name: "bad \xFF"));
 
-        Assert::same(array_column(self::ofEvent($records, 'TaskCreated'), 'name'), ["bad \u{FFFD}"]);
+        Assert::same(array_column(self::ofEvent($entries, 'TaskCreated'), 'name'), ["bad \u{FFFD}"]);
     }
 
     public function takesNoEventOfNewerAsyncItDoesNotKnow(): void
     {
-        $dispatcher = new Dispatcher([new NdjsonWriter(self::memory('w+'), self::clock())]);
+        $dispatcher = new Dispatcher([new JsonWriter(self::memory('w+'), self::clock())]);
 
         Assert::false($dispatcher->listens(TaskEvent::class));
     }
 
     public function listensToEveryEventOfAsync(): void
     {
-        Assert::same(unheardEvents(new NdjsonWriter(self::memory('w+'), self::clock())), []);
+        Assert::same(unheardEvents(new JsonWriter(self::memory('w+'), self::clock())), []);
     }
 
     public function countsLinesItCouldNotWriteWithoutThrowing(): void
     {
-        $writer = new NdjsonWriter(self::memory('r'), self::clock());
+        $writer = new JsonWriter(self::memory('r'), self::clock());
 
-        new Dispatcher([$writer])->dispatch(new TaskBodyEnded(id: 1, at: now(), error: null));
+        new Dispatcher([$writer])->dispatch(new TaskBodyEnded(taskId: 1, at: now(), error: null));
 
         Assert::same($writer->lost, 2);
     }
 
     public function writesRestOfLineAfterShortWrite(): void
     {
-        $writer = new NdjsonWriter(ShortWriteStream::open(length: 7), self::clock());
+        $writer = new JsonWriter(ShortWriteStream::open(length: 7), self::clock());
         $memory = self::memory('w+');
         $at = now();
 
-        foreach ([$writer, new NdjsonWriter($memory, self::clock())] as $each) {
-            new Dispatcher([$each])->dispatch(new TaskBodyEnded(id: 1, at: $at, error: null));
+        foreach ([$writer, new JsonWriter($memory, self::clock())] as $each) {
+            new Dispatcher([$each])->dispatch(new TaskBodyEnded(taskId: 1, at: $at, error: null));
         }
 
         rewind($memory);
@@ -127,9 +145,9 @@ final class NdjsonWriterTest
 
     public function countsLinesThatStreamTakesNothingOf(): void
     {
-        $writer = new NdjsonWriter(ShortWriteStream::open(length: 0), self::clock());
+        $writer = new JsonWriter(ShortWriteStream::open(length: 0), self::clock());
 
-        new Dispatcher([$writer])->dispatch(new TaskBodyEnded(id: 1, at: now(), error: null));
+        new Dispatcher([$writer])->dispatch(new TaskBodyEnded(taskId: 1, at: now(), error: null));
 
         Assert::same($writer->lost, 2);
     }
@@ -141,18 +159,18 @@ final class NdjsonWriterTest
     private static function write(callable $program): array
     {
         $stream = self::memory('w+');
-        observe(new Dispatcher([new NdjsonWriter($stream, self::clock())]), $program);
+        observe(new Dispatcher([new JsonWriter($stream, self::clock())]), $program);
 
         return self::read($stream);
     }
 
     /**
-     * @param list<array<string, mixed>> $records
+     * @param list<array<string, mixed>> $entries
      * @return list<array<string, mixed>>
      */
-    private static function ofEvent(array $records, string $event): array
+    private static function ofEvent(array $entries, string $event): array
     {
-        return array_values(array_filter($records, static fn(array $record) => ($record['event'] ?? null) === $event));
+        return array_values(array_filter($entries, static fn(array $entry) => ($entry['event'] ?? null) === $event));
     }
 
     /**
@@ -168,6 +186,11 @@ final class NdjsonWriterTest
         }
 
         return $stream;
+    }
+
+    private static function schema(): string
+    {
+        return 'file://' . \dirname(__DIR__) . '/resources/trace-0.1.0.schema.json';
     }
 
     private static function clock(): FrozenClock
@@ -186,10 +209,23 @@ final class NdjsonWriterTest
         Assert::string($contents);
         Assert::true(str_ends_with($contents, "\n"));
 
+        $validator = new Validator();
+        $lines = explode("\n", substr($contents, 0, -1));
+
+        foreach ($lines as $index => $line) {
+            $entry = json_decode($line, flags: JSON_THROW_ON_ERROR);
+            $encoded = TaskEventCodec::encode(TaskEventCodec::decode($line));
+            Assert::equals(json_decode($encoded, flags: JSON_THROW_ON_ERROR), $entry);
+
+            $definition = $index === 0 ? 'Header' : 'Event';
+            $validator->validate($entry, (object) ['$ref' => self::schema() . '#/$defs/' . $definition]);
+            Assert::same($validator->getErrors(), []);
+        }
+
         /** @var non-empty-list<array<string, mixed>> */
         return array_map(
             static fn(string $line) => json_decode($line, associative: true, flags: JSON_THROW_ON_ERROR),
-            explode("\n", substr($contents, 0, -1)),
+            $lines,
         );
     }
 }

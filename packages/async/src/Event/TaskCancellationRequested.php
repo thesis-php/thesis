@@ -11,8 +11,12 @@ use Time\Duration;
  */
 final readonly class TaskCancellationRequested implements TaskEvent
 {
+    /**
+     * @param positive-int $taskId
+     * @param ?positive-int $by
+     */
     public function __construct(
-        public int $id,
+        public int $taskId,
         public Duration $at,
         public CancelCause $cause,
         public ?int $by,

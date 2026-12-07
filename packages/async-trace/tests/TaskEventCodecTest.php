@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Async\Trace;
+
+use Testo\Assert;
+use Testo\Test;
+use Thesis\Async\Event\Outcome;
+use Thesis\Async\Event\TaskEnded;
+use Thesis\Async\Event\TaskSuspended;
+use Thesis\SourceLocation\Caller;
+use Thesis\SourceLocation\Location;
+use function Thesis\Async\Trace\Tests\thrown;
+use function Thesis\Time\ns;
+
+#[Test]
+final class TaskEventCodecTest
+{
+    public function roundTripsSuspensionWithExactTimeAndCaller(): void
+    {
+        $event = new TaskSuspended(
+            taskId: 7,
+            at: ns(9_007_199_254_740_993),
+            caller: new Caller(new Location('/app/run.php', 12), 'run'),
+            target: 9,
+        );
+        $json = TaskEventCodec::encode($event);
+        Assert::false(str_contains($json, "\n"));
+        Assert::equals(TaskEventCodec::decode($json . "\r\n"), $event);
+    }
+
+    public function decodesFailureWithoutLoadingItsOriginalExceptionClass(): void
+    {
+        $json = '{"event":"TaskEnded","taskId":4,"at":"19","outcome":"Failed",'
+            . '"error":{"class":"RemoteFailure","message":"closed","file":"/app/run.php","line":32}}';
+        $event = TaskEventCodec::decode($json);
+        Assert::instanceOf($event, TaskEnded::class);
+        Assert::same($event->outcome, Outcome::Failed);
+        Assert::instanceOf($event->error, CapturedError::class);
+        Assert::same($event->error->class, 'RemoteFailure');
+        Assert::same(TaskEventCodec::encode($event), $json);
+    }
+
+    public function rejectsMalformedRecords(): void
+    {
+        Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode('{')), \JsonException::class);
+
+        foreach ([
+            '[]',
+            '{"event":"TaskStarted","0":1,"1":"0"}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":["run","/app/run.php",12],"target":null}',
+            '{"event":"FutureEvent","taskId":1,"at":"0"}',
+            '{"event":"TaskStarted","taskId":1,"at":0}',
+            '{"event":"TaskStarted","taskId":1,"at":"00"}',
+            '{"event":"TaskStarted","taskId":1,"at":"0","extra":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null,"extra":null}',
+            '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":[],"target":null}',
+            '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"Exception"}}',
+            '{"format":"thesis/async-trace","version":"0.1.1","start":"2026-12-07T12:00:00Z"}',
+        ] as $json) {
+            Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode($json)), \InvalidArgumentException::class);
+        }
+    }
+}

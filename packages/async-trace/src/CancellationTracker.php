@@ -48,12 +48,12 @@ final readonly class CancellationTracker implements Subscriber
     private function onTaskCreated(TaskCreated $event, Dispatcher $dispatcher): void
     {
         $this->tasks[$dispatcher] ??= [];
-        $this->tasks[$dispatcher][$event->id] = Describe::scope($event);
+        $this->tasks[$dispatcher][$event->taskId] = Describe::scope($event);
     }
 
     private function onTaskCancellationRequested(TaskCancellationRequested $event, Dispatcher $dispatcher): void
     {
-        $what = $this->tasks[$dispatcher][$event->id] ?? '#' . $event->id;
+        $what = $this->tasks[$dispatcher][$event->taskId] ?? '#' . $event->taskId;
         $by = $event->by === null ? 'the main program' : ($this->tasks[$dispatcher][$event->by] ?? '#' . $event->by);
         $parent = $event->cause === CancelCause::Parent && $event->by !== null
             ? $this->origins[$dispatcher][$event->by] ?? null
@@ -68,8 +68,8 @@ final readonly class CancellationTracker implements Subscriber
         };
 
         $this->origins[$dispatcher] ??= [];
-        $this->origins[$dispatcher][$event->id] = new CancelOrigin(
-            scope: $event->id,
+        $this->origins[$dispatcher][$event->taskId] = new CancelOrigin(
+            scope: $event->taskId,
             what: $what,
             at: $parent->at ?? $event->at,
             cause: $parent->cause ?? $event->cause,
@@ -80,14 +80,14 @@ final readonly class CancellationTracker implements Subscriber
 
     private function onTaskEnded(TaskEnded $event, Dispatcher $dispatcher): void
     {
-        $origin = $this->origins[$dispatcher][$event->id] ?? null;
+        $origin = $this->origins[$dispatcher][$event->taskId] ?? null;
 
         if (isset($this->tasks[$dispatcher])) {
-            unset($this->tasks[$dispatcher][$event->id]);
+            unset($this->tasks[$dispatcher][$event->taskId]);
         }
 
         if (isset($this->origins[$dispatcher])) {
-            unset($this->origins[$dispatcher][$event->id]);
+            unset($this->origins[$dispatcher][$event->taskId]);
         }
 
         if ($event->outcome === Outcome::Cancelled && $origin !== null) {

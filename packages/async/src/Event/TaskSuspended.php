@@ -12,8 +12,12 @@ use Time\Duration;
  */
 final readonly class TaskSuspended implements TaskEvent
 {
+    /**
+     * @param positive-int $taskId
+     * @param ?positive-int $target
+     */
     public function __construct(
-        public int $id,
+        public int $taskId,
         public Duration $at,
         public ?Caller $caller,
         public ?int $target,

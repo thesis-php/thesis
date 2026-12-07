@@ -282,7 +282,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\observe;
 
 $dispatcher = new Dispatcher([
-    static function (TaskCreated $event) { echo "#{$event->id} {$event->name}\n"; },
+    static function (TaskCreated $event) { echo "#{$event->taskId} {$event->name}\n"; },
 ]);
 observe($dispatcher, static fn() => async($main, name: 'main'));
 ```

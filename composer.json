@@ -68,6 +68,7 @@
         "ergebnis/composer-normalize": "^2.57",
         "friendsofphp/php-cs-fixer": "^3.95.30",
         "infection/infection": "^0.35.10",
+        "justinrainbow/json-schema": "^6.15.1",
         "llm/skills": "^1.17",
         "monolog/monolog": "^3.0",
         "phpstan/phpstan-strict-rules": "^2.1.1",

@@ -60,7 +60,7 @@ final readonly class BlockingDetector implements Subscriber
     private function onTaskCreated(TaskCreated $event, Dispatcher $dispatcher): void
     {
         $this->tasks[$dispatcher] ??= [];
-        $this->tasks[$dispatcher][$event->id] = Describe::scope($event);
+        $this->tasks[$dispatcher][$event->taskId] = Describe::scope($event);
     }
 
     private function onTaskStarted(TaskStarted $event, Dispatcher $dispatcher): void
@@ -73,12 +73,12 @@ final readonly class BlockingDetector implements Subscriber
         $wait = $event->caller === null ? 'a wait of unknown code' : (string) $event->caller;
         $this->end($event, $dispatcher, $wait);
         $this->waits[$dispatcher] ??= [];
-        $this->waits[$dispatcher][$event->id] = $wait;
+        $this->waits[$dispatcher][$event->taskId] = $wait;
     }
 
     private function onTaskResumed(TaskResumed $event, Dispatcher $dispatcher): void
     {
-        $this->begin($event, $dispatcher, $this->waits[$dispatcher][$event->id] ?? 'a wait of unknown code');
+        $this->begin($event, $dispatcher, $this->waits[$dispatcher][$event->taskId] ?? 'a wait of unknown code');
     }
 
     private function onTaskBodyEnded(TaskBodyEnded $event, Dispatcher $dispatcher): void
@@ -86,11 +86,11 @@ final readonly class BlockingDetector implements Subscriber
         $this->end($event, $dispatcher, 'the end of the task body');
 
         if (isset($this->tasks[$dispatcher])) {
-            unset($this->tasks[$dispatcher][$event->id]);
+            unset($this->tasks[$dispatcher][$event->taskId]);
         }
 
         if (isset($this->waits[$dispatcher])) {
-            unset($this->waits[$dispatcher][$event->id]);
+            unset($this->waits[$dispatcher][$event->taskId]);
         }
     }
 
@@ -105,8 +105,8 @@ final readonly class BlockingDetector implements Subscriber
     private function begin(TaskEvent $event, Dispatcher $dispatcher, string $from): void
     {
         $this->runs[$dispatcher] = new Run(
-            scope: $event->id,
-            what: $this->tasks[$dispatcher][$event->id] ?? '#' . $event->id,
+            scope: $event->taskId,
+            what: $this->tasks[$dispatcher][$event->taskId] ?? '#' . $event->taskId,
             at: $event->at,
             from: $from,
         );
@@ -120,7 +120,7 @@ final readonly class BlockingDetector implements Subscriber
         $run = $this->runs[$dispatcher] ?? null;
         unset($this->runs[$dispatcher]);
 
-        if ($run === null || $run->scope !== $event->id) {
+        if ($run === null || $run->scope !== $event->taskId) {
             return;
         }
 

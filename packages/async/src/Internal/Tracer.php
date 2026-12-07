@@ -108,7 +108,7 @@ final class Tracer
         $id = $this->id($task);
 
         $this->onTaskCreated->dispatch(new TaskCreated(
-            id: $id,
+            taskId: $id,
             at: LOOP->now(),
             parent: $parentId,
             daemon: $daemon,
@@ -121,7 +121,7 @@ final class Tracer
     public function taskStarted(Task $task): void
     {
         $this->onTaskStarted?->dispatch(new TaskStarted(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
         ));
     }
@@ -133,7 +133,7 @@ final class Tracer
         }
 
         $this->onTaskSuspended->dispatch(new TaskSuspended(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
             caller: caller([\dirname(__DIR__)], self::CALLER_DEPTH),
             target: $target === null ? null : $this->id($target),
@@ -147,7 +147,7 @@ final class Tracer
         }
 
         $this->onTaskResumed->dispatch(new TaskResumed(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
         ));
     }
@@ -155,7 +155,7 @@ final class Tracer
     public function taskCancellationRequested(Task $task, CancelCause $cause, ?Task $by): void
     {
         $this->onTaskCancellationRequested?->dispatch(new TaskCancellationRequested(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
             cause: $cause,
             by: $by === null ? null : $this->id($by),
@@ -165,7 +165,7 @@ final class Tracer
     public function taskBodyEnded(Task $task, ?\Throwable $error): void
     {
         $this->onTaskBodyEnded?->dispatch(new TaskBodyEnded(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
             error: $error,
         ));
@@ -174,7 +174,7 @@ final class Tracer
     public function taskEnded(Task $task, bool $cancelled, ?\Throwable $error): void
     {
         $this->onTaskEnded?->dispatch(new TaskEnded(
-            id: $this->id($task),
+            taskId: $this->id($task),
             at: LOOP->now(),
             outcome: match (true) {
                 $error !== null => Outcome::Failed,

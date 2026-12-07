@@ -103,6 +103,6 @@ final class TextLog implements Subscriber
     {
         $this->origin ??= $event->at;
         $seconds = Seconds::format($event->at->sub($this->origin));
-        $this->lines[] = \sprintf('%s #%d %s', $seconds, $event->id, $what);
+        $this->lines[] = \sprintf('%s #%d %s', $seconds, $event->taskId, $what);
     }
 }
