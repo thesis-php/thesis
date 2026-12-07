@@ -2,6 +2,11 @@
 
 Before HTTP/1 performance work, read [performance.md](performance.md) for measurements and rejected changes.
 
+Prioritize HTTP/1.1 keep-alive clients with one outstanding request per connection (depth 1).
+Measure GET and POST over TCP with concurrent clients. Compare CPU per response, throughput and p99.
+Use deep pipelines as a stress test. When changing scheduling, also measure the depth-one clients
+separately under mixed load: total throughput can rise while those clients wait longer.
+
 The package implements the HTTP server. Work on the outgoing client is deferred, including its connection pool
 and middleware. Keep `Request` and `Response` in `Thesis\Http` so a future client can share them
 without moving the public types. Handlers receive a request and return a response. Both use the same `Body`

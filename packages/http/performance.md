@@ -139,6 +139,33 @@ checkpoints across the listener to either four or 16 per tick.
 Reject the remaining prototypes. Depth-one throughput fell in both mixed pairs for
 each. The pacer also reduced pipeline-only throughput in both pairs at both budgets.
 
+At `2767bb2a` on Docker arm64, 32 clients at depth one shared a PHP worker with 32 at depth 16.
+Replacing the checkpoint only before a buffered keep-alive head with a cancellation check raised
+pipeline-only throughput by 32% and 51% in two pairs. In the mixed run, depth-one throughput fell
+by 80% in both pairs and its median p99 rose from 4.08 to 9.01 ms.
+
+Keeping that checkpoint and omitting its redundant cancellation wake registration in the loop
+reduced mixed server CPU per reply by 9.3% at the paired median of four comparisons. Depth-one
+p99 fell in every pair and depth-one throughput rose in three. With all 64 clients at depth 16,
+CPU per reply fell in four pairs (paired median 2.0%); throughput changed in both directions.
+One worker was pinned to one vCPU with PHP 8.6 tracing JIT. Each sample ran for four seconds
+after two seconds of warmup. In a separate pipeline run, 894 of 2229 PHP CPU stack samples had
+`fwrite()` as the leaf and 153 included `checkpoint()`.
+
+In two more pairs with four workers and 4096 Arena clients, depth-16 throughput rose by 9.9%
+and 0.7%. The GET/POST mix changed by −7.7% and +1.9%; its p99 rose in both pairs.
+All 21,528,808 timed replies were 2xx with no reconnects or errors. Two further GET/POST pairs
+in reverse order lost 5.1% and 14.7% throughput; p99 rose in both. Rejected the change because
+all four GET/POST pairs had higher p99, despite the cheaper isolated checkpoint.
+
+A separate prototype kept both checkpoints and skipped scheduling the disconnect probe for a
+request with zero body length while the buffer already contained bytes for the next request.
+With 64 depth-16 clients, CPU per reply rose 6.7% at the paired median of four trials. In four
+more pairs with client CPUs separate from the server, it fell 5.2%. With 32 clients of each depth,
+CPU fell 7.3% and 3.6% respectively, but the depth-one throughput gain in the first series did
+not repeat. With 4096 Arena clients, pipelined throughput rose 2.6% and 29.0%, while the GET/POST
+mix lost 2.0% and 21.2%. Keep the existing probe scheduling on this evidence.
+
 ### Skipping empty buffer writes on head cache hits
 
 Retested on `76461b5` with the same PHP setup and TCP response checks. There were
@@ -246,6 +273,26 @@ this known endpoint. Across four further pairs it saved 4.63% CPU per reply at
 the paired median. Throughput rose by 4.83% and p99 changed by +1.26%. In one
 pair the direct handler used more CPU. A general router must also handle
 unmatched paths, methods, route context and events.
+
+### Exact route lookup and requests without a body at depth one
+
+At `2767bb2a`, fetching the exact path and method entries with `?? null` saved
+17 ns on an isolated exact match (111 to 94 ns). With one pinned worker and
+256 keep-alive clients, throughput rose in all four pairs. The paired median
+gain was 8% for GET and 6% for a mix of GET, fixed-length POST and chunked POST.
+The client checked every status and body.
+
+The gain did not carry over to the other depth-one profiles. With one GET
+client, throughput changed by −9.3% and +0.8% in two pairs. With four workers
+and 4096 clients on the mixed Arena profile, throughput changed from 225k to
+215k and from 222k to 180k replies/s. The corresponding p99 changed from
+46.4 to 42.1 ms and from 41.5 to 87.7 ms. Peak server container memory stayed
+within 1 MiB of the baseline in each pair. Keep the existing exact lookup.
+
+A separate variant skipped body decoder setup for requests with a known empty
+body. With one worker and 256 clients, GET p99 rose in all four pairs and CPU
+per GET rose by 4% at the paired median. Mixed throughput changed by +0.4%
+and p99 by +19%. Keep the shared request construction path.
 
 ### Peer disconnect cancellation
 
