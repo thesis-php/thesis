@@ -641,12 +641,11 @@ final class Generator
      */
     private static function coverageBadge(Package $package): string
     {
-        $codecov = 'https://codecov.io/gh/' . Repositories::ORGANIZATION . '/' . Repositories::MONOREPO;
-        $app = 'https://app.codecov.io/gh/' . Repositories::ORGANIZATION . '/' . Repositories::MONOREPO;
+        $monorepo = Repositories::ORGANIZATION . '/' . Repositories::MONOREPO;
         $branch = Repositories::DEFAULT_BRANCH;
 
-        return "[![Coverage]({$codecov}/branch/{$branch}/graph/badge.svg?component={$package->dir})]"
-            . "({$app}/tree/{$branch}/{$package->path}/src)";
+        return "[![Coverage](https://img.shields.io/codecov/c/github/{$monorepo}/{$branch}?component={$package->dir})]"
+            . "(https://app.codecov.io/gh/{$monorepo}/tree/{$branch}/{$package->path}/src)";
     }
 
     /**

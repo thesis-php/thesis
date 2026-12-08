@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/thesis-php/hot-reload)](https://github.com/thesis-php/hot-reload/releases)
 [![License](https://img.shields.io/packagist/l/thesis/hot-reload)](https://github.com/thesis-php/hot-reload/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
-[![Coverage](https://codecov.io/gh/thesis-php/thesis/branch/main/graph/badge.svg?component=hot-reload)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/hot-reload/src)
+[![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=hot-reload)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/hot-reload/src)
 <!-- #endregion badges -->
 
 <!-- #region repository -->

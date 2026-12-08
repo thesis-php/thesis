@@ -75,6 +75,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   and no component: 0 % of code that another tool checks (`phpstan-extension`). A package out of the job `infect`
   (`Package::$isMutationTested`) has no mutation badge: nothing sends its score, the badge would say `unknown`.
   Rejected: the badge of the CI of the monorepo: it is one for all the packages and says nothing of this one.
+  Shields.io serves the coverage image so readers can see it when direct requests to Codecov return 403.
   The downloads of Packagist: a new package shows a number near zero.
   The table of packages in the root `README.md` has the release badge of each.
 - Under the note are links to the forms of a bug and a feature of the monorepo, the changelog

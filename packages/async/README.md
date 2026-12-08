@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/thesis-php/async)](https://github.com/thesis-php/async/releases)
 [![License](https://img.shields.io/packagist/l/thesis/async)](https://github.com/thesis-php/async/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
-[![Coverage](https://codecov.io/gh/thesis-php/thesis/branch/main/graph/badge.svg?component=async)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/async/src)
+[![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=async)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/async/src)
 [![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dasync)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=async)
 <!-- #endregion badges -->
 
