@@ -189,11 +189,17 @@ Each watcher can have one pending read callback. Watchers on the same resource c
 The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
 Use `queue($callback)` to queue a check for the next batch, including when PHP already has buffered input.
 
+## Awaiting a result
+
+Return a task or deferred as `Awaitable<T>` when callers only need its result. The interface exposes
+`await()`, which returns the value or throws the failure. Outside a shield, even a completed result checks caller cancellation.
+The owner can keep the `Task<T>` to cancel the task or the `Deferred<T>` to supply the result.
+
 ## Deferred results
 
 Share a `Deferred` when a producer will supply a result later. Call `complete($value)` or
 `fail($error)` once. The first completion sets `$isDone`. Completing the deferred again throws `LogicException`. Every `await()` receives the same value or throws the same error.
-Cancelling a waiter ends only its own wait. Even a completed result checks caller cancellation.
+Cancelling a waiter ends only its own wait. Outside a shield, even a completed result checks caller cancellation.
 Passing `Cancelled` to `fail()` throws `ValueError`.
 
 ## Shared initialization

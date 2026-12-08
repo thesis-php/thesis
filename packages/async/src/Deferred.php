@@ -12,8 +12,9 @@ use function Thesis\Async\Internal\scope;
  *
  * @api
  * @template T
+ * @implements Awaitable<T>
  */
-final class Deferred
+final class Deferred implements Awaitable
 {
     public private(set) bool $isDone = false;
 
@@ -62,9 +63,7 @@ final class Deferred
     }
 
     /**
-     * @return T
      * @throws \Throwable the error supplied to fail()
-     * @throws Cancelled if the caller is cancelled, including when the deferred is already complete
      */
     public function await(): mixed
     {

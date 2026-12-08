@@ -8,8 +8,9 @@ namespace Thesis\Async;
  * @api
  *
  * @template-covariant T = mixed
+ * @extends Awaitable<T>
  */
-interface Task
+interface Task extends Awaitable
 {
     /**
      * True once the body and all descendants have finished, including after failure or cancellation.
@@ -22,9 +23,7 @@ interface Task
     public function cancel(): void;
 
     /**
-     * @return T
      * @throws \Throwable if the task body or an unhandled child failed
-     * @throws Cancelled if the calling task was cancelled
      * @throws TaskCancelled if the awaited task was cancelled
      */
     public function await(): mixed;
