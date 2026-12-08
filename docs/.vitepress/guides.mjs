@@ -18,6 +18,7 @@ export async function prepareGuides(packages, base) {
     const source = `@/../../packages/${dir}`;
     const start = header.split('\n').length + 1;
     const sections = [
+      '---\ntitleTemplate: false\n---',
       `<!--@include: ${source}/README.md#title-->`,
       `<!--@include: ${source}/README.md#badges-->\n{style="display: flex; flex-wrap: wrap; gap: 4px"}`,
       `<!--@include: ${source}/README.md{${start},}-->`,
