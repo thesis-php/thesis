@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Find source locations and callers outside a library, including in code run by eval().',
+    description: 'Find the file and line of a call or function declaration.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'source-location', 'backtrace', 'debugging'],

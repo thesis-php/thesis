@@ -20,19 +20,30 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Find source lines and call sites outside library code, including locations in `eval()` code.
+Find the file and line of a call or function declaration.
+
+Use `caller()` inside a library to find the application line that called it. For example, an assertion helper in
+`/app/lib/assertions.php` can report where a check failed:
 
 ```php
 use function Thesis\SourceLocation\caller;
 
-final class Container
+function check(bool $condition): void
 {
-    public function register(string $id): void
-    {
-        // The line of the application that called register(), not of the library.
-        $this->declaredAt[$id] = caller(skip: [__DIR__])?->location;
+    if ($condition) {
+        return;
     }
+
+    $call = caller(skip: [__DIR__]);
+    $message = $call === null
+        ? 'Check failed'
+        : "Check failed at {$call->location}";
+
+    throw new \RuntimeException($message);
 }
+
+// /app/src/Handler.php, line 42
+check(false); // Check failed at /app/src/Handler.php:42
 ```
 
 ## Installation
@@ -41,40 +52,41 @@ final class Container
 composer require thesis/source-location
 ```
 
-Requires PHP 8.4+. No extensions.
+## Call sites
 
-## Location
+Pass `caller()` the directories that contain your library code. It walks the stack from the innermost frame and returns
+the first call written outside those directories. If your library uses an event loop to invoke callbacks, include the
+loop's directory to skip calls written there too.
 
-`Location` is a file and a line. `Location::of()` resolves the code of `eval()` to the line of the outermost `eval()`,
-`Location::ofFunction()` is where a function is declared (`null` for an internal one).
+On the returned `Caller`, `$location` identifies the file and line of the call, and `$callee` names the function or
+method called. In the example above, casting the caller to a string gives `check() at /app/src/Handler.php:42`.
+Closures keep their PHP names. Anonymous class names omit PHP's internal file and line suffix, so a method can appear
+as `class@anonymous::send`.
 
-```php
-$location = Location::of("/app/src/foo.php(7) : eval()'d code", 3);
-(string) $location;   // /app/src/foo.php:7
-$location->shortFile; // src/foo.php: the path from the root of the Composer project, if the file is under it
+## Source locations
 
-Location::ofFunction(new \ReflectionFunction(static fn() => null)); // the file and the line of the closure
-```
-
-`(string) $location` has the full path: it is exact, and a terminal or an IDE opens it. `shortFile` is for reading.
-
-## Caller
-
-`caller(array $skip, int $limit = 20): ?Caller` finds the first call of the stack, from the innermost, written in a file
-outside the directories of `$skip`: the call of a library from the code that uses it. It gives where the call is written
-and what it calls:
+Use `Location::of()` when you have a file and line. Use `Location::ofFunction()` with a reflected function, method or
+closure to find the line where it was declared.
 
 ```php
-$caller = caller(skip: [__DIR__]);
-$caller->location; // /app/src/Handler.php:42
-$caller->callee;   // App\Library\Container::register
-(string) $caller;  // App\Library\Container::register() at /app/src/Handler.php:42
+use Thesis\SourceLocation\Location;
+
+$location = Location::of('/app/src/Handler.php', 42);
+
+// Composer project root: /app
+echo $location;            // /app/src/Handler.php:42
+echo $location->shortFile; // src/Handler.php
 ```
 
-A closure is named as PHP names it (`{closure:App\Client::send():12}`), an anonymous class without where
-it is declared (`class@anonymous::send`, `{closure:class@anonymous::send():12}`): the full name of the class
-has a NUL byte, which ends the string in a log.
+Read `$location->file` and `$location->line` separately when you need structured output. For files outside the project,
+or if the project root is unavailable, `shortFile` keeps the original path. For code run by
+[`eval()`](https://www.php.net/eval), both factories and `caller()` report the file and line of the outermost
+evaluation.
 
-It returns `null` if no call within `$limit` frames is outside `$skip`: a call made by the engine itself
-(a callback of the event loop) is written nowhere and is passed over. Skip the directory of the event loop too
-when the library runs its own code in its callbacks.
+## Missing locations
+
+`caller()` skips frames without a source line, such as a callback invoked by the PHP engine. By default it examines
+20 frames, including the call to `caller()` itself. If it finds no matching call, it returns `null`. Increase
+`$limit` to search a deeper stack.
+
+`Location::ofFunction()` returns `null` when reflection provides no source location, as with a built-in function.

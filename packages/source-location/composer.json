@@ -1,6 +1,6 @@
 {
     "name": "thesis/source-location",
-    "description": "Find source locations and callers outside a library, including in code run by eval().",
+    "description": "Find the file and line of a call or function declaration.",
     "keywords": [
         "php",
         "source-location",
