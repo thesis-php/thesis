@@ -106,7 +106,7 @@ the whole monorepo is for the final check.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http, io, logger, net, time.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions from a synchronous callable.
-- `formatter`: Formats PHP values, classes, functions and parameters into short strings for error messages. Requires: source-location.
+- `formatter`: Formats PHP values and names for error messages. Requires: source-location.
 - `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async, exceptionally, io, process, time.
 - `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, net, time, io.
 - `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async, time.

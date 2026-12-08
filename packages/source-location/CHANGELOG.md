@@ -10,13 +10,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Capture the immediate call with `CallSite::immediate()` or read an existing stack frame with `CallSite::fromFrame()`.
-- Find class declarations with `Location::ofClass()`. Read `$location->short` for a project-relative file and line.
+- Find class declarations with `Location::ofClass()`.
 
 ### Changed
 
 - **BC break:** Replace `caller($skip)` with `CallSite::outside($directories)`. Read the called function and class
   from `CallSite::$function` and `CallSite::$class` in place of `Caller::$callee`.
 - **BC break:** Construct a location with `Location::of($file, $line)` in place of `new Location($file, $line)`.
+
+### Removed
+
+- **BC break:** Removed `Location::$shortFile`. Use `$location->file` and shorten it relative to your own base directory.
 
 ### Fixed
 

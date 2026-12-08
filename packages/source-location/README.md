@@ -79,15 +79,12 @@ use Thesis\SourceLocation\Location;
 
 $location = Location::ofFunction(new \ReflectionFunction('send'));
 var_dump((string) $location); // "/app/lib/client.php:5"
-var_dump($location?->short);  // "lib/client.php:5" (project in /app)
 ```
 
 - `Location::ofFunction($function)` takes a reflected function, closure or method. It returns `null` for built-ins.
 - `Location::ofClass($class)` takes a reflected class. It returns `null` for built-in classes.
 - `Location::of($file, $line)` creates a location from a known path and line number.
 - `$location->file` and `$location->line` give the path and line separately. `(string) $location` joins them as `file:line`.
-- `$location->shortFile` gives the path relative to the Composer project root. `$location->short` adds the line number.
-  Both keep the original path when the file is outside the project or the root is unknown.
 
 For calls and declarations inside [`eval()`](https://www.php.net/eval), the location points to the line that ran
 `eval()`. Nested evaluations point to the outermost one:

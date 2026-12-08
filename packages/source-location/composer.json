@@ -29,8 +29,7 @@
         "security": "https://github.com/thesis-php/thesis/security/policy"
     },
     "require": {
-        "php": "^8.4",
-        "composer-runtime-api": "^2.1"
+        "php": "^8.4"
     },
     "autoload": {
         "psr-4": {

@@ -30,9 +30,10 @@ This package formats values and code for error messages.
   (reflecting it threw), and `formatFunction()` takes `mixed`, since the native `callable` autoloads the class
   of `'Foo::bar'`. A string that is not a name of PHP (`Internal\name()`) is a string literal, so a name from outside
   cannot inject a newline into a message.
-- A call site has raw PHP frame names. Format the method with its class, and a closure with its own name,
-  which already contains its declaring class. Strip the NUL suffix of an anonymous class even inside a closure name.
-  The path can contain a newline or another suffix. If PCRE fails, cut at the first NUL.
+- A call site formats named functions and methods with `formatFunction()`, including the declaration location
+  of an anonymous class. A closure uses its stack name, which already includes its declaring class. Strip the
+  anonymous class's NUL suffix inside that name. The path can contain a newline or another suffix. If PCRE fails,
+  cut at the first NUL.
 - A location (of a closure, of an anonymous class) is `Thesis\SourceLocation\Location`, written with its full path:
   the code of `eval()` is resolved there. A name of an anonymous class with the line 0 is not one of PHP.
 - The parameter of a closure declared in a method reflects its function as a `\ReflectionMethod` named

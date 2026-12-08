@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/formatter/)
+
 > This read-only repository mirrors
 > [`packages/formatter`](https://github.com/thesis-php/thesis/tree/main/packages/formatter).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -26,7 +28,11 @@ Format PHP values, classes, functions and parameters as short strings for error 
 use function Thesis\Formatter\formatValue;
 use function Thesis\Formatter\formatParameter;
 
-throw new \ValueError(\sprintf('%s must be positive, got %s.', formatParameter($fn, 'limit'), formatValue($limit)));
+throw new \ValueError(\sprintf(
+    '%s must be positive, got %s.',
+    formatParameter($fn, 'limit'),
+    formatValue($limit),
+));
 // Thesis\Example\Client::fetch($limit) must be positive, got -1.
 ```
 
@@ -36,11 +42,9 @@ throw new \ValueError(\sprintf('%s must be positive, got %s.', formatParameter($
 composer require thesis/formatter
 ```
 
-Requires PHP 8.4+. No extensions.
-
 ## Values
 
-`formatValue(mixed $value): string` writes a value in the notation of PHPStan types, so that it reads like a type:
+`formatValue(mixed $value): string` formats a value using PHPStan type notation.
 
 ```php
 formatValue(null);                    // null
@@ -61,28 +65,21 @@ formatValue(static fn() => null);     // function@/app/src/foo.php:12()
 formatValue($stream);                 // resource (stream)
 ```
 
-A string is a PHP literal of the same bytes. It is single-quoted while every character shows as itself,
-otherwise double-quoted, with an escape for each byte that is not part of a valid UTF-8 character and for each
-character that does not show or does not show as itself: control (`\n`, `\x00`, `\u{9B}`), format (bidi controls,
-zero-width characters, `\u{FEFF}`) and space other than U+0020 (`\u{A0}`). UTF-8 around them stays as is.
+Strings use single quotes for ordinary text. When a string contains invalid UTF-8 bytes, control characters,
+formatting characters or separators other than a plain space, it uses double quotes and escapes those characters.
+The surrounding text stays readable.
 
-The result stays short whatever the value is, so it is safe for a value that came from outside:
+Arrays and objects share a 500-byte budget with their contents. Punctuation, the last item and class or closure names
+can take the result past that budget.
 
-- the items of arrays and objects stop once the result reaches 500 bytes: `list{1, 2, 3, ...}`,
-- a string shows at most 100 characters and only what is left of the 500 bytes, followed by `...` if cut:
-  `'aaa…'...`,
-- an array or an object nested deeper than 3 levels is written as `list{...}`, which also ends a cycle.
+- Strings show up to 100 characters within the remaining budget. A trailing `...` marks a cut after the closing quote.
+- Arrays and objects show up to three levels of contents. An ellipsis marks omitted items, as in `list{1, 2, 3, ...}`.
+  The depth limit also stops cycles.
 
-So the result goes past 500 bytes only by the punctuation around the last item (about 15 bytes) and by a name
-of a class or a closure.
-
-A float is written by `var_export()`, with the digits that the `serialize_precision` ini setting gives
-(all that make it exact by default). An object other than an enum or a closure is its class:
-only `\stdClass` itself shows its properties, not a subclass of it.
+Float precision follows [`var_export()`](https://www.php.net/var_export) and the `serialize_precision` setting.
+Only [`stdClass`](https://www.php.net/stdclass) itself shows its properties. Its subclasses show their class name.
 
 ## Code
-
-Use `formatCallSite($site)` with a captured `CallSite` to print the invoked function and the line of the call.
 
 ```php
 formatClass(Service::class);                 // App\Service
@@ -94,13 +91,15 @@ formatFunction(new Invokable());             // App\Invokable()
 formatFunction(static fn() => null);         // function@/app/src/foo.php:12()
 formatParameter([$service, 'handle'], 'id'); // App\Service::handle($id)
 formatProperty(Service::class, 'count');     // App\Service::$count
+formatCallSite($site);                       // App\Service::handle() at /app/run.php:8
 ```
 
-An anonymous class and a closure are named by the file and the line where they are declared (the line of `eval()`
-for code that it runs). Nothing is loaded or reflected to format a name: an error may be about a class or a function
+For declarations inside [`eval()`](https://www.php.net/eval), the location points to the outermost `eval()` call.
+
+Nothing is loaded or reflected to format a name: an error may be about a class or a function
 that does not exist, or a name of an anonymous class from another process. A string that is not a name
 of PHP is formatted as a string literal (`formatClass("a\nb")` is `"a\nb"`), and what is not a callable
 as a value (`formatFunction(42)` is `42()`), so the functions never fail.
 
-The same for reflection: `formatReflectedClass()`, `formatReflectedFunction()` (a function, a method or a closure),
-`formatReflectedParameter()` and `formatReflectedProperty()`. A type is formatted by PHP: `(string) $type`.
+For reflection objects, use `formatReflectedClass()`, `formatReflectedFunction()` (a function, a method or a closure),
+`formatReflectedParameter()` and `formatReflectedProperty()`. Cast a reflected type to a string with `(string) $type`.

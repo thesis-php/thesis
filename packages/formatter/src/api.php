@@ -108,5 +108,9 @@ function formatReflectedProperty(\ReflectionProperty $property): string
  */
 function formatCallSite(CallSite $site): string
 {
-    return Internal\callee($site->function, $site->class) . '() at ' . $site->location;
+    $function = str_starts_with($site->function, '{closure')
+        ? Internal\closureFrameName($site->function) . '()'
+        : formatFunction($site->class === null ? $site->function : [$site->class, $site->function]);
+
+    return $function . ' at ' . $site->location;
 }

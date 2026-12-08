@@ -86,7 +86,7 @@ lives here. The format is described in `README.md`.
   of thesis/formatter (`'fetch user'`), so a name with spaces stays one; the seconds are exact (`1.000000001`),
   not `%g`, which rounds to six digits and would hide an order of events a nanosecond apart.
 - A location is `{file, line}` of the full path, not `"file:line"` (a reader would split it, and a path may hold
-  `:`) and not `Location::$shortFile` (it depends on the root of the project that writes the trace).
+  `:`) and not a project-relative path (it depends on the root of the project that writes the trace).
 - Reports go to the dispatcher of the trace, among the events: one dispatcher is built for a program, a listener
   takes the reports of its type (`CancelOrigin` alone), and a tool may listen to the reports of another one.
   The price: a report is dispatched before the listeners after the tool get the event that has caused it.

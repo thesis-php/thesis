@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Formats PHP values, classes, functions and parameters into short strings for error messages.',
+    description: 'Formats PHP values and names for error messages.',
     licenseSince: 2026,
     version: '0.3',
     keywords: ['php', 'formatter', 'error-messages'],
@@ -29,4 +30,5 @@ return new Manifest(
             reason: 'The tests format a callable given as an array, a first-class callable is another case.',
         ),
     ],
+    documentation: new Documentation(icon: 'quote'),
 );

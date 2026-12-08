@@ -6,6 +6,8 @@ namespace Thesis\Formatter;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\SourceLocation\CallSite;
+use Thesis\SourceLocation\Location;
 
 #[Test]
 final class FormatCodeTest
@@ -159,6 +161,36 @@ final class FormatCodeTest
     {
         Assert::same(formatProperty(Service::class, 'count'), 'Thesis\Formatter\Service::$count');
         Assert::same(formatProperty(new Service(), 'count'), 'Thesis\Formatter\Service::$count');
+    }
+
+    public function formatsNamedCallsConsistently(): void
+    {
+        $location = Location::of(__FILE__, 42);
+        $function = new CallSite(location: $location, function: 'strlen', class: null);
+        $method = new CallSite(location: $location, function: 'handle', class: Service::class);
+
+        Assert::same(formatCallSite($function), formatFunction('strlen') . ' at ' . $location);
+        Assert::same(formatCallSite($method), formatFunction([Service::class, 'handle']) . ' at ' . $location);
+    }
+
+    public function formatsCallToAnonymousClassMethod(): void
+    {
+        $class = "class@anonymous\0/app/a:1\$b/lib.php:3\$1f";
+        $site = new CallSite(location: Location::of('/app/client.php', 42), function: 'run', class: $class);
+
+        Assert::same(formatCallSite($site), 'class@/app/a:1$b/lib.php:3::run() at /app/client.php:42');
+        Assert::same(formatCallSite($site), formatFunction([$class, 'run']) . ' at ' . $site->location);
+    }
+
+    public function formatsCallToClosureByItsStackName(): void
+    {
+        $site = new CallSite(
+            location: Location::of('/app/client.php', 42),
+            function: '{closure:App\Client::make():15}',
+            class: 'App\Client',
+        );
+
+        Assert::same(formatCallSite($site), '{closure:App\Client::make():15}() at /app/client.php:42');
     }
 
     public function formatsReflectedClass(): void

@@ -16,26 +16,20 @@
   (thesis/async), where an exception would change the behaviour it describes. Both call site methods return `null`
   for a missing call. The reflection factories return `null` for internal declarations. A function that warns
   is called under `@` (the third way of `agents/errors.md`): the error handler of the application may turn
-  the warning into an exception (`realpath()` of a root outside `open_basedir`).
+  the warning into an exception (`realpath()` of an excluded directory in `CallSite::outside()`).
 - The code of `eval()` is located at the line of the outermost `eval()`: its file is "foo.php(7) : eval()'d code",
   a nested `eval()` appends more, so match the entire trailing chain. A marker in a directory name belongs to the path. Take only a positive
   line (`[1-9]\d*`, else `Location::$line` would be 0) and spans a newline in the path (`/s`).
 - CallSite preserves PHP frame names, including NUL in anonymous class names. Format them for display in formatter.
-- `install_path` of the root package of `InstalledVersions` exists since Composer 2.1:
-  the manifest requires `composer-runtime-api` `^2.1`, not `^2.0`.
+- The call-site tests use the root package’s `install_path`, which requires Composer runtime API 2.1 in development.
 - `CallSite::outside()` takes `debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, $limit)`: the arguments of the frames would hold
   the values of the program alive and cost a copy of each. A frame of the engine (no file) is passed over.
 - `(string) Location` has the full path: thesis/formatter writes it into error messages as it did before the package.
 
 ## Decisions
 
-- Rejected: PHP 8.2, like thesis/time. `Location::$shortFile` is a property hook of 8.4: a method instead breaks
-  the API, a property computed in the constructor costs the `substr()` per location that the hook avoids.
-  Before 8.4 the frame of a closure is `App\{closure}` with nothing of where it is declared (checked on 8.2
-  and 8.3), so the captured function name would differ. Nobody below 8.4
-  has asked for the package.
-- `composer-runtime-api: ^2.1` has no test: it would need Composer 2.0 installed, and an assertion on the manifest
-  repeats the manifest. The invariant above guards it.
+- Rejected: PHP 8.2 and 8.3. On both versions a closure frame gives `App\{closure}` without its declaration
+  location, so the captured function name would differ. Nobody below 8.4 has asked for the package.
 - The name stays `thesis/source-location` with `Thesis\SourceLocation\Location`: the repetition is only in `use`,
   the code reads `Location`, and the monorepo already has `Thesis\Cache\Cache`. Rejected: `thesis/source`
   (too vague: a data source, an event source), `thesis/location` (reads as geolocation, repeats anyway),
@@ -43,10 +37,6 @@
 - Extracted from `Internal\location()` of thesis/formatter and `Location`/`caller()` of thesis/dic, which had
   a greedy pattern anchored at the end and located a nested `eval()` at the inner one. thesis/dic takes this package
   when it moves to the monorepo.
-- The root of the project is the root package of `Composer\InstalledVersions`, resolved by `realpath()`:
-  thesis/dic took the directory above the first vendor of `ClassLoader`, which is a guess, while the root package
-  is named by Composer. Without Composer the path is not shortened.
-- `Location` is `final`, not `final readonly`: `$shortFile` is a hooked property, and a hooked property cannot be
-  readonly. It is computed on read, so a location taken on a hot path (each wait of a traced task) costs no
-  `substr()` until it is shown.
+- Keep source paths as recorded. A caller displaying a project-relative path chooses its base directory,
+  since a location can come from another process.
 - Capture the function, class and location from one frame so tracing a wait takes one backtrace.
