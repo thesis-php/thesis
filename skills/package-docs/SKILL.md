@@ -1,0 +1,33 @@
+---
+name: package-docs
+description: Writes, simplifies, or edits user-facing README documentation for a Thesis PHP package.
+---
+
+# Thesis package documentation
+
+Use `packages/exceptionally/README.md` as an example of tone and scale. Choose sections for the package at hand.
+Read its AGENTS.md and the relevant README sections first. Check claims about public behaviour against the API and tests.
+
+## Writing a guide
+
+- Keep a small package's whole guide in its README. For a larger guide, follow `docs/README.md`.
+  Preserve the generated header. Write the guide in English and wrap its Markdown source at 120 characters.
+- Always put the introduction immediately after the generated header, followed by `## Installation`.
+  Place all detailed sections after installation.
+- Open with what the reader can do. When the reader must choose between companion functions, name them together
+  and give the practical difference before discussing their shared behaviour.
+- Show one typical call in the introduction. Let the code demonstrate the outcome. If error handling matters,
+  a small `try`/`catch` can show it without introducing logging infrastructure or a second example.
+- Use short headings that name the subject, such as `Error levels`. Explain defaults where the reader chooses an option.
+  Include implementation details when they explain something the caller must do.
+- Put exceptional cases together near the end. State when each case arises and what to do.
+  Give fiber safety a brief closing note when it limits use of an otherwise synchronous API.
+
+## Editing and linking
+
+- Match the scope of the edit. A heading change alters the heading. A link request adds markup to existing words.
+  Keep examples intact and avoid adding a sentence just to link a symbol that occurs only in code.
+- Link PHP functions and constants mentioned in prose directly to the PHP Manual. Use language-neutral URLs and inline
+  Markdown, for example [`fgets()`](https://www.php.net/fgets) and
+  [`E_WARNING`](https://www.php.net/errorfunc.constants#constant.e-warning). Use the same style for relevant classes
+  and operators. Leave ordinary terms such as callable as plain text.
