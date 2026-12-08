@@ -6,6 +6,7 @@ namespace Thesis\Exceptionally;
 
 use function PHPStan\Testing\assertType;
 use function Thesis\exceptionally;
+use function Thesis\exceptionallyIfReported;
 
 /**
  * Not called: `make phpstan` checks the assertions when it analyses the file.
@@ -27,6 +28,7 @@ function exceptionallyRemovesFalseFromTheResult(
     callable $mixed,
     callable $false,
 ): void {
+    assertType('string', exceptionallyIfReported($stringOrFalse));
     assertType('string', exceptionally($stringOrFalse));
     assertType('int', exceptionally($intOrFalse));
     assertType('true', exceptionally($bool));

@@ -70,9 +70,35 @@ final class ExceptionallyTest
         Assert::same($this->passedOn, ['after']);
     }
 
+    public function innermostCallChoosesWhetherToThrowSuppressedErrors(): void
+    {
+        $error = self::errorOf(static fn() => exceptionallyIfReported(static function () {
+            exceptionally(static fn() => @trigger_error('inner', E_USER_WARNING));
+        }));
+        Assert::same($error->getMessage(), 'inner');
+
+        $error = self::errorOf(static fn() => exceptionally(static function () {
+            exceptionallyIfReported(static fn() => @trigger_error('forwarded', E_USER_WARNING));
+            @trigger_error('outer', E_USER_WARNING);
+        }));
+        Assert::same($error->getMessage(), 'outer');
+        Assert::same($this->passedOn, ['forwarded']);
+    }
+
+    public function throwsAReportedErrorAtASelectedLevel(): void
+    {
+        $error = self::errorOf(static fn() => exceptionallyIfReported(
+            fn: static fn() => trigger_error('reported', E_USER_WARNING),
+            levels: E_USER_WARNING,
+        ));
+
+        Assert::same($error->getMessage(), 'reported');
+        Assert::same($this->passedOn, []);
+    }
+
     public function passesASuppressedErrorOn(): void
     {
-        exceptionally(static fn() => @trigger_error('suppressed', E_USER_WARNING));
+        exceptionallyIfReported(static fn() => @trigger_error('suppressed', E_USER_WARNING));
 
         Assert::same($this->passedOn, ['suppressed']);
     }
@@ -81,7 +107,7 @@ final class ExceptionallyTest
     {
         error_clear_last();
 
-        exceptionally(static fn() => @trigger_error('suppressed', E_USER_WARNING));
+        exceptionallyIfReported(static fn() => @trigger_error('suppressed', E_USER_WARNING));
 
         Assert::null(error_get_last());
     }
@@ -92,7 +118,7 @@ final class ExceptionallyTest
         error_clear_last();
 
         try {
-            exceptionally(static fn() => @trigger_error('suppressed', E_USER_WARNING));
+            exceptionallyIfReported(static fn() => @trigger_error('suppressed', E_USER_WARNING));
         } finally {
             restore_error_handler();
         }
@@ -140,7 +166,7 @@ final class ExceptionallyTest
 
     public function throwsWhenFalseIsReturnedAfterASuppressedError(): void
     {
-        $error = self::errorOf(static fn() => exceptionally(static function () {
+        $error = self::errorOf(static fn() => exceptionallyIfReported(static function () {
             @trigger_error('suppressed', E_USER_WARNING);
 
             return false;

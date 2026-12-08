@@ -51,11 +51,11 @@ or changing the public API of a package that others use. How the generator works
   (`benchmarks.md`). Without `tests/` (`phpstan-extension`, checked by `make phpstan`) the package gets
   no Testo suite and no `autoload-dev`.
 - `nestedNamespace: true` uses each hyphen in the package name as a namespace separator.
-- `rootEntry: true` of the manifest puts the entry point named after the package in the root namespace
-  (`agents/php-api.md`): the psr-4 prefix of `src/` and `tests/` becomes `Thesis\`, so the class is `src/Dispatcher.php`,
-  a function is in `src/api.php`, its test is `tests/DispatcherTest.php`, and the rest moves to `src/<Name>/`
-  and `tests/<Name>/` (`src/Dispatcher/Internal/`, `tests/Exceptionally/helpers.php`). The root `composer.json`
-  lists every such `src/` and `tests/` under `Thesis\`.
+- `rootEntry: true` sets the PSR-4 prefix of `src/` and `tests/` to `Thesis\`. The root `composer.json`
+  lists both directories under that prefix. See [php-api.md](php-api.md) for which symbols belong there.
+  A root class lives in `src/Dispatcher.php`, for example, and its test in `tests/DispatcherTest.php`.
+  Root functions share `src/api.php`. Other declarations live under `src/<Name>/` and `tests/<Name>/`,
+  for example `src/Dispatcher/Internal/` and `tests/Exceptionally/helpers.php`.
 - A new package is made by hand after an existing one, then `make sync`. Its `AGENTS.md` starts with
   the sections "Invariants that must not be broken" and "Decisions" (what was rejected and why).
 - Functions, constants and code run at load (the warning of `async` on Windows) live in eager files:

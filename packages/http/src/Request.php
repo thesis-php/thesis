@@ -10,6 +10,7 @@ use Thesis\Net\InetAddress;
 use Thesis\Net\TlsInfo;
 use Uri\InvalidUriException;
 use Uri\Rfc3986\Uri;
+use function Thesis\exceptionally;
 
 /**
  * Incoming HTTP request.
@@ -111,6 +112,7 @@ final class Request
      * @return QueryParams
      * @throws \LogicException if the body has already been taken or partially read
      * @throws \OverflowException if the payload exceeds the byte limit or PHP's input limits
+     * @throws \RuntimeException if PHP locks display_errors on and cannot report nesting overflow
      */
     public function takeUrlEncodedForm(int $limit = Body::DEFAULT_BUFFER_LIMIT): array
     {
@@ -118,19 +120,31 @@ final class Request
         $bytes = $body->readAll($limit);
         $body->close();
 
-        // parse_str() warns and drops fields when a PHP input limit is exceeded.
-        set_error_handler(static function (int $level, string $message): never {
-            throw new \OverflowException($message);
-        }, E_WARNING);
+        // PHP only warns about excessive nesting when display_errors is off.
+        $display = null;
 
-        try {
-            parse_str($bytes, $fields);
-        } finally {
-            restore_error_handler();
+        if ((bool) \ini_get('display_errors')) {
+            $display = ini_set('display_errors', '0');
+
+            if ($display === false) {
+                throw new \RuntimeException('Cannot disable display_errors to detect PHP form nesting overflow.');
+            }
         }
 
-        /** @var QueryParams $fields */
-        return $fields;
+        try {
+            return exceptionally(static function () use ($bytes) {
+                parse_str($bytes, $fields);
+
+                /** @var QueryParams $fields */
+                return $fields;
+            }, E_WARNING);
+        } catch (\ErrorException $error) {
+            throw new \OverflowException($error->getMessage(), previous: $error);
+        } finally {
+            if ($display !== null) {
+                ini_set('display_errors', $display);
+            }
+        }
     }
 
     /**

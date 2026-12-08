@@ -212,8 +212,32 @@ final class MessageTest
     {
         $bytes = str_repeat('x=1&', (int) \ini_get('max_input_vars')) . 'last=2';
         $request = new Request('POST', '/', body: $bytes);
-        Assert::instanceOf(thrown($request->takeUrlEncodedForm(...)), \OverflowException::class);
+        Assert::instanceOf(thrown(static fn() => @$request->takeUrlEncodedForm()), \OverflowException::class);
         Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+    }
+
+    public function formRejectsExcessNestingWithErrorDisplayEnabled(): void
+    {
+        $display = ini_set('display_errors', '1');
+        \assert($display !== false);
+
+        try {
+            $depth = (int) \ini_get('max_input_nesting_level');
+            $name = 'x' . str_repeat('%5Bk%5D', $depth);
+            $valid = new Request('POST', '/', body: $name . '=1');
+            Assert::true(isset($valid->takeUrlEncodedForm()['x']));
+            Assert::same(\ini_get('display_errors'), '1');
+
+            $request = new Request('POST', '/', body: 'ok=1&' . $name . '%5Bk%5D=2');
+            Assert::instanceOf(thrown($request->takeUrlEncodedForm(...)), \OverflowException::class);
+            Assert::same(\ini_get('display_errors'), '1');
+
+            $ignored = '..Host-item' . str_repeat('[k]', $depth + 1);
+            $request = new Request('POST', '/', body: 'ok=1&' . $ignored . '=2');
+            Assert::same($request->takeUrlEncodedForm(), ['ok' => '1']);
+        } finally {
+            ini_set('display_errors', $display);
+        }
     }
 
     public function messagesShareTheEmptyReaderAndHandItOffSeparately(): void

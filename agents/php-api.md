@@ -10,12 +10,13 @@
   or `@internal` in its PHPDoc, never both. Internal symbols live in an `Internal` namespace inside the package or one of its components
   (for example, `Thesis\Http\Server\Internal\...`) and nothing else does, so the namespace alone tells a user what is safe to depend on.
   Tests are not marked: they are not part of the API.
-- Everything of a package is in `Thesis\<Name>\`. The one exception is a package that *is* its entry point:
-  that symbol, named after the package, may live in the root namespace (`Thesis\Dispatcher`,
-  `Thesis\exceptionally()`). Nothing else goes to the root but its test (`Thesis\DispatcherTest`),
-  not `Internal`, not test helpers or fixtures: `Thesis\` is shared by all the packages, only the name
-  of a package is guaranteed to be free there. A package with several peers (`async`, `io`, `time`) keeps them
-  in its namespace. How the manifest declares it is in `manifests.md`.
+- Public symbols normally live in `Thesis\<Name>\`. A package whose main entry point is named after the package
+  may expose it in `Thesis\`, for example `Thesis\Dispatcher` or `Thesis\exceptionally()`.
+  A root function may have public variants alongside it when they perform the same operation and their names
+  start with the full entry point name, as in `exceptionally()` and `exceptionallyIfReported()`.
+  All packages share `Thesis\`, so check variant names for collisions. Independent operations belong in the
+  package namespace, as in `Thesis\Async\`. The entry point's test may live in the root (`Thesis\DispatcherTest`).
+  Keep internals, test helpers and fixtures under the package namespace. See `manifests.md` for the layout.
 - In a union of primitive types and a class, put the primitive types first (`string|array|Query`).
 - In a keyed collection, `get($key)` may return null for a missing key. If a key can hold several values,
   `all($key)` returns them in order and returns an empty list for a missing key.

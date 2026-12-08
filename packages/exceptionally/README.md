@@ -23,6 +23,7 @@
 <!-- #endregion repository -->
 
 `exceptionally()` turns PHP errors into exceptions, for a synchronous callable. You can call it in any fiber.
+It throws selected errors even under `@`. Use `Thesis\exceptionallyIfReported()` to respect `error_reporting()` and `@`.
 The callable must stay in that fiber and restore any error handlers it installs before it returns or throws.
 
 ```php

@@ -7,15 +7,16 @@
 - Wrap synchronous operations only. PHP shares its error handler stack across fibers. The callable stays in
   its fiber and balances its handler stack, so each call installs one handler and restores it in `finally`.
 - The innermost call chooses the levels. A nested handler skips the enclosing package handler when forwarding
-  an error so the outer levels cannot turn it into an exception. Suppressed errors also go to the previous
-  application handler. Returning false directly would bypass that handler.
+  an error so the outer levels cannot turn it into an exception. `exceptionally()` throws selected levels even under suppression.
+  `exceptionallyIfReported()` forwards suppressed errors to the previous application handler. Returning false directly would bypass that handler.
 - The previous handler gets every forwarded level because PHP does not expose its level mask.
 - Code and tests support PHP 8.2, the oldest version supported by Testo.
 
 ## Decisions
 
 - The function is `Thesis\exceptionally()`, as in the old `thesis/exceptionally`: `Thesis\Exceptionally\...`
-  stutters. The manifest sets `rootEntry: true`, the handler and the helpers of the tests are
+  stutters. Keep its companion `Thesis\exceptionallyIfReported()` alongside it.
+  The manifest sets `rootEntry: true`, the handler and the helpers of the tests are
   in `Thesis\Exceptionally\`.
 - `false` is a failure, checked after the call: it comes back without an error when the error was suppressed,
   at another level, swallowed by another handler, or there was none (`curl_exec()`, `preg_match()`).
@@ -34,6 +35,5 @@
 
 - `types/ExceptionallyTypes.php` holds `assertType()` fixtures, never executed: `make phpstan` checks them.
 - A deprecation is triggered by `deprecate()` of `tests/Exceptionally/helpers.php`, never by `trigger_error()`
-  in a test: the `error_suppression` rule of PHP CS Fixer puts `@` before it, and a suppressed deprecation passes
-  the tests whatever `exceptionally()` does. The manifest excludes the file from the fixer.
+  in a test: the `error_suppression` rule of PHP CS Fixer puts `@` before it. Test suppression separately from level selection. The manifest excludes the file from the fixer.
 - Testo creates one instance of a test class for all its tests: `#[BeforeTest]` resets `$passedOn`.

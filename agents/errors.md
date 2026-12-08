@@ -23,7 +23,7 @@ A bare call is never right: it warns and goes on. Such a function is called in o
 
 - PHP 8.6.0 starts every fiber with `error_reporting()` 0 when the ini setting has no value (no `php.ini`,
   as in the Docker images; php-src GH-25249): the errors of a fiber are then suppressed as if under `@`,
-  `exceptionally()` throws only on `false`, a handler that checks `error_reporting() & $level` skips them.
+  `exceptionallyIfReported()` throws only on `false`, a handler that checks `error_reporting() & $level` skips them.
   8.5 gives a fiber `E_ALL` there. A value in `php.ini`, `-d error_reporting=-1` or `ini_set('error_reporting', ...)`
   before the fiber starts fixes it. `error_reporting(E_ALL)` does not: it changes nothing when the value is the same.
   The tests are not affected: `vendor/bin/testo` sets `error_reporting()` to another value.
@@ -32,6 +32,4 @@ A bare call is never right: it warns and goes on. Such a function is called in o
 
 ## Decisions
 
-- No `exceptionally()` on a hot path: it costs a closure and two handler calls per call, and under `@`
-  or `error_reporting` of the caller it throws only on `false`, without the reason, while `error_get_last()`
-  records a suppressed error too.
+- No `exceptionally()` on a hot path: it costs a closure and two handler calls per call. `error_get_last()` records a suppressed error too.

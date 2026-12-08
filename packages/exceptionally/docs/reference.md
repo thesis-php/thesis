@@ -5,7 +5,7 @@ as an [`\ErrorException`](https://php.net/manual/class.errorexception.php) with 
 (`getSeverity()`), file and line.
 
 `false` is a failure too, so the result type has no `false`: `string` above, `true` for `bool`. When the function
-returns `false` and no error was thrown (suppressed, at another level, swallowed by another handler or none),
+returns `false` and no error was thrown (at another level, swallowed by another handler or none),
 `exceptionally()` throws an `\ErrorException` of `E_WARNING`.
 
 So `false` as an answer throws too: `fgets()` and `readdir()` at the end, `flock()` with `LOCK_NB`,
@@ -32,22 +32,25 @@ exceptionally($fn, E_ALL); // deprecations too
 ```
 
 An error at another level goes to the previous error handler, but a `false` after it is thrown.
-In nested calls the innermost one decides.
+In nested calls the innermost function chooses the levels and whether to throw suppressed errors.
 
 ## Suppressed errors
 
-An error suppressed with `@`, around the function or the call, or by the `error_reporting` ini setting
-goes to the previous handler. The `false` after it is still thrown:
+Both functions accept the same levels and throw when the callable returns `false`.
+`exceptionally()` throws errors at the selected levels even when suppressed.
+With `exceptionallyIfReported()`, an error suppressed by `@` or `error_reporting()` goes to the previous handler. The `false` after it is still thrown:
 
 ```php
-exceptionally(static fn() => @file_get_contents('/path/to/file')); // throws: returned false and no error was thrown
+use function Thesis\exceptionallyIfReported;
+
+exceptionallyIfReported(static fn() => @file_get_contents('/path/to/file')); // throws: returned false and no error was thrown
 ```
 
 As in PHP, `@` does not suppress `E_USER_ERROR` and `E_RECOVERABLE_ERROR`.
 
 ## Fibers
 
-Call `exceptionally()` around the synchronous operation that can warn. Do any async waits outside the call.
+Use either function around the synchronous operation that can warn. Do any async waits outside the call.
 PHP shares one error handler stack across fibers. Suspending the current fiber or starting or resuming another
 fiber inside the callable exposes that fiber to the temporary handler.
 
