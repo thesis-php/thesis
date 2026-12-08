@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/dispatcher/)
+
 > This read-only repository mirrors
 > [`packages/dispatcher`](https://github.com/thesis-php/thesis/tree/main/packages/dispatcher).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -20,20 +22,25 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-The dispatcher calls listeners synchronously. It resolves the listeners once for each event class by
-matching the event against their parameter types.
+A straightforward event dispatcher for PHP.
 
 ```php
 use Thesis\Dispatcher;
 
-$dispatcher = new Dispatcher([
-    static function (UserRegistered $event) { /* ... */ },
-    static function (OrderPlaced|OrderCancelled $event) { /* ... */ },
-    new AuditLog(), // __invoke(DomainEvent $event)
-    new Mailer(), // a Subscriber: several listeners of one object
-]);
+final readonly class UserRegistered
+{
+    public function __construct(
+        public string $email,
+    ) {}
+}
 
-$dispatcher->dispatch(new UserRegistered('user@example.com'));
+$announce = static function (UserRegistered $event) {
+    echo "Registered {$event->email}\n";
+};
+
+$dispatcher = new Dispatcher([$announce]);
+// Registered ada@example.com
+$dispatcher->dispatch(new UserRegistered('ada@example.com'));
 ```
 
 ## Installation
@@ -42,105 +49,96 @@ $dispatcher->dispatch(new UserRegistered('user@example.com'));
 composer require thesis/dispatcher
 ```
 
-Requires PHP 8.4+. No extensions.
-
 ## Listeners
 
-A listener is any callable: a closure, an invokable object, `[$object, 'method']`, `$object->method(...)`.
-It gets the event as its first parameter, and the type of that parameter says which events it gets:
+Pass any iterable of listeners to the constructor. It uses iteration order and ignores keys. A listener can be a
+closure, an invokable object, or a method such as `$mailer->welcome(...)`. To change the set of listeners, create
+a new dispatcher.
 
-| Type | Events |
-|---|---|
-| `UserRegistered` | of the class and its subclasses |
-| `DomainEvent` (an interface) | of every class that implements it |
-| `OrderPlaced\|OrderCancelled` | of any of them, the listener is called once for an event of both |
-| `DomainEvent&Auditable` | of the classes that are both |
-| `(DomainEvent&Auditable)\|AuditRequested` | any of the above, combined |
-| `object`, `mixed`, no type | every event |
+| First parameter type | Events the listener receives |
+| --- | --- |
+| `UserRegistered` | Instances of that class, including subclasses if the class allows them |
+| `DomainEvent` (interface) | Instances of any class implementing the interface |
+| `DomainEvent\|Auditable` | Events matching either type, once even if both match |
+| `DomainEvent&Auditable` | Events matching both types |
+| `(DomainEvent&Auditable)\|AuditRequested` | Events matching both interfaces or the named class |
+| `object`, `mixed`, or no type | Every event |
 
-`self` and `parent` name the class of the method. The constructor checks every listener and throws
-`\InvalidArgumentException` if it cannot take an event: no parameter, a nullable type (the dispatcher never passes
-`null`), a scalar, a class or an interface that does not exist, a variadic or a reference parameter,
-a generator (its body would not run).
+In a method signature, `self` refers to the declaring class and `parent` to its parent.
 
-The second argument of a listener is the dispatcher itself, for a listener that dispatches events of its own.
-A listener that does not need it declares the event alone:
+## Subscribers
 
-```php
-$dispatcher = new Dispatcher([
-    static function (OrderPlaced $event, Dispatcher $dispatcher) {
-        if ($event->total > 1000) {
-            $dispatcher->dispatch(new LargeOrderPlaced($event));
-        }
-    },
-    static function (LargeOrderPlaced $event) { /* ... */ },
-]);
-```
-
-The parameters after the event are checked by PHPStan, not by the constructor: the second one takes
-`Thesis\Dispatcher`. Any subsequent parameters are optional. Only a function of PHP itself that declares one parameter
-(`$queue->push(...)`) cannot be a listener: unlike a function written in PHP, it rejects an argument
-it does not declare.
-
-### Subscribers
-
-An object with several listeners implements `Subscriber` and is given to the dispatcher as it is,
-among any other listeners:
+Implement `Thesis\Dispatcher\Subscriber` to keep several listeners on one object. Pass the subscriber alongside
+ordinary listeners. The constructor calls its `listeners()` method once and inserts the returned callables at that
+position, in order. This also applies to invokable subscribers.
 
 ```php
 use Thesis\Dispatcher\Subscriber;
 
-final class Mailer implements Subscriber
+final readonly class EmailVerified
 {
+    public function __construct(
+        public string $email,
+    ) {}
+}
+
+final class RegistrationCounts implements Subscriber
+{
+    public int $registered = 0;
+
+    public int $verified = 0;
+
     public function listeners(): iterable
     {
         yield $this->onRegistered(...);
-        yield $this->onPlaced(...);
+        yield $this->onVerified(...);
     }
 
-    private function onRegistered(UserRegistered $event): void { /* ... */ }
+    private function onRegistered(UserRegistered $event): void
+    {
+        ++$this->registered;
+    }
 
-    private function onPlaced(OrderPlaced|OrderCancelled $event): void { /* ... */ }
+    private function onVerified(EmailVerified $event): void
+    {
+        ++$this->verified;
+    }
 }
 
-$dispatcher = new Dispatcher([new Mailer(), $otherListener]);
+$counts = new RegistrationCounts();
+$dispatcher = new Dispatcher([$counts, $announce]);
 ```
 
-Its listeners take the place of the object, in the order it gives them, and the constructor checks each
-as any listener. `listeners()` is called once, by the constructor, and may return any iterable.
-A subscriber is never called itself, an invokable one too. Its listeners may be private methods:
-PHPStan reports one that `listeners()` does not give as unused.
+## Nested events
 
-## Dispatching
+A listener can declare a second parameter, `Dispatcher $dispatcher`, to send another event. The nested
+`dispatch()` calls all matching listeners before the next listener of the original event runs.
+If an audit listener needs to record the original event first, register it before the listener that sends the new one.
 
-`dispatch()` calls the listeners of the event one by one, in the order they are given to the constructor.
-It takes any iterable of them (an array, a generator, a tagged collection of a container), the keys are ignored.
-There are no priorities and no stopping. What a listener throws is thrown from `dispatch()`, and the listeners
-after it are not called. A listener may suspend the fiber, and then `dispatch()` waits for it: the next listener
-is called after it returns.
+## Checking for listeners
 
-An event dispatched by a listener goes to its listeners at once, before the next listener of the first event
-is called. So a listener that stands after the one that dispatches gets the new event before the one
-that has caused it: put a listener that dispatches after those that take both events.
-
-The listeners of a class are found on its first event and kept, so every next event costs one lookup by its class.
-A dispatcher is immutable: to add listeners, create another one, `new Dispatcher([...$listeners, ...$more])`.
-
-`listens()` tells whether any listener gets the events of a class, to skip building an event that nobody gets:
+Use `listens(QueryExecuted::class)` for a yes-or-no check before building an expensive event. Use `for()` to check
+several classes at once or keep the result for later. It returns the same dispatcher if any class has a listener,
+or `null` if none do. Calling `for()` without arguments also returns `null`. The dispatcher caches matches per class.
 
 ```php
-if ($dispatcher->listens(QueryExecuted::class)) {
-    $dispatcher->dispatch(new QueryExecuted($sql, $elapsed, backtrace()));
-}
-```
-
-Use `for()` to check once and keep the result. It returns the same dispatcher if any of the given classes
-has a listener, or `null` if none do. With no classes it returns `null`.
-
-```php
-// When the component is created
+// Once, when creating the query logger
 $this->queries = $dispatcher->for(QueryExecuted::class);
 
-// After each query, PHP skips both backtrace() and the event construction when $this->queries is null.
-$this->queries?->dispatch(new QueryExecuted($sql, $elapsed, backtrace()));
+// After each query, the trace and event are built only if someone listens.
+$this->queries?->dispatch(new QueryExecuted($sql, debug_backtrace()));
 ```
+
+## Errors
+
+The constructor throws [`InvalidArgumentException`](https://www.php.net/InvalidArgumentException) when a listener
+has no event parameter, takes it by reference, or makes it variadic. Use a type from the table above. Nullable
+declarations, scalar types, and unknown class or interface names are rejected. A listener cannot be a generator
+because calling it would leave its body unexecuted.
+
+The constructor checks only the event parameter. Every call supplies two arguments, the event and the dispatcher.
+A listener written in PHP can omit the second parameter. Wrap a built-in callable that accepts only one argument
+in a closure. If you declare parameters after the dispatcher, make them optional.
+
+If a listener throws, `dispatch()` propagates the exception and skips the remaining listeners. If a listener
+suspends the current fiber, dispatch resumes with it and the next listener runs after it returns.

@@ -12,9 +12,14 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 
 - Keep a small package's whole guide in its README. For a larger guide, follow `docs/README.md`.
   Preserve the generated header. Write the guide in English and wrap its Markdown source at 120 characters.
+- Format PHP examples in READMEs using the same rules as package code (`agents/php.md` and `.php-cs-fixer.php`).
+- Leave PHP version and extension requirements to the badges. Omit them from README prose, including statements
+  that a package needs no extensions.
 - Always put the introduction immediately after the generated header, followed by `## Installation`.
   Place all detailed sections after installation.
-- Open with what the reader can do. When the reader must choose between companion functions, name them together
+- Open with one sentence that says what the package is and why someone would use it. Use that exact sentence as the
+  manifest description and keep it within 100 characters.
+- When the reader must choose between companion functions, name them together
   and give the practical difference before discussing their shared behaviour.
 - Show one typical call in the introduction. Let the code demonstrate the outcome. If error handling matters,
   a small `try`/`catch` can show it without introducing logging infrastructure or a second example.

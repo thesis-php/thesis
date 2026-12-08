@@ -1,6 +1,6 @@
 # thesis/dispatcher
 
-A synchronous event dispatcher that routes by the type of a listener's parameter. The API is in `README.md`.
+The dispatcher routes events by the type of each listener's first parameter. The API is in `README.md`.
 
 ## Invariants that must not be broken
 

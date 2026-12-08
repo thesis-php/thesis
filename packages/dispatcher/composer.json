@@ -1,6 +1,6 @@
 {
     "name": "thesis/dispatcher",
-    "description": "Synchronous event dispatcher that matches events to listeners by parameter type.",
+    "description": "A straightforward event dispatcher for PHP.",
     "keywords": [
         "php",
         "event-dispatcher",

@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Synchronous event dispatcher that matches events to listeners by parameter type.',
+    description: 'A straightforward event dispatcher for PHP.',
     licenseSince: 2026,
     version: '0.4',
     keywords: ['php', 'event-dispatcher', 'events'],
@@ -21,4 +21,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     rootEntry: true,
+    documentation: true,
 );
