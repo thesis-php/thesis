@@ -17,9 +17,9 @@ return new Manifest(
         'thesis/async' => '*',
         'thesis/dispatcher' => '*',
         'thesis/exceptionally' => '*',
-        'thesis/formatter' => '*',
+        'thesis/formatter' => '^0.2.2',
         'thesis/source-location' => '*',
-        'thesis/time' => '*',
+        'thesis/time' => '^0.4.3',
     ],
     requireDev: [
         'justinrainbow/json-schema' => '^6.15.1',

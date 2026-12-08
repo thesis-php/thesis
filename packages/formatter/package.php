@@ -10,7 +10,7 @@ use Thesis\Monorepo\RectorSkip;
 return new Manifest(
     description: 'Formats PHP values and names for error messages.',
     licenseSince: 2026,
-    version: '0.3',
+    version: '0.2',
     keywords: ['php', 'formatter', 'error-messages'],
     require: [
         // The PHP of thesis/source-location: the package itself needs no more.

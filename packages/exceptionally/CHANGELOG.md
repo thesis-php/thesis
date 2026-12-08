@@ -7,17 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 
-- `Thesis\exceptionallyIfReported()` converts errors at reported levels.
+- `Thesis\exceptionallyIfReported()`: throws `\ErrorException` for selected levels enabled by `error_reporting()`.
 
 ### Changed
 
 - **BC break:** `exceptionally()` throws errors at the selected levels even when suppressed.
-  Use `exceptionallyIfReported()` to keep the previous behaviour.
+  Use `exceptionallyIfReported()` to respect suppression by `@` or `error_reporting()`.
 - **BC break:** Wrap only synchronous operations in `exceptionally()`. Keep fiber switches outside the callable
   and restore any handlers it installs before it returns or throws.
-- Requires PHP 8.2+ and no longer needs `symfony/polyfill-php85`.
+- Lowered the minimum PHP version from 8.2.2 to 8.2.0 and removed the dependency on `symfony/polyfill-php85`.
 
 ## [0.4.1] - 2026-12-03
 

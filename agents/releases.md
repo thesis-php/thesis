@@ -61,8 +61,7 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   it splits the commit.
 - **What the release does not check** is left to the author and the review of the release commit. A check
   is added when the mistake has happened, not in advance: each one multiplies the states of the others.
-  - A new series above the tags and branches of an older package of the name, following our last series,
-    and a new series of a dependent with a new series of its dependency (`versions.md`).
+  - A new series above the tags and branches of an older package of the name, following our last series (`versions.md`).
   - A dependency changed since its tag in what its changelog does not list, a stable version that requires
     a dependency with only pre-releases, a lower bound that no tag meets.
   - An older heading can lack a tag if its push failed and a later release added a heading for a new series:
