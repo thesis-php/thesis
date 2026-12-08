@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - CONTRIBUTING.md
+      - SECURITY.md
       - docs/**
       - packages/*/README.md
       - packages/*/docs/**
@@ -17,6 +19,8 @@ on:
       - .github/workflows/docs.yaml
   pull_request:
     paths:
+      - CONTRIBUTING.md
+      - SECURITY.md
       - docs/**
       - packages/*/README.md
       - packages/*/docs/**

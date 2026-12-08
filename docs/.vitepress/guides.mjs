@@ -11,6 +11,8 @@ async function writePage(route, body) {
 
 export async function prepareGuides(packages, base) {
   await rm(directory, { recursive: true, force: true });
+  await writePage('/project/contributing/', '<!--@include: @/../../CONTRIBUTING.md-->\n');
+  await writePage('/project/security/', '<!--@include: @/../../SECURITY.md-->\n');
   for (const { dir } of packages) {
     const readme = await readFile('../packages/' + dir + '/README.md', 'utf8');
     const [header, body] = readme.split('<!-- #endregion repository -->');
@@ -26,6 +28,7 @@ export async function prepareGuides(packages, base) {
     if (existsSync(`../packages/${dir}/docs/reference.md`)) {
       sections.push(`<!--@include: ${source}/docs/reference.md-->`);
     }
+    sections.push('[Changelog](CHANGELOG.md)');
     await writePage('/' + dir + '/', sections.join('\n\n') + '\n');
   }
   if (packages.length === 1) {

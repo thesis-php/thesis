@@ -19,6 +19,10 @@ export default defineConfig({
     logo: { light: '/thesis.svg', dark: '/thesis-dark.svg', alt: 'Thesis' },
     siteTitle: false,
     logoLink: packages.length === 1 ? base + packages[0].dir + '/' : base,
+    nav: [
+      { text: 'Contributing', link: '/project/contributing/' },
+      { text: 'Security', link: '/project/security/' },
+    ],
     sidebar: [{
       text: 'Components',
       items: packages.map(({ dir }) => ({ text: dir, link: '/' + dir + '/' })),
