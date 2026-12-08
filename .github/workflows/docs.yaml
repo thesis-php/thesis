@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: make docs DOCS_BASE=/thesis/
+      - run: make docs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: docs/.vitepress/dist

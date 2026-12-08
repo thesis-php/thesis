@@ -12,5 +12,5 @@ For longer guides, add `docs/reference.md` inside the package. Its sections foll
 The sidebar lists components and the page outline links to the headings on that page.
 The site uses the default VitePress theme and builds its search index locally.
 
-GitHub Pages publishes the documentation at <https://thesis-php.github.io/thesis/>.
-The workflow builds with `make docs DOCS_BASE=/thesis/` and publishes `docs/.vitepress/dist/`.
+GitHub Pages publishes the documentation at <https://thesis-php.dev/>.
+The workflow builds with `make docs` and publishes `docs/.vitepress/dist/`.
