@@ -53,7 +53,7 @@ $recording = startTracing();
 $recording->stop();
 ```
 
-Calling `stop()` again has no effect. Each call to `startTracing()` starts a separate recording.
+Calling `stop()` again has no effect. Each call to `startTracing()` starts a separate recording. Console messages carry its number (for example, `◆ TRACE #2`). Numbers follow the order recordings start within a process.
 
 To record just one callback, wrap the task that starts the application:
 
@@ -71,16 +71,16 @@ The name gives the start time in PHP’s default time zone, for example `2026-12
 the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
-The recorder prints the JSONL path and the file and line that called `startTracing()` or `trace()` before running the callback. When the callback returns or throws,
-it saves a standalone HTML snapshot beside the recording and prints its link. The snapshot includes PHP source snippets
+Before running the callback, the recorder prints the call site and the absolute path of the JSONL file. When the callback returns or throws,
+it saves a standalone HTML snapshot beside the recording and prints its full `file://` URL. The snapshot includes PHP source snippets
 for recorded locations under the current working directory. Open `request.html`
 directly or send that file to someone. The snapshot replaces the `.jsonl` suffix with `.html`.
 For other paths it appends `.html`.
 On `exit()` or a PHP fatal error, a separate PHP process builds the HTML from the partial JSONL.
-The recorder prints the HTML link on success. If the exporter cannot start or save the snapshot,
-it prints a link to the JSONL, which you can open through the Trace Studio file picker.
+The recorder prints the HTML URL on success. If the exporter cannot start or save the snapshot,
+it prints the JSONL path, which you can open through the Trace Studio file picker.
 Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the exporter,
-removes the incomplete snapshot and links to the JSONL. An application that handles `SIGCHLD` can receive it when the exporter exits.
+removes the incomplete snapshot and prints the JSONL path. An application that handles `SIGCHLD` can receive it when the exporter exits.
 If saving the HTML fails, the recorder reports the error to stderr.
 
 Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.

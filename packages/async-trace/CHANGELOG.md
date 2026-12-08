@@ -11,10 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Start recording with `startTracing()`. Call `$recording->stop()` to finish early or let shutdown save the snapshot.
 
-- The console and JSONL header identify the file and line that called `startTracing()` or `trace()`.
+- The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show its JSONL path at startup.
 - The JSONL header gives the wall-clock time of the first event in `startedAt`. Its `$schema` field links to the JSON Schema describing the header and all task events.
 - `TaskEventCodec` encodes and decodes task events from `Thesis\Async\Event` directly.
-- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.jsonl` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with a link to the JSONL if export fails.
+- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.jsonl` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with the JSONL path printed if export fails.
 - Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace. Opening an invalid file keeps the current recording active.
 - Click outside the settings, help or task selection dialog to close it.
 - Settings can clear all saved Studio preferences and the recent file from browser storage.

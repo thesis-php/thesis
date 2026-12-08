@@ -20,10 +20,10 @@ lives here. The format is described in `README.md`.
 - When the callback returns or throws, the recorder saves a private HTML snapshot with PHP snippets from the working
   directory beside the JSONL. Embedded recordings open before any other source and do not replace the recent file.
 - Keep a recording active even when the caller discards the handle. Detach its observer before closing the stream.
-- One shutdown handler exports each active JSONL in a separate PHP process and links to the JSONL if export fails.
+- One shutdown handler exports each active JSONL in a separate PHP process and prints the absolute JSONL path if export fails.
   PHP can skip destructors on fatal errors. Exporting in the dying process can exhaust memory and change its exit status.
   A suspended fiber can run its finally block after the shutdown handler, so finishing twice must be safe. Every process closes its own stream. Only the process
-  that opened the recording publishes the link or saves the snapshot.
+  that opened the recording prints the path or saves the snapshot.
   Load HtmlRecording when the first recording opens. Loading it at shutdown can exhaust the remaining memory.
   Active recordings share a five-second shutdown deadline. The parent owns the temporary file and publishes it
   after the worker confirms completion through a private pipe. Composer bootstrap code can print to stdout,

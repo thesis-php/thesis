@@ -22,6 +22,8 @@ final class Recording
      */
     private static ?array $active = null;
 
+    private static int $lastNumber = 0;
+
     private static ?string $shutdownMemory = null;
 
     /**
@@ -54,6 +56,8 @@ final class Recording
     private readonly string $path;
 
     private readonly int|false $pid;
+
+    private readonly int $number;
 
     /**
      * @var (\Closure(): void)|null
@@ -90,9 +94,10 @@ final class Recording
 
         // Leave room to start and supervise the exporter after a PHP memory-limit error.
         self::$shutdownMemory ??= str_repeat(' ', 128 * 1024);
-        self::$active[spl_object_id($this)] = $this;
-        $origin = $location === null ? '' : " (called from {$location})";
-        self::report("Recording: {$this->path}{$origin}");
+        $this->number = ++self::$lastNumber;
+        self::$active[$this->number] = $this;
+        $this->report($location === null ? 'Started' : "Started from {$location}");
+        $this->report("Writing JSONL to {$this->path}");
     }
 
     /**
@@ -111,7 +116,7 @@ final class Recording
 
         ($this->detach)();
         $this->detach = null;
-        unset(self::$active[spl_object_id($this)]);
+        unset(self::$active[$this->number]);
 
         if (self::$active === []) {
             self::$shutdownMemory = null;
@@ -125,27 +130,32 @@ final class Recording
 
         try {
             $html = Internal\HtmlRecording::save($this->path, $deadline);
-            $link = self::fileUrl($html);
-            self::report("Trace Studio: {$link}");
+            $url = 'file://' . str_replace('%2F', '/', rawurlencode($html));
+            $this->report("Open in Studio → {$url}");
         } catch (\Throwable $error) {
-            self::report("Cannot save Trace Studio HTML: {$error->getMessage()}");
-            $link = self::fileUrl($this->path);
-            self::report("Trace recording: {$link}");
+            $this->report("Cannot save Trace Studio HTML: {$error->getMessage()}");
+            $this->report("Saved JSONL to {$this->path}");
         }
     }
 
-    private static function report(string $message): void
+    private function report(string $message): void
     {
         try {
-            @file_put_contents('php://stderr', $message . "\n");
+            $badge = "◆ TRACE #{$this->number}";
+
+            if (self::isTerminal() && (string) getenv('NO_COLOR') === '') {
+                $badge = "\e[1;36m{$badge}\e[0m";
+            }
+
+            @file_put_contents('php://stderr', "{$badge} {$message}\n");
         } catch (\Throwable) {
             // A caller's error handler can throw even for a suppressed warning on a closed stderr.
         }
     }
 
-    private static function fileUrl(string $path): string
+    private static function isTerminal(): bool
     {
-        return 'file://' . str_replace('%2F', '/', rawurlencode($path));
+        return \defined('STDERR') && \is_resource(STDERR) && stream_isatty(STDERR) && getenv('TERM') !== 'dumb';
     }
 
     private static function prepareDirectory(): void

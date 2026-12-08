@@ -247,12 +247,15 @@ final class TraceTest
 
             $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
             \assert($header instanceof Header && $header->location !== null);
-            Assert::true(str_contains($output, "Recording: {$file} (called from {$header->location})\n"));
+            $start = "◆ TRACE #1 Started from {$header->location}\n◆ TRACE #1 Writing JSONL to {$file}\n";
+            Assert::true(str_contains($output, $start));
 
             $url = 'file://' . implode('/', array_map(rawurlencode(...), explode('/', $file)));
-            $link = $failure === '' ? "Trace Studio: {$url}.html\n" : "Trace recording: {$url}\n";
-            Assert::same(substr_count($output, $link), 1);
-            Assert::true(str_ends_with($output, $link));
+            $message = $failure === ''
+                ? "◆ TRACE #1 Open in Studio → {$url}.html\n"
+                : "◆ TRACE #1 Saved JSONL to {$file}\n";
+            Assert::same(substr_count($output, $message), 1);
+            Assert::true(str_ends_with($output, $message));
 
             if ($failure === '') {
                 Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
