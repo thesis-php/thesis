@@ -1,5 +1,108 @@
 # HTTP/1 performance
 
+## Static file validators and byte ranges
+
+On PHP 8.6 aarch64 in Docker, creating a strong tag by reading a 128 MiB sparse file took about a second
+before a HEAD or a 4 KiB suffix GET could finish. The file was on the container's local filesystem.
+The current handler reads metadata for large files and seeks directly to the requested bytes.
+
+A loopback TCP probe opened two connections before starting the clock. It sent HEAD or a 4 KiB suffix GET
+for the large file on the first, and immediately requested a two-byte file on the second. It stopped the clock
+after receiving the complete small response and checked the large response status. In a run of 31 pairs per
+method, the first pair took 15.1 ms for HEAD and 11.9 ms for GET. Among the 30 repeats, the median small-response
+latencies were 0.29 ms and 0.21 ms respectively (p95 0.43 ms and 0.60 ms). These are local latency measurements;
+the first request includes PHP initialization and does not establish cold-disk latency.
+
+Reading 160 distinct 32 KiB files with a 256 KiB content budget increased live PHP heap by about 361 KiB,
+including metadata and PHP object overhead. A previously issued opaque tag was evicted and changed on the next HEAD.
+
+### Small responses during a blocking file read
+
+On PHP 8.6 aarch64 in Docker, an independent client process opened two loopback TCP connections.
+The first requested the last 4096 bytes of a 4 MiB file. A probe copy of OpenedFile signalled the client
+immediately before the payload read and inserted a synchronous delay of 0, 5 or 20 ms there.
+On that signal the client timed a GET for a two-byte file on the second connection through receipt of EOF.
+Every pair checked both status codes and payloads. Each filesystem had one warm-up block followed by
+20 blocks of 25 pairs per delay, with delay order shuffled within each block. Both files were on the same
+filesystem. The table gives nearest-rank percentiles over 500 small responses per cell, in milliseconds.
+
+| Filesystem | Delay | Median | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Container overlay | 0 | 0.15 | 0.35 | 0.78 |
+| Container overlay | 5 | 6.34 | 9.97 | 14.84 |
+| Container overlay | 20 | 24.14 | 29.36 | 33.38 |
+| Host share (virtiofs) | 0 | 0.96 | 3.13 | 8.01 |
+| Host share (virtiofs) | 5 | 7.86 | 13.63 | 18.91 |
+| Host share (virtiofs) | 20 | 26.35 | 33.54 | 38.02 |
+
+A single blocked read delays a request on a different connection. Pacing between reads cannot interrupt
+that operation. The injected delay models a storage stall on warm files. The samples are conditioned on
+the overlapping request and include scheduler latency, so they do not predict production percentiles or
+cold-device latency.
+
+### Moving the range read to a worker
+
+The same two-connection probe compared direct reads with one persistent PHP worker in the same container.
+The worker held the immutable fixture open, sought to the requested offset and returned the 4 KiB suffix
+over a Unix socket. The server waited for IPC using an asynchronous stream. Path lookup, open and stat
+still ran on the event loop. The client used the same read-start signal in both modes. It checked both
+status codes and both payloads, including a suffix distinct from the rest of the fixture.
+After warm-up, each of 20 blocks shuffled the six mode/delay combinations and ran 25 pairs per combination.
+
+| Filesystem | Injected delay (ms) | Direct p95 / p99 (ms) | Worker p95 / p99 (ms) |
+| --- | ---: | ---: | ---: |
+| Container overlay | 0 | 0.42 / 0.75 | 0.58 / 1.54 |
+| Container overlay | 5 | 8.81 / 21.09 | 0.87 / 6.46 |
+| Container overlay | 20 | 29.71 / 33.76 | 1.53 / 5.34 |
+| Host share (virtiofs) | 0 | 3.43 / 10.59 | 2.89 / 4.62 |
+| Host share (virtiofs) | 5 | 14.00 / 20.09 | 4.24 / 9.01 |
+| Host share (virtiofs) | 20 | 34.47 / 42.38 | 7.42 / 13.62 |
+
+A separate run timed the range GET alone, from request write through EOF on an established connection,
+with zero injected delay and 500 samples per mode. On overlay the median rose from 0.124 to 0.218 ms
+with the worker (p99 from 0.320 to 0.641 ms). On virtiofs the medians were 0.872 and 0.873 ms
+(p99 2.259 and 2.698 ms). Offloading isolated overlapping requests from a payload-read stall in this workload.
+These measurements leave worker saturation, metadata stalls, descriptor handoff during atomic replacement
+and throughput for full downloads open.
+
+### One group-owned file worker
+
+Run `docker compose run --rm php php ideas/file-worker/probe.php` from the repository root.
+The [probe](../../ideas/file-worker/probe.php) starts one persistent PHP process with `Process::start()`
+and an inherited Unix socket on fd 3. The worker opens the fixture on demand, returns an ID with the
+size and inode from that descriptor, and serves offset reads and close commands for the ID.
+Two simultaneous handles see their respective versions across atomic replacement. Cancelling a task
+during a delayed read drains its reply and closes its handle before the worker is reused.
+This bounds protocol complexity but makes cancellation wait for an in-flight filesystem operation.
+
+On PHP 8.6 aarch64, ten alternating timed pairs after warm-up collected a complete 4 MiB local file in
+the parent. Each time includes open, transfer and close. The probe compares every byte after stopping
+the clock. Worker startup and HTTP transport are outside the timing.
+
+| Chunk | Direct median | Worker median |
+| --- | ---: | ---: |
+| 4 KiB | 2.04 ms | 19.97 ms |
+| 64 KiB | 1.54 ms | 3.54 ms |
+| 256 KiB | 1.46 ms | 2.93 ms |
+
+The parent waits for one reply per chunk. Larger chunks amortize the round trip but increase the
+amount to drain on cancellation. A stalled worker queues other file operations on that worker.
+
+### Native file-to-socket copy in PHP 8.6
+
+The Linux implementation of `stream_copy_to_stream()` in PHP 8.6.0 can select
+[`sendfile(2)`](https://github.com/php/php-src/blob/php-8.6.0/main/io/php_io_copy_linux.c)
+for an eligible plain file and socket. A loopback TCP probe copied a 4096-byte range at offset 3
+and verified the received bytes. With a nonblocking sender, a small send buffer and a paused reader,
+a 4 MiB request returned 156672 bytes in 0.15 ms. The receiver got exactly that count.
+A separate full Unix socket test returned false with no progress and no entry in `stream_last_errors()`.
+The syscall path was inspected in the source; the tests measured PHP-visible behavior.
+
+A fixed-length file response could use this path after writing the head. Keep the open descriptor,
+seek to the reader's own offset before each bounded copy, and retain socket write ownership and deadlines.
+A hard error after a partial transfer must close the connection. Determine how to distinguish backpressure
+from failure and account for progress on the supported platforms before enabling this optimization.
+
 ## Where to resume HTTP/1 performance work
 
 - For writers other than sockets, measure the cancellation scope around each response write. In `ServerConnectionBench` with 512 requests

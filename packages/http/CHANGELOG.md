@@ -45,7 +45,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Stream the request body and its trailers back to the caller with `Request::echo()`.
 
 - Stream a local file as a request or response body with `new FileBody($path)`.
-- Serve files through GET and HEAD routes with `Server\StaticFiles`.
+- Serve files through GET and HEAD routes with `Server\StaticFiles`, conditional requests, streamed multipart ranges, index files, file aliases and configurable caching.
 
 - Consume the rest of a body and receive its trailers with `Body::discard()`.
 

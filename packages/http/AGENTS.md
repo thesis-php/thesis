@@ -115,6 +115,14 @@ contract for streaming bytes and trailers. Server implementation details live in
 - A standalone `StaticFiles` reads the request URI. Its `route()` takes the decoded remainder from the router.
   Resolve the configured root and the requested file on every request so switching a symlink to a new release takes effect.
   GET takes the length and streams the bytes from the same open file so an atomic replacement cannot mix versions.
+  Read every range from that descriptor at its own offset because concurrent readers can share a cached file.
+  Pin the descriptor while caching its identity to prevent inode reuse. Bypass the cache in the ctime second:
+  two writes can have identical stat fields. Large-file validators must not read the payload.
+  Only immutable deployments with an explicit asset build ID can reuse large-file tags across cache lifetimes.
+  Gzip uses the same file representation for a byte-range GET and its 304, so both use the same validators.
+  Preserve Accept-Ranges on a static 412 so Gzip can return 406 when the request forbids the file encoding.
+  The codec derives Content-Length for a 206 from the body size. Setting that header on the response makes
+  framing fail. Multipart streams have no trailers so HTTP/1.0 can use close-delimited framing.
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
 - Gzip negotiation adds Accept-Encoding to Vary on both compressed and identity variants.

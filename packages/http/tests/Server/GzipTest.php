@@ -100,6 +100,19 @@ final readonly class GzipTest
         Assert::same('part', $response->takeBody()->readAll());
     }
 
+    public function refusesAnUnacceptableRangeEvenWithAnEncodedErrorPage(): void
+    {
+        $request = new Request('GET', '/', ['range' => 'bytes=0-0', 'accept-encoding' => 'gzip, identity;q=0']);
+        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+            status: Status::PRECONDITION_FAILED,
+            headers: ['accept-ranges' => 'bytes', 'content-encoding' => 'gzip', 'vary' => 'Origin'],
+        ));
+
+        Assert::same($response->status, Status::NOT_ACCEPTABLE);
+        Assert::same($response->headers->get('vary'), 'Origin, Range, Accept-Encoding');
+        Assert::null($response->headers->get('content-encoding'));
+    }
+
     public function continuesAfterAShortStreamingRead(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);

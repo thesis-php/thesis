@@ -234,19 +234,50 @@ An explicit error response from an application handler passes through as returne
 
 ### Static files
 
-`StaticFiles` looks up the decoded URI path relative to its directory. Pass it directly to the server
-to serve files at `/`, or register its `route()` under a URL prefix. GET returns the current file contents and HEAD
-returns the same media type and file length without reading the body. Directories, missing files
-and paths resolving outside the root return 404. GET streams the file in chunks and takes its length from the open file.
-Use a directory tree controlled by trusted writers, since path resolution and opening the file are separate operations.
+Pass `StaticFiles` directly to the server to serve a directory at `/`. Use `route()` to mount it under a prefix
+or `fileRoute()` to publish a file under a different URL. Both accept GET, HEAD and OPTIONS.
+Directory requests look for `index.html` then `index.htm`. Set `indexes: []` to disable index lookup.
+When a static route matches but the file is missing, the server’s error handler handles the 404.
 
 ```php
-use Thesis\Http\Server\StaticFiles;
 use Thesis\Http\Server\Router;
+use Thesis\Http\Server\StaticFiles;
 
-$files = new StaticFiles(__DIR__ . '/public');
-$router = new Router([$files->route('/static')]);
+$files = new StaticFiles(
+    directory: __DIR__ . '/public',
+    indexes: ['home.html'],
+    mimeTypes: ['html' => 'text/html; charset=utf-8', 'map' => 'application/json'],
+);
+$router = new Router([$files->route('/assets'), $files->fileRoute('/favicon.ico', 'icons/site.ico')]);
 ```
+
+Use lowercase extensions as keys in `mimeTypes`. Each value is the complete media type, including any parameters.
+It applies to the response and to each part of a multipart range. Unknown extensions use `application/octet-stream`.
+Set `Cache-Control` in application middleware. Apply the same policy to 200, 206 and 304 responses for an asset. Responses carry `ETag`, `Last-Modified` and `Accept-Ranges: bytes`.
+GET and HEAD evaluate `If-Match` before `If-Unmodified-Since`, then `If-None-Match` before `If-Modified-Since`.
+A failed `If-Match` or `If-Unmodified-Since` returns 412. A cache validator match returns 304 with an empty body.
+
+GET supports closed, open-ended and suffix byte ranges. Overlapping and adjacent ranges coalesce.
+A single part streams with `Content-Range`. Several parts stream as `multipart/byteranges` from the same open file.
+If every range misses, the server returns 416 with `Content-Range: bytes */length`. It ignores malformed requests
+and lists with more than 16 members. Empty list members count toward this limit and are skipped.
+A nonzero suffix on an empty file returns an empty 200. HEAD ignores Range. Only an exact strong `If-Range` tag authorizes a partial
+response. A date has insufficient precision for this check. For a GET with `Range: bytes=…`, Gzip selects identity for the file, including
+conditional and full responses, and returns 406 if the client forbids identity.
+
+Each handler caches up to 128 open file versions, with a total content budget of `cacheBytes` (4 MiB by default).
+Files up to 64 KiB get a content hash and can be buffered. With `cacheBytes: 0`, the handler still reads these files on a cache miss to compute the ETag, then discards the bytes.
+Each cached version holds one open file descriptor, even with a zero content budget. Each mount with its own handler
+has its own limit of 128 cached descriptors. Active responses can hold additional descriptors after eviction.
+Large files get an opaque strong tag without a content scan. By default this tag lasts while the version stays
+in the handler's cache. Eviction or restart can cause a full download. During the second in which a file changes,
+the handler bypasses cached metadata because two writes can share a timestamp. For immutable release directories,
+pass a distinct `assetBuildId` per deployment to keep large-file tags stable across requests, evictions and workers
+on the same filesystem.
+
+Publish files by atomic replacement so an active download finishes from its original descriptor. The handler
+resolves the document root and checks its boundary on every request, including for index files. Use a tree
+controlled by trusted writers because path resolution and opening the file are separate operations.
 
 ### Streaming echo
 
