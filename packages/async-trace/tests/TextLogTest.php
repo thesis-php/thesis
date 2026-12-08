@@ -20,12 +20,13 @@ final class TextLogTest
 {
     public function writesLifecycleOfNamedTimeout(): void
     {
+        $line = __LINE__ + 1;
         $log = self::record(static fn() => timeoutOr(ms(125), static fn() => delay(sec(1)), name: 'fetch user'));
 
         Assert::same($log->lines, [
             "0 #1 task 'fetch user' (timeout 0.125s) in root",
             '0 #1 started',
-            '0 #1 suspended in Thesis\Async\delay',
+            '0 #1 suspended in Thesis\Async\delay() at ' . __FILE__ . ':' . $line,
             '0.125 #1 cancel requested: Deadline',
             '0.125 #1 resumed',
             '0.125 #1 body ended',
@@ -48,7 +49,7 @@ final class TextLogTest
     {
         $log = new TextLog();
 
-        new Dispatcher([$log])->dispatch(new TaskSuspended(taskId: 1, at: now(), caller: null, target: null));
+        new Dispatcher([$log])->dispatch(new TaskSuspended(taskId: 1, at: now(), callSite: null, target: null));
 
         Assert::same($log->lines, ['0 #1 suspended']);
     }

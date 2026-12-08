@@ -43,14 +43,15 @@
       "required": ["file", "line"],
       "additionalProperties": false
     },
-    "Caller": {
+    "CallSite": {
       "type": "object",
       "properties": {
-        "callee": {"type": "string", "minLength": 1},
+        "class": {"type": ["string", "null"], "minLength": 1},
+        "function": {"type": "string", "minLength": 1},
         "file": {"type": "string", "minLength": 1},
         "line": {"type": "integer", "minimum": 1}
       },
-      "required": ["callee", "file", "line"],
+      "required": ["function", "class", "file", "line"],
       "additionalProperties": false
     },
     "Error": {
@@ -95,10 +96,10 @@
         "event": {"const": "TaskSuspended"},
         "taskId": {"$ref": "#/$defs/TaskId"},
         "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
-        "caller": {"anyOf": [{"$ref": "#/$defs/Caller"}, {"type": "null"}]},
+        "callSite": {"anyOf": [{"$ref": "#/$defs/CallSite"}, {"type": "null"}]},
         "target": {"anyOf": [{"$ref": "#/$defs/TaskId"}, {"type": "null"}]}
       },
-      "required": ["event", "taskId", "at", "caller", "target"],
+      "required": ["event", "taskId", "at", "callSite", "target"],
       "additionalProperties": false
     },
     "TaskResumed": {

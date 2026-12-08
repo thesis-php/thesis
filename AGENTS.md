@@ -114,7 +114,7 @@ the whole monorepo is for the final check.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async, io, time.
 - `phpstan-extension`: PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
-- `source-location`: Find the file and line of a call or function declaration.
+- `source-location`: Find the file and line of a call, function or class declaration.
 - `testo-plugin`: Testo plugins for the async event loop, virtual time and PHP errors as test failures. Requires: async.
 - `time`: Thesis Time provides a Time\Duration polyfill and helpers for timeouts and elapsed time.
 - `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.

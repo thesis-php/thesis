@@ -8,7 +8,7 @@ use Thesis\Monorepo\Manifest;
 return new Manifest(
     description: 'A straightforward event dispatcher for PHP.',
     licenseSince: 2026,
-    version: '0.4',
+    version: '0.5',
     keywords: ['php', 'event-dispatcher', 'events'],
     require: [
         // The PHP of thesis/formatter. The package itself needs 8.4 too: array_any() and array_all().

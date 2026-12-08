@@ -41,6 +41,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   check. Skip the ignore when another package makes the dependency a runtime requirement of the root.
   PHPStan is not modelled: `@phpstan-ignore` in the code is precise and reports itself when it is no longer
   needed. A fixer skip excludes the whole file: the fixer cannot turn off one rule for one file.
+- A named argument such as `class:` also produces `T_CLASS`. Check for the colon when discovering eager files.
 - `Monorepo::load()` reads the manifests, `Generator` builds every derived file, `sync` writes the changed ones.
 - `Series` is the only place that turns `Manifest::$version` into a range (`^0.Y`, `^X.0`) and an alias
   (`X.Y.x-dev`), for `sync` and for the release alike (`agents/versions.md`).

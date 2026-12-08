@@ -16,6 +16,7 @@ use Thesis\Async\Trace\Internal\Run;
 use Thesis\Dispatcher;
 use Thesis\Dispatcher\Subscriber;
 use Time\Duration;
+use function Thesis\Formatter\formatCallSite;
 
 /**
  * Reports a continuous run of task code longer than the threshold when it yields or its body ends.
@@ -70,7 +71,7 @@ final readonly class BlockingDetector implements Subscriber
 
     private function onTaskSuspended(TaskSuspended $event, Dispatcher $dispatcher): void
     {
-        $wait = $event->caller === null ? 'a wait of unknown code' : (string) $event->caller;
+        $wait = $event->callSite === null ? 'a wait of unknown code' : formatCallSite($event->callSite);
         $this->end($event, $dispatcher, $wait);
         $this->waits[$dispatcher] ??= [];
         $this->waits[$dispatcher][$event->taskId] = $wait;

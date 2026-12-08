@@ -1,6 +1,6 @@
 {
     "name": "thesis/source-location",
-    "description": "Find the file and line of a call or function declaration.",
+    "description": "Find the file and line of a call, function or class declaration.",
     "keywords": [
         "php",
         "source-location",
@@ -37,13 +37,12 @@
             "Thesis\\SourceLocation\\": "src/"
         },
         "files": [
-            "src/Internal/internal.php",
             "src/api.php"
         ]
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.2.x-dev"
         }
     }
 }

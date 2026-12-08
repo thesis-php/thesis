@@ -20,6 +20,7 @@ lives here. The format is described in `README.md`.
 - When the callback returns or throws, the recorder saves a private HTML snapshot with PHP snippets from the working
   directory beside the JSONL. The viewer reads the embedded recording once. A recorder stopped before its first
   event produces empty JSONL and opens the empty timeline.
+- Capture the start location inside each public tracing function, where the immediate caller is the application.
 - Keep a recording active even when the caller discards the handle. Detach its observer before closing the stream.
 - The recorder creates the HTML snapshot automatically. At shutdown it runs its private snapshot worker
   for each active JSONL in a separate PHP process and prints the absolute JSONL path if export fails.

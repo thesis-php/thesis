@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Formatter;
 
 use Thesis\Formatter\Internal\ValueFormatter;
+use Thesis\SourceLocation\CallSite;
 
 /**
  * @api
@@ -97,4 +98,15 @@ function formatReflectedParameter(\ReflectionParameter $parameter): string
 function formatReflectedProperty(\ReflectionProperty $property): string
 {
     return \sprintf('%s::$%s', Internal\className($property->class), Internal\name($property->name));
+}
+
+/**
+ * The function or method called at the site, followed by its source location.
+ *
+ * @api
+ * @return non-empty-string
+ */
+function formatCallSite(CallSite $site): string
+{
+    return Internal\callee($site->function, $site->class) . '() at ' . $site->location;
 }

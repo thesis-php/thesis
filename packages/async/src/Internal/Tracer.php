@@ -17,7 +17,7 @@ use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher;
 use Time\Duration;
-use function Thesis\SourceLocation\caller;
+use function Thesis\SourceLocation\callSiteOutside;
 
 /**
  * @internal
@@ -112,7 +112,7 @@ final class Tracer
             daemon: $daemon,
             name: $name,
             limit: $limit,
-            location: caller([\dirname(__DIR__)], self::CALLER_DEPTH)?->location,
+            location: callSiteOutside([\dirname(__DIR__)], self::CALLER_DEPTH)?->location,
         ));
     }
 
@@ -133,7 +133,7 @@ final class Tracer
         $this->onTaskSuspended->dispatch(new TaskSuspended(
             taskId: $this->id($task),
             at: LOOP->now(),
-            caller: caller([\dirname(__DIR__)], self::CALLER_DEPTH),
+            callSite: callSiteOutside([\dirname(__DIR__)], self::CALLER_DEPTH),
             target: $target === null ? null : $this->id($target),
         ));
     }

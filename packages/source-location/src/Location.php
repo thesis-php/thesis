@@ -22,9 +22,14 @@ final class Location
      */
     public static function of(string $file, int $line): self
     {
-        // the lazy (.+?) of /s takes any prefix, so the leftmost match starts at the beginning anyway
-        // @infection-ignore PregMatchRemoveCaret
-        if (preg_match("/^(.+?)\\(([1-9]\\d*)\\) : eval\\(\\)'d code/s", $file, $matches) === 1) {
+        if (!str_ends_with($file, " : eval()'d code")) {
+            return new self($file, $line);
+        }
+
+        // Match the entire chain so a marker inside a directory name stays part of the path.
+        $suffix = "\\([1-9]\\d*\\) : eval\\(\\)'d code";
+
+        if (preg_match("/^(.+?)\\(([1-9]\\d*)\\) : eval\\(\\)'d code(?:{$suffix})*\\z/s", $file, $matches) === 1) {
             /** @var non-empty-string */
             $evalFile = $matches[1];
             /** @var positive-int */
@@ -41,14 +46,17 @@ final class Location
      */
     public static function ofFunction(\ReflectionFunctionAbstract $function): ?self
     {
-        $file = $function->getFileName();
-        $line = $function->getStartLine();
+        return self::declaration($function);
+    }
 
-        if ($file === false || $file === '' || $line === false) {
-            return null;
-        }
-
-        return self::of($file, $line);
+    /**
+     * Where the class is declared, null for an internal one.
+     *
+     * @param \ReflectionClass<*> $class
+     */
+    public static function ofClass(\ReflectionClass $class): ?self
+    {
+        return self::declaration($class);
     }
 
     /**
@@ -72,12 +80,17 @@ final class Location
     }
 
     /**
-     * Use {@see of()} for a file that may be the code of eval().
-     *
+     * @var non-empty-string
+     */
+    public string $short {
+        get => $this->shortFile . ':' . $this->line;
+    }
+
+    /**
      * @param non-empty-string $file
      * @param positive-int $line
      */
-    public function __construct(
+    private function __construct(
         public readonly string $file,
         public readonly int $line,
     ) {}
@@ -90,6 +103,21 @@ final class Location
     public function __toString(): string
     {
         return $this->file . ':' . $this->line;
+    }
+
+    /**
+     * @param \ReflectionClass<*>|\ReflectionFunctionAbstract $declaration
+     */
+    private static function declaration(\ReflectionClass|\ReflectionFunctionAbstract $declaration): ?self
+    {
+        $file = $declaration->getFileName();
+        $line = $declaration->getStartLine();
+
+        if ($file === false || $file === '' || $line === false) {
+            return null;
+        }
+
+        return self::of($file, $line);
     }
 
     /**

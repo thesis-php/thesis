@@ -100,7 +100,7 @@ since the first event and the task ID, for example `0.125 #1 resumed`. The follo
 |---|---|
 | Created | `task 'fetch user' (timeout 2s) in #1`, `daemon in #1`, `task in root` |
 | Started | `started` |
-| Suspended | `suspended in Thesis\Async\delay`; a join adds `waiting for #2` |
+| Suspended | `suspended in Thesis\Async\delay() at /app/run.php:12`; a join adds `waiting for #2` |
 | Resumed | `resumed` |
 | Cancellation requested | `cancel requested: Handle by #1`, `cancel requested: Deadline` |
 | Body ended | `body ended`, `body ended with RuntimeException` |
@@ -166,13 +166,13 @@ as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Eve
 |---|---|
 | `TaskCreated` | `parent` (null for a root), `daemon`, `name`, `limit` (timeout in nanoseconds), `location` |
 | `TaskStarted` | — |
-| `TaskSuspended` | `caller`, `target` (joined task ID, otherwise null) |
+| `TaskSuspended` | `callSite`, `target` (joined task ID, otherwise null) |
 | `TaskResumed` | — |
 | `TaskCancellationRequested` | `cause` (`Handle`, `CancelChildren`, `Parent`, `ChildFailure`, `Deadline` or `DaemonsAfterTasks`), `by` |
 | `TaskBodyEnded` | `error` |
 | `TaskEnded` | `outcome` (`Returned`, `Failed` or `Cancelled`), `error` |
 
-A location contains the full `file` path and `line`. A caller also contains `callee`. An error contains
+A location contains the full `file` path and `line`. A call site also contains the raw `function` and nullable `class` from the PHP frame. An error contains
 `class`, `message`, `file` and `line`. Absent metadata is JSON null. A task can finish its body successfully
 and later fail because a child failed. Return values are unavailable in async task events.
 
@@ -187,7 +187,7 @@ use Thesis\Async\Event\TaskSuspended;
 use Thesis\Async\Trace\TaskEventCodec;
 use function Thesis\Time\toNsString;
 
-$event = TaskEventCodec::decode('{"event":"TaskSuspended","taskId":7,"at":"9007199254740993","caller":null,"target":9}');
+$event = TaskEventCodec::decode('{"event":"TaskSuspended","taskId":7,"at":"9007199254740993","callSite":null,"target":9}');
 if ($event instanceof TaskSuspended) {
     echo "Task {$event->taskId} suspended at ", toNsString($event->at), " ns.";
 }

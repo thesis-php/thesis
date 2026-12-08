@@ -642,6 +642,7 @@ final readonly class GeneratorTest
             ->file('packages/async/src/Internal/internal.php', "<?php\n\nconst STDIO = new \\stdClass();\n")
             ->file('packages/async/src/platform.php', "<?php\n\nif (PHP_OS_FAMILY === 'Windows') {}\n")
             ->file('packages/async/src/anonymous.php', "<?php\n\nfunction any(): object { return new class {}; }\n")
+            ->file('packages/async/src/named.php', "<?php\n\nfunction site() { return capture(class: null); }\n")
             ->file('packages/async/src/name.php', "<?php\n\nfunction name(): string { return Task::class; }\n")
             ->file('packages/async/src/Task.php', "<?php\n\nfinal class Task {}\n")
             ->file('packages/async/src/Awaitable.php', "<?php\n\ninterface Awaitable {}\n")
@@ -663,6 +664,7 @@ final readonly class GeneratorTest
                 'src/anonymous.php',
                 'src/api.php',
                 'src/name.php',
+                'src/named.php',
                 'src/platform.php',
                 'src/Task.php',
             ],

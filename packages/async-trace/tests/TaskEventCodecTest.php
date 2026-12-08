@@ -9,7 +9,7 @@ use Testo\Test;
 use Thesis\Async\Event\Outcome;
 use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskSuspended;
-use Thesis\SourceLocation\Caller;
+use Thesis\SourceLocation\CallSite;
 use Thesis\SourceLocation\Location;
 use function Thesis\Async\Trace\Tests\thrown;
 use function Thesis\Time\ns;
@@ -32,7 +32,7 @@ final class TaskEventCodecTest
         $event = new TaskSuspended(
             taskId: 7,
             at: ns(9_007_199_254_740_993),
-            caller: new Caller(new Location('/app/run.php', 12), 'run'),
+            callSite: new CallSite(location: Location::of('/app/run.php', 12), function: 'run', class: null),
             target: 9,
         );
         $json = TaskEventCodec::encode($event);
@@ -59,15 +59,15 @@ final class TaskEventCodecTest
         foreach ([
             '[]',
             '{"event":"TaskStarted","0":1,"1":"0"}',
-            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":["run","/app/run.php",12],"target":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":["run","/app/run.php",12],"target":null}',
             '{"event":"FutureEvent","taskId":1,"at":"0"}',
             '{"event":"TaskStarted","taskId":1,"at":0}',
             '{"event":"TaskStarted","taskId":1,"at":"00"}',
             '{"event":"TaskStarted","taskId":1,"at":"0","extra":null}',
-            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null}',
-            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null,"extra":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":null,"extra":null}',
             '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
-            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":[],"target":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":[],"target":null}',
             '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"Exception"}}',
             '{"format":"thesis/async-trace","version":"0.1.0","startedAt":"2026-12-07T12:00:00Z"}',
             '{"format":"thesis/async-trace","version":"0.1.0","$schema":"wrong","startedAt":"2026-12-07T12:00:00Z"}',

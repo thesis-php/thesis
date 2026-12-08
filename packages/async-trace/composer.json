@@ -38,10 +38,10 @@
         "php-64bit": "*",
         "psr/clock": "^1.0",
         "thesis/async": "^0.1",
-        "thesis/dispatcher": "^0.4",
+        "thesis/dispatcher": "^0.5",
         "thesis/exceptionally": "^0.5",
-        "thesis/formatter": "^0.2",
-        "thesis/source-location": "^0.1",
+        "thesis/formatter": "^0.3",
+        "thesis/source-location": "^0.2",
         "thesis/time": "^0.4"
     },
     "autoload": {

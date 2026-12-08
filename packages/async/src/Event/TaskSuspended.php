@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Event;
 
-use Thesis\SourceLocation\Caller;
+use Thesis\SourceLocation\CallSite;
 use Time\Duration;
 
 /**
@@ -19,7 +19,7 @@ final readonly class TaskSuspended implements TaskEvent
     public function __construct(
         public int $taskId,
         public Duration $at,
-        public ?Caller $caller,
+        public ?CallSite $callSite,
         public ?int $target,
     ) {}
 }

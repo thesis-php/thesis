@@ -29,7 +29,7 @@
     },
     "require": {
         "php": "^8.4",
-        "thesis/source-location": "^0.1"
+        "thesis/source-location": "^0.2"
     },
     "autoload": {
         "psr-4": {
@@ -42,7 +42,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.2.x-dev"
+            "dev-main": "0.3.x-dev"
         }
     }
 }

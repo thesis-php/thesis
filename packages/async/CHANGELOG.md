@@ -11,6 +11,8 @@ The package was rewritten around a task-based event loop. Start a group with `as
 
 ### Added
 
+- Task suspensions expose the call site with the PHP function and class names.
+
 - Attach a task observer with `attachObserver()` and call the returned closure to detach it.
 
 - Check cancellation without yielding with `throwIfCancelled()`.

@@ -16,6 +16,7 @@ use Thesis\Async\Trace\Internal\Describe;
 use Thesis\Async\Trace\Internal\Seconds;
 use Thesis\Dispatcher\Subscriber;
 use Time\Duration;
+use function Thesis\Formatter\formatCallSite;
 
 /**
  * Keeps every event of `Thesis\Async\Event` as a line of text, `<seconds> #<scope> <what>`:
@@ -49,7 +50,7 @@ final class TextLog implements Subscriber
             $event instanceof TaskCreated => Describe::label($event) . ' in ' . self::scope($event->parent),
             $event instanceof TaskStarted => 'started',
             $event instanceof TaskSuspended => 'suspended'
-                . ($event->caller === null ? '' : ' in ' . $event->caller->callee)
+                . ($event->callSite === null ? '' : ' in ' . formatCallSite($event->callSite))
                 . ($event->target === null ? '' : ' waiting for #' . $event->target),
             $event instanceof TaskResumed => 'resumed',
             $event instanceof TaskCancellationRequested => 'cancel requested: ' . $event->cause->name

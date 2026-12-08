@@ -3,7 +3,7 @@ type Failure = Location & { class: string; message: string };
 type Payload =
   | { event: 'TaskCreated'; parent: number | null; daemon: boolean; name: string | null; limit: string | null; location: Location | null }
   | { event: 'TaskStarted' | 'TaskResumed' }
-  | { event: 'TaskSuspended'; caller: (Location & { callee: string }) | null; target: number | null }
+  | { event: 'TaskSuspended'; callSite: (Location & { function: string; class: string | null }) | null; target: number | null }
   | { event: 'TaskCancellationRequested'; cause: string; by: number | null }
   | { event: 'TaskBodyEnded'; error: Failure | null }
   | { event: 'TaskEnded'; outcome: 'Returned' | 'Failed' | 'Cancelled'; error: Failure | null };
@@ -115,7 +115,7 @@ export function eventLocation(e: Entry, tasks: Map<number, Task>) {
   switch (e.event) {
     case 'TaskCreated': return e.location;
     case 'TaskStarted': return tasks.get(e.taskId)?.location;
-    case 'TaskSuspended': return e.caller;
+    case 'TaskSuspended': return e.callSite;
     case 'TaskEnded': case 'TaskBodyEnded': return e.error;
   }
 }
@@ -136,9 +136,15 @@ export function describeEvent(e: Entry, tasks: Map<number, Task>) {
       : e.location ? '' : 'Location unavailable';
     case 'TaskStarted': return eventLocation(e, tasks) ? '' : 'Location unavailable';
     case 'TaskCancellationRequested': return e.cause + (e.by === null ? '' : ' · requested by ' + taskLabel(e.by, tasks));
-    case 'TaskSuspended': return e.target != null ? 'Join ' + taskLabel(e.target, tasks) : e.caller?.callee || 'Suspended';
+    case 'TaskSuspended': return e.target != null ? 'Join ' + taskLabel(e.target, tasks) : e.callSite ? callName(e.callSite) : 'Suspended';
     case 'TaskEnded': return e.error ? e.error.class + ': ' + e.error.message : '';
     case 'TaskBodyEnded': return e.error ? 'Body ended · ' + e.error.class + ': ' + e.error.message : 'Body ended';
     case 'TaskResumed': return 'Resumed after suspension';
   }
+}
+
+
+function callName(site: { function: string; class: string | null }): string {
+  if (site.function.startsWith('{closure')) return site.function.replace(/@anonymous\x00.*:\d+\$[0-9a-f]+/s, '@anonymous');
+  return site.class ? site.class.split('\0')[0] + '::' + site.function : site.function;
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\SourceLocation\Internal;
+namespace Thesis\Formatter\Internal;
 
 use Testo\Assert;
 use Testo\Test;

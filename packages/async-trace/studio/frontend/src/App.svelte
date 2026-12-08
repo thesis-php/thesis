@@ -416,7 +416,7 @@
     if (!task || !current || current.event !== 'TaskResumed') return null;
     const start = current;
     const previous = task.history.findLast(e => e.index < start.index && e.event === 'TaskSuspended');
-    const from = previous?.event === 'TaskSuspended' ? previous.caller : null;
+    const from = previous?.event === 'TaskSuspended' ? previous.callSite : null;
     const end = task.history.find(e => e.index > start.index && e.event !== 'TaskCancellationRequested');
     const to = end?.event === 'TaskBodyEnded' || end?.event === 'TaskEnded' ? end.error : null;
     return {

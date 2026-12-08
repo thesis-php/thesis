@@ -51,20 +51,22 @@ final readonly class EagerFiles
     {
         $code = exceptionally(static fn() => file_get_contents($path));
         $previous = null;
+        $declaration = false;
 
         foreach (token_get_all($code) as $token) {
             if (\is_array($token) && \in_array($token[0], self::IGNORED, true)) {
                 continue;
             }
 
+            // A class-like declaration has a name. A named argument such as class: has a colon.
+            if ($declaration && $token !== ':') {
+                return true;
+            }
+
             // Task::class and new class {} declare nothing
             $declaration = \is_array($token)
                 && \in_array($token[0], self::CLASS_LIKE, true)
                 && !(\is_array($previous) && \in_array($previous[0], [T_DOUBLE_COLON, T_NEW], true));
-
-            if ($declaration) {
-                return true;
-            }
 
             $previous = $token;
         }

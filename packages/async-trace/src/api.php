@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Trace;
 
+use function Thesis\SourceLocation\callSite;
+
 /**
  * Records task events until stop() or program shutdown.
  *
@@ -13,7 +15,7 @@ namespace Thesis\Async\Trace;
  */
 function startTracing(?string $file = null): Recording
 {
-    return Recording::open($file);
+    return Recording::open($file, callSite()?->location);
 }
 
 /**
@@ -28,7 +30,7 @@ function startTracing(?string $file = null): Recording
  */
 function trace(callable $fn, ?string $file = null): mixed
 {
-    $recording = startTracing($file);
+    $recording = Recording::open($file, callSite()?->location);
 
     try {
         return $fn();

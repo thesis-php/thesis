@@ -17,6 +17,7 @@ use Time\Duration;
 use Time\TimeException;
 use function Thesis\Async\now;
 use function Thesis\Async\timer;
+use function Thesis\Formatter\formatCallSite;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -70,7 +71,7 @@ final readonly class LongWaitDetector implements Subscriber
             scope: $event->taskId,
             what: $this->tasks[$dispatcher][$event->taskId] ?? '#' . $event->taskId,
             at: $event->at,
-            wait: $event->caller === null ? 'a wait of unknown code' : (string) $event->caller,
+            wait: $event->callSite === null ? 'a wait of unknown code' : formatCallSite($event->callSite),
         );
         // A listener before this one may have taken time: the wait may be overdue already.
         $left = max(ZERO_DURATION, $this->threshold)->sub(now()->sub($wait->at));

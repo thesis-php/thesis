@@ -305,7 +305,7 @@ Every `Event\TaskEvent` carries the task's sequential ID and the loop time, incl
 |---|---|
 | `TaskCreated` | The task was queued. Includes its owner ID (null for a root), daemon flag, name, timeout limit and creation location. |
 | `TaskStarted` | The task first runs, before its cancellation check. |
-| `TaskSuspended` | The task yields its fiber. Includes the caller and, for a join, the target task ID. |
+| `TaskSuspended` | The task yields its fiber. Includes the call site and, for a join, the target task ID. |
 | `TaskResumed` | The task gets its fiber back. An already satisfied wait emits neither wait event. |
 | `TaskCancellationRequested` | The first request to cancel this task, with its cause and source task ID when available. |
 | `TaskBodyEnded` | The body and its cleanup finished. Includes their error, if any. Children may still run. |

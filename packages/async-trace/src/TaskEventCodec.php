@@ -6,7 +6,7 @@ namespace Thesis\Async\Trace;
 
 use Thesis\Async\Event;
 use Thesis\Async\Trace\Internal\Describe;
-use Thesis\SourceLocation\Caller;
+use Thesis\SourceLocation\CallSite;
 use Thesis\SourceLocation\Location;
 use Time\Duration;
 use Time\TimeException;
@@ -95,10 +95,11 @@ final readonly class TaskEventCodec
             'event' => 'TaskSuspended',
             'taskId' => $event->taskId,
             'at' => self::elapsed($event->at, $firstEventAt),
-            'caller' => $event->caller === null ? null : [
-                'callee' => $event->caller->callee,
-                'file' => $event->caller->location->file,
-                'line' => $event->caller->location->line,
+            'callSite' => $event->callSite === null ? null : [
+                'function' => $event->callSite->function,
+                'class' => $event->callSite->class,
+                'file' => $event->callSite->location->file,
+                'line' => $event->callSite->location->line,
             ],
             'target' => $event->target,
         ];
@@ -269,7 +270,7 @@ final readonly class TaskEventCodec
     private static function decodeTaskSuspended(array $fields): Event\TaskSuspended
     {
         if (\count($fields) !== 5
-            || !\array_key_exists('caller', $fields)
+            || !\array_key_exists('callSite', $fields)
             || !\array_key_exists('target', $fields)) {
             throw new \InvalidArgumentException('Invalid TaskSuspended fields.');
         }
@@ -277,7 +278,7 @@ final readonly class TaskEventCodec
         return new Event\TaskSuspended(
             taskId: self::positiveInt($fields['taskId'] ?? null),
             at: self::duration($fields['at'] ?? null, signed: false),
-            caller: $fields['caller'] === null ? null : self::caller($fields['caller']),
+            callSite: $fields['callSite'] === null ? null : self::callSite($fields['callSite']),
             target: $fields['target'] === null ? null : self::positiveInt($fields['target']),
         );
     }
@@ -380,17 +381,23 @@ final readonly class TaskEventCodec
             throw new \InvalidArgumentException('Invalid source location.');
         }
 
-        return new Location($fields['file'], self::positiveInt($fields['line'] ?? null));
+        return Location::of($fields['file'], self::positiveInt($fields['line'] ?? null));
     }
 
-    private static function caller(mixed $fields): Caller
+    private static function callSite(mixed $fields): CallSite
     {
-        if (!\is_array($fields) || \count($fields) !== 3 || !\is_string($fields['callee'] ?? null)
-            || $fields['callee'] === '' || !\is_string($fields['file'] ?? null) || $fields['file'] === '') {
-            throw new \InvalidArgumentException('Invalid recorded caller.');
+        if (!\is_array($fields) || \count($fields) !== 4 || !\array_key_exists('class', $fields)
+            || ($fields['class'] !== null && (!\is_string($fields['class']) || $fields['class'] === ''))
+            || !\is_string($fields['function'] ?? null)
+            || $fields['function'] === '' || !\is_string($fields['file'] ?? null) || $fields['file'] === '') {
+            throw new \InvalidArgumentException('Invalid recorded call site.');
         }
 
-        return new Caller(new Location($fields['file'], self::positiveInt($fields['line'] ?? null)), $fields['callee']);
+        return new CallSite(
+            location: Location::of($fields['file'], self::positiveInt($fields['line'] ?? null)),
+            function: $fields['function'],
+            class: $fields['class'],
+        );
     }
 
     private static function error(mixed $fields): CapturedError

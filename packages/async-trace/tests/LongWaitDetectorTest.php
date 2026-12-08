@@ -219,7 +219,7 @@ final class LongWaitDetectorTest
         };
         $dispatcher = new Dispatcher([new LongWaitDetector(threshold: sec(5)), $listener]);
 
-        $dispatcher->dispatch(new TaskSuspended(taskId: 9, at: now(), caller: null, target: null));
+        $dispatcher->dispatch(new TaskSuspended(taskId: 9, at: now(), callSite: null, target: null));
         delay(sec(6));
 
         Assert::same($reports, ['#9 #9 has been waiting 5s in a wait of unknown code']);

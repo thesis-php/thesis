@@ -24,7 +24,7 @@ final class ObserveTest
             }
 
             if ($event instanceof Event\TaskSuspended) {
-                Assert::same($event->caller?->location->file, __FILE__);
+                Assert::same($event->callSite?->location->file, __FILE__);
                 Assert::same($event->target, 2);
             }
         };

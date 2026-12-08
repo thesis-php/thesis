@@ -48,7 +48,7 @@ final class JsonWriterTest
                 'event' => 'TaskSuspended',
                 'taskId' => 1,
                 'at' => '0',
-                'caller' => ['callee' => 'Thesis\Async\delay', 'file' => __FILE__, 'line' => $line],
+                'callSite' => ['function' => 'Thesis\Async\delay', 'class' => null, 'file' => __FILE__, 'line' => $line],
                 'target' => null,
             ],
             ['event' => 'TaskResumed', 'taskId' => 1, 'at' => '1000000000'],
@@ -93,7 +93,7 @@ final class JsonWriterTest
 
         foreach ([
             '{"event":"TaskStarted","taskId":1,"at":0}',
-            '{"event":"TaskSuspended","taskId":1,"at":"0","caller":null}',
+            '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":null}',
             '{"event":"Unknown","taskId":1,"at":"0"}',
             '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
         ] as $line) {

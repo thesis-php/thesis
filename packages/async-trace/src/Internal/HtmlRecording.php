@@ -153,12 +153,12 @@ final class HtmlRecording
             $file = $event->error->getFile();
             $lineNumber = $event->error->getLine();
 
-            return $file !== '' && $lineNumber > 0 ? new Location($file, $lineNumber) : null;
+            return $file !== '' && $lineNumber > 0 ? Location::of($file, $lineNumber) : null;
         }
 
         return match (true) {
             $event instanceof Event\TaskCreated => $event->location,
-            $event instanceof Event\TaskSuspended => $event->caller?->location,
+            $event instanceof Event\TaskSuspended => $event->callSite?->location,
             $event instanceof Header => $event->location,
             $event instanceof Event\TaskStarted, $event instanceof Event\TaskResumed,
             $event instanceof Event\TaskEnded, $event instanceof Event\TaskBodyEnded,

@@ -20,13 +20,13 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Find the file and line of a call or function declaration.
+Find the file and line of a call, function or class declaration.
 
-Use `caller()` inside a library to find the application line that called it. For example, an assertion helper in
+Use `callSite()` inside a library to find the application line that called it. For example, an assertion helper in
 `/app/lib/assertions.php` can report where a check failed:
 
 ```php
-use function Thesis\SourceLocation\caller;
+use function Thesis\SourceLocation\callSite;
 
 function check(bool $condition): void
 {
@@ -34,10 +34,10 @@ function check(bool $condition): void
         return;
     }
 
-    $call = caller(skip: [__DIR__]);
-    $message = $call === null
+    $callSite = callSite();
+    $message = $callSite === null
         ? 'Check failed'
-        : "Check failed at {$call->location}";
+        : "Check failed at {$callSite->location}";
 
     throw new \RuntimeException($message);
 }
@@ -54,19 +54,21 @@ composer require thesis/source-location
 
 ## Call sites
 
-Pass `caller()` the directories that contain your library code. It walks the stack from the innermost frame and returns
-the first call written outside those directories. If your library uses an event loop to invoke callbacks, include the
-loop's directory to skip calls written there too.
+Use `callSite()` in a function or method to capture its immediate call.
+Pass `callSiteOutside()` the directories that contain your library code. Relative paths use the current working directory.
+It walks the stack from the innermost frame and returns the first call written outside those directories.
+If your library uses an event loop to invoke callbacks, include the loop's directory to skip calls written there too.
 
-On the returned `Caller`, `$location` identifies the file and line of the call, and `$callee` names the function or
-method called. In the example above, casting the caller to a string gives `check() at /app/src/Handler.php:42`.
-Closures keep their PHP names. Anonymous class names omit PHP's internal file and line suffix, so a method can appear
-as `class@anonymous::send`.
+The returned `CallSite` holds the location and the raw `function` and `class` names from the PHP stack frame.
+For a function outside a class, `class` is null.
+
+If you already have a stack trace, pass one frame to `CallSite::fromFrame($frame)`.
+It returns `null` when the frame lacks a file, a positive line number or a function name.
 
 ## Source locations
 
 Use `Location::of()` when you have a file and line. Use `Location::ofFunction()` with a reflected function, method or
-closure to find the line where it was declared.
+closure, or `Location::ofClass()` with a reflected class, to find the line where it was declared.
 
 ```php
 use Thesis\SourceLocation\Location;
@@ -74,19 +76,20 @@ use Thesis\SourceLocation\Location;
 $location = Location::of('/app/src/Handler.php', 42);
 
 // Composer project root: /app
-echo $location;            // /app/src/Handler.php:42
-echo $location->shortFile; // src/Handler.php
+echo $location;        // /app/src/Handler.php:42
+echo $location->short; // src/Handler.php:42
 ```
 
 Read `$location->file` and `$location->line` separately when you need structured output. For files outside the project,
 or if the project root is unavailable, `shortFile` keeps the original path. For code run by
-[`eval()`](https://www.php.net/eval), both factories and `caller()` report the file and line of the outermost
+[`eval()`](https://www.php.net/eval), all three factories and both call site functions report the file and line of the outermost
 evaluation.
 
 ## Missing locations
 
-`caller()` skips frames without a source line, such as a callback invoked by the PHP engine. By default it examines
-20 frames, including the call to `caller()` itself. If it finds no matching call, it returns `null`. Increase
+`callSite()` returns `null` when the immediate call has no source line.
+`callSiteOutside()` skips frames without a source line, such as a callback invoked by the PHP engine. By default it examines
+20 frames, including the call to `callSiteOutside()` itself. If it finds no matching call, it returns `null`. Increase
 `$limit` to search a deeper stack.
 
 `Location::ofFunction()` returns `null` when reflection provides no source location, as with a built-in function.

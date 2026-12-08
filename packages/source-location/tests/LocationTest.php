@@ -17,19 +17,20 @@ final class LocationTest
 
         Assert::same($location->file, '/app/src/foo.php');
         Assert::same($location->line, 12);
+        Assert::same($location->short, '/app/src/foo.php:12');
         Assert::same((string) $location, '/app/src/foo.php:12');
     }
 
     public function resolvesCodeOfEval(): void
     {
-        Assert::equals(Location::of("/app/src/foo.php(7) : eval()'d code", 3), new Location('/app/src/foo.php', 7));
+        Assert::equals(Location::of("/app/src/foo.php(7) : eval()'d code", 3), Location::of('/app/src/foo.php', 7));
     }
 
     public function resolvesNestedEvalToOutermost(): void
     {
         Assert::equals(
             actual: Location::of("/app/src/foo.php(7) : eval()'d code(2) : eval()'d code", 1),
-            expected: new Location('/app/src/foo.php', 7),
+            expected: Location::of('/app/src/foo.php', 7),
         );
     }
 
@@ -37,19 +38,36 @@ final class LocationTest
     {
         $file = "/app/src/foo.php(0) : eval()'d code";
 
-        Assert::equals(Location::of($file, 3), new Location($file, 3));
+        Assert::same(Location::of($file, 3)->file, $file);
+    }
+
+    public function keepsEvalMarkerInsideDirectoryName(): void
+    {
+        $file = "/app/cache(2) : eval()'d code/lib.php";
+
+        Assert::same(Location::of($file, 8)->file, $file);
+        Assert::same(Location::of($file . "(6) : eval()'d code", 8)->file, $file);
     }
 
     public function resolvesEvalOfFileWithNewline(): void
     {
-        Assert::equals(Location::of("/app/a\nb/foo.php(7) : eval()'d code", 3), new Location("/app/a\nb/foo.php", 7));
+        Assert::equals(Location::of("/app/a\nb/foo.php(7) : eval()'d code", 3), Location::of("/app/a\nb/foo.php", 7));
+    }
+
+    public function locatesClass(): void
+    {
+        $object = new class {};
+        $line = __LINE__ - 1;
+
+        Assert::equals(Location::ofClass(new \ReflectionClass($object)), Location::of(__FILE__, $line));
+        Assert::null(Location::ofClass(new \ReflectionClass(\stdClass::class)));
     }
 
     public function locatesFunction(): void
     {
         $closure = static fn() => null;
 
-        Assert::equals(Location::ofFunction(new \ReflectionFunction($closure)), new Location(__FILE__, __LINE__ - 2));
+        Assert::equals(Location::ofFunction(new \ReflectionFunction($closure)), Location::of(__FILE__, __LINE__ - 2));
     }
 
     public function locatesFunctionDeclaredInEval(): void
@@ -57,7 +75,7 @@ final class LocationTest
         /** @var \Closure */
         $closure = eval('return eval("return static fn() => null;");');
 
-        Assert::equals(Location::ofFunction(new \ReflectionFunction($closure)), new Location(__FILE__, __LINE__ - 2));
+        Assert::equals(Location::ofFunction(new \ReflectionFunction($closure)), Location::of(__FILE__, __LINE__ - 2));
     }
 
     public function doesNotLocateInternalFunction(): void
@@ -80,7 +98,7 @@ final class LocationTest
 
     public function shortensFileUnderProjectRoot(): void
     {
-        Assert::same(self::projectRoot() . '/' . new Location(__FILE__, 1)->shortFile, __FILE__);
+        Assert::same(self::projectRoot() . '/' . Location::of(__FILE__, 1)->shortFile, __FILE__);
     }
 
     public function keepsFileIfProjectRootIsOutsideOpenBasedir(): void
@@ -96,7 +114,7 @@ final class LocationTest
                 return false;
             });
             ini_set('open_basedir', $src . ':' . $vendor);
-            echo new \Thesis\SourceLocation\Location('/elsewhere/foo.php', 1)->shortFile;
+            echo \Thesis\SourceLocation\Location::of('/elsewhere/foo.php', 1)->shortFile;
             PHP;
         $process = proc_open(
             command: [PHP_BINARY, '-r', $code, self::projectRoot() . '/vendor', \dirname(__DIR__) . '/src'],
@@ -113,7 +131,7 @@ final class LocationTest
 
     public function keepsFileOutsideProjectRoot(): void
     {
-        Assert::same(new Location('/elsewhere/foo.php', 1)->shortFile, '/elsewhere/foo.php');
+        Assert::same(Location::of('/elsewhere/foo.php', 1)->shortFile, '/elsewhere/foo.php');
     }
 
     /**

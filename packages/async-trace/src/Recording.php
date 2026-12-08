@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Async\Trace;
 
 use Thesis\Dispatcher;
+use Thesis\SourceLocation\Location;
 use function Thesis\Async\attachObserver;
 use function Thesis\exceptionally;
-use function Thesis\SourceLocation\caller;
 
 /**
  * @api
@@ -30,7 +30,7 @@ final class Recording
      * @internal
      * @param ?non-empty-string $file
      */
-    public static function open(?string $file): self
+    public static function open(?string $file, ?Location $location): self
     {
         if ($file === null) {
             $configured = getenv('THESIS_TRACE_FILE');
@@ -39,12 +39,12 @@ final class Recording
 
         try {
             if ($file !== null) {
-                return new self($file, exceptionally(static fn() => fopen($file, 'w')));
+                return new self($file, exceptionally(static fn() => fopen($file, 'w')), $location);
             }
 
             self::prepareDirectory();
 
-            return self::createTimestamped();
+            return self::createTimestamped($location);
         } catch (\ErrorException $error) {
             throw new \RuntimeException("Cannot open trace recording: {$error->getMessage()}", previous: $error);
         }
@@ -71,8 +71,8 @@ final class Recording
     private function __construct(
         string $path,
         private readonly mixed $stream,
+        ?Location $location,
     ) {
-        $location = caller(skip: [__DIR__])?->location;
         $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream, location: $location)]));
         $this->pid = getmypid();
         $resolved = realpath($path);
@@ -193,7 +193,7 @@ final class Recording
         }
     }
 
-    private static function createTimestamped(): self
+    private static function createTimestamped(?Location $location): self
     {
         $stamp = date('Y-m-d\TH-i-s');
         $mask = umask(0o077);
@@ -211,7 +211,7 @@ final class Recording
                 $stream = self::createExclusive($path);
 
                 if ($stream !== null) {
-                    return new self($path, $stream);
+                    return new self($path, $stream, $location);
                 }
             }
         } finally {

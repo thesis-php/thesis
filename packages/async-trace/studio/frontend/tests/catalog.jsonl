@@ -4,13 +4,13 @@
 {"event":"TaskCreated","taskId":2,"at":"2000000","parent":1,"daemon":false,"name":"products.query","limit":null,"location":{"file":"/app/Catalog.php","line":21}}
 {"event":"TaskCreated","taskId":3,"at":"3000000","parent":1,"daemon":false,"name":"prices.fetch","limit":null,"location":{"file":"/app/Catalog.php","line":22}}
 {"event":"TaskCreated","taskId":4,"at":"4000000","parent":1,"daemon":false,"name":"cache.refresh","limit":null,"location":{"file":"/app/Catalog.php","line":23}}
-{"event":"TaskSuspended","taskId":1,"at":"6000000","caller":{"file":"/app/Catalog.php","line":25,"callee":"Thesis\\Async\\Task::await"},"target":3}
+{"event":"TaskSuspended","taskId":1,"at":"6000000","callSite":{"file":"/app/Catalog.php","line":25,"function":"await","class":"Thesis\\Async\\Task"},"target":3}
 {"event":"TaskStarted","taskId":2,"at":"6000000"}
-{"event":"TaskSuspended","taskId":2,"at":"12000000","caller":{"file":"/app/Products.php","line":51,"callee":"Database::read"},"target":null}
+{"event":"TaskSuspended","taskId":2,"at":"12000000","callSite":{"file":"/app/Products.php","line":51,"function":"read","class":"Database"},"target":null}
 {"event":"TaskStarted","taskId":3,"at":"12000000"}
-{"event":"TaskSuspended","taskId":3,"at":"24000000","caller":{"file":"/app/Prices.php","line":38,"callee":"Transport::read"},"target":null}
+{"event":"TaskSuspended","taskId":3,"at":"24000000","callSite":{"file":"/app/Prices.php","line":38,"function":"read","class":"Transport"},"target":null}
 {"event":"TaskStarted","taskId":4,"at":"24000000"}
-{"event":"TaskSuspended","taskId":4,"at":"32000000","caller":{"file":"/app/Cache.php","line":19,"callee":"Cache::flush"},"target":null}
+{"event":"TaskSuspended","taskId":4,"at":"32000000","callSite":{"file":"/app/Cache.php","line":19,"function":"flush","class":"Cache"},"target":null}
 {"event":"TaskResumed","taskId":2,"at":"90000000"}
 {"event":"TaskBodyEnded","taskId":2,"at":"104000000","error":null}
 {"event":"TaskEnded","taskId":2,"at":"104000000","outcome":"Returned","error":null}

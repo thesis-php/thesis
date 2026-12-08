@@ -82,6 +82,8 @@ only `\stdClass` itself shows its properties, not a subclass of it.
 
 ## Code
 
+Use `formatCallSite($site)` with a captured `CallSite` to print the invoked function and the line of the call.
+
 ```php
 formatClass(Service::class);                 // App\Service
 formatClass(new class extends Base {});      // App\Base@/app/src/foo.php:12

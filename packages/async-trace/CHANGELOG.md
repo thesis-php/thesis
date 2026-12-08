@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Task suspensions expose the call site with the PHP function and class names.
+
 - Start recording with `startTracing()`. Call `$recording->stop()` to finish early or let shutdown save the snapshot.
 
 - The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show its JSONL path at startup.
