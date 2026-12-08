@@ -9,7 +9,7 @@ use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks.',
+    description: 'Thesis Time provides a Time\Duration polyfill and helpers for timeouts and elapsed time.',
     licenseSince: 2026,
     version: '0.4',
     keywords: ['php', 'time', 'duration', 'clock', 'stopwatch', 'psr-20', 'polyfill'],

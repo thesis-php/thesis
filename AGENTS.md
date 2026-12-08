@@ -112,7 +112,7 @@ the whole monorepo is for the final check.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Find source locations and callers outside a library, including in code run by eval().
 - `testo-plugin`: Testo plugins for the async event loop, virtual time and PHP errors as test failures. Requires: async.
-- `time`: Time\Duration polyfill for PHP 8.2+ with parsing, conversions, a stopwatch and PSR-20 clocks.
+- `time`: Thesis Time provides a Time\Duration polyfill and helpers for timeouts and elapsed time.
 - `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.
 
 <!-- packages:end -->
