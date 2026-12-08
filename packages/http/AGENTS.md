@@ -14,6 +14,8 @@ contract for streaming bytes and trailers. Server implementation details live in
 
 ## Invariants
 
+- Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
+
 - One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
 - Server middleware calls `$next()` without arguments. It can call again after the previous call returns or throws.
   Each call passes the original request and context. Reject overlapping

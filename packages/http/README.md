@@ -365,6 +365,48 @@ no bytes. A `ReplayableBody` lets its owner open another reader, but the request
 When a handler deserializes the body into a DTO, retry the operation that uses the DTO after deserialization.
 A retry runs downstream code again, so any side effects from an earlier attempt must be safe to repeat.
 
+#### Cross-origin requests
+
+Use `Server\Cors` to share responses with browser code from other origins. Origins match exactly,
+including scheme and port. Pass `['*']` for public access, or list origins explicitly to allow credentials.
+Methods default to GET and HEAD. List any additional request header names a browser may ask to send.
+
+```php
+use Thesis\Http\Response;
+use Thesis\Http\Server\Cors;
+use Thesis\Http\Server\Pipeline;
+use Thesis\Http\Server\Route;
+use Thesis\Http\Server\Router;
+
+$cors = new Cors(
+    origins: ['https://app.example'],
+    methods: ['PATCH'],
+    headers: ['Content-Type'],
+    credentials: true,
+    exposeHeaders: ['ETag'],
+    maxAge: \Thesis\Time\sec(600),
+);
+
+// Use one policy for the whole router, including routing errors.
+$handler = Pipeline::wrap($router, [$cors]);
+
+// Or register the policy only on the routes that share it.
+$router = new Router([
+    Route::patch('/items/{id}', Pipeline::wrap($updateItem, [$cors])),
+    Route::options('/items/{id}', Pipeline::wrap(static fn() => new Response(204), [$cors])),
+]);
+```
+
+Use `exposeHeaders` to let browser code read additional response headers. Set `maxAge` to let the browser
+reuse a successful preflight for up to that duration, rounded down to whole seconds. By default, Cors omits
+`Access-Control-Max-Age`. Pass `\Thesis\Time\ZERO_DURATION` to send an explicit zero.
+
+A preflight is an OPTIONS request with both Origin and Access-Control-Request-Method. Cors answers it
+before calling the next handler, with 204 when the origin, method and requested headers are allowed,
+or 403 otherwise. Place Cors before authentication middleware so the preflight can reach it.
+Other requests reach the handler as usual. Cors grants browser access to the returned response
+only for an allowed origin and method. The handler remains responsible for authorization.
+
 ### Connection lifetime
 
 The server constructor takes a `Config` and the request handler and does no I/O.

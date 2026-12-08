@@ -33,6 +33,9 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Add `Server\Cors` middleware for a router or individual handler, with credentials, exposed response headers
+  and a configurable preflight cache lifetime.
+
 - Stream multipart form fields and file uploads with `Request::takeMultipartForm()`.
 
 - Trust one reverse proxy per TCP endpoint for the client IP and external request scheme.
