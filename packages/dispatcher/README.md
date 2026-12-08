@@ -113,9 +113,13 @@ $dispatcher = new Dispatcher([$counts, $announce]);
 
 ## Nested events
 
-A listener can declare a second parameter, `Dispatcher $dispatcher`, to send another event. The nested
-`dispatch()` calls all matching listeners before the next listener of the original event runs.
-If an audit listener needs to record the original event first, register it before the listener that sends the new one.
+```php
+static function (EmailVerified $event, Dispatcher $dispatcher) {
+    $dispatcher->dispatch(new UserRegistered($event->email));
+};
+```
+
+The nested event reaches its listeners before dispatch of the original event continues.
 
 ## Efficient dispatching
 
@@ -163,3 +167,14 @@ in a closure. If you declare parameters after the dispatcher, make them optional
 
 If a listener throws, `dispatch()` propagates the exception and skips the remaining listeners. If a listener
 suspends the current fiber, dispatch resumes with it and the next listener runs after it returns.
+
+## PSR-14
+
+Thesis uses events as notifications. A welcome email listener and an audit listener can both observe
+`UserRegistered`. If either could stop delivery, their registration order would decide whether the other
+ever heard about the registration.
+
+[PSR-14](https://www.php-fig.org/psr/psr-14/) requires support for stoppable events and returns the event
+to the caller so listeners can pass information back through it. Thesis leaves those features out:
+`dispatch()` returns `void`, and events carry no flag for stopping delivery. Code that needs PSR-14
+interoperability can provide it in a separate adapter.
