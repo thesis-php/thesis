@@ -23,10 +23,12 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
   and give the practical difference before discussing their shared behaviour.
 - Show one typical call in the introduction. Let the code demonstrate the outcome. If error handling matters,
   a small `try`/`catch` can show it without introducing logging infrastructure or a second example.
-- Prefer a short PHP example to a paragraph about how to use an API. Show the call and how the caller uses its result.
+- Prefer a short PHP example to a paragraph about how to use an API. Show only the part the reader needs:
+  a callback on its own can show its parameters and body. Include setup, invocation or output when it explains the point.
   Reuse classes and variables from earlier examples. Keep related calls in one code block, then explain only what
   the code leaves unclear.
-- Use short headings that name the subject, such as `Error levels`. Explain defaults where the reader chooses an option.
+- Name each section in at most three words, such as `Error levels` or `Efficient dispatching`.
+  Explain defaults where the reader chooses an option.
   Include implementation details when they explain something the caller must do.
 - Put exceptional cases together near the end. State when each case arises and what to do.
   Give fiber safety a brief closing note when it limits use of an otherwise synchronous API.
