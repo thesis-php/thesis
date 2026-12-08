@@ -24,6 +24,11 @@ import DefaultTheme from 'vitepress/theme';
   overflow-wrap: anywhere;
 }
 
+:global(.vp-doc a > code) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 :global(.component-icon) {
   display: inline-block;
   margin-right: 0.2em;
