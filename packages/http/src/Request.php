@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http;
 
+use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\Internal\PendingBody;
 use Thesis\Net\Address;
 use Thesis\Net\InetAddress;
@@ -145,6 +146,21 @@ final class Request
                 ini_set('display_errors', $display);
             }
         }
+    }
+
+    /**
+     * Takes the body immediately. Iteration streams each part and skips its unread bytes before advancing.
+     * Malformed input raises InvalidMultipartForm while opening the form, reading a part or advancing.
+     *
+     * @param positive-int $maxParts
+     * @param positive-int $maxHeaderBytes maximum bytes in each part's header section
+     * @return \Traversable<int, MultipartPart>
+     * @throws \LogicException if the body has already been taken
+     * @throws InvalidMultipartForm if the request has no valid multipart/form-data boundary
+     */
+    public function takeMultipartForm(int $maxParts = 1000, int $maxHeaderBytes = 16 * 1024): \Traversable
+    {
+        return MultipartReader::parts($this->takeBody(), $this->headers, $maxParts, $maxHeaderBytes);
     }
 
     /**

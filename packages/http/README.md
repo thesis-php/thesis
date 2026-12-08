@@ -77,6 +77,27 @@ the media type in your handler. It takes the body once and returns an array with
 Exceeding the byte limit or PHP's input limits throws `OverflowException`. If the server locks `display_errors` on,
 form decoding throws `RuntimeException` because PHP silently drops fields over its nesting limit.
 
+Use `$request->takeMultipartForm()` to take a multipart/form-data body once and stream its parts in
+wire order. Names are literal and may repeat. Each part is a reader with a field name, an optional
+client-supplied filename and an optional content type. Finish using the part before advancing.
+The next iteration skips any unread bytes. Closing an unfinished part abandons the form.
+
+```php
+foreach ($request->takeMultipartForm() as $part) {
+    if ($part->name === 'title') {
+        $title = $part->readAll(limit: 4096);
+    } elseif ($part->name === 'attachment') {
+        while (($bytes = $part->read(8192)) !== null) {
+            $destination->write($bytes);
+        }
+    }
+}
+```
+
+`maxParts` defaults to 1000 and `maxHeaderBytes` to 16 KiB per part. The server's body limit
+also applies. Catch `InvalidMultipartForm` around the loop to handle malformed or truncated forms
+and multipart parsing limits. Delimiter lines allow up to 1024 bytes of trailing whitespace.
+
 Use `Response::movedPermanently('/new')` for a 301 redirect or `Response::found('/new')` for a 302.
 Clients may follow either with a GET after a POST.
 After handling a POST, return `Response::seeOther('/result')` (303) to direct the client to GET the result page.

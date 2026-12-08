@@ -33,6 +33,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Stream multipart form fields and file uploads with `Request::takeMultipartForm()`.
+
 - Trust one reverse proxy per TCP endpoint for the client IP and external request scheme.
 
 - Read request cookies through `$request->cookies` and append `Set-Cookie` fields with `Response::withAddedCookie()`.

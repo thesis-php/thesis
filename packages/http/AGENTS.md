@@ -33,6 +33,7 @@ contract for streaming bytes and trailers. Server implementation details live in
 - On requests and responses, `takeJson()` shares the single handoff with `takeBody()`, including when decoding fails.
 - URL-encoded forms share the request body handoff. A PHP input limit must fail the whole form because partial fields could change its meaning.
   With `display_errors` enabled, PHP drops fields over `max_input_nesting_level` without raising a warning.
+- Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - Trailer fields may be pending until the reader finishes.
 - The incoming request has read-only metadata, no `with…` methods and cannot be cloned.
