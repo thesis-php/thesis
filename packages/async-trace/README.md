@@ -42,7 +42,20 @@ observe(new Dispatcher([$writer]), static fn() => async(static function (Group $
 
 ## Record to a file
 
-Wrap the task that starts the application:
+Call `startTracing()` at the beginning of a script to record until shutdown.
+Keep the returned recording to stop earlier and save the HTML snapshot immediately:
+
+```php
+use function Thesis\Async\Trace\startTracing;
+
+$recording = startTracing();
+// Run the tasks to record.
+$recording->stop();
+```
+
+Calling `stop()` again has no effect. Each call to `startTracing()` starts a separate recording.
+
+To record just one callback, wrap the task that starts the application:
 
 ```php
 use function Thesis\Async\async;

@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Async\Trace\Internal;
+namespace Thesis\Async\Trace;
 
+use Thesis\Dispatcher;
+use function Thesis\Async\attachObserver;
 use function Thesis\exceptionally;
 
 /**
- * @internal
+ * @api
  */
-final class RecordingFile
+final class Recording
 {
     private const string DIRECTORY = 'var/traces';
     private const int EXPORT_TIMEOUT_NS = 5 * 1_000_000_000;
@@ -22,6 +24,7 @@ final class RecordingFile
     private static ?string $shutdownMemory = null;
 
     /**
+     * @internal
      * @param ?non-empty-string $file
      */
     public static function open(?string $file): self
@@ -52,20 +55,26 @@ final class RecordingFile
     private readonly int|false $pid;
 
     /**
+     * @var (\Closure(): void)|null
+     */
+    private ?\Closure $detach;
+
+    /**
      * @param non-empty-string $path
      * @param resource $stream
      */
     private function __construct(
         string $path,
-        public readonly mixed $stream,
+        private readonly mixed $stream,
     ) {
+        $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream)]));
         $this->pid = getmypid();
         $resolved = realpath($path);
         $this->path = $resolved === false ? $path : $resolved;
 
         if (self::$active === null) {
             // Loading the exporter during shutdown can exhaust the remaining PHP memory.
-            class_exists(HtmlRecording::class);
+            class_exists(Internal\HtmlRecording::class);
             self::$active = [];
             register_shutdown_function(static function () {
                 self::$shutdownMemory = null;
@@ -83,12 +92,22 @@ final class RecordingFile
         self::report("Recording: {$this->path}");
     }
 
-    public function finish(?float $deadline = null): void
+    /**
+     * Stops recording and saves the HTML snapshot. Repeated calls have no effect.
+     */
+    public function stop(): void
     {
-        if (!\is_resource($this->stream)) {
+        $this->finish();
+    }
+
+    private function finish(?float $deadline = null): void
+    {
+        if ($this->detach === null) {
             return;
         }
 
+        ($this->detach)();
+        $this->detach = null;
         unset(self::$active[spl_object_id($this)]);
 
         if (self::$active === []) {
@@ -102,7 +121,7 @@ final class RecordingFile
         }
 
         try {
-            $html = HtmlRecording::save($this->path, $deadline);
+            $html = Internal\HtmlRecording::save($this->path, $deadline);
             $link = self::fileUrl($html);
             self::report("Trace Studio: {$link}");
         } catch (\Throwable $error) {
@@ -203,4 +222,6 @@ final class RecordingFile
             return null;
         }
     }
+
+    private function __clone() {}
 }

@@ -19,6 +19,7 @@ lives here. The format is described in `README.md`.
   Build it with `make -C packages/async-trace/studio build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.
 - When the callback returns or throws, the recorder saves a private HTML snapshot with PHP snippets from the working
   directory beside the NDJSON. Embedded recordings open before any other source and do not replace the recent file.
+- Keep a recording active even when the caller discards the handle. Detach its observer before closing the stream.
 - One shutdown handler exports each active NDJSON in a separate PHP process and links to the NDJSON if export fails.
   PHP can skip destructors on fatal errors. Exporting in the dying process can exhaust memory and change its exit status.
   A suspended fiber can run its finally block after the shutdown handler, so finishing twice must be safe. Every process closes its own stream. Only the process

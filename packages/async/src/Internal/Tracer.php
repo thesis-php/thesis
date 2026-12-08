@@ -29,22 +29,16 @@ final class Tracer
     public static ?self $active = null;
 
     /**
-     * @template T
-     * @param callable(): T $fn
-     * @return T
+     * @return \Closure(): void
      */
-    public static function observe(Dispatcher $dispatcher, callable $fn): mixed
+    public static function attach(Dispatcher $dispatcher): \Closure
     {
         $tracer = self::$active ??= new self();
         $tracer->dispatchers[] = $dispatcher;
         $key = array_key_last($tracer->dispatchers);
         $tracer->refreshDispatchers();
 
-        try {
-            return $fn();
-        } finally {
-            $tracer->detach($key, $dispatcher);
-        }
+        return static fn() => $tracer->detach($key, $dispatcher);
     }
 
     /**
@@ -86,6 +80,10 @@ final class Tracer
      */
     private function detach(int $key, Dispatcher $dispatcher): void
     {
+        if (!isset($this->dispatchers[$key])) {
+            return;
+        }
+
         unset($this->dispatchers[$key]);
         $this->refreshDispatchers();
 

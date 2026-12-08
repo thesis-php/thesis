@@ -23,7 +23,25 @@ use const Thesis\Async\Internal\SUPPRESSED;
  */
 function observe(Dispatcher $dispatcher, callable $fn): mixed
 {
-    return Internal\Tracer::observe($dispatcher, $fn);
+    $detach = attachObserver($dispatcher);
+
+    try {
+        return $fn();
+    } finally {
+        $detach();
+    }
+}
+
+/**
+ * Observes tasks across the loop until the returned closure is called.
+ * Listeners must not throw, suspend or change the task tree.
+ *
+ * @api
+ * @return \Closure(): void
+ */
+function attachObserver(Dispatcher $dispatcher): \Closure
+{
+    return Internal\Tracer::attach($dispatcher);
 }
 
 /**

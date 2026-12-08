@@ -4,8 +4,17 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Trace;
 
-use Thesis\Dispatcher;
-use function Thesis\Async\observe;
+/**
+ * Records task events until stop() or program shutdown.
+ *
+ * @api
+ * @param non-empty-string|null $file file to create or overwrite
+ * @throws \RuntimeException if the recording cannot be opened
+ */
+function startTracing(?string $file = null): Recording
+{
+    return Recording::open($file);
+}
 
 /**
  * Records task events while $fn runs. With no file or THESIS_TRACE_FILE, creates a file under ./var/traces/.
@@ -19,11 +28,11 @@ use function Thesis\Async\observe;
  */
 function trace(callable $fn, ?string $file = null): mixed
 {
-    $recording = Internal\RecordingFile::open($file);
+    $recording = startTracing($file);
 
     try {
-        return observe(new Dispatcher([new JsonWriter($recording->stream)]), $fn);
+        return $fn();
     } finally {
-        $recording->finish();
+        $recording->stop();
     }
 }

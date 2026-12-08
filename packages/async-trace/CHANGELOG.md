@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Start recording with `startTracing()`. Call `$recording->stop()` to finish early or let shutdown save the snapshot.
+
 - The JSONL header’s `$schema` field links to the JSON Schema describing the header and all task events.
 - `TaskEventCodec` encodes and decodes task events from `Thesis\Async\Event` directly.
 - `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.jsonl` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with a link to the JSONL if export fails.

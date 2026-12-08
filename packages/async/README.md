@@ -311,6 +311,8 @@ Every `Event\TaskEvent` carries the task's sequential ID and the loop time, incl
 | `TaskBodyEnded` | The body and its cleanup finished. Includes their error, if any. Children may still run. |
 | `TaskEnded` | All children finished. Includes the final outcome and the error on failure. |
 
+Use `$detach = attachObserver($dispatcher)` to observe across several calls. Call `$detach()` to stop.
+
 Overlapping observations share IDs. A listener attached mid-run can see a task whose creation it missed.
 Attaching the same dispatcher twice delivers each event twice until one observation ends.
 Its last observation sends `Event\ObserverDetached`. The next observation starts numbering at 1

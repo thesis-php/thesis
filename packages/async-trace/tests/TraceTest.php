@@ -42,6 +42,28 @@ final class TraceTest
         }
     }
 
+    public function stopsRecordingBeforeTheNextTask(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'record-test-');
+        \assert($file !== false);
+
+        try {
+            $recording = startTracing($file);
+            async(static fn() => 1);
+            $recording->stop();
+            $contents = file_get_contents($file);
+            \assert($contents !== false);
+            Assert::true(str_contains($contents, '"outcome":"Returned"'));
+            Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
+            async(static fn() => 2);
+            $recording->stop();
+            Assert::same(file_get_contents($file), $contents);
+        } finally {
+            @unlink($file);
+            @unlink($file . '.html');
+        }
+    }
+
     public function createsSeparateRecordingsUnderTheWorkingDirectory(): void
     {
         $cwd = getcwd();
@@ -115,6 +137,7 @@ final class TraceTest
         }
     }
 
+    #[DataSet(['return;', 0, '', '', true])]
     #[DataSet(['exit(23);', 23])]
     #[DataSet(['pcntl_signal(SIGCHLD, SIG_IGN); exit(23);', 23])]
     #[DataSet([
@@ -150,12 +173,19 @@ final class TraceTest
         int $status,
         string $error = '',
         string $failure = '',
+        bool $standalone = false,
     ): void {
         $file = tempnam(sys_get_temp_dir(), 'record-test-');
         \assert($file !== false);
         $code = <<<'PHP'
             require $argv[1];
-            Thesis\Async\Trace\trace(static fn() => Thesis\Async\async(static fn() => eval($argv[3])), $argv[2]);
+            $run = static fn() => Thesis\Async\async(static fn() => eval($argv[3]));
+            if ($argv[4] === 'standalone') {
+                Thesis\Async\Trace\startTracing($argv[2]);
+                $run();
+            } else {
+                Thesis\Async\Trace\trace($run, $argv[2]);
+            }
             PHP;
 
         try {
@@ -173,7 +203,7 @@ final class TraceTest
                 command: [
                     PHP_BINARY, '-d', 'memory_limit=32M', '-d', 'error_reporting=-1', '-d', 'display_errors=stderr',
                     '-d', 'disable_functions=' . $disabled, '-r', $code, \dirname(__DIR__, 3) . '/vendor/autoload.php',
-                    $file, $body,
+                    $file, $body, $standalone ? 'standalone' : 'callback',
                 ],
                 descriptor_spec: [2 => ['pipe', 'w']],
                 pipes: $pipes,

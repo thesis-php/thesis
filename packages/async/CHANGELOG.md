@@ -11,6 +11,8 @@ The package was rewritten around a task-based event loop. Start a group with `as
 
 ### Added
 
+- Attach a task observer with `attachObserver()` and call the returned closure to detach it.
+
 - Check cancellation without yielding with `throwIfCancelled()`.
 
 - Schedule a one-shot callback with `timer()`. Pass `referenced: false` for diagnostic timers.
