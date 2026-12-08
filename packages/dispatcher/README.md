@@ -66,6 +66,8 @@ a new dispatcher.
 
 In a method signature, `self` refers to the declaring class and `parent` to its parent.
 
+The dispatcher finds the matching listeners once per event class and reuses that list for dispatch and lookup.
+
 ## Subscribers
 
 Implement `Thesis\Dispatcher\Subscriber` to keep several listeners on one object. Pass the subscriber alongside
@@ -115,19 +117,38 @@ A listener can declare a second parameter, `Dispatcher $dispatcher`, to send ano
 `dispatch()` calls all matching listeners before the next listener of the original event runs.
 If an audit listener needs to record the original event first, register it before the listener that sends the new one.
 
-## Checking for listeners
-
-Use `listens(QueryExecuted::class)` for a yes-or-no check before building an expensive event. Use `for()` to check
-several classes at once or keep the result for later. It returns the same dispatcher if any class has a listener,
-or `null` if none do. Calling `for()` without arguments also returns `null`. The dispatcher caches matches per class.
+## Efficient dispatching
 
 ```php
-// Once, when creating the query logger
-$this->queries = $dispatcher->for(QueryExecuted::class);
+final readonly class RegistrationEvents
+{
+    private ?Dispatcher $registered;
 
-// After each query, the trace and event are built only if someone listens.
-$this->queries?->dispatch(new QueryExecuted($sql, debug_backtrace()));
+    private ?Dispatcher $verified;
+
+    public function __construct(Dispatcher $dispatcher)
+    {
+        $this->registered = $dispatcher->for(UserRegistered::class);
+        $this->verified = $dispatcher->for(EmailVerified::class);
+    }
+
+    public function registered(string $email): void
+    {
+        $this->registered?->dispatch(new UserRegistered($email));
+    }
+
+    public function verified(string $email): void
+    {
+        $this->verified?->dispatch(new EmailVerified($email));
+    }
+}
 ```
+
+The constructor checks each event class once. Each property holds the same dispatcher if that event has a listener,
+or `null` otherwise. With `null`, PHP skips the call and the event construction.
+
+For a one-off check, `$dispatcher->listens(UserRegistered::class)` returns a boolean. Pass several classes to `for()`
+to get the dispatcher if any of them has a listener. With no arguments, `for()` returns `null`.
 
 ## Errors
 
