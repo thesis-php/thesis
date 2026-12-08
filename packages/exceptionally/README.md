@@ -22,15 +22,22 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-`exceptionally()` turns PHP errors into exceptions, for a synchronous callable. You can call it in any fiber.
-It throws selected errors even under `@`. Use `Thesis\exceptionallyIfReported()` to respect `error_reporting()` and `@`.
-The callable must stay in that fiber and restore any error handlers it installs before it returns or throws.
+`Thesis\exceptionally()` and `Thesis\exceptionallyIfReported()` run a callable and convert PHP errors into
+[`\ErrorException`](https://www.php.net/ErrorException), preserving the original message, severity, file and line.
+
+- `exceptionally()` throws for selected error levels even when
+  [`@`](https://www.php.net/language.operators.errorcontrol) or
+  [`error_reporting()`](https://www.php.net/error_reporting) suppresses the error.
+- `exceptionallyIfReported()` throws for those levels only when PHP's reporting settings allow the error.
 
 ```php
 use function Thesis\exceptionally;
 
-// throws \ErrorException instead of a warning and false
-$content = exceptionally(static fn() => file_get_contents('/path/to/file'));
+try {
+    $content = exceptionally(file_get_contents('/path/to/file', ...));
+} catch (\ErrorException $error) {
+    // handle
+}
 ```
 
 ## Installation
@@ -39,4 +46,41 @@ $content = exceptionally(static fn() => file_get_contents('/path/to/file'));
 composer require thesis/exceptionally
 ```
 
-Requires PHP 8.2+. No extensions.
+## Which errors become exceptions?
+
+By default, both functions select all error levels except
+[`E_DEPRECATED`](https://www.php.net/errorfunc.constants#constant.e-deprecated) and
+[`E_USER_DEPRECATED`](https://www.php.net/errorfunc.constants#constant.e-user-deprecated).
+Pass an error mask as the second argument to choose which levels to convert.
+
+```php
+exceptionally($fn, E_WARNING | E_USER_WARNING);
+exceptionally($fn, E_ALL); // Include deprecations.
+```
+
+Both functions pass errors they leave unconverted to the previous handler. In nested calls, the innermost call
+determines which levels to convert and whether to respect suppression.
+
+## How it works
+
+Both functions install a temporary PHP error handler with
+[`set_error_handler()`](https://www.php.net/set_error_handler) before invoking the callable.
+When the callable returns or throws, a `finally` block calls
+[`restore_error_handler()`](https://www.php.net/restore_error_handler) to restore the
+previous handler.
+PHP removes one handler at a time, so if the callable installs its own handler, restore it in its own `finally` block.
+
+## Caveats
+
+**Returning `false`.** Both functions return the callable's result unless it is `false`. In that case they throw an
+`\ErrorException` with severity
+[`E_WARNING`](https://www.php.net/errorfunc.constants#constant.e-warning),
+even if PHP emitted no warning. If `false` is expected,
+convert it inside the callable. For example, map the end-of-file result from [`fgets()`](https://www.php.net/fgets)
+to `null`.
+
+**Generators.** Calling a generator function returns a generator before its body runs. To catch warnings during
+iteration, wrap the operation that can warn inside the generator body.
+
+**Fibers.** PHP shares error handlers across fibers. Do not suspend the current fiber or start or resume another
+fiber inside the callable.

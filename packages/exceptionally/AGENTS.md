@@ -1,6 +1,6 @@
 # thesis/exceptionally
 
-`exceptionally()` throws the PHP errors of a callable as `\ErrorException`. The quick start is in `README.md` and the API details are in `docs/reference.md`.
+`exceptionally()` throws the PHP errors of a callable as `\ErrorException`. See `README.md` for usage and API details.
 
 ## Rules
 
@@ -23,7 +23,7 @@
   The return type `(T is false ? never : T)` of `callable(): T` is distributed by PHPStan over a union
   (`bool` to `true`, `string|bool` to `string|true`), `callable(): (T|false)` returning `T` is not
   (`types/ExceptionallyTypes.php`). The exception has `E_WARNING`: it stands for the warning.
-  Accepted: `false` as an answer throws too (`fgets()` at the end), the caller returns something else (`docs/reference.md`).
+  Accepted: `false` as an answer throws too (`fgets()` at the end), the caller returns something else (`README.md`).
   Rejected: no check (the caller repeats `=== false` and forgets it); narrowing by the PHPStan extension
   for a list of functions (suppression, levels and handlers decide at runtime); a second function with the check,
   or wrappers per function like `thecodingmachine/safe` (one more choice for no gain); rethrowing the last
