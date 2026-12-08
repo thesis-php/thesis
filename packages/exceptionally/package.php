@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
 
@@ -25,5 +26,5 @@ return new Manifest(
             reason: 'error_suppression puts @ before trigger_error() of E_USER_DEPRECATED, the tests need it unsuppressed.',
         ),
     ],
-    documentation: true,
+    documentation: new Documentation(icon: 'shield-exclamation-point'),
 );

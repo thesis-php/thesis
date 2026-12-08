@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitepress';
-import { prepareGuides } from './guides.mjs';
+import { componentIcon, prepareGuides } from './guides.mjs';
 
 const packages = JSON.parse(await readFile('catalog.json', 'utf8'));
 const base = process.env.THESIS_DOCS_BASE || '/';
@@ -25,7 +25,7 @@ export default defineConfig({
     ],
     sidebar: [{
       text: 'Components',
-      items: packages.map(({ dir }) => ({ text: dir, link: '/' + dir + '/' })),
+      items: packages.map(({ dir, icon }) => ({ text: componentIcon(icon) + ' ' + dir, link: '/' + dir + '/' })),
     }],
     outline: { level: [2, 4] },
     search: { provider: 'local' },

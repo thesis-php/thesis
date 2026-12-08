@@ -16,6 +16,12 @@ import DefaultTheme from 'vitepress/theme';
 </template>
 
 <style scoped>
+:global(.component-icon) {
+  display: inline-block;
+  margin-right: 0.2em;
+  vertical-align: -0.15em;
+}
+
 .project-links {
   display: flex;
   flex-wrap: wrap;

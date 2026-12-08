@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
@@ -21,5 +22,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     rootEntry: true,
-    documentation: true,
+    documentation: new Documentation(icon: 'radio-tower'),
 );

@@ -7,7 +7,8 @@ or changing the public API of a package that others use. How the generator works
 
 ### Manifests and generated files
 
-- Set `documentation: true` to publish the package README on the documentation site. Packages are hidden by default.
+- Set `documentation` to a `Documentation` object with the package’s Lucide icon name to publish its README
+  on the documentation site. Omit it to keep the package off the site.
 
 - `packages/<name>/package.php` returns a `Thesis\Monorepo\Manifest` and is the only place to declare a package's
   description and dependencies. `monorepo.php` is the root config: PHP constraint, authors, tools

@@ -500,7 +500,7 @@ final class Generator
         $level = $this->phpstanLevel();
         $coverage = $package->hasTests ? "\n" . self::coverageBadge($package) : '';
         $mutation = $package->isMutationTested ? "\n" . self::mutationBadge($package) : '';
-        $documentation = $package->manifest->documentation
+        $documentation = $package->manifest->documentation !== null
             ? "\n[Documentation](https://thesis-php.github.io/thesis/{$package->dir}/)\n"
             : '';
         $head = <<<MD

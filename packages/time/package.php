@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
@@ -41,5 +42,5 @@ return new Manifest(
     ],
     dist: ['polyfill'],
     bit32Testing: true,
-    documentation: true,
+    documentation: new Documentation(icon: 'timer'),
 );

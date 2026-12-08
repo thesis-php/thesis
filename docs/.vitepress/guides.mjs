@@ -1,7 +1,13 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { icons } from '@iconify-json/lucide';
+
 const directory = resolve('.generated');
+
+export function componentIcon(name) {
+  return `<svg class="component-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">${icons.icons[name].body}</svg>`;
+}
 
 async function writePage(route, body) {
   const file = resolve(directory, '.' + route, 'index.md');
@@ -36,6 +42,6 @@ export async function prepareGuides(packages, base) {
     await writePage('/', '---\nlayout: page\nsearch: false\nhead:\n  - - meta\n    - http-equiv: refresh\n      content: "0; url=' + base + packages[0].dir + '/"\n---\n\n[' + 'thesis/' + packages[0].dir + '](' + url + ')\n');
   } else {
     await writePage('/', '# Packages\n\n' + packages.map(pkg =>
-      '- [thesis/' + pkg.dir + '](/' + pkg.dir + '/) — ' + pkg.description).join('\n'));
+      '- [' + componentIcon(pkg.icon) + ' thesis/' + pkg.dir + '](/' + pkg.dir + '/) — ' + pkg.description).join('\n'));
   }
 }

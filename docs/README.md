@@ -5,7 +5,7 @@ Save the README or its included reference to update the open page. Restart the c
 
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 
-Set `documentation: true` in a package manifest and run `make sync` to add the documentation link to its README.
+Set `documentation: new Documentation(icon: 'timer')` (using the package’s Lucide icon) in a package manifest and run `make sync` to add the documentation link to its README.
 Keep the installation and a working example in the README. VitePress includes its badges and quick start.
 For longer guides, add `docs/reference.md` inside the package. Its sections follow the quick start on the same page.
 The sidebar lists components and the page outline links to the headings on that page.

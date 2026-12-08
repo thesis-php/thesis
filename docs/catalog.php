@@ -10,12 +10,13 @@ $monorepo = Monorepo::load(dirname(__DIR__));
 $catalog = [];
 
 foreach ($monorepo->packages as $package) {
-    if (!$package->manifest->documentation) {
+    if ($package->manifest->documentation === null) {
         continue;
     }
 
     $catalog[] = [
         'dir' => $package->dir,
+        'icon' => $package->manifest->documentation->icon,
         'description' => $package->manifest->description,
     ];
 }
