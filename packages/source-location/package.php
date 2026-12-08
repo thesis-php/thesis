@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
@@ -20,4 +21,5 @@ return new Manifest(
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',
     ],
+    documentation: new Documentation(icon: 'file-search'),
 );

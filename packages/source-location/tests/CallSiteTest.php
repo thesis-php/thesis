@@ -18,7 +18,7 @@ final class CallSiteTest
 
     public function capturesTheImmediateCall(): void
     {
-        $capture = static fn() => callSite();
+        $capture = static fn() => CallSite::immediate();
         $site = $capture();
 
         Assert::equals($site?->location, Location::of(__FILE__, __LINE__ - 2));

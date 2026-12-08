@@ -35,10 +35,7 @@
     "autoload": {
         "psr-4": {
             "Thesis\\SourceLocation\\": "src/"
-        },
-        "files": [
-            "src/api.php"
-        ]
+        }
     },
     "extra": {
         "branch-alias": {

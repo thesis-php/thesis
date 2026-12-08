@@ -60,6 +60,21 @@ final class Location
     }
 
     /**
+     * @param \ReflectionClass<*>|\ReflectionFunctionAbstract $declaration
+     */
+    private static function declaration(\ReflectionClass|\ReflectionFunctionAbstract $declaration): ?self
+    {
+        $file = $declaration->getFileName();
+        $line = $declaration->getStartLine();
+
+        if ($file === false || $file === '' || $line === false) {
+            return null;
+        }
+
+        return self::of($file, $line);
+    }
+
+    /**
      * The property holds a path relative to the project root for files inside the project.
      * For files outside the project, it holds the full path.
      *
@@ -77,6 +92,29 @@ final class Location
 
             return $this->file;
         }
+    }
+
+    /**
+     * A relative path identifies a file inside the project. A full path identifies a file outside the project.
+     * Using "/" as the project root would shorten even system paths. The method keeps full paths in that case.
+     *
+     * @return ?non-empty-string with a trailing separator
+     */
+    private static function projectRoot(): ?string
+    {
+        if (!class_exists(InstalledVersions::class)) {
+            return null;
+        }
+
+        // Like "/app/vendor/composer/../../": resolved, it can be compared with the paths of files.
+        // A root outside open_basedir warns, and a path that is not shortened is an answer, not an error.
+        $root = @realpath(InstalledVersions::getRootPackage()['install_path']);
+
+        if ($root === false || $root === \DIRECTORY_SEPARATOR) {
+            return null;
+        }
+
+        return $root . \DIRECTORY_SEPARATOR;
     }
 
     /**
@@ -103,43 +141,5 @@ final class Location
     public function __toString(): string
     {
         return $this->file . ':' . $this->line;
-    }
-
-    /**
-     * @param \ReflectionClass<*>|\ReflectionFunctionAbstract $declaration
-     */
-    private static function declaration(\ReflectionClass|\ReflectionFunctionAbstract $declaration): ?self
-    {
-        $file = $declaration->getFileName();
-        $line = $declaration->getStartLine();
-
-        if ($file === false || $file === '' || $line === false) {
-            return null;
-        }
-
-        return self::of($file, $line);
-    }
-
-    /**
-     * A relative path identifies a file inside the project. A full path identifies a file outside the project.
-     * Using "/" as the project root would shorten even system paths. The method keeps full paths in that case.
-     *
-     * @return ?non-empty-string with a trailing separator
-     */
-    private static function projectRoot(): ?string
-    {
-        if (!class_exists(InstalledVersions::class)) {
-            return null;
-        }
-
-        // Like "/app/vendor/composer/../../": resolved, it can be compared with the paths of files.
-        // A root outside open_basedir warns, and a path that is not shortened is an answer, not an error.
-        $root = @realpath(InstalledVersions::getRootPackage()['install_path']);
-
-        if ($root === false || $root === \DIRECTORY_SEPARATOR) {
-            return null;
-        }
-
-        return $root . \DIRECTORY_SEPARATOR;
     }
 }

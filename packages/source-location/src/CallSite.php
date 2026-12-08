@@ -12,6 +12,53 @@ namespace Thesis\SourceLocation;
 final readonly class CallSite
 {
     /**
+     * Where the current function or method was called. Null when the call has no source line.
+     *
+     * @api
+     */
+    public static function immediate(): ?self
+    {
+        $frame = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1] ?? null;
+
+        return $frame === null ? null : self::fromFrame($frame);
+    }
+
+    /**
+     * Finds the nearest call written outside the given directories. Null if none is found within $limit frames.
+     * Pass the source directories of the libraries whose internal calls should be skipped.
+     *
+     * @api
+     * @param non-empty-list<non-empty-string> $directories directories, with or without a trailing separator
+     * @param positive-int $limit frames to look through, the call of outside() included
+     */
+    public static function outside(array $directories, int $limit = 20): ?self
+    {
+        $prefixes = [];
+
+        foreach ($directories as $directory) {
+            $resolved = str_contains($directory, "\0") ? false : @realpath($directory);
+            $path = $resolved === false ? $directory : $resolved;
+            $prefixes[] = rtrim($path, \DIRECTORY_SEPARATOR) . \DIRECTORY_SEPARATOR;
+        }
+
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, $limit) as $frame) {
+            foreach ($prefixes as $prefix) {
+                if (str_starts_with($frame['file'] ?? '', $prefix)) {
+                    continue 2;
+                }
+            }
+
+            $site = self::fromFrame($frame);
+
+            if ($site !== null) {
+                return $site;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Reads a PHP stack frame. Returns null if the frame lacks a source line or a function name.
      *
      * @api

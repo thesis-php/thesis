@@ -144,7 +144,6 @@
             "packages/io/src/api.php",
             "packages/net/src/Internal/internal.php",
             "packages/net/src/api.php",
-            "packages/source-location/src/api.php",
             "packages/time/src/Internal/internal.php",
             "packages/time/src/api.php"
         ]

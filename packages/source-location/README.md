@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/source-location/)
+
 > This read-only repository mirrors
 > [`packages/source-location`](https://github.com/thesis-php/thesis/tree/main/packages/source-location).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -22,74 +24,77 @@
 
 Find the file and line of a call, function or class declaration.
 
-Use `callSite()` inside a library to find the application line that called it. For example, an assertion helper in
-`/app/lib/assertions.php` can report where a check failed:
-
-```php
-use function Thesis\SourceLocation\callSite;
-
-function check(bool $condition): void
-{
-    if ($condition) {
-        return;
-    }
-
-    $callSite = callSite();
-    $message = $callSite === null
-        ? 'Check failed'
-        : "Check failed at {$callSite->location}";
-
-    throw new \RuntimeException($message);
-}
-
-// /app/src/Handler.php, line 42
-check(false); // Check failed at /app/src/Handler.php:42
-```
-
 ## Installation
 
 ```shell
 composer require thesis/source-location
 ```
 
-## Call sites
+## Call site
 
-Use `callSite()` in a function or method to capture its immediate call.
-Pass `callSiteOutside()` the directories that contain your library code. Relative paths use the current working directory.
-It walks the stack from the innermost frame and returns the first call written outside those directories.
-If your library uses an event loop to invoke callbacks, include the loop's directory to skip calls written there too.
+A `CallSite` tells you which function or method was called and where the call was made.
 
-The returned `CallSite` holds the location and the raw `function` and `class` names from the PHP stack frame.
-For a function outside a class, `class` is null.
+Suppose your application calls `send()` and the library calls `write()`:
 
-If you already have a stack trace, pass one frame to `CallSite::fromFrame($frame)`.
-It returns `null` when the frame lacks a file, a positive line number or a function name.
+```php
+// /app/lib/client.php
+use Thesis\SourceLocation\CallSite;
 
-## Source locations
+function send(): void
+{
+    write(); // line 7
+}
 
-Use `Location::of()` when you have a file and line. Use `Location::ofFunction()` with a reflected function, method or
-closure, or `Location::ofClass()` with a reflected class, to find the line where it was declared.
+function write(): void
+{
+    $here = CallSite::immediate();
+    var_dump((string) $here?->location); // "/app/lib/client.php:7"
+
+    $app = CallSite::outside([__DIR__]);
+    var_dump((string) $app?->location); // "/app/run.php:42"
+}
+```
+
+```php
+// /app/run.php, line 42
+send();
+```
+
+- `CallSite::immediate()` finds the call to `write()`. It returns `null` if the call has no source line.
+- `CallSite::outside([__DIR__])` skips calls written in the library and finds the call to `send()`.
+  It returns `null` if no call matches within `$limit` frames (default 20).
+- `CallSite::fromFrame($frame)` reads one frame from an existing stack trace. It returns `null` if the frame
+  lacks a file, a positive line number or a function name.
+- `new CallSite($location, 'send', null)` builds the same value from known fields.
+  The last argument is the class name for a method, or `null` for a function.
+
+## Code location
+
+A `Location` identifies a line in a source file by its path and line number.
+
+Look up the `send()` function from the example above:
 
 ```php
 use Thesis\SourceLocation\Location;
 
-$location = Location::of('/app/src/Handler.php', 42);
-
-// Composer project root: /app
-echo $location;        // /app/src/Handler.php:42
-echo $location->short; // src/Handler.php:42
+$location = Location::ofFunction(new \ReflectionFunction('send'));
+var_dump((string) $location); // "/app/lib/client.php:5"
+var_dump($location?->short);  // "lib/client.php:5" (project in /app)
 ```
 
-Read `$location->file` and `$location->line` separately when you need structured output. For files outside the project,
-or if the project root is unavailable, `shortFile` keeps the original path. For code run by
-[`eval()`](https://www.php.net/eval), all three factories and both call site functions report the file and line of the outermost
-evaluation.
+- `Location::ofFunction($function)` takes a reflected function, closure or method. It returns `null` for built-ins.
+- `Location::ofClass($class)` takes a reflected class. It returns `null` for built-in classes.
+- `Location::of($file, $line)` creates a location from a known path and line number.
+- `$location->file` and `$location->line` give the path and line separately. `(string) $location` joins them as `file:line`.
+- `$location->shortFile` gives the path relative to the Composer project root. `$location->short` adds the line number.
+  Both keep the original path when the file is outside the project or the root is unknown.
 
-## Missing locations
+For calls and declarations inside [`eval()`](https://www.php.net/eval), the location points to the line that ran
+`eval()`. Nested evaluations point to the outermost one:
 
-`callSite()` returns `null` when the immediate call has no source line.
-`callSiteOutside()` skips frames without a source line, such as a callback invoked by the PHP engine. By default it examines
-20 frames, including the call to `callSiteOutside()` itself. If it finds no matching call, it returns `null`. Increase
-`$limit` to search a deeper stack.
-
-`Location::ofFunction()` returns `null` when reflection provides no source location, as with a built-in function.
+```php
+// /app/run.php, line 42
+$fn = eval('return eval("return static fn() => 42;");');
+$location = Location::ofFunction(new \ReflectionFunction($fn));
+var_dump((string) $location); // "/app/run.php:42"
+```

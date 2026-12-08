@@ -6,10 +6,9 @@ namespace Thesis\SourceLocation\Library;
 
 use Composer\InstalledVersions;
 use Thesis\SourceLocation\CallSite;
-use function Thesis\SourceLocation\callSiteOutside;
 
 /**
- * Stands for a library: callSiteOutside() skips this directory.
+ * Stands for a library: CallSite::outside() skips this directory.
  */
 final class Library
 {
@@ -23,7 +22,7 @@ final class Library
      */
     public static function callWithLimit(int $limit): ?CallSite
     {
-        return callSiteOutside([__DIR__], $limit);
+        return CallSite::outside([__DIR__], $limit);
     }
 
     /**
@@ -31,7 +30,7 @@ final class Library
      */
     public static function callSkipping(string $directory): ?CallSite
     {
-        return callSiteOutside([$directory]);
+        return CallSite::outside([$directory]);
     }
 
     public static function callSkippingEverything(): ?CallSite
@@ -39,7 +38,7 @@ final class Library
         $root = realpath(InstalledVersions::getRootPackage()['install_path']);
         \assert($root !== false);
 
-        return callSiteOutside([__DIR__, $root]);
+        return CallSite::outside([__DIR__, $root]);
     }
 
     /**
@@ -55,7 +54,7 @@ final class Library
      */
     public static function closure(): \Closure
     {
-        return static fn() => callSiteOutside([__DIR__]);
+        return static fn() => CallSite::outside([__DIR__]);
     }
 
     /**
@@ -66,7 +65,7 @@ final class Library
         return new class {
             public function call(): ?CallSite
             {
-                return callSiteOutside([__DIR__]);
+                return CallSite::outside([__DIR__]);
             }
         }->call(...);
     }
@@ -82,13 +81,13 @@ final class Library
              */
             public function make(): \Closure
             {
-                return static fn() => callSiteOutside([__DIR__]);
+                return static fn() => CallSite::outside([__DIR__]);
             }
         }->make();
     }
 
     private static function inner(): ?CallSite
     {
-        return callSiteOutside([__DIR__ . \DIRECTORY_SEPARATOR]);
+        return CallSite::outside([__DIR__ . \DIRECTORY_SEPARATOR]);
     }
 }
