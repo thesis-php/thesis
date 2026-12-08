@@ -46,7 +46,7 @@ try {
 composer require thesis/exceptionally
 ```
 
-## Which errors become exceptions?
+## Error levels
 
 By default, both functions select all error levels except
 [`E_DEPRECATED`](https://www.php.net/errorfunc.constants#constant.e-deprecated) and
