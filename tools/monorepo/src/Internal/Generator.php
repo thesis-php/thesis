@@ -112,7 +112,22 @@ final class Generator
     {
         $package = $monorepo->packages[$dir] ?? throw new MonorepoException("Unknown package: {$dir}.");
 
-        return new self($monorepo)->packageComposer($package, dev: true);
+        $composer = new self($monorepo)->packageComposer($package, dev: true);
+        $versions = [];
+
+        foreach ($monorepo->packages as $dependency) {
+            $versions[$dependency->name] = Series::branch();
+        }
+
+        $composer['repositories'] = [[
+            'type' => 'path',
+            'url' => '../../../packages/*',
+            'options' => ['versions' => $versions],
+        ]];
+        $composer['minimum-stability'] = 'dev';
+        $composer['prefer-stable'] = true;
+
+        return $composer;
     }
 
     /**
