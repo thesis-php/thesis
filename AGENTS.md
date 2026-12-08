@@ -5,6 +5,10 @@ The packages rework ideas from amphp and older Thesis packages from scratch. The
 implementations and have no dependencies on those packages. Thesis runs on Unix. Packages that need
 64-bit PHP declare that requirement (`platform.md`).
 
+Until `thesis/async` 1.0, feel free to break compatibility in any package. Update callers directly, without shims.
+An unreleased package keeps its version. A breaking change to a released 0.x package goes in the next minor.
+From `thesis/async` 1.0 onward, breaking its API requires a major release.
+
 ## Layout
 
 - Each `packages/<name>/` directory contains one package. A dedicated read-only repository publishes
