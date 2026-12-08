@@ -64,6 +64,8 @@ final class RecordingFile
         $this->path = $resolved === false ? $path : $resolved;
 
         if (self::$active === null) {
+            // Loading the exporter during shutdown can exhaust the remaining PHP memory.
+            class_exists(HtmlRecording::class);
             self::$active = [];
             register_shutdown_function(static function () {
                 self::$shutdownMemory = null;
