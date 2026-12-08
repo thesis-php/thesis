@@ -10,13 +10,14 @@
         "format": {"const": "thesis/async-trace"},
         "version": {"const": "0.1.0"},
         "$schema": {"const": "https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json"},
-        "start": {
+        "location": {"$ref": "#/$defs/Location"},
+        "startedAt": {
           "type": "string",
           "format": "date-time",
           "description": "Wall-clock time of the first event."
         }
       },
-      "required": ["format", "version", "$schema", "start"],
+      "required": ["format", "version", "$schema", "startedAt"],
       "additionalProperties": false
     },
     "Event": {

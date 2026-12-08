@@ -17,6 +17,16 @@ use function Thesis\Time\ns;
 #[Test]
 final class TaskEventCodecTest
 {
+    public function readsAHeaderWithoutARecordingLocation(): void
+    {
+        $json = '{"format":"thesis/async-trace","version":"0.1.0","$schema":"' . Header::SCHEMA
+            . '","startedAt":"2026-12-07T12:00:00Z"}';
+        $header = TaskEventCodec::decode($json);
+        Assert::instanceOf($header, Header::class);
+        Assert::null($header->location);
+        Assert::same(TaskEventCodec::encode($header), $json);
+    }
+
     public function roundTripsSuspensionWithExactTimeAndCaller(): void
     {
         $event = new TaskSuspended(
@@ -59,9 +69,9 @@ final class TaskEventCodecTest
             '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
             '{"event":"TaskSuspended","taskId":1,"at":"0","caller":[],"target":null}',
             '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"Exception"}}',
-            '{"format":"thesis/async-trace","version":"0.1.0","start":"2026-12-07T12:00:00Z"}',
-            '{"format":"thesis/async-trace","version":"0.1.0","$schema":"wrong","start":"2026-12-07T12:00:00Z"}',
-            '{"format":"thesis/async-trace","version":"0.1.1","start":"2026-12-07T12:00:00Z"}',
+            '{"format":"thesis/async-trace","version":"0.1.0","startedAt":"2026-12-07T12:00:00Z"}',
+            '{"format":"thesis/async-trace","version":"0.1.0","$schema":"wrong","startedAt":"2026-12-07T12:00:00Z"}',
+            '{"format":"thesis/async-trace","version":"0.1.1","startedAt":"2026-12-07T12:00:00Z"}',
         ] as $json) {
             Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode($json)), \InvalidArgumentException::class);
         }

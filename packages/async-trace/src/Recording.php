@@ -7,6 +7,7 @@ namespace Thesis\Async\Trace;
 use Thesis\Dispatcher;
 use function Thesis\Async\attachObserver;
 use function Thesis\exceptionally;
+use function Thesis\SourceLocation\caller;
 
 /**
  * @api
@@ -67,7 +68,8 @@ final class Recording
         string $path,
         private readonly mixed $stream,
     ) {
-        $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream)]));
+        $location = caller(skip: [__DIR__])?->location;
+        $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream, location: $location)]));
         $this->pid = getmypid();
         $resolved = realpath($path);
         $this->path = $resolved === false ? $path : $resolved;
@@ -89,7 +91,8 @@ final class Recording
         // Leave room to start and supervise the exporter after a PHP memory-limit error.
         self::$shutdownMemory ??= str_repeat(' ', 128 * 1024);
         self::$active[spl_object_id($this)] = $this;
-        self::report("Recording: {$this->path}");
+        $origin = $location === null ? '' : " (called from {$location})";
+        self::report("Recording: {$this->path}{$origin}");
     }
 
     /**

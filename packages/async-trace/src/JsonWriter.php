@@ -14,6 +14,7 @@ use Thesis\Async\Event\TaskResumed;
 use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher\Subscriber;
+use Thesis\SourceLocation\Location;
 use Thesis\Time\WallClock;
 use Time\Duration;
 
@@ -46,11 +47,12 @@ final class JsonWriter implements Subscriber
 
     /**
      * @param resource $stream a blocking stream open for writing
-     * @param ClockInterface $clock the wall clock of `start` in the header: the time of the first event
+     * @param ClockInterface $clock the wall clock of `startedAt` in the header: the time of the first event
      */
     public function __construct(
         private readonly mixed $stream,
         private readonly ClockInterface $clock = new WallClock(),
+        private readonly ?Location $location = null,
     ) {}
 
     public function listeners(): iterable
@@ -103,7 +105,8 @@ final class JsonWriter implements Subscriber
     {
         try {
             if ($this->firstEventAt === null) {
-                $this->writeLine(TaskEventCodec::encode(new Header($this->clock->now()->format('Y-m-d\TH:i:s.uP'))));
+                $header = new Header($this->clock->now()->format('Y-m-d\TH:i:s.uP'), $this->location);
+                $this->writeLine(TaskEventCodec::encode($header));
                 $this->firstEventAt = $event->at;
             }
 

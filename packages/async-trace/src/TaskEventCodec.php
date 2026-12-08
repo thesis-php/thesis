@@ -209,13 +209,16 @@ final readonly class TaskEventCodec
      */
     private static function decodeHeader(array $fields): Header
     {
+        $location = \array_key_exists('location', $fields) ? self::location($fields['location']) : null;
+        unset($fields['location']);
+
         if (\count($fields) !== 4 || ($fields['format'] ?? null) !== 'thesis/async-trace'
             || ($fields['version'] ?? null) !== JsonWriter::VERSION || ($fields['$schema'] ?? null) !== Header::SCHEMA
-            || !\is_string($fields['start'] ?? null)) {
+            || !\is_string($fields['startedAt'] ?? null)) {
             throw new \InvalidArgumentException('Invalid trace header.');
         }
 
-        return new Header($fields['start']);
+        return new Header($fields['startedAt'], $location);
     }
 
     /**

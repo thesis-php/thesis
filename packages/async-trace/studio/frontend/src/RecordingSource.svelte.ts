@@ -72,7 +72,7 @@ export class RecordingSource {
       const next = new Recording();
       const contents = await file.text();
       next.append(contents);
-      if (!next.start) throw Error('Empty recording');
+      if (!next.startedAt) throw Error('Empty recording');
       if (request !== this.request) return;
       this.closeReader();
       const token = this.generation;

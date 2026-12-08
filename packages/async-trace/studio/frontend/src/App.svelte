@@ -189,16 +189,16 @@
     }
     if (pathHint?.startsWith('/') && pathHint.split('/').at(-1) === source.fileName) return pathHint;
   });
-  let start = $state('');
+  let startedAt = $state('');
   const localDate = new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset',
   });
   // The writer emits microseconds; the browser Date format uses milliseconds.
-  let startTime = $derived(Date.parse(start.replace(/(\.\d{3})\d+/, '$1')));
+  let startTime = $derived(Date.parse(startedAt.replace(/(\.\d{3})\d+/, '$1')));
   function publish(next: Recording, reset: boolean) {
     const full = width >= duration;
-    start = next.start;
+    startedAt = next.startedAt;
     data = snapshot(next);
     if (reset) {
       taskVisibility.clear();
@@ -664,7 +664,7 @@
     {/if}
     {#if embedded && source.fileName}
       <div class="snapshot-details">
-        {#if Number.isFinite(startTime)}<time datetime={start} data-tip={start}>{localDate.format(startTime)}</time>{/if}
+        {#if Number.isFinite(startTime)}<time datetime={startedAt} data-tip={startedAt}>{localDate.format(startTime)}</time>{/if}
         <span data-tip={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
       </div>
     {:else if source.fileName}
@@ -689,7 +689,7 @@
   {#if source.message}<p role="alert">{source.message}</p>{/if}
   {#if source.fileName}
   {#if !embedded}
-  <div class="intro"><div><h1>{source.fileName}</h1>{#if Number.isFinite(startTime)}<p>Recording started · <time datetime={start} data-tip={start}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
+  <div class="intro"><div><h1>{source.fileName}</h1>{#if Number.isFinite(startTime)}<p>Recording started · <time datetime={startedAt} data-tip={startedAt}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
   {/if}
   {#if !events.length}<p>{source.watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
   <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={`calc(${timelinePercent}% - ${8 * timelinePercent / 100}px)`}>

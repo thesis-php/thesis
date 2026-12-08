@@ -45,12 +45,12 @@ lives here. The format is described in `README.md`.
   lives long must not grow with it.
 - Event references count every NDJSON record after the header, including unknown event types. Keep the visible event index separate.
 - The NDJSON is the base every other tool reads, and its schema in `resources/` describes each record.
-  Update the schema and the format section of `README.md` together. Before the first release, keep the format version at `0.1.0`.
+  Update the schema and the format section of `README.md` together. Before the first release, keep the format version at `0.1.0` and read only the current header.
   Each published format takes the version of the package release that introduced it. Pin its schema URL to that release tag.
   Later releases that keep the same format reuse its version and schema URL.
 - NDJSON `at` and `limit` are decimal strings of integer nanoseconds: exact and the same on every run
   of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
-  (an arbitrary monotonic origin). The wall clock is read once, for `start` of the header,
+  (an arbitrary monotonic origin). The wall clock is read once, for `startedAt` of the header,
   from the injected `ClockInterface`, so a test fixes it.
 - A writer of the events (`JsonWriter`, `TextLog`) has a listener for every event class of `Thesis\Async\Event`,
   never one of `TaskEvent`: an event added to async in a minor reaches an older async-trace, and the dispatcher
@@ -85,7 +85,7 @@ lives here. The format is described in `README.md`.
 - One package for all the tools of the trace, named `thesis/async-trace`: the trace is of thesis/async alone.
   Its namespace is `Thesis\Async\Trace` so a later move into thesis/async can keep the same imports.
   Rejected: `thesis/trace` (it reads as tracing in general, like OpenTelemetry).
-- The header carries the format, version, schema URL and wall-clock start. Use the raw URL of the package’s versioned schema file for both the header’s `$schema` and the schema’s `$id`. Write the URL once per trace.
+- The header carries the format, version, schema URL, wall-clock start and optional location of the call that started recording. Use the raw URL of the package’s versioned schema file for both the header’s `$schema` and the schema’s `$id`. Write the URL once per trace.
   Rejected: `"v":1` on every line. It lengthens every line to repeat the version of the header line.
 - The event is named by the short name of its class (`TaskCreated`), the same as in the PHP API.
 - A method per event, given by `listeners()` of a `Subscriber`: each method says what it listens to,

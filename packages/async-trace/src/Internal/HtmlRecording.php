@@ -168,7 +168,8 @@ final class HtmlRecording
         return match (true) {
             $event instanceof Event\TaskCreated => $event->location,
             $event instanceof Event\TaskSuspended => $event->caller?->location,
-            $event instanceof Header, $event instanceof Event\TaskStarted, $event instanceof Event\TaskResumed,
+            $event instanceof Header => $event->location,
+            $event instanceof Event\TaskStarted, $event instanceof Event\TaskResumed,
             $event instanceof Event\TaskEnded, $event instanceof Event\TaskBodyEnded,
             $event instanceof Event\TaskCancellationRequested => null,
         };

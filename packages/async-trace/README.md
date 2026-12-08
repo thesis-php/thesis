@@ -71,7 +71,7 @@ The name gives the start time in PHP’s default time zone, for example `2026-12
 the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
-The recorder prints the NDJSON path before running the callback. When the callback returns or throws,
+The recorder prints the NDJSON path and the file and line that called `startTracing()` or `trace()` before running the callback. When the callback returns or throws,
 it saves a standalone HTML snapshot beside the recording and prints its link. The snapshot includes PHP source snippets
 for recorded locations under the current working directory. Open `request.html`
 directly or send that file to someone. The snapshot replaces either recording suffix (`.jsonl` or `.ndjson`) with `.html`. For other paths it appends `.html`.
@@ -176,13 +176,14 @@ its definition by `event`. Parse each nonblank line as JSON. Validate the first 
 against the schema file. The root accepts a header or an event. To validate a complete recording, check that the first event
 starts at zero and timestamps never decrease across events.
 
-The header contains the wall-clock time of the first event. Each event's `at` is a decimal string counting nanoseconds since
+The header’s `startedAt` is the wall-clock time of the first event. Its optional `location` identifies the call that started the recording.
+Each event's `at` is a decimal string counting nanoseconds since
 the first event, starting at `"0"`. A non-null `limit` uses the same encoding. JavaScript readers can use
 `BigInt(event.at)` to compare timestamps and subtract them exactly. Each `taskId` identifies a task in the observation. Trace Studio displays task ID 2
 as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Event references follow file order: `E1` is the first event after the header. Count every event, including unknown event types, and skip blank lines. References are local to the recording.
 
 ```json
-{"format":"thesis/async-trace","version":"0.1.0","$schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","start":"2026-11-17T04:38:36.250000+00:00"}
+{"format":"thesis/async-trace","version":"0.1.0","$schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","startedAt":"2026-11-17T04:38:36.250000+00:00","location":{"file":"/app/main.php","line":10}}
 {"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"name":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
 {"event":"TaskStarted","taskId":1,"at":"0"}
 ```

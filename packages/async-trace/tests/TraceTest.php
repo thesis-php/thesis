@@ -24,6 +24,10 @@ final class TraceTest
             $contents = file_get_contents($file);
             \assert($contents !== false);
             Assert::true(str_contains($contents, '"format":"thesis/async-trace"'));
+            $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
+            \assert($header instanceof Header);
+            Assert::same($header->location?->file, __FILE__);
+            Assert::same($header->location->line, $line);
             Assert::true(str_contains($contents, '"outcome":"Returned"'));
 
             $snapshot = self::snapshot($file);
@@ -48,11 +52,16 @@ final class TraceTest
         \assert($file !== false);
 
         try {
+            $line = __LINE__ + 1;
             $recording = startTracing($file);
             async(static fn() => 1);
             $recording->stop();
             $contents = file_get_contents($file);
             \assert($contents !== false);
+            $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
+            \assert($header instanceof Header);
+            Assert::same($header->location?->file, __FILE__);
+            Assert::same($header->location->line, $line);
             Assert::true(str_contains($contents, '"outcome":"Returned"'));
             Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
             async(static fn() => 2);
@@ -235,6 +244,10 @@ final class TraceTest
 
                 return;
             }
+
+            $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
+            \assert($header instanceof Header && $header->location !== null);
+            Assert::true(str_contains($output, "Recording: {$file} (called from {$header->location})\n"));
 
             $url = 'file://' . implode('/', array_map(rawurlencode(...), explode('/', $file)));
             $link = $failure === '' ? "Trace Studio: {$url}.html\n" : "Trace recording: {$url}\n";

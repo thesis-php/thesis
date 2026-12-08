@@ -1,4 +1,4 @@
-{"format":"thesis/async-trace","version":"0.1.0","$schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","start":"2026-12-03T12:00:00.000000+00:00"}
+{"format":"thesis/async-trace","version":"0.1.0","$schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","startedAt":"2026-12-03T12:00:00.000000+00:00"}
 {"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"name":"GET /catalog","limit":null,"location":{"file":"/app/index.php","line":12}}
 {"event":"TaskStarted","taskId":1,"at":"0"}
 {"event":"TaskCreated","taskId":2,"at":"2000000","parent":1,"daemon":false,"name":"products.query","limit":null,"location":{"file":"/app/Catalog.php","line":21}}

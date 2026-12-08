@@ -19,7 +19,7 @@ export type Task = {
 export class Recording {
   events: Entry[] = [];
   tasks = new Map<number, Task>();
-  start = '';
+  startedAt = '';
   private lines = 0;
 
   append(text: string) {
@@ -29,10 +29,10 @@ export class Recording {
       try {
         const row = JSON.parse(line);
         if (this.lines === 1) {
-          if (row?.format !== 'thesis/async-trace' || row.version !== '0.1.0' || typeof row.start !== 'string') {
+          if (row?.format !== 'thesis/async-trace' || row.version !== '0.1.0' || typeof row.startedAt !== 'string') {
             throw Error('Expected a thesis/async-trace 0.1.0 header');
           }
-          this.start = row.start;
+          this.startedAt = row.startedAt;
           continue;
         }
         if (typeof row?.at !== 'string' || !/^(0|[1-9][0-9]*)$/.test(row.at)) throw Error('Invalid event timestamp');

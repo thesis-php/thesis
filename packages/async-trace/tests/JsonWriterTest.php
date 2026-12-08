@@ -33,7 +33,7 @@ final class JsonWriterTest
                 'format' => 'thesis/async-trace',
                 'version' => '0.1.0',
                 '$schema' => 'https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json',
-                'start' => '2026-11-17T04:38:36.250000+00:00',
+                'startedAt' => '2026-11-17T04:38:36.250000+00:00',
             ],
             [
                 'event' => 'TaskCreated',
