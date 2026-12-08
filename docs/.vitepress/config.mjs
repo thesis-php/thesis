@@ -26,7 +26,7 @@ export default defineConfig({
     outline: { level: [2, 4] },
     search: { provider: 'local' },
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/thesis-php' },
+      { icon: 'github', link: 'https://github.com/thesis-php/thesis' },
       { icon: 'telegram', link: 'https://t.me/thesis_php' },
     ],
   },
