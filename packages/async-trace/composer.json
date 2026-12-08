@@ -6,7 +6,7 @@
         "async",
         "fibers",
         "tracing",
-        "ndjson",
+        "jsonl",
         "debugging",
         "cancellation",
         "blocking",

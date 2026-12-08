@@ -9,7 +9,7 @@ return new Manifest(
     description: 'Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.',
     licenseSince: 2026,
     version: '0.1',
-    keywords: ['php', 'async', 'fibers', 'tracing', 'ndjson', 'debugging', 'cancellation', 'blocking', 'watchdog'],
+    keywords: ['php', 'async', 'fibers', 'tracing', 'jsonl', 'debugging', 'cancellation', 'blocking', 'watchdog'],
     require: [
         // Durations and times of the trace are int nanoseconds (toNs()), on 32-bit only up to 2.1 seconds.
         'php-64bit' => '*',

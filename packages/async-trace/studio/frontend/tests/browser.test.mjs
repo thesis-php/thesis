@@ -23,7 +23,7 @@ async function openSnapshot(page, name, contents = fixture) {
 test('selecting a child in the journal expands its branch and keeps selection across scales', async t => {
   const page = await openViewer(t);
   await page.goto(viewer);
-  await openSnapshot(page, 'catalog.ndjson');
+  await openSnapshot(page, 'catalog.jsonl');
   await page.getByRole('button', { name: /^Collapse T1/ }).click();
   assert.equal(await page.locator('[data-task-id="2"]').count(), 0);
   await page.getByRole('button', { name: 'Inspect E3', exact: true }).click();

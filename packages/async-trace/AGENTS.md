@@ -18,9 +18,9 @@ lives here. The format is described in `README.md`.
 - Trace Studio in `studio/frontend/` builds one offline HTML file with its scripts, styles, fonts, licenses and demo data.
   Build it with `make -C packages/async-trace/studio build`, and commit `resources/trace.html` with its sources. Composer and Pages ship the same file.
 - When the callback returns or throws, the recorder saves a private HTML snapshot with PHP snippets from the working
-  directory beside the NDJSON. Embedded recordings open before any other source and do not replace the recent file.
+  directory beside the JSONL. Embedded recordings open before any other source and do not replace the recent file.
 - Keep a recording active even when the caller discards the handle. Detach its observer before closing the stream.
-- One shutdown handler exports each active NDJSON in a separate PHP process and links to the NDJSON if export fails.
+- One shutdown handler exports each active JSONL in a separate PHP process and links to the JSONL if export fails.
   PHP can skip destructors on fatal errors. Exporting in the dying process can exhaust memory and change its exit status.
   A suspended fiber can run its finally block after the shutdown handler, so finishing twice must be safe. Every process closes its own stream. Only the process
   that opened the recording publishes the link or saves the snapshot.
@@ -43,12 +43,12 @@ lives here. The format is described in `README.md`.
   the first event's loop timestamp. Format errors and task metadata in the listener.
   A tool (`CancellationTracker`) keeps only strings, numbers and `Duration`s, and only of live tasks: a process that
   lives long must not grow with it.
-- Event references count every NDJSON record after the header, including unknown event types. Keep the visible event index separate.
-- The NDJSON is the base every other tool reads, and its schema in `resources/` describes each record.
+- Event references count every JSONL record after the header, including unknown event types. Keep the visible event index separate.
+- Every tool reads the JSON Lines (JSONL) recording, and its schema in `resources/` describes each record.
   Update the schema and the format section of `README.md` together. Before the first release, keep the format version at `0.1.0` and read only the current header.
   Each published format takes the version of the package release that introduced it. Pin its schema URL to that release tag.
   Later releases that keep the same format reuse its version and schema URL.
-- NDJSON `at` and `limit` are decimal strings of integer nanoseconds: exact and the same on every run
+- JSONL `at` and `limit` are decimal strings of integer nanoseconds: exact and the same on every run
   of virtual time. `at` counts from the first event the writer sees, never from the origin of `Duration`
   (an arbitrary monotonic origin). The wall clock is read once, for `startedAt` of the header,
   from the injected `ClockInterface`, so a test fixes it.
@@ -97,7 +97,7 @@ lives here. The format is described in `README.md`.
   as the methods with seven classes in one signature.
   Rejected: a fallback listener of `TaskEvent`, it would get the known events too and write them twice.
 - The text is made for reading and for comparing in a test, not for parsing: a name or a callee may hold ` in `,
-  an error is the short name of its class. A tool reads the NDJSON. Task names are PHP literals
+  an error is the short name of its class. A tool reads the JSONL. Task names are PHP literals
   of thesis/formatter (`'fetch user'`), so a name with spaces stays one; the seconds are exact (`1.000000001`),
   not `%g`, which rounds to six digits and would hide an order of events a nanosecond apart.
 - A location is `{file, line}` of the full path, not `"file:line"` (a reader would split it, and a path may hold

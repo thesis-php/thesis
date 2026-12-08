@@ -17,11 +17,9 @@ final class HtmlRecording
 {
     public static function save(string $path, ?float $deadline = null): string
     {
-        $html = match (true) {
-            str_ends_with($path, '.jsonl') => substr($path, 0, -\strlen('.jsonl')) . '.html',
-            str_ends_with($path, '.ndjson') => substr($path, 0, -\strlen('.ndjson')) . '.html',
-            default => $path . '.html',
-        };
+        $html = str_ends_with($path, '.jsonl')
+            ? substr($path, 0, -\strlen('.jsonl')) . '.html'
+            : $path . '.html';
         $directory = \dirname($html);
         $temporary = exceptionally(static fn() => tempnam($directory, '.trace-'));
 

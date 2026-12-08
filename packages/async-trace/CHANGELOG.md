@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Trace Studio labels events, ordinary tasks and daemons with recording-wide references such as `E6`, `T2` and `D5`.
 - The Trace Studio task filter initially hides tasks created in a `vendor` directory.
 - Trace Studio follows the system colour scheme by default and remembers an explicit day or night theme.
-- Export a completed NDJSON recording as a standalone Trace Studio HTML file, optionally with PHP source snippets.
+- Export a completed JSONL recording as a standalone Trace Studio HTML file, optionally with PHP source snippets.
 - `JsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 0.1.0. Each event carries its task ID in `taskId`. Nanosecond timestamps and timeout limits are decimal strings. Body completion and final task outcome have separate records.
 - `TextLog` stores each event as a text line for tests on virtual time, including task names, join targets and final outcomes.
 - `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.
