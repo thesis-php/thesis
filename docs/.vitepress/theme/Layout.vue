@@ -16,6 +16,14 @@ import DefaultTheme from 'vitepress/theme';
 </template>
 
 <style scoped>
+:global(.vp-doc :not(pre) > code) {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 4px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 :global(.component-icon) {
   display: inline-block;
   margin-right: 0.2em;
