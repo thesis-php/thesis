@@ -3,7 +3,6 @@
 From the monorepo root, run `make docs-dev` and open <http://localhost:5174>.
 Save the README or its included reference to update the open page. Restart the command after changing a package manifest.
 
-To preview the static build, run `make docs-preview` and open <http://localhost:5173>.
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 
 Set `documentation: true` in a package manifest and run `make sync` to add the documentation link to its README.
