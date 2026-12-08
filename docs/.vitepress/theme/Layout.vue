@@ -9,7 +9,7 @@ import DefaultTheme from 'vitepress/theme';
       <footer class="project-links">
         <a :href="withBase('/project/contributing/')">Contributing</a>
         <a :href="withBase('/project/security/')">Security</a>
-        <a href="https://github.com/thesis-php/thesis/blob/main/LICENSE">MIT License</a>
+        <a href="https://github.com/thesis-php/thesis/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
       </footer>
     </template>
   </DefaultTheme.Layout>
@@ -40,18 +40,35 @@ import DefaultTheme from 'vitepress/theme';
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 20px;
-  margin-top: 24px;
+  margin-top: auto;
+  padding-top: 24px;
   color: var(--vp-c-text-2);
   font-size: 13px;
   line-height: 24px;
+}
+
+:global(.VPContent:has(> .VPDoc)),
+:global(#app .VPDoc) {
+  display: grid;
 }
 
 :global(#app .VPDoc) {
   padding-bottom: 16px;
 }
 
-:global(#app .VPDoc .content) {
+:global(.VPDoc > .container) {
+  display: flex;
+}
+
+:global(#app .VPDoc > .container > .content) {
+  display: flex;
   padding-bottom: 0;
+}
+
+:global(.VPDoc .content > .content-container) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
 }
 
 a:hover, a:focus-visible {
