@@ -5,14 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Trace;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Event\TaskBodyEnded;
-use Thesis\Async\Event\TaskCancellationRequested;
-use Thesis\Async\Event\TaskCreated;
-use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskEvent;
-use Thesis\Async\Event\TaskResumed;
-use Thesis\Async\Event\TaskStarted;
-use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher\Subscriber;
 use Thesis\SourceLocation\Location;
 use Thesis\Time\WallClock;
@@ -57,61 +50,28 @@ final class JsonWriter implements Subscriber
 
     public function listeners(): iterable
     {
-        yield $this->onTaskCreated(...);
-        yield $this->onTaskStarted(...);
-        yield $this->onTaskSuspended(...);
-        yield $this->onTaskResumed(...);
-        yield $this->onTaskCancellationRequested(...);
-        yield $this->onTaskBodyEnded(...);
-        yield $this->onTaskEnded(...);
-    }
-
-    private function onTaskCreated(TaskCreated $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskStarted(TaskStarted $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskSuspended(TaskSuspended $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskResumed(TaskResumed $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskCancellationRequested(TaskCancellationRequested $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskBodyEnded(TaskBodyEnded $event): void
-    {
-        $this->write($event);
-    }
-
-    private function onTaskEnded(TaskEnded $event): void
-    {
-        $this->write($event);
+        yield $this->write(...);
     }
 
     private function write(TaskEvent $event): void
     {
-        try {
-            if ($this->firstEventAt === null) {
+        $firstEventAt = $this->firstEventAt;
+
+        if ($firstEventAt === null) {
+            $firstEventAt = $event->at;
+            $this->firstEventAt = $firstEventAt;
+
+            try {
                 $header = new Header($this->clock->now()->format('Y-m-d\TH:i:s.uP'), $this->location);
                 $this->writeLine(TaskEventCodec::encode($header));
-                $this->firstEventAt = $event->at;
+            } catch (\Throwable) {
+                ++$this->lost;
             }
+        }
 
-            $this->writeLine(TaskEventCodec::encode($event, firstEventAt: $this->firstEventAt));
-        } catch (\InvalidArgumentException) {
+        try {
+            $this->writeLine(TaskEventCodec::encode($event, firstEventAt: $firstEventAt));
+        } catch (\Throwable) {
             ++$this->lost;
         }
     }
@@ -123,7 +83,7 @@ final class JsonWriter implements Subscriber
         $written = 0;
 
         while ($written < $length) {
-            // A failure is counted, not reported: the warning would go to the error handler of the program.
+            // Suppress the stream warning. A caller's error handler may still throw.
             $sent = @fwrite($this->stream, substr($line, $written));
 
             if ($sent === false || $sent === 0) {

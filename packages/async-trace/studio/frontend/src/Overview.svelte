@@ -4,11 +4,10 @@
   import type { Navigation } from './navigation.svelte';
   import type { waitScale } from './waitScale';
 
-  let { navigation, visibleEvents, scale, beginInteraction, eventRef, scrollToInterval }: {
+  let { navigation, visibleEvents, scale, eventRef, scrollToInterval }: {
     navigation: Navigation;
     visibleEvents: Entry[];
     scale: ReturnType<typeof waitScale>;
-    beginInteraction(): void;
     eventRef(index: number): string;
     scrollToInterval(): void;
   } = $props();
@@ -51,7 +50,7 @@
   }
   function startBrush(e: PointerEvent) {
     if (brush || e.button !== 0) return;
-    beginInteraction();
+    navigation.pause();
     const edge = e.target instanceof HTMLElement ? e.target.dataset.edge : null;
     brush = { id: e.pointerId, x: e.clientX, at: overviewTime(e), edge: edge === 'start' || edge === 'end' ? edge : null,
       start: viewStart, end: viewEnd, dragged: false };

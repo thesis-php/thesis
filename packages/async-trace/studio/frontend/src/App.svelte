@@ -1,13 +1,12 @@
 <script lang="ts">
   import TimelineRows from './TimelineRows.svelte';
-  import { markers, eventLabel, outcomeIcons } from './markers';
+  import { eventLabel, outcomeIcons } from './markers';
   import Journal from './Journal.svelte';
   import Overview from './Overview.svelte';
   import { createNavigation } from './navigation.svelte';
   import { savePreference } from './preferences';
-  import { RecordingSource } from './RecordingSource.svelte';
   import { tooltip } from './tooltip';
-  import { onDestroy, onMount, tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -15,7 +14,6 @@
   import Clock from '@lucide/svelte/icons/clock';
   import ClockFading from '@lucide/svelte/icons/clock-fading';
   import Columns4 from '@lucide/svelte/icons/columns-4';
-  import Circle from '@lucide/svelte/icons/circle';
   import Hand from '@lucide/svelte/icons/hand';
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
@@ -31,15 +29,18 @@
   import { sharedWaits, waitScale } from './waitScale';
   import { taskTree, visibleTaskTree } from './taskTree';
   import { clockLabel } from './activity';
-  import { Recording, formatEventJson, ms, phase, eventLocation, describeEvent, taskLabel, taskRef, type Entry } from './recording';
-  import { canWatch } from './source';
+  import { readRecording, formatEventJson, ms, phase, eventLocation, describeEvent, taskLabel, taskRef, type Entry } from './recording';
 
   import dayLogo from '../thesis-day.svg?inline';
   import nightLogo from '../thesis-night.svg?inline';
-  import example from './catalog.jsonl?url&inline';
-  import { clearRecentFiles, recentFile } from './recent';
 
-  let sources = $state.raw<Record<string, Record<number, string>>>({});
+  const embedded = document.getElementById('trace-data');
+  if (!embedded) throw Error('No recording is embedded in this HTML file.');
+  const { name: fileName, contents, sources = {} }: {
+    name: string; contents: string; sources?: Record<string, Record<number, string>>;
+  } = JSON.parse(embedded.textContent!);
+  const { events, startedAt, taskById } = readRecording(contents);
+  const tasks = Array.from(taskById.values());
   const themes = ['day', 'system', 'night'] as const;
   let theme = $state(document.documentElement.dataset.theme ?? 'system');
   function selectTheme(value: typeof themes[number]) {
@@ -73,47 +74,7 @@
       ? 'vscode://file' + file.split('/').map(encodeURIComponent).join('/') + ':' + line + ':1'
       : 'phpstorm://open?file=' + encodeURIComponent(file) + '&line=' + line;
   }
-  const source = new RecordingSource(publish);
-  let input = $state<HTMLInputElement>(null!);
-  const pathHint = new URLSearchParams(location.hash.slice(1)).get('path') ?? new URLSearchParams(location.search).get('path');
-  const embedded = document.getElementById('trace-data');
-  onMount(() => {
-    if (embedded) {
-      const { name, contents, sources: snippets } = JSON.parse(embedded.textContent!);
-      sources = snippets ?? {};
-      void source.openFile(new File([contents], name), false);
-      return;
-    }
-    if (['http:', 'https:'].includes(location.protocol) && location.pathname === '/') {
-      source.watchServer();
-      return;
-    }
-    if (pathHint) return;
-    recentFile().then(async value => {
-      if (!value || !await source.canRestore()) return;
-      source.recent = value;
-      if (value.kind === 'snapshot') {
-        await source.reopen(value);
-      } else if (canWatch && await value.handle.queryPermission({ mode: 'read' }) === 'granted' && await source.canRestore()) {
-        await source.watchFile(value.handle);
-      }
-    }).catch(() => {});
-  });
-
-  function snapshot(recording: Recording) {
-    const tasks = Array.from(recording.tasks.values(), task => ({
-      ...task,
-      history: task.history.slice(),
-      spans: task.spans.slice(),
-      markers: markers(task.history),
-    }));
-    return { events: recording.events.slice(), tasks };
-  }
-  let data = $state.raw(snapshot(new Recording()));
-  let events = $derived(data.events);
-  let tasks = $derived(data.tasks);
-  let taskById = $derived(new Map(tasks.map(task => [task.id, task] as const)));
-  let tree = $derived(taskTree(tasks));
+  const tree = taskTree(tasks);
   const taskVisibility = new SvelteMap<number, boolean>();
   let hiddenTasks = $derived.by(() => {
     const hidden = new Set<number>();
@@ -142,7 +103,6 @@
     get events() { return events; },
     get visibleEvents() { return visibleEvents; },
     get speed() { return speed; },
-    stopFollowing: () => { source.live = false; },
     axisChanged: () => expandedWaits.clear(),
     scrollJournal,
   });
@@ -175,40 +135,14 @@
     if (first && coordinate(first) <= viewEnd) void scrollJournal(first.index, true);
   }
 
-  function eventSummary(e: Entry) {
-    if (e.event === 'TaskSuspended' && e.target != null) return 'Join ' + taskLabel(e.target, taskById);
-    if (e.event === 'TaskEnded') return e.error ? e.error.class + ': ' + e.error.message : '';
-    if (e.event === 'TaskCreated' && e.parent !== null) return taskRef(e.parent, taskById) + ' created ' + taskRef(e.taskId, taskById);
-    return describe(e);
-  }
-  let journalPath = $derived.by(() => {
-    if (!source.fileName) return;
-    if (embedded && location.protocol === 'file:') {
-      const sibling = new URL(encodeURIComponent(source.fileName), location.href);
-      return decodeURIComponent(sibling.pathname);
-    }
-    if (pathHint?.startsWith('/') && pathHint.split('/').at(-1) === source.fileName) return pathHint;
-  });
-  let startedAt = $state('');
+  const journalPath = location.protocol === 'file:'
+    ? decodeURIComponent(new URL(encodeURIComponent(fileName), location.href).pathname) : undefined;
   const localDate = new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'shortOffset',
   });
   // The writer emits microseconds; the browser Date format uses milliseconds.
-  let startTime = $derived(Date.parse(startedAt.replace(/(\.\d{3})\d+/, '$1')));
-  function publish(next: Recording, reset: boolean) {
-    const full = width >= duration;
-    startedAt = next.startedAt;
-    data = snapshot(next);
-    if (reset) {
-      taskVisibility.clear();
-      folded.clear();
-      expandedWaits.clear();
-      drag = null;
-    }
-    navigation.recordingChanged(reset, full, source.live);
-  }
-  function describe(entry: Entry) { return describeEvent(entry, taskById); }
+  const startTime = Date.parse(startedAt.replace(/(\.\d{3})\d+/, '$1'));
 
   let speedSelect = $state<HTMLSelectElement>(null!);
   const playbackRates = [0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1];
@@ -264,7 +198,6 @@
     return viewStart + localScale.real(extent * fraction);
   }
   function pan(fraction: number) {
-    source.live = false;
     pause();
     panTo(left + fraction * extent);
   }
@@ -288,7 +221,6 @@
     const bar = event.currentTarget as HTMLElement;
     const travel = bar.scrollWidth - bar.clientWidth;
     if (!travel || !scrollable || Math.abs(bar.scrollLeft - left / scrollable * travel) <= 0.5) return;
-    source.live = false;
     pause();
     panTo(bar.scrollLeft / travel * scrollable);
   }
@@ -331,12 +263,19 @@
     setShare(split, (coordinate - resizing.offset - start) / size * 100);
   }
   function resizeByKey(e: KeyboardEvent, split: Split) {
-    const keys = split === 'height' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
-    if (!keys.includes(e.key)) return;
+    const { start, size, position } = splitGeometry(e.currentTarget as HTMLElement, split);
+    const value = (position - start) / size * 100;
+    switch (e.key) {
+      case 'Home': setShare(split, 0); break;
+      case 'End': setShare(split, 100); break;
+      case 'ArrowLeft': setShare(split, value - 5); break;
+      case 'ArrowRight': setShare(split, value + 5); break;
+      case 'ArrowUp': setShare(split, value + (split === 'height' ? -5 : 5)); break;
+      case 'ArrowDown': setShare(split, value + (split === 'height' ? 5 : -5)); break;
+      default: return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    const { start, size, position } = splitGeometry(e.currentTarget as HTMLElement, split);
-    setShare(split, (position - start) / size * 100 + (e.key === keys[0] ? -5 : 5));
   }
 
   function trackpad(viewport: HTMLElement) {
@@ -357,7 +296,6 @@
       event.target.setPointerCapture(event.pointerId);
       scrub = { id: event.pointerId, x: event.clientX, moved: false };
       pause();
-      source.live = false;
       event.stopPropagation();
     }
     function dragCursor(event: PointerEvent) {
@@ -449,7 +387,6 @@
   function beginRange(event: PointerEvent) {
     if (drag || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return;
     pause();
-    source.live = false;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     const time = pointerTime(event);
     drag = { id: event.pointerId, start: time, end: time };
@@ -521,11 +458,8 @@
   let settings: HTMLDialogElement;
   let help = $state<HTMLDialogElement>(null!);
 
-  let resetting = $state(false);
   let resetStatus = $state('');
-  async function resetSettings() {
-    resetting = true;
-    resetStatus = '';
+  function resetSettings() {
     theme = 'system';
     delete document.documentElement.dataset.theme;
     editor = 'phpstorm';
@@ -533,27 +467,20 @@
     speed = 0.1;
     changeAxis('event');
     expandedWaits.clear();
-    source.recent = undefined;
     try {
-      await Promise.all([
-        clearRecentFiles(),
-        Promise.resolve().then(() => {
-          for (const key of Object.keys(localStorage)) {
-            if (key.startsWith('thesis-trace-')) localStorage.removeItem(key);
-          }
-        }),
-      ]);
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('thesis-trace-')) localStorage.removeItem(key);
+      }
       resetStatus = 'Settings cleared.';
     } catch {
       resetStatus = 'Defaults restored. Some browser storage could not be cleared.';
-    } finally {
-      resetting = false;
     }
   }
 
   function handleShortcut(event: KeyboardEvent) {
     if (taskMenu?.open || settings?.open || help?.open || !visibleEvents.length || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
+    if (target === scrollbar && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     if (target instanceof HTMLSelectElement && (target !== speedSelect || event.key !== ' ' || target.matches(':open'))) return;
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('textarea, input:not([type="range"])'))) return;
 
@@ -582,14 +509,14 @@
     event.preventDefault();
   }
 
-  onDestroy(() => { pause(); source.stopWatch(); });
+  onDestroy(pause);
 </script>
 
 {#snippet splitter(split: Split)}
-  <div class="splitter {split}" role="separator" tabindex="0"
+  <div class="splitter {split}" role="slider" tabindex="0"
     data-tip={split === 'taskTree' ? 'Drag to resize the task tree' : undefined}
     aria-label={split === 'height' ? 'Timeline height' : split === 'taskTree' ? 'Task tree width' : 'Events width'}
-    aria-orientation={split === 'height' ? 'horizontal' : 'vertical'}
+    aria-orientation={split === 'height' ? 'vertical' : 'horizontal'}
     aria-valuenow={Math.round(split === 'height' ? timelinePercent : split === 'taskTree' ? treeShare ?? 20 : eventShare)}
     aria-valuemin={split === 'width' ? 35 : 0} aria-valuemax={split === 'width' ? 75 : 100}
     onpointerdown={e => startResize(e, split)} onpointermove={e => resizePane(e, split)}
@@ -640,7 +567,6 @@
 <div id="studio-tooltip" class="studio-tooltip" role="tooltip" popover="manual" use:tooltip></div>
 
 <section class="workspace">
-  {#if pathHint && !source.fileName}<p>Select this recording in the file picker: <code>{pathHint}</code></p>{/if}
   <div class="sources">
     <a class="brand" href="https://github.com/thesis-php/thesis" target="_blank" rel="noreferrer">
       <picture>
@@ -648,30 +574,12 @@
         <img src={dayLogo} alt="Thesis on GitHub">
       </picture>
     </a>
-    {#if !embedded}
-      <input hidden type="file" bind:this={input} onchange={() => { const file = input.files?.[0]; input.value = ''; if (file) source.openFile(file); }} />
-      <button onclick={() => input.click()}>Open file…</button>
-    {/if}
-    {#if !source.fileName && source.recent}
-      <button onclick={() => source.recent && source.reopen(source.recent)}>{source.recent.kind === 'watch' ? 'Resume watching' : 'Reopen'} {source.recent.name}</button>
-    {/if}
-    {#if source.watching}
-      <button onclick={() => source.stopWatch()}>Stop watching</button>
-      <label><span class="check-control"><input type="checkbox" bind:checked={source.live} onchange={() => { pause(); if (source.live && events.length) move(coordinate(events.at(-1)!)); }} /><Check size={13} aria-hidden="true" /></span> Follow latest</label>
-    {:else if !embedded}
-      <button disabled={!canWatch} onclick={() => source.watchFile()}>Watch file…</button>
-      {#if !canWatch}<span>Open in Chrome or Edge to watch a local file.</span>{/if}
-    {/if}
-    {#if embedded && source.fileName}
-      <div class="snapshot-details">
-        {#if Number.isFinite(startTime)}<time datetime={startedAt} data-tip={startedAt}>{localDate.format(startTime)}</time>{/if}
-        <span data-tip={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
-      </div>
-    {:else if source.fileName}
-      <span class="offline"><Circle size={8} aria-hidden="true" /> {source.sourceLabel}</span>
-    {/if}
+    <div class="snapshot-details">
+      {#if Number.isFinite(startTime)}<time datetime={startedAt} data-tip={startedAt}>{localDate.format(startTime)}</time>{/if}
+      <span data-tip={ms(events.at(-1)?.at ?? 0) + ' ms'}>{clockLabel(events.at(-1)?.at ?? 0)}</span>
+    </div>
     <div class="page-actions">
-      {#if source.fileName && events.length}
+      {#if events.length}
         <div class="axis-mode segmented" role="group" aria-label="Timeline scale">
           <button aria-label="By event" data-tip="By event" aria-pressed={byEvent} onclick={() => changeAxis('event')}><Columns4 size={14} aria-hidden="true" /></button>
           <button aria-label="By time with compressed waits" data-tip="By time with compressed waits" aria-pressed={axisMode === 'compressed'} onclick={() => changeAxis('compressed')}><ClockFading size={14} aria-hidden="true" /></button>
@@ -686,12 +594,7 @@
       </button>
     </div>
   </div>
-  {#if source.message}<p role="alert">{source.message}</p>{/if}
-  {#if source.fileName}
-  {#if !embedded}
-  <div class="intro"><div><h1>{source.fileName}</h1>{#if Number.isFinite(startTime)}<p>Recording started · <time datetime={startedAt} data-tip={startedAt}>{localDate.format(startTime)}</time></p>{/if}</div><div class="stats"><div><b>{ms(events.at(-1)?.at ?? 0)} <small>ms</small></b><span>Duration</span></div></div></div>
-  {/if}
-  {#if !events.length}<p>{source.watching ? 'Waiting for complete events…' : 'This recording contains no events.'}</p>{:else}
+  {#if !events.length}<p>This recording contains no events.</p>{:else}
   <div class="recording-panes" class:resized={timelineShare !== undefined} style:--timeline-height={`calc(${timelinePercent}% - ${8 * timelinePercent / 100}px)`}>
   <section class="panel timeline" class:collapsed={timelineShare === 0}>
     <dialog closedby="any" class="settings task-menu" bind:this={taskMenu} aria-labelledby="task-filter-title">
@@ -798,7 +701,7 @@
     {/if}
     {#if width < duration}
       <div class="scrollbar-row">
-        <div class="plot-scrollbar" role="region" aria-label="Scroll timeline" tabindex="0"
+        <div class="plot-scrollbar" role="region" aria-label="Scroll timeline"
           bind:this={scrollbar} bind:clientWidth={scrollbarWidth} onscroll={scrollTimeline}>
           <div style:width={contentWidth+'px'}></div>
         </div>
@@ -827,24 +730,21 @@
         <button aria-label="Zoom in" data-tip="Zoom in" data-shortcut="+" disabled={width <= minWidth} onclick={() => zoom(0.5)}><ZoomIn size={14} aria-hidden="true" /></button>
         <button aria-label="Fit recording" data-tip="Fit recording" data-shortcut="0" disabled={width >= duration} onclick={() => setView(0, duration)}><MoveHorizontal size={14} aria-hidden="true" /></button>
       </div>
-      <Overview {navigation} {visibleEvents} {scale} {eventRef} {scrollToInterval}
-        beginInteraction={() => { pause(); source.live = false; }} />
+      <Overview {navigation} {visibleEvents} {scale} {eventRef} {scrollToInterval} />
     </div>
 
   </section>
   {@render splitter('height')}
   <div class="event-workspace" style:--events-fr={eventShare + 'fr'} style:--inspector-fr={(100 - eventShare) + 'fr'} style:--event-id-width={String(events.at(-1)?.number ?? 1).length + 1 + 'ch'}>
-    {#if events.length}
-      <Journal bind:this={journalPanel} {visibleEvents} {position} inspect={inspectJournalEvent} {eventLabel}
-        taskReference={id => taskRef(id, taskById)}>
-        {#snippet fileLink()}
-          {#if journalPath}
-            <a class="source-link" href={editorLink(journalPath, 1)} data-tip={`Open in ${editor === 'vscode' ? 'VS Code' : 'PhpStorm'} · ${journalPath}`}>{source.fileName}</a>
-          {/if}
-        {/snippet}
-        {#snippet detail(e)}{@render eventDetail(e, eventSummary(e))}{/snippet}
-      </Journal>
-    {/if}
+    <Journal bind:this={journalPanel} {visibleEvents} {position} inspect={inspectJournalEvent} {eventLabel}
+      taskReference={id => taskRef(id, taskById)}>
+      {#snippet fileLink()}
+        {#if journalPath}
+          <a class="source-link" href={editorLink(journalPath, 1)} data-tip={`Open in ${editor === 'vscode' ? 'VS Code' : 'PhpStorm'} · ${journalPath}`}>{fileName}</a>
+        {/if}
+      {/snippet}
+      {#snippet detail(e)}{@render eventDetail(e, describeEvent(e, taskById))}{/snippet}
+    </Journal>
     {#if task}{@render splitter('width')}<section class="panel inspector">
       <div class="panelhead"><h2>Source</h2><span class="inspector-task">{taskLabel(task.id, taskById)}</span></div>
       <div class="details">
@@ -870,7 +770,6 @@
   </div>
   </div>
   {/if}
-  {:else}<p>Select a trace file to start, or <a href={example} download="catalog.jsonl">download the example recording</a>.</p>{/if}
 </section>
 
 <dialog closedby="any" class="settings" bind:this={settings} aria-labelledby="page-settings">
@@ -898,7 +797,7 @@
     </section>
   </div>
   <footer class="settings-footer">
-    <button class="settings-button" disabled={resetting} data-tip="Clears saved preferences from this browser." onclick={resetSettings}>Reset all settings</button>
+    <button class="settings-button" data-tip="Clears saved preferences from this browser." onclick={resetSettings}>Reset all settings</button>
     {#if resetStatus}<p role="status">{resetStatus}</p>{/if}
   </footer>
 </dialog>

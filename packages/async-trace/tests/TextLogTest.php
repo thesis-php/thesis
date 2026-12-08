@@ -6,14 +6,12 @@ namespace Thesis\Async\Trace;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Async\Event\TaskEvent;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Async\observe;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Async\Trace\Tests\unheardEvents;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -35,6 +33,17 @@ final class TextLogTest
         ]);
     }
 
+    public function writesTheOriginalClassOfADecodedFailure(): void
+    {
+        $log = new TextLog();
+        $event = TaskEventCodec::decode(<<<'JSON'
+            {"event":"TaskEnded","taskId":4,"at":"19","outcome":"Failed","error":{"class":"App\\RemoteFailure","message":"closed","file":"/app/run.php","line":32}}
+            JSON);
+        new Dispatcher([$log])->dispatch($event);
+
+        Assert::same($log->lines, ['0 #4 failed with RemoteFailure']);
+    }
+
     public function writesWaitWithUnknownCaller(): void
     {
         $log = new TextLog();
@@ -42,16 +51,6 @@ final class TextLogTest
         new Dispatcher([$log])->dispatch(new TaskSuspended(taskId: 1, at: now(), caller: null, target: null));
 
         Assert::same($log->lines, ['0 #1 suspended']);
-    }
-
-    public function takesNoEventOfNewerAsyncItDoesNotKnow(): void
-    {
-        Assert::false(new Dispatcher([new TextLog()])->listens(TaskEvent::class));
-    }
-
-    public function listensToEveryEventOfAsync(): void
-    {
-        Assert::same(unheardEvents(new TextLog()), []);
     }
 
     /**

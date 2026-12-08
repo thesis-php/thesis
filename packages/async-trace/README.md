@@ -73,45 +73,18 @@ An open failure throws before the callback runs. The callback returns its result
 
 Before running the callback, the recorder prints the call site and the absolute path of the JSONL file. When the callback returns or throws,
 it saves a standalone HTML snapshot beside the recording and prints its full `file://` URL. The snapshot includes PHP source snippets
-for recorded locations under the current working directory. Open `request.html`
+for recorded locations under the current working directory, with up to two lines on either side. Open `request.html`
 directly or send that file to someone. The snapshot replaces the `.jsonl` suffix with `.html`.
 For other paths it appends `.html`.
 On `exit()` or a PHP fatal error, a separate PHP process builds the HTML from the partial JSONL.
-The recorder prints the HTML URL on success. If the exporter cannot start or save the snapshot,
-it prints the JSONL path, which you can open through the Trace Studio file picker.
-Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the exporter,
-removes the incomplete snapshot and prints the JSONL path. An application that handles `SIGCHLD` can receive it when the exporter exits.
+The recorder prints the HTML URL on success and the JSONL path if saving the snapshot fails.
+Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the child process,
+removes the incomplete snapshot and prints the JSONL path. An application that handles `SIGCHLD` can receive it when the child process exits.
 If saving the HTML fails, the recorder reports the error to stderr.
 
 Trace Studio initially hides tasks created in a `vendor` directory. Select them in **Tasks** to show them.
 
 Trace Studio opens in **By event** mode, with events spaced evenly in recording order. Choose **By time with compressed waits** to shorten shared waits on the timeline, or **By time** to see their full duration. Switching keeps the selected event, and the browser remembers your choice.
-
-### Export a standalone HTML recording
-
-After recording finishes, run:
-
-```sh
-php vendor/thesis/async-trace/resources/export.php request.jsonl > request.trace.html
-```
-
-Open `request.trace.html` directly or send it to someone. It contains the viewer and a snapshot of the recording.
-
-To include PHP source snippets, run the exporter from the project root with `--with-source` before the recording path.
-The Source pane highlights the recorded line for task creation, suspension and errors. The HTML includes up to two
-neighbouring lines on either side from local `.php` files under the working directory, as they exist at export time.
-
-### Run Trace Studio over HTTP
-
-From the Thesis monorepo checkout with Composer dependencies installed:
-
-```sh
-php packages/async-trace/studio/server/index.php var/traces/request.jsonl
-```
-
-Open the printed URL. The server listens on `127.0.0.1:8080` by default and accepts a listen address
-as the second argument. Each browser connection reads the recording from the beginning and follows new
-complete lines over server-sent events. Reconnecting rebuilds the timeline from the file.
 
 ## Writers
 

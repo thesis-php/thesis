@@ -28,7 +28,7 @@ final class HtmlRecording
 
             try {
                 if ($deadline === null) {
-                    self::write($path, $output, withSource: true);
+                    self::write($path, $output);
                 } else {
                     self::export($path, $output, $deadline);
                 }
@@ -49,7 +49,7 @@ final class HtmlRecording
     /**
      * @param resource $output
      */
-    public static function write(string $path, mixed $output, bool $withSource = false): void
+    public static function write(string $path, mixed $output): void
     {
         $viewer = exceptionally(static fn() => file_get_contents(\dirname(__DIR__, 2) . '/resources/trace.html'));
         $parts = explode('<!-- embedded recording -->', $viewer);
@@ -69,23 +69,16 @@ final class HtmlRecording
             $locations = [];
 
             while (($line = exceptionally(static fn() => ($line = fgets($input)) === false ? null : $line)) !== null) {
-                if ($withSource) {
-                    $location = self::sourceLocation($line);
+                $location = self::sourceLocation($line);
 
-                    if ($location !== null) {
-                        $locations[$location->file][$location->line] = true;
-                    }
+                if ($location !== null) {
+                    $locations[$location->file][$location->line] = true;
                 }
 
                 self::append($output, substr(json_encode($line, $flags), 1, -1));
             }
 
-            self::append($output, '"');
-
-            if ($withSource) {
-                self::append($output, ',"sources":' . json_encode((object) self::sourceLines($locations), $flags));
-            }
-
+            self::append($output, '","sources":' . json_encode((object) self::sourceLines($locations), $flags));
             self::append($output, '}</script>' . $parts[1]);
         } finally {
             @fclose($input);
@@ -106,9 +99,9 @@ final class HtmlRecording
         }
 
         $php = \PHP_SAPI === 'cli' ? PHP_BINARY : PHP_BINDIR . '/php';
-        $script = \dirname(__DIR__, 2) . '/resources/export.php';
+        $script = \dirname(__DIR__, 2) . '/resources/snapshot.php';
         $process = @proc_open(
-            command: [$php, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=', $script, '--snapshot', $path],
+            command: [$php, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=', $script, $path],
             descriptor_spec: [
                 0 => ['file', '/dev/null', 'r'],
                 1 => ['file', '/dev/null', 'w'],

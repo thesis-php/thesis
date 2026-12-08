@@ -4,4 +4,10 @@ import '../style.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
 
-mount(App, { target: document.getElementById('studio')! });
+const target = document.getElementById('studio')!;
+try {
+  mount(App, { target });
+} catch (error) {
+  target.setAttribute('role', 'alert');
+  target.textContent = error instanceof Error ? error.message : String(error);
+}

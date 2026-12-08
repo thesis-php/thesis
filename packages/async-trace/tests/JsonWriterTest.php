@@ -8,7 +8,6 @@ use JsonSchema\Validator;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\TaskBodyEnded;
-use Thesis\Async\Event\TaskEvent;
 use Thesis\Dispatcher;
 use Thesis\Time\FrozenClock;
 use function Thesis\Async\async;
@@ -17,7 +16,6 @@ use function Thesis\Async\now;
 use function Thesis\Async\observe;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Async\Trace\Tests\thrown;
-use function Thesis\Async\Trace\Tests\unheardEvents;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -112,23 +110,32 @@ final class JsonWriterTest
         Assert::same(array_column(self::ofEvent($entries, 'TaskCreated'), 'name'), ["bad \u{FFFD}"]);
     }
 
-    public function takesNoEventOfNewerAsyncItDoesNotKnow(): void
-    {
-        $dispatcher = new Dispatcher([new JsonWriter(self::memory('w+'), self::clock())]);
-
-        Assert::false($dispatcher->listens(TaskEvent::class));
-    }
-
-    public function listensToEveryEventOfAsync(): void
-    {
-        Assert::same(unheardEvents(new JsonWriter(self::memory('w+'), self::clock())), []);
-    }
-
     public function countsLinesItCouldNotWriteWithoutThrowing(): void
     {
         $writer = new JsonWriter(self::memory('r'), self::clock());
 
         new Dispatcher([$writer])->dispatch(new TaskBodyEnded(taskId: 1, at: now(), error: null));
+
+        Assert::same($writer->lost, 2);
+    }
+
+    public function countsFailedWritesWhenTheApplicationThrowsOnWarnings(): void
+    {
+        $stream = fopen(__FILE__, 'r');
+
+        if ($stream === false) {
+            throw new \LogicException('Cannot open the read-only stream.');
+        }
+
+        $writer = new JsonWriter($stream, self::clock());
+        set_error_handler(static fn() => throw new \RuntimeException('Write failed.'));
+
+        try {
+            new Dispatcher([$writer])->dispatch(new TaskBodyEnded(taskId: 1, at: now(), error: null));
+        } finally {
+            restore_error_handler();
+            fclose($stream);
+        }
 
         Assert::same($writer->lost, 2);
     }

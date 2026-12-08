@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import type { Entry } from './recording';
 import { readToggle, savePreference } from './preferences';
 
@@ -7,12 +8,11 @@ export function createNavigation(options: {
   readonly events: Entry[];
   readonly visibleEvents: Entry[];
   readonly speed: number;
-  stopFollowing(): void;
   axisChanged(): void;
   scrollJournal(index: number): void;
 }) {
-  let selected = $state(0);
-  let position = $state(-1);
+  let selected = $state(options.events[0]?.taskId ?? 0);
+  let position = $state(options.events.length ? 0 : -1);
   let cursor = $state(0);
   let playing = $state(false);
   let axisMode = $state<AxisMode>(readToggle('thesis-trace-by-event', true) ? 'event'
@@ -42,7 +42,7 @@ export function createNavigation(options: {
   });
   let frame = 0;
   let viewStart = $state(0);
-  let width = $state(1);
+  let width = $state(untrack(() => duration));
   let viewEnd = $derived(viewStart + width);
   let minWidth = $derived(Math.min(byEvent ? 1 : 1_000, duration));
   function setView(start: number, size: number) {
@@ -69,12 +69,10 @@ export function createNavigation(options: {
     position = index;
   }
   function seek(value: number) {
-    options.stopFollowing();
     pause();
     move(value);
   }
   function inspect(entry: Entry) {
-    options.stopFollowing();
     pause();
     position = entry.index;
     selected = entry.taskId;
@@ -87,7 +85,6 @@ export function createNavigation(options: {
     if (next) inspect(next);
   }
   function play() {
-    options.stopFollowing();
     if (playing) return pause();
     if (cursor >= duration) move(0);
     playing = true;
@@ -99,18 +96,6 @@ export function createNavigation(options: {
       else frame = requestAnimationFrame(tick);
     }
     frame = requestAnimationFrame(tick);
-  }
-
-  function recordingChanged(reset: boolean, full: boolean, follow: boolean) {
-    if (reset) {
-      pause();
-      selected = options.events[0]?.taskId ?? 0;
-      cursor = 0;
-      position = options.events.length ? 0 : -1;
-    }
-    if (reset || full) setView(0, duration);
-    if (!selected && options.events.length) selected = options.events[0].taskId;
-    if (follow && options.events.length) move(coordinate(options.events.at(-1)!));
   }
 
   return {
@@ -126,7 +111,7 @@ export function createNavigation(options: {
     get viewEnd() { return viewEnd; },
     get width() { return width; },
     get minWidth() { return minWidth; },
-    changeAxis, coordinate, setView, zoom, move, seek, inspect, step, play, pause, recordingChanged,
+    changeAxis, coordinate, setView, zoom, move, seek, inspect, step, play, pause,
   };
 }
 

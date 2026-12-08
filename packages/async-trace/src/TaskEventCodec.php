@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Trace;
 
 use Thesis\Async\Event;
+use Thesis\Async\Trace\Internal\Describe;
 use Thesis\SourceLocation\Caller;
 use Thesis\SourceLocation\Location;
 use Time\Duration;
@@ -170,7 +171,7 @@ final readonly class TaskEventCodec
     private static function errorFields(?\Throwable $error): ?array
     {
         return $error === null ? null : [
-            'class' => $error instanceof CapturedError ? $error->class : $error::class,
+            'class' => Describe::errorClass($error),
             'message' => $error->getMessage(),
             'file' => $error->getFile(),
             'line' => $error->getLine(),

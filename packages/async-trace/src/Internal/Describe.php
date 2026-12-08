@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Trace\Internal;
 
 use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Trace\CapturedError;
 use function Thesis\Formatter\formatValue;
 
 /**
@@ -14,6 +15,11 @@ use function Thesis\Formatter\formatValue;
  */
 final readonly class Describe
 {
+    public static function errorClass(\Throwable $error): string
+    {
+        return $error instanceof CapturedError ? $error->class : $error::class;
+    }
+
     /**
      * @return non-empty-string
      */

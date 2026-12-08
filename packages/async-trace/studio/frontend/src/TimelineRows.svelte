@@ -1,21 +1,18 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { clockLabel } from './activity';
-  import { markerIcon, eventLabel } from './markers';
+  import { markerIcon, eventLabel, timeMarkers } from './markers';
   import { ms, phase, taskLabel, taskRef, type Entry, type Task } from './recording';
   import type { Navigation } from './navigation.svelte';
   import type { visibleTaskTree } from './taskTree';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Diamond from '@lucide/svelte/icons/diamond';
-  import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
-
-  type TimelineTask = Task & { markers: Entry[][] };
 
   let { visibleRows, navigation, taskById, selectedId, folded, toggleBranch, sourceLink, toggleTask,
     eventTicks, percent, eventPercent, eventTone }: {
-    visibleRows: ReturnType<typeof visibleTaskTree<TimelineTask>>;
+    visibleRows: ReturnType<typeof visibleTaskTree<Task>>;
     navigation: Navigation;
     taskById: Map<number, Task>;
     selectedId?: number;
@@ -68,14 +65,7 @@
       {#each item.spans as span}
         {@const start = eventPercent(span.start)}
         {@const end = span.end ? eventPercent(span.end) : percent(navigation.duration)}
-        {#if span.start.event === 'TaskCreated'}
-          {#if start >= 0 && start <= 100}
-            {@const started = item.history.find(e => e.event === 'TaskStarted')}
-            <button class="marker created" style:z-index={2 + span.start.index} style:left={start+'%'} aria-label={taskLabel(item.id, taskById)+' · Created'}
-              data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - span.start.at) : 'Created'}
-              onclick={() => navigation.inspect(span.start)}><Plus size={12} aria-hidden="true" /></button>
-          {/if}
-        {:else if span.start.event !== 'TaskBodyEnded' && end > start && end > 0 && start < 100}
+        {#if span.start.event !== 'TaskCreated' && span.start.event !== 'TaskBodyEnded' && end > start && end > 0 && start < 100}
           <button class="slice" class:wait={span.start.event === 'TaskSuspended'}
             class:joined-end={span.start.event !== 'TaskSuspended' && span.end && markerIcon(span.end) && end <= 100}
             style:--span-start={Math.max(0, start)+'%'} style:--span-end={Math.min(100, end)+'%'}
@@ -83,13 +73,16 @@
             aria-label={taskLabel(item.id, taskById)+' · E'+span.start.number+' · '+span.start.event} onclick={() => navigation.inspect(span.start)}></button>
         {/if}
       {/each}
-      {#each (navigation.byEvent ? item.history.filter(markerIcon).map(e => [e]) : item.markers) as group}
+      {#each (navigation.byEvent ? item.history.filter(markerIcon).map(e => [e]) : timeMarkers(item.history)) as group}
         {@const e = group.at(-1)!}
         {#if eventPercent(e) >= 0 && eventPercent(e) <= 100}
           {@const label = group.map(entry => 'E' + entry.number + ' ' + eventLabel(entry)).join(' → ')}
           {@const Marker = markerIcon(e)}
-          <button class="marker" style:z-index={2 + e.index} data-tone={eventTone(e)}
-            style:left={eventPercent(e)+'%'} data-tip={label} aria-label={taskLabel(item.id, taskById)+' · '+label}
+          {@const created = group.length === 1 && e.event === 'TaskCreated'}
+          {@const started = created && item.history.find(entry => entry.event === 'TaskStarted')}
+          <button class="marker" class:created style:z-index={2 + e.index} data-tone={eventTone(e)}
+            style:left={eventPercent(e)+'%'} data-tip={started ? 'Created · Time to first run: ' + clockLabel(started.at - e.at) : created ? 'Created' : label}
+            aria-label={taskLabel(item.id, taskById)+' · '+(created ? 'Created' : label)}
             onclick={() => navigation.inspect(group[(group.findIndex(entry => entry.index === navigation.position) + 1) % group.length])}>
             {#if Marker}<Marker size={12} aria-hidden="true" />{/if}{group.length > 1 ? group.length : ''}
           </button>
