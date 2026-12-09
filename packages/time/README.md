@@ -22,8 +22,7 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Thesis Time provides a [`Time\Duration`](https://www.php.net/time-duration) [polyfill](#duration-polyfill) and helpers for
-timeouts and elapsed time.
+[`Time\Duration`](https://www.php.net/time-duration) [polyfill](#duration-polyfill), duration helpers and clocks.
 
 ```php
 use Thesis\Time\{FrozenClock, Stopwatch};

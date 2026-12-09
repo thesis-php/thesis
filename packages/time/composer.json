@@ -1,6 +1,6 @@
 {
     "name": "thesis/time",
-    "description": "Thesis Time provides a Time\\Duration polyfill and helpers for timeouts and elapsed time.",
+    "description": "Time\\Duration polyfill, duration helpers and clocks.",
     "keywords": [
         "php",
         "time",
