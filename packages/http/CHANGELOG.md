@@ -15,6 +15,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
+- Add `Headers::withVary()` to merge field names when composing middleware.
+
 - Middleware can forward a request copy with new headers, body or typed attributes. Correlate request events by `$request->id`.
 
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.

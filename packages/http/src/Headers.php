@@ -159,6 +159,36 @@ final class Headers implements \IteratorAggregate
     }
 
     /**
+     * Adds missing field names to Vary. A wildcard covers every field.
+     *
+     * @no-named-arguments
+     * @throws \ValueError if a name is not a token
+     */
+    public function withVary(string ...$names): self
+    {
+        $existing = array_map(trim(...), explode(',', strtolower($this->get('vary') ?? '')));
+        $added = [];
+
+        foreach ($names as $name) {
+            $key = self::name($name);
+
+            if (!\in_array($key, $existing, strict: true)) {
+                $added[$key] ??= $name;
+            }
+        }
+
+        if ($added === [] || \in_array('*', $existing, strict: true)) {
+            return $this;
+        }
+
+        if (isset($added['*'])) {
+            return $this->with('vary', '*');
+        }
+
+        return $this->withAdded('vary', array_values($added));
+    }
+
+    /**
      * @internal
      */
     public function append(self $headers): self

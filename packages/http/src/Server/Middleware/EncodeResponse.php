@@ -84,15 +84,10 @@ final readonly class EncodeResponse implements Middleware
             }
         }
 
-        $vary = $response->headers->get('vary');
-
-        if ($supportsRanges && !self::variesOn($vary ?? '', 'range')) {
-            $response = $response->withAddedHeader('vary', 'Range');
-        }
-
-        if (!self::variesOn($vary ?? '', 'accept-encoding')) {
-            $response = $response->withAddedHeader('vary', 'Accept-Encoding');
-        }
+        $headers = $supportsRanges
+            ? $response->headers->withVary('Range', 'Accept-Encoding')
+            : $response->headers->withVary('Accept-Encoding');
+        $response = $response->withHeaders($headers);
 
         if ($encoder === null) {
             return new Response(
@@ -126,19 +121,6 @@ final readonly class EncodeResponse implements Middleware
         }
 
         return $response->withBody($encoded);
-    }
-
-    private static function variesOn(string $field, string $header): bool
-    {
-        foreach (explode(',', strtolower($field)) as $name) {
-            $name = trim($name);
-
-            if ($name === '*' || $name === $header) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

@@ -164,6 +164,8 @@ foreach ($headers as $name => $lines) {
 }
 ```
 
+- `withVary('Origin', 'Accept-Encoding')` adds missing names across all Vary lines, ignoring case.
+  A wildcard covers every field.
 - Names are stored in lowercase, as HTTP/2 requires.
 - `get()` joins the lines of a field with a comma, as RFC 9110 defines. `set-cookie` is the exception:
   its lines cannot be joined, use `all()`.

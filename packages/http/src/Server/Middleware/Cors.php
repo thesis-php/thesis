@@ -95,11 +95,7 @@ final readonly class Cors implements Middleware
             $response = $next();
         }
 
-        $vary = array_map(trim(...), explode(',', strtolower($response->headers->get('vary') ?? '')));
-
-        if (!\in_array('*', $vary, strict: true) && !\in_array('origin', $vary, strict: true)) {
-            $response = $response->withAddedHeader('vary', 'Origin');
-        }
+        $response = $response->withHeaders($response->headers->withVary('Origin'));
 
         if (!$allowed) {
             return $response->withoutHeader('access-control-allow-origin');

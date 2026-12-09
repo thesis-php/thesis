@@ -24,6 +24,18 @@ final class HeadersTest
         Assert::same($headers->all('accept'), []);
     }
 
+    public function addsOnlyMissingVaryNamesAcrossLines(): void
+    {
+        $headers = new Headers(['vary' => ['Origin, Range', 'Accept']]);
+        $updated = $headers->withVary('range', 'Accept-Encoding', 'ORIGIN', 'accept-encoding');
+
+        Assert::same($updated->all('vary'), ['Origin, Range', 'Accept', 'Accept-Encoding']);
+        Assert::same($headers->get('vary'), 'Origin, Range, Accept');
+        $wildcard = $updated->withVary('*', 'Origin');
+        Assert::same($wildcard->all('vary'), ['*']);
+        Assert::same($wildcard->withVary('Range'), $wildcard);
+    }
+
     public function findsFieldByNameInAnyCase(): void
     {
         $headers = new Headers(['Content-Type' => 'text/html']);
