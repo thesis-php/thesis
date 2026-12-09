@@ -593,6 +593,28 @@ Sizes count bytes. Durations use `Time\Duration`, for example `Thesis\Time\sec(5
 | `tlsHandshakeTimeout` | 10 s | Negotiation when a TLS configuration is supplied |
 | `shutdownTimeout` | 5 s | Finishing active exchanges after shutdown starts |
 
+Use `LimitRequestBody` on an individual route to limit the bytes available to its handler.
+For example, this route accepts up to 256 KiB of plain or gzip-decoded JSON:
+
+```php
+use Thesis\Http\ContentCoding\Gzip;
+use Thesis\Http\Server\Middleware\DecodeRequest;
+use Thesis\Http\Server\Middleware\LimitRequestBody;
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Router\Route;
+
+$route = Route::post('/events', Pipeline::wrap($events, [
+    new DecodeRequest([new Gzip()]),
+    new LimitRequestBody(maxBytes: 256 * 1024),
+]));
+```
+
+If the body size is known and exceeds the limit, the middleware returns 413 before calling the handler.
+For an unknown size it checks bytes as the handler reads or discards them. Read to EOF before reporting
+success when the whole upload must fit. If a streaming response reads the request after its headers have been
+sent, exceeding the limit closes the connection. Place the limit after `DecodeRequest` to count decoded bytes.
+The server-wide `maxBodyBytes` still applies to the incoming payload.
+
 ### TLS and request expectations
 
 Pass a `Thesis\Net\ServerTls` configuration through the `tls` argument of `Config` to enable HTTPS.

@@ -15,8 +15,6 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
-- Add `Headers::withVary()` to merge field names when composing middleware.
-
 - Middleware can forward a request copy with new headers, body or typed attributes. Correlate request events by `$request->id`.
 
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
@@ -46,6 +44,10 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Return 204 for server-wide OPTIONS and 501 for CONNECT.
 
 ### Added
+
+- Limit request bytes per route with `Server\Middleware\LimitRequestBody`.
+
+- Add `Headers::withVary()` to merge field names when composing middleware.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
   and a configurable preflight cache lifetime.

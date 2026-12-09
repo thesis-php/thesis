@@ -140,6 +140,8 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
 - Encoded and decoded readers own a single source and zlib context. Keep them non-cloneable.
+- A route limit counts the body at its position in the pipeline. Check a known size before calling the handler.
+  For a stream at the limit, read once more to distinguish EOF and trailers from an extra byte.
 - Codecs declare the canonical name first and any aliases after it. Match all names case-insensitively and advertise only canonical names.
 - Skip identity and empty list elements when counting request coding layers.
 - Validate every request coding before taking the body. Apply decoders in reverse order and limit each layer. Negotiate one response encoder, breaking ties in registration order.
