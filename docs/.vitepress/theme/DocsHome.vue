@@ -2,6 +2,8 @@
 import { useData, withBase } from 'vitepress';
 
 const { theme, isDark } = useData();
+// Start once the parent has cleared the left fade.
+const animationStart = '-0.44s';
 </script>
 
 <template>
@@ -27,8 +29,8 @@ const { theme, isDark } = useData();
             </symbol>
             <linearGradient id="trail-fade" gradientUnits="userSpaceOnUse" x1="14" x2="416">
               <stop stop-color="white" stop-opacity="0"/>
-              <stop offset=".09" stop-color="white"/>
-              <stop offset=".91" stop-color="white"/>
+              <stop offset=".03" stop-color="white"/>
+              <stop offset=".97" stop-color="white"/>
               <stop offset="1" stop-color="white" stop-opacity="0"/>
             </linearGradient>
             <mask id="trail-window" maskUnits="userSpaceOnUse" x="14" y="0" width="402" height="228">
@@ -50,21 +52,21 @@ const { theme, isDark } = useData();
           </g>
           <g class="running">
             <g v-for="(trail, i) in ['upper-trail', 'lower-run']" :key="trail" opacity="0">
-              <animateMotion rotate="auto" dur="4.911s" repeatCount="indefinite" calcMode="linear"
+              <animateMotion rotate="auto" dur="4.911s" :begin="animationStart" repeatCount="indefinite" calcMode="linear"
                 :keyTimes="i === 0 ? '0;0.125;0.65;1' : '0;0.085;0.85;1'" :keyPoints="i === 0 ? '0.18;0.18;0.82;0.82' : '0;0;1;1'">
                 <mpath :href="'#' + trail"/>
               </animateMotion>
-              <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4.911s" repeatCount="indefinite"
+              <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4.911s" :begin="animationStart" repeatCount="indefinite"
                 :keyTimes="i === 0 ? '0;0.125;0.175;0.59;0.65;1' : '0;0.085;0.12;0.795;0.85;1'"/>
               <g>
                 <animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0"
-                  dur="0.24s" repeatCount="indefinite"/>
+                  dur="0.24s" :begin="animationStart" repeatCount="indefinite"/>
                 <use href="#elephant" x="-22" :y="i === 0 ? -38 : -16.5" width="44" height="33"/>
               </g>
             </g>
             <g mask="url(#trail-window)">
               <g>
-                <animateMotion id="parentRun" path="M14 126 H416" dur="4.911s" calcMode="linear" begin="0s;parentRun.end"
+                <animateMotion id="parentRun" path="M14 126 H416" dur="4.911s" calcMode="linear" :begin="`${animationStart};parentRun.end`"
                   keyTimes="0;0.1501;0.5777;0.8587;1" keyPoints="0;0.21393;0.85075;0.85075;1"/>
                 <g>
                   <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0"
