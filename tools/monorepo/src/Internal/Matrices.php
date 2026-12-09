@@ -70,10 +70,26 @@ final readonly class Matrices
     {
         $tested = array_filter($this->monorepo->packages, static fn(Package $package) => $package->hasTests);
 
-        if ($path === self::INFECTION) {
-            $mutated = array_filter($tested, static fn(Package $package) => $package->isMutationTested);
+        $required = [];
+        $nightly = [];
 
-            return ['infect' => self::sequence('package', array_column($mutated, 'dir'))];
+        foreach ($this->monorepo->packages as $package) {
+            if ($package->manifest->requireFullMsi) {
+                if (!$package->isMutationTested) {
+                    throw new MonorepoException("{$package->dir} requires full MSI but has no mutation tests.");
+                }
+
+                $required[] = $package->dir;
+            }
+
+            if ($package->isMutationTested) {
+                $requiredFlag = $package->manifest->requireFullMsi ? 'true' : 'false';
+                $nightly[] = "{package: {$package->dir}, required: {$requiredFlag}}";
+            }
+        }
+
+        if ($path === self::INFECTION) {
+            return ['infect' => self::sequence('include', $nightly)];
         }
 
         $alone = [];
@@ -97,6 +113,7 @@ final readonly class Matrices
         return [
             'test-alone' => self::sequence('include', $alone),
             'test-32-bit' => self::sequence('include', $bits32),
+            'infect' => self::sequence('package', $required),
             'coverage' => self::sequence('package', array_column($tested, 'dir')),
         ];
     }

@@ -26,5 +26,6 @@ return new Manifest(
             reason: 'error_suppression puts @ before trigger_error() of E_USER_DEPRECATED, the tests need it unsuppressed.',
         ),
     ],
+    requireFullMsi: true,
     documentation: new Documentation(icon: 'shield-exclamation-point'),
 );

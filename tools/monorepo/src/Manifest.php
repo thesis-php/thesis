@@ -58,6 +58,7 @@ final readonly class Manifest
      *     outside src/ goes to $dist too
      * @param bool $mutationTesting the job infect of infection.yaml runs make infect on the tests/ of the package.
      *     Turned off with a comment on why
+     * @param bool $requireFullMsi CI requires a mutation score of 100% on pull requests and main
      * @param bool $bit32Testing CI tests the package on 32-bit PHP, which the package then guarantees.
      *     The tests run on the package's minimum PHP version and on the monorepo's PHP version (agents/platform.md).
      * @param bool $nestedNamespace each hyphen in the package name starts a namespace segment
@@ -85,6 +86,7 @@ final readonly class Manifest
         public bool $devMain = false,
         public array $extra = [],
         public bool $mutationTesting = true,
+        public bool $requireFullMsi = false,
         public bool $bit32Testing = false,
         public bool $nestedNamespace = false,
         public ?Documentation $documentation = null,

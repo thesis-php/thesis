@@ -41,6 +41,7 @@ return new Manifest(
         ),
     ],
     dist: ['polyfill'],
+    requireFullMsi: true,
     bit32Testing: true,
     documentation: new Documentation(icon: 'timer'),
 );

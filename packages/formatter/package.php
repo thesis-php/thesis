@@ -30,5 +30,6 @@ return new Manifest(
             reason: 'The tests format a callable given as an array, a first-class callable is another case.',
         ),
     ],
+    requireFullMsi: true,
     documentation: new Documentation(icon: 'quote'),
 );

@@ -29,9 +29,9 @@ For tests that depend on callback order, read `fibers.md`.
   crashes, the same without `--coverage-xml` passes, on any `--coverage-level`. aarch64 passes (a Mac),
   so the job `infect` runs on `ubuntu-24.04-arm`; reproduce with `docker run --platform linux/amd64`.
   Move it back to `ubuntu-latest` once a release of Xdebug passes there.
-- For now the job `infect` has `continue-on-error: true`: the rewrite
-  of the event loop left surviving mutants in net, `Stream` of io and async-trace.
-  Kill them, then make the workflow fail on a surviving mutant.
+- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The Check workflow runs Infection
+  for these packages on pull requests and pushes to main. The release waits for them. Nightly and manual runs
+  test all mutation-tested packages and require the same packages to pass.
 - The mutation score is also the badge of a package (`tools/monorepo/AGENTS.md`). `make infect P=<name>` writes
   the summary of the run to `var/infection/<name>.json`, and on a run of `main` the job `infect` puts its `msi`
   to the module `<name>` of the project `github.com/thesis-php/thesis` in the Stryker Dashboard, also when
