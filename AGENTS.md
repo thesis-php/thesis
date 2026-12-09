@@ -105,7 +105,7 @@ the whole monorepo is for the final check.
 - `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async, time.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http, io, logger, net, time.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
-- `exceptionally`: Turns PHP errors into exceptions from a synchronous callable.
+- `exceptionally`: Turns PHP errors into exceptions.
 - `formatter`: Formats PHP values and names for error messages. Requires: source-location.
 - `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async, exceptionally, io, process, time.
 - `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, net, time, io.

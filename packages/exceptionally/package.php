@@ -7,7 +7,7 @@ use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Turns PHP errors into exceptions from a synchronous callable.',
+    description: 'Turns PHP errors into exceptions.',
     licenseSince: 2026,
     version: '0.5',
     keywords: ['php', 'error-handling', 'exceptions', 'warnings'],

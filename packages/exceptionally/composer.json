@@ -1,6 +1,6 @@
 {
     "name": "thesis/exceptionally",
-    "description": "Turns PHP errors into exceptions from a synchronous callable.",
+    "description": "Turns PHP errors into exceptions.",
     "keywords": [
         "php",
         "error-handling",
