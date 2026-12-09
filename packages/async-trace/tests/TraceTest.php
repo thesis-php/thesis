@@ -20,8 +20,8 @@ final class TraceTest
 
         try {
             $line = __LINE__ + 1;
-            Assert::same(trace(static fn() => async(static fn() => 42), file: $file), 42);
-            $contents = file_get_contents($file);
+            Assert::same(trace(static fn() => async(static fn() => 42), path: $file, history: false), 42);
+            $contents = file_get_contents($file . '.jsonl');
             \assert($contents !== false);
             Assert::true(str_contains($contents, '"format":"thesis/async-trace"'));
             $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
@@ -37,11 +37,12 @@ final class TraceTest
             \assert(\is_array($snippet));
             $lines = file(__FILE__, FILE_IGNORE_NEW_LINES);
             \assert($lines !== false && isset($lines[$line - 1]));
-            Assert::same($snapshot['name'] ?? null, basename($file));
+            Assert::same($snapshot['name'] ?? null, basename($file) . '.jsonl');
             Assert::same($snapshot['contents'] ?? null, $contents);
             Assert::same($snippet[$line] ?? null, $lines[$line - 1]);
         } finally {
             unlink($file);
+            @unlink($file . '.jsonl');
             unlink($file . '.html');
         }
     }
@@ -53,10 +54,10 @@ final class TraceTest
 
         try {
             $line = __LINE__ + 1;
-            $recording = startTracing($file);
+            $tracing = startTracing($file, history: false);
             async(static fn() => 1);
-            $recording->stop();
-            $contents = file_get_contents($file);
+            $tracing->stop();
+            $contents = file_get_contents($file . '.jsonl');
             \assert($contents !== false);
             $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
             \assert($header instanceof Header);
@@ -65,10 +66,11 @@ final class TraceTest
             Assert::true(str_contains($contents, '"outcome":"Returned"'));
             Assert::same(self::snapshot($file)['contents'] ?? null, $contents);
             async(static fn() => 2);
-            $recording->stop();
-            Assert::same(file_get_contents($file), $contents);
+            $tracing->stop();
+            Assert::same(file_get_contents($file . '.jsonl'), $contents);
         } finally {
             @unlink($file);
+            @unlink($file . '.jsonl');
             @unlink($file . '.html');
         }
     }
@@ -77,27 +79,108 @@ final class TraceTest
     {
         $cwd = getcwd();
         \assert($cwd !== false);
-        $configured = getenv('THESIS_TRACE_FILE');
+        $entry = $_SERVER['SCRIPT_FILENAME'] ?? null;
+        $traceDir = getenv('THESIS_TRACE_DIR');
+        $configured = getenv('THESIS_TRACE_PATH');
+        $history = getenv('THESIS_TRACE_HISTORY');
         $directory = sys_get_temp_dir() . '/record-test-' . bin2hex(random_bytes(8));
         mkdir($directory);
 
         try {
             chdir($directory);
-            putenv('THESIS_TRACE_FILE');
+            mkdir('.playground');
+            touch('.playground/race.php');
+            $_SERVER['SCRIPT_FILENAME'] = '.playground/race.php';
+            putenv('THESIS_TRACE_HISTORY');
+            putenv('THESIS_TRACE_DIR');
+            putenv('THESIS_TRACE_PATH');
             trace(static fn() => async(static fn() => 42));
             Assert::same(file_get_contents('var/traces/.gitignore'), "*\n");
             file_put_contents('var/traces/.gitignore', "*.jsonl\n");
 
-            putenv('THESIS_TRACE_FILE=');
+            putenv('THESIS_TRACE_PATH=');
             trace(static fn() => async(static fn() => 42));
 
             Assert::same(file_get_contents('var/traces/.gitignore'), "*.jsonl\n");
-            $files = glob('var/traces/*.jsonl');
+            $snapshots = glob('var/traces/.playground/*.html');
+            \assert($snapshots !== false);
+            Assert::same($snapshots, ['var/traces/.playground/race.html']);
+            $previous = file_get_contents('var/traces/.playground/race.html');
+            $outer = startTracing();
+            $inner = startTracing();
+            Assert::same(file_get_contents('var/traces/.playground/race.html'), $previous);
+            $journals = glob('var/traces/.playground/*.jsonl');
+            Assert::same($journals, ['var/traces/.playground/race.1.jsonl', 'var/traces/.playground/race.jsonl']);
+            $inner->stop();
+            Assert::true(file_get_contents('var/traces/.playground/race.html') !== $previous);
+            async(static fn() => 42);
+            $outer->stop();
+            Assert::same(file_get_contents('var/traces/.playground/race.1.jsonl'), '');
+            $contents = (string) file_get_contents('var/traces/.playground/race.jsonl');
+            Assert::true(str_contains($contents, '"outcome":"Returned"'));
+            Assert::same(glob('var/traces/.playground/*.html'), $snapshots);
+
+            putenv('THESIS_TRACE_HISTORY=1');
+            trace(static fn() => async(static fn() => 42));
+            trace(static fn() => async(static fn() => 42));
+            putenv('THESIS_TRACE_HISTORY');
+            putenv('THESIS_TRACE_PATH=x');
+            trace(static fn() => async(static fn() => 42));
+            Assert::true(str_contains((string) file_get_contents('var/traces/x.html'), 'id="trace-data"'));
+            putenv('THESIS_TRACE_DIR=custom');
+            putenv('THESIS_TRACE_PATH=a/x.html');
+            trace(static fn() => async(static fn() => 42));
+            Assert::true(str_contains((string) file_get_contents('custom/a/x.html.html'), 'id="trace-data"'));
+
+            Assert::true(str_contains((string) file_get_contents('custom/a/x.html.jsonl'), '"outcome":"Returned"'));
+
+            putenv('THESIS_TRACE_HISTORY=1');
+            startTracing(path: 'jobs', dir: 'overrides', history: false)->stop();
+            Assert::true(is_file('overrides/jobs.html'));
+            trace(static fn() => 42, path: 'jobs', dir: 'overrides', history: true);
+            $overrides = glob('overrides/jobs.????-??-??T??-??-??.html');
+            \assert($overrides !== false);
+            Assert::same(\count($overrides), 1);
+
+            trace(static fn() => async(static fn() => 42));
+            $historyFiles = glob('custom/a/x.html.????-??-??T??-??-??.jsonl');
+            \assert($historyFiles !== false);
+            Assert::same(\count($historyFiles), 1);
+
+            foreach ($historyFiles as $file) {
+                $html = substr($file, 0, -\strlen('.jsonl')) . '.html';
+                Assert::true(str_contains((string) file_get_contents($html), 'id="trace-data"'));
+            }
+
+            $archived = startTracing(path: 'same', dir: 'overrides', history: true);
+            async(static fn() => 42);
+            $active = glob('overrides/same.*.jsonl');
+            \assert($active !== false && isset($active[0]));
+            $before = file_get_contents($active[0]);
+            $stem = basename($active[0], '.jsonl');
+            \assert($stem !== '');
+            startTracing(path: $stem, dir: 'overrides', history: false)->stop();
+            Assert::same(file_get_contents($active[0]), $before);
+            $archived->stop();
+
+            putenv('THESIS_TRACE_HISTORY');
+            putenv('THESIS_TRACE_PATH');
+            trace(static fn() => async(static fn() => 42));
+            Assert::true(is_file('custom/.playground/race.html'));
+
+            putenv('THESIS_TRACE_DIR=unused');
+            putenv('THESIS_TRACE_PATH=' . $directory . '/absolute');
+            trace(static fn() => async(static fn() => 42));
+            Assert::true(is_file('absolute.html'));
+            Assert::false(is_dir('unused'));
+
+            $files = glob('var/traces/.playground/race.????-??-??T*.jsonl');
             \assert($files !== false);
             Assert::same(\count($files), 2);
 
             foreach ($files as $file) {
-                Assert::same(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.jsonl$/D', basename($file)), 1);
+                $pattern = '/^race\.\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(?:-\d+)?\.jsonl$/D';
+                Assert::same(preg_match($pattern, basename($file)), 1);
                 $html = substr($file, 0, -\strlen('.jsonl')) . '.html';
                 Assert::same(fileperms($html) & 0o077, 0);
                 Assert::true(str_contains((string) file_get_contents($html), 'id="trace-data"'));
@@ -105,26 +188,27 @@ final class TraceTest
                 Assert::true(str_contains((string) file_get_contents($file), '"outcome":"Returned"'));
             }
         } finally {
+            if ($entry === null) {
+                unset($_SERVER['SCRIPT_FILENAME']);
+            } else {
+                $_SERVER['SCRIPT_FILENAME'] = $entry;
+            }
             chdir($cwd);
-            putenv($configured === false ? 'THESIS_TRACE_FILE' : 'THESIS_TRACE_FILE=' . $configured);
 
-            $files = glob($directory . '/var/traces/*');
-            \assert($files !== false);
+            putenv($history === false ? 'THESIS_TRACE_HISTORY' : 'THESIS_TRACE_HISTORY=' . $history);
+            putenv($traceDir === false ? 'THESIS_TRACE_DIR' : 'THESIS_TRACE_DIR=' . $traceDir);
+            putenv($configured === false ? 'THESIS_TRACE_PATH' : 'THESIS_TRACE_PATH=' . $configured);
 
-            foreach ($files as $file) {
-                unlink($file);
-            }
+            $entries = new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS);
 
-            if (is_file($directory . '/var/traces/.gitignore')) {
-                unlink($directory . '/var/traces/.gitignore');
-            }
+            foreach (new \RecursiveIteratorIterator($entries, \RecursiveIteratorIterator::CHILD_FIRST) as $entryFile) {
+                \assert($entryFile instanceof \SplFileInfo);
 
-            if (is_dir($directory . '/var/traces')) {
-                rmdir($directory . '/var/traces');
-            }
-
-            if (is_dir($directory . '/var')) {
-                rmdir($directory . '/var');
+                if ($entryFile->isDir()) {
+                    rmdir($entryFile->getPathname());
+                } else {
+                    unlink($entryFile->getPathname());
+                }
             }
             rmdir($directory);
         }
@@ -138,10 +222,11 @@ final class TraceTest
 
         try {
             $run = static fn() => async(static fn() => throw $error);
-            Assert::same(thrown(static fn() => trace($run, $file)), $error);
-            Assert::true(str_contains((string) file_get_contents($file), '"outcome":"Failed"'));
+            Assert::same(thrown(static fn() => trace($run, $file, history: false)), $error);
+            Assert::true(str_contains((string) file_get_contents($file . '.jsonl'), '"outcome":"Failed"'));
         } finally {
             unlink($file);
+            @unlink($file . '.jsonl');
             unlink($file . '.html');
         }
     }
@@ -190,10 +275,10 @@ final class TraceTest
             require $argv[1];
             $run = static fn() => Thesis\Async\async(static fn() => eval($argv[3]));
             if ($argv[4] === 'standalone') {
-                Thesis\Async\Trace\startTracing($argv[2]);
+                Thesis\Async\Trace\startTracing($argv[2], history: false);
                 $run();
             } else {
-                Thesis\Async\Trace\trace($run, $argv[2]);
+                Thesis\Async\Trace\trace($run, $argv[2], history: false);
             }
             PHP;
 
@@ -236,7 +321,7 @@ final class TraceTest
                 Assert::true(str_contains($output, $error));
             }
 
-            $contents = (string) file_get_contents($file);
+            $contents = (string) file_get_contents($file . '.jsonl');
             Assert::true(str_contains($contents, '"event":"TaskStarted"'));
 
             if ($failure === 'closed stderr') {
@@ -247,13 +332,13 @@ final class TraceTest
 
             $header = TaskEventCodec::decode(explode("\n", $contents, 2)[0]);
             \assert($header instanceof Header && $header->location !== null);
-            $start = "◆ TRACE #1 Started from {$header->location}\n◆ TRACE #1 Writing JSONL to {$file}\n";
+            $start = "◆ TRACE #1 Started from {$header->location}\n◆ TRACE #1 Writing JSONL to {$file}.jsonl\n";
             Assert::true(str_contains($output, $start));
 
             $url = 'file://' . implode('/', array_map(rawurlencode(...), explode('/', $file)));
             $message = $failure === ''
                 ? "◆ TRACE #1 Open in Studio → {$url}.html\n"
-                : "◆ TRACE #1 Saved JSONL to {$file}\n";
+                : "◆ TRACE #1 Saved JSONL to {$file}.jsonl\n";
             Assert::same(substr_count($output, $message), 1);
             Assert::true(str_ends_with($output, $message));
 
@@ -264,6 +349,7 @@ final class TraceTest
             }
         } finally {
             @unlink($file);
+            @unlink($file . '.jsonl');
 
             if ($failure === 'timeout') {
                 @unlink($file . '.config/php.ini');

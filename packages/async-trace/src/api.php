@@ -10,31 +10,35 @@ use Thesis\SourceLocation\CallSite;
  * Records task events until stop() or program shutdown.
  *
  * @api
- * @param non-empty-string|null $file file to create or overwrite
+ * @param non-empty-string|null $path base path to which the recorder appends .jsonl and .html
+ * @param non-empty-string|null $dir directory for relative trace paths
+ * @param bool|null $history keep a timestamped recording for each run
  * @throws \RuntimeException if the recording cannot be opened
  */
-function startTracing(?string $file = null): Recording
+function startTracing(?string $path = null, ?string $dir = null, ?bool $history = null): Tracing
 {
-    return Recording::open($file, CallSite::immediate()?->location);
+    return Tracing::open($path, $dir, $history, CallSite::immediate()?->location);
 }
 
 /**
- * Records task events while $fn runs. With no file or THESIS_TRACE_FILE, creates a file under ./var/traces/.
+ * Records task events while $fn runs.
  *
  * @api
  * @template T
  * @param callable(): T $fn
- * @param non-empty-string|null $file file to create or overwrite
+ * @param non-empty-string|null $path base path to which the recorder appends .jsonl and .html
+ * @param non-empty-string|null $dir directory for relative trace paths
+ * @param bool|null $history keep a timestamped recording for each run
  * @return T
  * @throws \RuntimeException if the recording cannot be opened
  */
-function trace(callable $fn, ?string $file = null): mixed
+function trace(callable $fn, ?string $path = null, ?string $dir = null, ?bool $history = null): mixed
 {
-    $recording = Recording::open($file, CallSite::immediate()?->location);
+    $tracing = Tracing::open($path, $dir, $history, CallSite::immediate()?->location);
 
     try {
         return $fn();
     } finally {
-        $recording->stop();
+        $tracing->stop();
     }
 }

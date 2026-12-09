@@ -10,13 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Task suspensions expose the call site with the PHP function and class names.
-
-- Start recording with `startTracing()`. Call `$recording->stop()` to finish early or let shutdown save the snapshot.
+- Configure both `startTracing()` and `trace()` with `path`, `dir`, and `history`. Each argument overrides its corresponding environment variable (`THESIS_TRACE_PATH`, `THESIS_TRACE_DIR`, or `THESIS_TRACE_HISTORY`).
+- `startTracing()` returns a `Tracing` handle. Call `$tracing->stop()` to finish early or let shutdown save the snapshot.
 
 - The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show its JSONL path at startup.
 - The JSONL header gives the wall-clock time of the first event in `startedAt`. Its `$schema` field links to the JSON Schema describing the header and all task events.
 - `TaskEventCodec` encodes and decodes task events from `Thesis\Async\Event` directly.
-- `Thesis\Async\Trace\trace()` writes task events to a file (a local timestamp and `.jsonl` extension in `./var/traces/` by default) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with the JSONL path printed if export fails.
+- `Thesis\Async\Trace\trace()` writes task events to a file (mirroring the entry script’s path in `./var/traces/` by default, with a timestamp suffix when using `THESIS_TRACE_HISTORY=1`) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with the JSONL path printed if export fails.
 - Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace. The viewer opens standalone HTML snapshots, including recordings stopped before the first event.
 - Click outside the settings, help or task selection dialog to close it.
 - Settings can clear all saved Studio preferences from browser storage.

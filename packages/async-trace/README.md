@@ -37,7 +37,7 @@ use function Thesis\Async\observe;
 $writer = new JsonWriter(STDERR);
 observe(new Dispatcher([$writer]), static fn() => async(static function (Group $group) use ($fetch) {
     $group->task($fetch, name: 'fetch');
-}, name: 'request'));
+}));
 ```
 
 ## Record to a file
@@ -48,9 +48,9 @@ Keep the returned recording to stop earlier and save the HTML snapshot immediate
 ```php
 use function Thesis\Async\Trace\startTracing;
 
-$recording = startTracing();
+$tracing = startTracing();
 // Run the tasks to record.
-$recording->stop();
+$tracing->stop();
 ```
 
 Calling `stop()` again has no effect. Each call to `startTracing()` starts a separate recording. Console messages carry its number (for example, `◆ TRACE #2`). Numbers follow the order recordings start within a process.
@@ -61,21 +61,34 @@ To record just one callback, wrap the task that starts the application:
 use function Thesis\Async\async;
 use function Thesis\Async\Trace\trace;
 
-$result = trace(static fn() => async($main), file: 'request.jsonl');
+$result = trace(static fn() => async($main));
 ```
 
-The explicit path takes precedence over `THESIS_TRACE_FILE`. With neither set, or with an empty environment
-variable, the recorder creates a private file under `./var/traces/` in the current working directory.
-When it creates the directory, it adds a `.gitignore` containing `*` and preserves any existing ignore file.
-The name gives the start time in PHP’s default time zone, for example `2026-12-04T18-30-05.jsonl`. Recordings started in
-the same second get a numeric suffix (`-1`, `-2`, …) when the name is taken. An explicit or configured file is overwritten. Use a separate path per active recorder.
+The default HTML path mirrors the entry script under `var/traces/` in the current working directory.
+For example, `php .playground/race.php` writes `var/traces/.playground/race.html`. Refresh the same browser tab
+after each run. Scripts outside the working directory use their filename. Without a script file, the name is `trace.html`.
+Overlapping recordings use separate JSONL files. The last completed export replaces the HTML.
+When the recorder creates `var/traces/`, it adds a `.gitignore` containing `*`.
+
+Both `startTracing()` and `trace()` accept the same recording options.
+Each non-null argument overrides its environment variable for that recording.
+
+| Argument | Environment variable | Default |
+| --- | --- | --- |
+| `path` | `THESIS_TRACE_PATH` | Entry script path without the `.php` suffix |
+| `dir` | `THESIS_TRACE_DIR` | `var/traces` under the working directory |
+| `history` | `THESIS_TRACE_HISTORY` | `false`. Set the variable to `1` to enable history. |
+
+A relative `path` starts in `dir`. An absolute `path` bypasses `dir`. Both extensions are appended to the full path.
+For example, `startTracing(path: 'jobs/run', dir: 'logs')` writes `logs/jobs/run.jsonl` and `logs/jobs/run.html`.
+With `history: true`, both names include the same timestamp before the extension, such as
+`logs/jobs/run.2026-12-09T14-30-05.html`. Recordings started in the same second get a numeric suffix.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
 
 Before running the callback, the recorder prints the call site and the absolute path of the JSONL file. When the callback returns or throws,
 it saves a standalone HTML snapshot beside the recording and prints its full `file://` URL. The snapshot includes PHP source snippets
-for recorded locations under the current working directory, with up to two lines on either side. Open `request.html`
-directly or send that file to someone. The snapshot replaces the `.jsonl` suffix with `.html`.
-For other paths it appends `.html`.
+for recorded locations under the current working directory, with up to two lines on either side. Open the HTML file
+directly or send that file to someone.
 On `exit()` or a PHP fatal error, a separate PHP process builds the HTML from the partial JSONL.
 The recorder prints the HTML URL on success and the JSONL path if saving the snapshot fails.
 Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the child process,

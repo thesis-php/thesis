@@ -12,7 +12,7 @@ use function Thesis\exceptionally;
 /**
  * @api
  */
-final class Recording
+final class Tracing
 {
     private const string DIRECTORY = 'var/traces';
     private const int EXPORT_TIMEOUT_NS = 5 * 1_000_000_000;
@@ -28,23 +28,31 @@ final class Recording
 
     /**
      * @internal
-     * @param ?non-empty-string $file
+     * @param non-empty-string|null $path
+     * @param non-empty-string|null $dir
      */
-    public static function open(?string $file, ?Location $location): self
+    public static function open(?string $path, ?string $dir, ?bool $history, ?Location $location): self
     {
-        if ($file === null) {
-            $configured = getenv('THESIS_TRACE_FILE');
-            $file = $configured === false || $configured === '' ? null : $configured;
-        }
-
         try {
-            if ($file !== null) {
-                return new self($file, exceptionally(static fn() => fopen($file, 'w')), $location);
+            $base = $path ?? self::environmentPath('THESIS_TRACE_PATH') ?? self::scriptPath();
+
+            if (!str_starts_with($base, '/')) {
+                $directory = $dir ?? self::environmentPath('THESIS_TRACE_DIR') ?? self::DIRECTORY;
+                self::prepareDirectory($directory);
+                $root = exceptionally(static fn() => realpath($directory));
+                $base = $root . '/' . $base;
             }
 
-            self::prepareDirectory();
+            self::prepareDirectory(\dirname($base . '.html'));
 
-            return self::createTimestamped($location);
+            $history ??= getenv('THESIS_TRACE_HISTORY') === '1';
+            $mask = umask(0o077);
+
+            try {
+                return self::createRecording($base, $history, $location);
+            } finally {
+                umask($mask);
+            }
         } catch (\ErrorException $error) {
             throw new \RuntimeException("Cannot open trace recording: {$error->getMessage()}", previous: $error);
         }
@@ -71,6 +79,7 @@ final class Recording
     private function __construct(
         string $path,
         private readonly mixed $stream,
+        private readonly string $html,
         ?Location $location,
     ) {
         $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream, location: $location)]));
@@ -86,8 +95,8 @@ final class Recording
                 self::$shutdownMemory = null;
                 $deadline = hrtime(true) + self::EXPORT_TIMEOUT_NS;
 
-                foreach (self::$active ?? [] as $recording) {
-                    $recording->finish($deadline);
+                foreach (self::$active ?? [] as $tracing) {
+                    $tracing->finish($deadline);
                 }
             });
         }
@@ -122,19 +131,22 @@ final class Recording
             self::$shutdownMemory = null;
         }
 
-        @fclose($this->stream);
-
         if (getmypid() !== $this->pid) {
+            @fclose($this->stream);
+
             return;
         }
 
         try {
-            $html = Internal\HtmlRecording::save($this->path, $deadline);
-            $url = 'file://' . str_replace('%2F', '/', rawurlencode($html));
+            exceptionally(fn() => fflush($this->stream));
+            Internal\HtmlRecording::save($this->path, $this->html, $deadline);
+            $url = 'file://' . str_replace('%2F', '/', rawurlencode($this->html));
             $this->report("Open in Studio → {$url}");
         } catch (\Throwable $error) {
             $this->report("Cannot save Trace Studio HTML: {$error->getMessage()}");
             $this->report("Saved JSONL to {$this->path}");
+        } finally {
+            @fclose($this->stream);
         }
     }
 
@@ -158,21 +170,54 @@ final class Recording
         return \defined('STDERR') && \is_resource(STDERR) && stream_isatty(STDERR) && getenv('TERM') !== 'dumb';
     }
 
-    private static function prepareDirectory(): void
+    /**
+     * @return non-empty-string|null
+     */
+    private static function environmentPath(string $variable): ?string
     {
-        if (is_dir(self::DIRECTORY)) {
+        $value = getenv($variable);
+
+        return $value === false || $value === '' ? null : $value;
+    }
+
+    private static function scriptPath(): string
+    {
+        $entry = $_SERVER['SCRIPT_FILENAME'] ?? '';
+
+        if (!\is_string($entry) || $entry === '') {
+            return 'trace';
+        }
+
+        $script = realpath($entry);
+
+        if ($script === false) {
+            // PHP can keep a relative SCRIPT_FILENAME after the program changes directory.
+            $script = get_included_files()[0] ?? $entry;
+        }
+
+        $cwd = rtrim(exceptionally(static fn() => getcwd()), '/') . '/';
+        $relative = str_starts_with($script, $cwd) ? substr($script, \strlen($cwd)) : basename($script);
+
+        return str_ends_with($relative, '.php') ? substr($relative, 0, -4) : $relative;
+    }
+
+    private static function prepareDirectory(string $directory): void
+    {
+        if (is_dir($directory)) {
             return;
         }
 
         try {
-            exceptionally(static fn() => mkdir(self::DIRECTORY, 0o700, recursive: true));
+            exceptionally(static fn() => mkdir($directory, 0o700, recursive: true));
         } catch (\ErrorException $error) {
-            if (!is_dir(self::DIRECTORY)) {
+            if (!is_dir($directory)) {
                 throw $error;
             }
         }
 
-        self::createIgnoreFile();
+        if ($directory === self::DIRECTORY) {
+            self::createIgnoreFile();
+        }
     }
 
     private static function createIgnoreFile(): void
@@ -193,29 +238,54 @@ final class Recording
         }
     }
 
-    private static function createTimestamped(?Location $location): self
+    private static function createRecording(string $base, bool $history, ?Location $location): self
     {
-        $stamp = date('Y-m-d\TH-i-s');
-        $mask = umask(0o077);
+        if ($history) {
+            $base .= '.' . date('Y-m-d\TH-i-s');
+        }
 
-        try {
-            for ($index = 0;; ++$index) {
-                $suffix = $index === 0 ? '' : '-' . $index;
-                $path = self::DIRECTORY . "/{$stamp}{$suffix}.jsonl";
-                $html = self::DIRECTORY . "/{$stamp}{$suffix}.html";
+        for ($index = 0;; ++$index) {
+            $stem = $index === 0 ? $base : $base . ($history ? '-' : '.') . $index;
+            $path = $stem . '.jsonl';
+            $html = ($history ? $stem : $base) . '.html';
 
+            if ($history) {
                 if (file_exists($html) || is_link($html)) {
                     continue;
                 }
 
                 $stream = self::createExclusive($path);
 
-                if ($stream !== null) {
-                    return new self($path, $stream, $location);
+                if ($stream === null) {
+                    continue;
                 }
+            } else {
+                if (is_link($path) || (file_exists($path) && !is_file($path))) {
+                    throw new \RuntimeException("Expected a regular trace file at {$path}.");
+                }
+
+                $stream = exceptionally(static fn() => fopen($path, 'ce'));
             }
-        } finally {
-            umask($mask);
+
+            try {
+                $locked = exceptionally(static function () use ($stream) {
+                    $locked = flock($stream, LOCK_EX | LOCK_NB, $blocked);
+
+                    return $blocked === 0 ? $locked : null;
+                });
+
+                if ($locked !== null) {
+                    exceptionally(static fn() => ftruncate($stream, 0));
+
+                    return new self($path, $stream, $html, $location);
+                }
+            } catch (\Throwable $error) {
+                @fclose($stream);
+
+                throw $error;
+            }
+
+            @fclose($stream);
         }
     }
 

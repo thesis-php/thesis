@@ -15,11 +15,8 @@ use function Thesis\exceptionally;
  */
 final class HtmlRecording
 {
-    public static function save(string $path, ?float $deadline = null): string
+    public static function save(string $path, string $html, ?float $deadline): void
     {
-        $html = str_ends_with($path, '.jsonl')
-            ? substr($path, 0, -\strlen('.jsonl')) . '.html'
-            : $path . '.html';
         $directory = \dirname($html);
         $temporary = exceptionally(static fn() => tempnam($directory, '.trace-'));
 
@@ -42,8 +39,6 @@ final class HtmlRecording
 
             throw $error;
         }
-
-        return $html;
     }
 
     /**

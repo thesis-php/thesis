@@ -8,6 +8,9 @@ lives here. The format is described in `README.md`.
 - The recorder creates `./var/traces/.gitignore` with a single `*` line when it creates its default directory.
   Create the ignore file exclusively so concurrent recorders preserve existing Git rules.
 
+- Hold each JSONL file lock, including for timestamped recordings, until the HTML export finishes. Concurrent recorders use separate JSONL files
+  and publish to the same HTML path. Resolve script-derived and relative paths under THESIS_TRACE_DIR (default var/traces). Absolute paths bypass it. Apply history mode to the chosen base path before appending .jsonl and .html.
+
 - For wait compression, count a task that emitted TaskBodyEnded as waiting until TaskEnded. Its children may still be running.
 - When revealing a journal event, use the part of the journal visible in the browser window. A row inside the journal can still be below the viewport.
 - On the event axis, use the same recording indices for ruler labels and grid lines. Zoom changes the tick spacing.
@@ -21,7 +24,7 @@ lives here. The format is described in `README.md`.
   directory beside the JSONL. The viewer reads the embedded recording once. A recorder stopped before its first
   event produces empty JSONL and opens the empty timeline.
 - Capture the start location inside each public tracing function, where the immediate caller is the application.
-- Keep a recording active even when the caller discards the handle. Detach its observer before closing the stream.
+- Keep the `Tracing` handle returned by `startTracing()` active even when the caller discards it. Detach its observer before closing the stream.
 - The recorder creates the HTML snapshot automatically. At shutdown it runs its private snapshot worker
   for each active JSONL in a separate PHP process and prints the absolute JSONL path if export fails.
   PHP can skip destructors on fatal errors. Exporting in the dying process can exhaust memory and change its exit status.
