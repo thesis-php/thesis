@@ -319,17 +319,25 @@ final class ChunkedReader extends StreamingBody
      * @param positive-int $maxLength the limit for the line together with its CRLF
      * @return ?string null if the line is longer than the limit
      * @throws ReadFailed
+     * @throws MalformedMessage
      */
     private function readLine(int $maxLength): ?string
     {
         try {
-            $this->buffer->fillUntil($this->reader, "\r\n", $maxLength);
+            $this->buffer->fillUntil($this->reader, "\n", $maxLength);
         } catch (UnexpectedEof $eof) {
             throw self::cutShort($eof);
         } catch (\OverflowException) {
             return null;
         }
 
-        return $this->buffer->readUntil("\r\n");
+        $line = $this->buffer->readUntil("\n");
+        \assert($line !== null);
+
+        if (!str_ends_with($line, "\r")) {
+            throw new MalformedMessage('A chunk size or trailer line must end with CRLF.');
+        }
+
+        return substr($line, 0, -1);
     }
 }

@@ -404,13 +404,15 @@ final class ChunkedTest
         yield 'unterminated quoted value' => ["5;a=\"\r\n", \sprintf($size, '"5;a=\""')];
         yield 'letter after' => ["5g\r\nhello\r\n", \sprintf($size, '"5g"')];
         yield 'sixteen digits' => ["0000000000000005\r\nhello\r\n", \sprintf($size, '"0000000000000005"')];
-        yield 'bare LF after size' => ["5\nhello\r\n0\r\n\r\n", \sprintf($size, '"5\nhello"')];
+        yield 'bare LF after size' => ["5\nhello\r\n0\r\n\r\n", '400: A chunk size or trailer line must end with CRLF.'];
         yield 'bare CR in extension' => ["5;a\rb\r\nhello\r\n", \sprintf($size, '"5;a\rb"')];
         yield 'NUL in extension' => ["5;a\0b\r\nhello\r\n", \sprintf($size, '"5;a\000b"')];
         yield 'data longer than size' => ["5\r\nhello!\r\n0\r\n\r\n", \sprintf($end, '"!\r"')];
         yield 'bare LF after data' => ["5\r\nhello\n0\r\n\r\n", \sprintf($end, '"\n0"')];
         yield 'bare CR after data' => ["5\r\nhello\r0\r\n\r\n", \sprintf($end, '"\r0"')];
         yield 'no line end after data' => ["5\r\nhello0\r\n\r\n", \sprintf($end, '"0\r"')];
+        yield 'bare LF ending the trailers' => ["0\r\n\n", '400: A chunk size or trailer line must end with CRLF.'];
+        yield 'bare LF ending the size' => ["0\n", '400: A chunk size or trailer line must end with CRLF.'];
         yield 'malformed trailer' => [
             "0\r\nX-A : 1\r\n\r\n",
             '400: A field line must be a token, a colon and a value, got "X-A : 1".',

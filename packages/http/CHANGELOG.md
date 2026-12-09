@@ -26,6 +26,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Fixed
 
+- Return 400 as soon as a chunk size or trailer line ends with a bare LF.
+
 - Add Date to final HTTP/1 responses, distinguish malformed request framing from unsupported transfer codings,
   and report a method that exhausts the request head limit as 501.
 

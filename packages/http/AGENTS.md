@@ -314,6 +314,7 @@ The server codec lives in `Server\Internal\Http1`. Content-Length and chunk size
   `Content-Length` stays in `Headers` as representation metadata and `ResponseHead::$length` remains zero.
   Representation length has the same 18-digit bound on input and output. Status 1xx and 204 forbid
   sending it even for HEAD.
+- Chunk size and trailer lines require CRLF. Reject a bare LF immediately, even if the peer keeps the socket open.
 - A chunked body that is cut short fails with `ReadFailed`. Return `null` only after the last chunk and all trailers.
 - After a malformed chunk or trailer, every later read reports the failure. The decoder may have
   consumed the offending line, so retrying the parser could interpret the next line as a fresh chunk.
