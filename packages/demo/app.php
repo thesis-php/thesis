@@ -8,7 +8,6 @@ use Thesis\Http\Request;
 use Thesis\Http\Response;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Route;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Server\ServerLogger;
@@ -23,7 +22,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
-use function Thesis\Async\Trace\trace;
+use function Thesis\Async\Trace\startTracing;
 use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Io\stderr;
@@ -32,20 +31,6 @@ use function Thesis\Time\parseDuration;
 if ((@include __DIR__ . '/vendor/autoload.php') === false) {
     require dirname(__DIR__, 2) . '/vendor/autoload.php';
 }
-
-$index = exceptionally(static fn() => file_get_contents(__DIR__ . '/public/index.html'));
-
-$router = new Router([
-    Route::get('/', static fn() => Response::html($index)),
-    Route::get('/wait/{duration?}', static function (Request $request) {
-        $duration = routeParam($request, 'duration') ?? '0s';
-
-        delay(parseDuration($duration));
-
-        return new Response(body: "Waited for {$duration}\n");
-    }),
-    Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
-]);
 
 $server = new Server(
     config: new Config(endpoints: [
@@ -61,10 +46,21 @@ $server = new Server(
             ),
         ),
     ]),
-    handler: static fn(Request $request, Context $context) => async(
-        body: static fn() => $router($request, $context),
-        name: $request->method . ' ' . $request->uri->getRawPath(),
-    ),
+    handler: new Router([
+        Route::get('/', static function () {
+            static $html = exceptionally(static fn() => file_get_contents(__DIR__ . '/public/index.html'));
+
+            return async(static fn() => Response::html($html));
+        }),
+        Route::get('/wait/{duration?}', static function (Request $request) {
+            $duration = routeParam($request, 'duration') ?? '0s';
+
+            delay(parseDuration($duration));
+
+            return new Response(body: "Waited for {$duration}\n");
+        }),
+        Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
+    ]),
     dispatcher: new Dispatcher([
         new ServerLogger(
             logger: new Logger(new StreamHandler(stderr(), new Console())),
@@ -73,8 +69,12 @@ $server = new Server(
     ]),
 );
 
-trace(static fn() => async(static function (Group $group) use ($server) {
+startTracing();
+
+async(static function (Group $group) use ($server) {
     $server->start($group);
+
     awaitShutdownSignal();
+
     shield($server->stop(...));
-}, name: 'demo'));
+});
