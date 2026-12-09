@@ -349,6 +349,34 @@ final class LocalCacheTest extends CacheContract
         Assert::null($reference->get());
     }
 
+    public function destructorOfSecondExpiredValueSeesTheNewEntry(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('first', 1, sec(1));
+        $seen = null;
+        $observe = static function () use ($cache, &$seen) {
+            $seen = $cache->get('new');
+        };
+        $cache->set('second', new readonly class ($observe) {
+            /**
+             * @param \Closure(): void $observe
+             */
+            public function __construct(
+                private \Closure $observe,
+            ) {}
+
+            public function __destruct()
+            {
+                ($this->observe)();
+            }
+        }, sec(2));
+
+        delay(sec(2));
+        $cache->set('new', 3);
+
+        Assert::same($seen, 3);
+    }
+
     public function overCapacityExpiredEntriesAreDroppedBeforeLiveOnes(): void
     {
         $cache = new LocalCache(capacity: 3);

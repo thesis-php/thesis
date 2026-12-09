@@ -24,4 +24,5 @@ return new Manifest(
         'thesis/testo-plugin' => '*',
     ],
     testoPlugins: [new VirtualTimePlugin()],
+    requireFullMsi: true,
 );

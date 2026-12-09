@@ -21,7 +21,7 @@ jobs:
         include:
           - {package: async, required: false}
           - {package: async-trace, required: false}
-          - {package: cache, required: false}
+          - {package: cache, required: true}
           - {package: dispatcher, required: true}
           - {package: exceptionally, required: true}
           - {package: formatter, required: true}

@@ -145,6 +145,8 @@ final class LocalCache implements Cache, \Countable
             return false;
         }
 
+        // At equality the deadline fits, but the Duration clock cannot reach PHP_INT_MAX nanoseconds.
+        // @infection-ignore GreaterThan
         return $now > PHP_INT_MAX - $ttl ? null : $now + $ttl;
     }
 

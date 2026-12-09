@@ -20,6 +20,7 @@ This package defines the cache interface, provides an in-process cache and prote
   `count()` drops the expired entries the same way, so it never counts an entry that `get()` would miss.
 - The destructor of a value may suspend the fiber. `set()` and `count()` keep the entries that leave the cache
   in local variables until the cache is consistent again, so the destructors run only when the method returns.
+  Keep every expired entry until then. A destructor that reads the key being set must see the new value.
 - Expiry times use 64-bit integer nanoseconds. A TTL that would overflow the deadline is no expiry, and nothing changes before it is computed:
   `set()` never throws for a TTL and never loses the old value on a failure.
 - A numeric string key becomes an int as an array key: `LocalCache` takes keys from `Entry::$key`, never from
