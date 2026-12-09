@@ -3,12 +3,13 @@
 declare(strict_types=1);
 
 use Thesis\Async\Group;
+use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
-use Thesis\Http\Server\Middleware\Gzip;
+use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
@@ -108,7 +109,7 @@ $router = new Router([
 
             return Response::json(['items' => $items, 'count' => $count]);
         },
-        middleware: [new Gzip()],
+        middleware: [new EncodeResponse([new Gzip()])],
     )),
     Route::post('/echo', static fn(Request $request) => $request
         ->echo()

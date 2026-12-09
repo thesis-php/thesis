@@ -133,13 +133,19 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Pin the descriptor while caching its identity to prevent inode reuse. Bypass the cache in the ctime second:
   two writes can have identical stat fields. Large-file validators must not read the payload.
   Only immutable deployments with an explicit asset build ID can reuse large-file tags across cache lifetimes.
-  Gzip uses the same file representation for a byte-range GET and its 304, so both use the same validators.
-  Preserve Accept-Ranges on a static 412 so Gzip can return 406 when the request forbids the file encoding.
+  EncodeResponse uses the same file representation for a byte-range GET and its 304, so both use the same validators.
+  Preserve Accept-Ranges on a static 412 so EncodeResponse can return 406 when the request forbids the file encoding.
   The codec derives Content-Length for a 206 from the body size. Setting that header on the response makes
   framing fail. Multipart streams have no trailers so HTTP/1.0 can use close-delimited framing.
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
-- Gzip negotiation adds Accept-Encoding to Vary on both compressed and identity variants.
+- Encoded and decoded readers own a single source and zlib context. Keep them non-cloneable.
+- Codecs declare the canonical name first and any aliases after it. Match all names case-insensitively and advertise only canonical names.
+- Skip identity and empty list elements when counting request coding layers.
+- Validate every request coding before taking the body. Apply decoders in reverse order and limit each layer. Negotiate one response encoder, breaking ties in registration order.
+- HTTP deflate uses a single zlib-wrapped stream. Reject trailing data. Only gzip accepts consecutive members.
+- Gzip limits the sum of decoded bytes across gzip members and reads. Validate through the end of the HTTP body so truncation and trailing garbage surface. Decoding is lazy, including checksum validation.
+- EncodeResponse negotiation adds Accept-Encoding to Vary on both compressed and identity variants.
   The encoder reads the source on demand, weakens strong ETags and drops digests of the original bytes in headers
   and trailers. HEAD and 304 describe the negotiated encoding without sending a body.
 - One buffer belongs to the connection. Finish writing the response before checking whether the incoming body

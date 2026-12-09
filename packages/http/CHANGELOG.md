@@ -67,11 +67,17 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Consume the rest of a body and receive its trailers with `Body::discard()`.
 
-- Support installations without ext-zlib. Server gzip compression uses this optional extension.
+- Support installations without ext-zlib. The Gzip and Deflate codecs use this optional extension.
 
 - Add status constants and reason phrases for 205 Reset Content and 300 Multiple Choices.
 
-- Negotiate streaming gzip compression with the server middleware `Server\Middleware\Gzip`.
+- Register independent `ContentDecoder` and `ContentEncoder` implementations with the server middleware. The first token in `$names` is canonical. Later tokens are aliases. `ContentCoding\Gzip` implements both contracts and accepts `gzip` and `x-gzip`.
+
+- Add `ContentCoding\Deflate` for streaming zlib-wrapped HTTP deflate requests and responses.
+
+- Decode uploads with `Server\Middleware\DecodeRequest` and cap the decoded bytes per request.
+
+- Negotiate streaming gzip compression with the server middleware `Server\Middleware\EncodeResponse`.
 
 - Supply headers and string body trailers as arrays, request URIs as strings, and queries as encoded strings or parameter arrays.
 - Append field lines with `Response::withAddedHeaders()`.

@@ -11,11 +11,11 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Body\StringBody;
+use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
-use Thesis\Http\Server\Middleware\Internal\GzipBody;
 use Thesis\Http\Server\Stub\PrefixedBody;
 use Thesis\Http\Server\Stub\ReaderBody;
 use Thesis\Http\Server\Stub\RecordingWriter;
@@ -132,7 +132,7 @@ final class ConnectionTest
     {
         $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new GzipBody(new StringBody('content'));
+        $body = new Gzip()->encode(new StringBody('content'));
         $body->close();
         Expect::exception(StreamClosed::class);
 

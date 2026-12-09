@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Middleware\Internal;
+namespace Thesis\Http\ContentCoding\Internal;
 
 use Thesis\Http\Body;
 use Thesis\Http\Body\StreamingBody;
@@ -14,7 +14,7 @@ use Thesis\Io\StreamClosed;
 /**
  * @internal
  */
-final class GzipBody extends StreamingBody
+final class DeflatingBody extends StreamingBody
 {
     private const int READ_SIZE = 8192;
 
@@ -40,8 +40,12 @@ final class GzipBody extends StreamingBody
 
     private bool $closed = false;
 
+    /**
+     * @param ZLIB_ENCODING_GZIP|ZLIB_ENCODING_DEFLATE $encoding
+     */
     public function __construct(
         private readonly Body $body,
+        private readonly int $encoding,
     ) {}
 
     private function __clone() {}
@@ -64,7 +68,7 @@ final class GzipBody extends StreamingBody
             }
 
             if ($this->context === null) {
-                $context = deflate_init(ZLIB_ENCODING_GZIP);
+                $context = deflate_init($this->encoding);
                 \assert($context !== false);
                 $this->context = $context;
             }
@@ -95,21 +99,9 @@ final class GzipBody extends StreamingBody
         return $bytes;
     }
 
-    public static function encodedHeaders(Headers $headers): Headers
-    {
-        $headers = $headers->without('content-digest', 'repr-digest');
-        $etag = $headers->get('etag');
-
-        if ($etag !== null && str_starts_with($etag, '"')) {
-            return $headers->with('etag', 'W/' . $etag);
-        }
-
-        return $headers;
-    }
-
     public function trailers(): Headers
     {
-        return self::encodedHeaders($this->body->trailers());
+        return HeadersForCoding::encoded($this->body->trailers());
     }
 
     public function close(): void

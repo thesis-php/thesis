@@ -7,11 +7,12 @@ namespace Thesis\Http\Server;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Dispatcher;
+use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Method;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
-use Thesis\Http\Server\Middleware\Gzip;
+use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Status;
 
 #[Test]
@@ -65,7 +66,7 @@ final class StaticFilesTest
                 Assert::same($response->takeBody()->readAll(), 'abcdef');
             }
 
-            $gzip = new Gzip();
+            $gzip = new EncodeResponse([new Gzip()]);
             $headers = ['Accept-Encoding' => 'gzip', 'If-None-Match' => 'W/' . $etag];
             $request = new Request(Method::GET, $uri, $headers);
             $cached = $gzip->handle($request, $context, static fn() => $files($request, $context));
@@ -129,7 +130,7 @@ final class StaticFilesTest
     public static function negotiatesRangeEncodingBeforeFilePreconditions(): void
     {
         $files = new StaticFiles(__DIR__);
-        $gzip = new Gzip();
+        $gzip = new EncodeResponse([new Gzip()]);
         $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
         $headers = ['Range' => 'bytes=0-0', 'Accept-Encoding' => 'gzip, identity;q=0'];
@@ -208,13 +209,15 @@ final class StaticFilesTest
 
         $headers = ['Range' => 'bytes=0-0', 'If-Match' => $etag, 'If-None-Match' => '*', 'Accept-Encoding' => 'gzip'];
         $request = new Request(Method::GET, $uri, $headers);
-        $cached = new Gzip()->handle($request, $context, static fn() => $files($request, $context));
+        $middleware = new EncodeResponse([new Gzip()]);
+        $cached = $middleware->handle($request, $context, static fn() => $files($request, $context));
         Assert::same($cached->status, Status::NOT_MODIFIED);
         Assert::same($cached->headers->get('etag'), $etag);
 
         $headers = ['If-Match' => $etag, 'Accept-Encoding' => 'gzip, identity;q=0'];
         $request = new Request(Method::GET, $uri, $headers);
-        $encoded = new Gzip()->handle($request, $context, static fn() => $files($request, $context));
+        $middleware = new EncodeResponse([new Gzip()]);
+        $encoded = $middleware->handle($request, $context, static fn() => $files($request, $context));
         Assert::same($encoded->status, Status::PRECONDITION_FAILED);
         Assert::same($encoded->headers->get('content-encoding'), 'gzip');
         Assert::string((string) gzdecode($encoded->takeBody()->readAll()))->contains('412');
@@ -232,7 +235,8 @@ final class StaticFilesTest
             file_put_contents($path, '0123456789');
             $headers = ['Range' => 'bytes=1-2,,2-3,7-8,20-', 'Accept-Encoding' => 'gzip'];
             $request = new Request(Method::GET, $uri, $headers);
-            $response = new Gzip()->handle($request, $context, static fn() => $files($request, $context));
+            $middleware = new EncodeResponse([new Gzip()]);
+            $response = $middleware->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($response->status, Status::PARTIAL_CONTENT);
             Assert::null($response->headers->get('content-encoding'));
             Assert::null($response->headers->get('content-range'));
@@ -259,7 +263,8 @@ final class StaticFilesTest
             Assert::same($single->takeBody()->readAll(), 'abcd');
             $headers = ['Range' => 'bytes=0-1', 'Accept-Encoding' => 'gzip, identity;q=0'];
             $request = new Request(Method::GET, $uri, $headers);
-            $refused = new Gzip()->handle($request, $context, static fn() => $files($request, $context));
+            $middleware = new EncodeResponse([new Gzip()]);
+            $refused = $middleware->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($refused->status, Status::NOT_ACCEPTABLE);
             $tooMany = 'bytes=' . implode(',', array_fill(0, 17, '0-0'));
             Assert::same($files(new Request(Method::GET, $uri, ['Range' => $tooMany]), $context)->status, Status::OK);

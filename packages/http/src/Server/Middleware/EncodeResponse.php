@@ -4,20 +4,22 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Middleware;
 
+use Thesis\Http\ContentCoding\Internal\HeadersForCoding;
+use Thesis\Http\ContentEncoder;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware;
-use Thesis\Http\Server\Middleware\Internal\GzipBody;
+use Thesis\Http\Server\Middleware\Internal\Codings;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 
 /**
- * Negotiates gzip for complete response bodies.
+ * Negotiates content coding for complete response bodies.
  *
  * @api
  */
-final readonly class Gzip implements Middleware
+final readonly class EncodeResponse implements Middleware
 {
     private const array EXCLUDED_STATUSES = [
         Status::NO_CONTENT,
@@ -25,13 +27,17 @@ final readonly class Gzip implements Middleware
     ];
 
     /**
-     * @throws \LogicException if ext-zlib is missing
+     * @var Codings<ContentEncoder>
      */
-    public function __construct()
+    private Codings $encoders;
+
+    /**
+     * @param iterable<ContentEncoder> $encoders in server preference order
+     * @throws \InvalidArgumentException if a coding name is invalid or already registered
+     */
+    public function __construct(iterable $encoders)
     {
-        if (!\extension_loaded('zlib')) {
-            throw new \LogicException('Server gzip compression requires ext-zlib.');
-        }
+        $this->encoders = new Codings($encoders);
     }
 
     public function handle(Request $request, Context $context, callable $next): Response
@@ -49,20 +55,21 @@ final readonly class Gzip implements Middleware
         $supportsRanges = $response->headers->get('accept-ranges') === 'bytes';
         $rangeRequest = $supportsRanges && $request->method === Method::GET
             && strncasecmp($request->headers->get('range') ?? '', 'bytes=', 6) === 0;
-        $allowGzip = !$rangeRequest && $response->status !== Status::PARTIAL_CONTENT
+        $allowEncoding = !$rangeRequest && $response->status !== Status::PARTIAL_CONTENT
             && !$response->headers->has('content-range');
-        $encoding = self::negotiate($request->headers->get('accept-encoding') ?? '', $allowGzip);
+        $encoder = $this->negotiate($request->headers->get('accept-encoding') ?? '', $allowEncoding);
 
         // A pre-encoded error page cannot make the requested file representation acceptable.
         if ($response->headers->has('content-encoding')
-            && !($rangeRequest && $response->status === Status::PRECONDITION_FAILED && $encoding === null)) {
+            && !($rangeRequest && $response->status === Status::PRECONDITION_FAILED && $encoder === null)) {
             return $response;
         }
 
         // The encoded variant has a weak validator, so only the wildcard can satisfy If-Match.
         $match = $request->headers->get('if-match');
 
-        if ($encoding === 'gzip' && $match !== null && trim($match) !== '*' && $response->headers->has('etag')
+        if ($encoder instanceof ContentEncoder && $match !== null && trim($match) !== '*'
+            && $response->headers->has('etag')
             && \in_array($request->method, [Method::GET, Method::HEAD], strict: true)
             && \in_array($response->status, [Status::OK, Status::NOT_MODIFIED], strict: true)) {
             $originalVary = $response->headers->all('vary');
@@ -87,28 +94,38 @@ final readonly class Gzip implements Middleware
             $response = $response->withAddedHeader('vary', 'Accept-Encoding');
         }
 
-        if ($encoding === null) {
+        if ($encoder === null) {
             return new Response(
                 status: Status::NOT_ACCEPTABLE,
                 headers: ['vary' => $response->headers->all('vary')],
             );
         }
 
-        if ($encoding === 'identity') {
+        if ($encoder === false) {
             return $response;
         }
 
         $response = $response
-            ->withHeaders(GzipBody::encodedHeaders($response->headers))
+            ->withHeaders(HeadersForCoding::encoded($response->headers))
             ->withoutHeader('content-length')
-            ->withHeader('content-encoding', 'gzip')
+            ->withHeader('content-encoding', $encoder->names[0])
         ;
 
         if ($request->method === Method::HEAD || $response->status === Status::NOT_MODIFIED) {
             return $response->withBody('');
         }
 
-        return $response->withBody(new GzipBody($response->takeBody()));
+        $body = $response->takeBody();
+
+        try {
+            $encoded = $encoder->encode($body);
+        } catch (\Throwable $error) {
+            $body->close();
+
+            throw $error;
+        }
+
+        return $response->withBody($encoded);
     }
 
     private static function variesOn(string $field, string $header): bool
@@ -124,19 +141,34 @@ final readonly class Gzip implements Middleware
         return false;
     }
 
-    private static function negotiate(string $field, bool $allowGzip): ?string
+    /**
+     * @return ContentEncoder|false|null false for identity, null if no representation is acceptable
+     */
+    private function negotiate(string $field, bool $allowEncoding): null|ContentEncoder|false
     {
         if ($field === '') {
-            return 'identity';
+            return false;
         }
 
-        $weights = self::parseWeights($field);
+        $weights = $this->parseWeights($field);
         $wildcard = $weights['*'] ?? null;
-        $gzip = $weights['gzip'] ?? $wildcard ?? 0.0;
         $identity = $weights['identity'] ?? null;
+        $best = null;
+        $highest = 0.0;
 
-        if ($allowGzip && $gzip > 0 && ($identity === null || $gzip >= $identity)) {
-            return 'gzip';
+        if ($allowEncoding) {
+            foreach ($this->encoders->byName as $name => $encoder) {
+                $weight = $weights[$name] ?? $wildcard ?? 0.0;
+
+                if ($weight > $highest) {
+                    $best = $encoder;
+                    $highest = $weight;
+                }
+            }
+        }
+
+        if ($best !== null && $highest >= ($identity ?? 0.0)) {
+            return $best;
         }
 
         // Without an explicit identity weight, only *;q=0 excludes the original body.
@@ -144,23 +176,20 @@ final readonly class Gzip implements Middleware
             return null;
         }
 
-        return 'identity';
+        return false;
     }
 
     /**
      * @return array<string, float>
      */
-    private static function parseWeights(string $field): array
+    private function parseWeights(string $field): array
     {
         $weights = [];
 
         foreach (explode(',', strtolower($field)) as $item) {
             $parts = explode(';', $item, 2);
-            $coding = trim($parts[0]);
-
-            if (!\in_array($coding, ['gzip', 'identity', '*'], strict: true)) {
-                continue;
-            }
+            $token = trim($parts[0]);
+            $coding = $this->encoders->canonical($token) ?? $token;
 
             $weight = 1.0;
 

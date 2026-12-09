@@ -53,7 +53,7 @@
         "thesis/time": "^0.4.1"
     },
     "suggest": {
-        "ext-zlib": "To compress server responses"
+        "ext-zlib": "To encode and decode gzip and deflate bodies"
     },
     "autoload": {
         "psr-4": {

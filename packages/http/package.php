@@ -51,7 +51,7 @@ return new Manifest(
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',
     ],
-    suggest: ['ext-zlib' => 'To compress server responses'],
+    suggest: ['ext-zlib' => 'To encode and decode gzip and deflate bodies'],
     optional: ['ext-zlib'],
     testoPlugins: [new EventLoopPlugin()],
 );

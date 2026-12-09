@@ -291,7 +291,7 @@ A single part streams with `Content-Range`. Several parts stream as `multipart/b
 If every range misses, the server returns 416 with `Content-Range: bytes */length`. It ignores malformed requests
 and lists with more than 16 members. Empty list members count toward this limit and are skipped.
 A nonzero suffix on an empty file returns an empty 200. HEAD ignores Range. Only an exact strong `If-Range` tag authorizes a partial
-response. A date has insufficient precision for this check. For a GET with `Range: bytes=…`, Gzip selects identity for the file, including
+response. A date has insufficient precision for this check. For a GET with `Range: bytes=…`, EncodeResponse selects identity for the file, including
 conditional and full responses, and returns 406 if the client forbids identity.
 
 Each handler caches up to 128 open file versions, with a total content budget of `cacheBytes` (4 MiB by default).
@@ -355,8 +355,46 @@ $pipeline = Pipeline::wrap($handler, [$accessLog, $authorization]);
 $server = new Server($config, $pipeline);
 ```
 
-Install ext-zlib and use `new Thesis\Http\Server\Middleware\Gzip()` to negotiate gzip on a handler. It streams the compressed body and forwards trailers.
-Compression weakens strong ETags and removes digests of the original bytes. The middleware adds `Accept-Encoding` to `Vary` on eligible responses, including when the client receives the original body.
+Install ext-zlib to use the Gzip and Deflate codecs. Enable request decoding on the routes that accept compressed uploads.
+The following pipeline negotiates response compression for the whole router, including errors returned by the upload route.
+
+```php
+use Thesis\Http\ContentCoding\Gzip;
+use Thesis\Http\Server\Middleware\DecodeRequest;
+use Thesis\Http\Server\Middleware\EncodeResponse;
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Router;
+use Thesis\Http\Server\Router\Route;
+
+$gzip = new Gzip();
+$router = new Router([
+    Route::post('/import', Pipeline::wrap($import, [new DecodeRequest([$gzip], maxDecodedBytes: 8 * 1024 * 1024)])),
+]);
+$handler = Pipeline::wrap($router, [new EncodeResponse([$gzip])]);
+```
+
+`DecodeRequest` streams a request with `Content-Encoding: gzip` to the handler as it reads.
+The handler can use `takeJson()` as usual. Its request keeps the content type and drops the coding,
+compressed length and digests of the encoded bytes. The decoder forwards other trailers after the stream ends.
+Plain requests pass through. The middleware validates the whole coding list before taking the body, then decodes in
+reverse order. An unknown coding or a chain longer than `maxLayers` (4 by default) returns 415 with the configured
+names in `Accept-Encoding`. Each decoder enforces the byte limit on its own output.
+Invalid or incomplete gzip encountered by the handler returns 400. Decoded bytes above `maxDecodedBytes`
+(8 MiB by default) return 413, including during incremental reads. A handler that needs to validate an upload
+before reporting success must read to the end. A read failure while streaming an already committed response closes the connection.
+
+`EncodeResponse` uses the request’s `Accept-Encoding` to select a response encoding. It streams the compressed
+body, sets `Content-Encoding` to the selected coding and removes the original length. Compression weakens strong ETags and removes
+digests of the original bytes. The middleware adds `Accept-Encoding` to `Vary` on eligible responses, including
+when the client receives the original body. To enable both directions on every route, wrap the handler with
+`[new EncodeResponse([$gzip]), new DecodeRequest([$gzip])]`.
+
+Supply implementations of `Thesis\Http\ContentDecoder` and `Thesis\Http\ContentEncoder` independently.
+Each declares a non-empty list of lowercase HTTP tokens in `$names` and wraps a `Body` through `decode($body, $maxDecodedBytes)`
+or `encode($body)`. The first name is sent in response headers. All names are accepted case-insensitively.
+For example, `Gzip` declares `['gzip', 'x-gzip']` and sends `gzip`. Keep per-stream state on the returned body. Response negotiation uses the client’s weights
+and breaks ties between encoders in registration order. To also accept HTTP `deflate`, pass `[$gzip, new Thesis\Http\ContentCoding\Deflate()]` to
+`DecodeRequest` or `EncodeResponse`. Deflate uses a single zlib-wrapped stream, including its checksum.
 
 The first middleware receives the request first and the response last.
 Each layer receives `handle(Request $request, Context $context, callable $next)`. It can use

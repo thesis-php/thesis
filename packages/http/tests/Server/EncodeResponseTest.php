@@ -10,18 +10,19 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Body\StringBody;
+use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
-use Thesis\Http\Server\Middleware\Gzip;
-use Thesis\Http\Server\Middleware\Internal\GzipBody;
+use Thesis\Http\Server\Middleware\EncodeResponse;
+use Thesis\Http\Server\Stub\PrefixCoding;
 use Thesis\Http\Server\Stub\PrefixedBody;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
 
 #[Test]
-final readonly class GzipTest
+final readonly class EncodeResponseTest
 {
     private Context $context;
 
@@ -30,10 +31,28 @@ final readonly class GzipTest
         $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
     }
 
+    #[DataSet(['X-PREFIX', 'prefix'])]
+    #[DataSet(['X-GZIP', 'gzip'])]
+    #[DataSet(['x-prefix;q=0, *;q=1', 'gzip'])]
+    #[DataSet(['gzip;q=0.2, prefix', 'prefix'])]
+    #[DataSet(['gzip, prefix', 'prefix'])]
+    #[DataSet(['prefix;q=0, *;q=1', 'gzip'])]
+    public function selectsOneConfiguredEncoder(string $accept, string $expected): void
+    {
+        $request = new Request('GET', '/', ['accept-encoding' => $accept]);
+        $middleware = new EncodeResponse([new PrefixCoding(), new Gzip()]);
+        $response = $middleware->handle($request, $this->context, static fn() => new Response(body: 'body'));
+
+        Assert::same($response->headers->get('content-encoding'), $expected);
+        $bytes = $response->takeBody()->readAll();
+        Assert::same($expected === 'gzip' ? gzdecode($bytes) : $bytes, $expected === 'gzip' ? 'body' : '!body');
+    }
+
     public function refusesExcludedRepresentations(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => '*;q=0']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(body: 'payload'));
+        $middleware = new EncodeResponse([new Gzip()]);
+        $response = $middleware->handle($request, $this->context, static fn() => new Response(body: 'payload'));
         Assert::same(Status::NOT_ACCEPTABLE, $response->status);
         Assert::same('Accept-Encoding', $response->headers->get('vary'));
     }
@@ -50,7 +69,7 @@ final readonly class GzipTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => $field]);
         $payload = str_repeat('payload', 3000);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             headers: ['vary' => 'Origin', 'content-length' => (string) \strlen($payload)],
             body: new StringBody($payload, ['x-end' => 'yes', 'repr-digest' => 'original']),
         ));
@@ -77,7 +96,7 @@ final readonly class GzipTest
     public function negotiatesRepresentationMetadata(string $method, int $status): void
     {
         $request = new Request($method, '/', ['accept-encoding' => 'gzip']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             status: $status,
             headers: ['content-length' => '99', 'etag' => '"v1"', 'vary' => 'Origin, ACCEPT-Encoding'],
         ));
@@ -91,7 +110,7 @@ final readonly class GzipTest
     public function preservesRangeBytesAndVariesOnEncoding(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             status: Status::PARTIAL_CONTENT,
             body: 'part',
         ));
@@ -103,7 +122,7 @@ final readonly class GzipTest
     public function refusesAnUnacceptableRangeEvenWithAnEncodedErrorPage(): void
     {
         $request = new Request('GET', '/', ['range' => 'bytes=0-0', 'accept-encoding' => 'gzip, identity;q=0']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             status: Status::PRECONDITION_FAILED,
             headers: ['accept-ranges' => 'bytes', 'content-encoding' => 'gzip', 'vary' => 'Origin'],
         ));
@@ -116,7 +135,7 @@ final readonly class GzipTest
     public function continuesAfterAShortStreamingRead(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(
+        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             body: new PrefixedBody(new StringBody('tail')),
         ));
 
@@ -129,7 +148,7 @@ final readonly class GzipTest
         $source->beforeRead = static function () {
             \Fiber::suspend();
         };
-        $body = new GzipBody(new FixedLengthReader(new Buffer(), $source, size: 1));
+        $body = new Gzip()->encode(new FixedLengthReader(new Buffer(), $source, size: 1));
         $reading = new \Fiber(static fn() => $body->read(1));
         $reading->start();
 
@@ -141,7 +160,9 @@ final readonly class GzipTest
     public function compressesAnEmptyRepresentation(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip, identity;q=0']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response(headers: ['vary' => '*']));
+        $middleware = new EncodeResponse([new Gzip()]);
+        $next = static fn() => new Response(headers: ['vary' => '*']);
+        $response = $middleware->handle($request, $this->context, $next);
         Assert::same('*', $response->headers->get('vary'));
         $body = $response->takeBody();
         Assert::same('', gzdecode($body->readAll()));
@@ -161,7 +182,8 @@ final readonly class GzipTest
     public function preservesMetadata(string $method, int $status, array $headers): void
     {
         $request = new Request($method, '/', ['accept-encoding' => 'gzip']);
-        $response = new Gzip()->handle($request, $this->context, static fn() => new Response($status, $headers));
+        $middleware = new EncodeResponse([new Gzip()]);
+        $response = $middleware->handle($request, $this->context, static fn() => new Response($status, $headers));
         Assert::same($headers['vary'] ?? null, $response->headers->get('vary'));
         Assert::same($headers['content-length'] ?? null, $response->headers->get('content-length'));
         Assert::same($headers['content-encoding'] ?? null, $response->headers->get('content-encoding'));
