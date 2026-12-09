@@ -25,6 +25,7 @@ jobs:
           - {package: dispatcher, required: true}
           - {package: exceptionally, required: true}
           - {package: formatter, required: true}
+          - {package: hot-reload, required: true}
           - {package: http, required: false}
           - {package: io, required: true}
           - {package: logger, required: true}

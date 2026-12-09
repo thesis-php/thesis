@@ -6,11 +6,11 @@ namespace Thesis\HotReload\Internal;
 
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
+use Thesis\Io\Writer;
 use Thesis\Process;
 use Thesis\Process\ProcessException;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Io\stderr;
 use function Thesis\Time\sec;
 
 /**
@@ -28,6 +28,7 @@ final class Supervisor
         private readonly array $command,
         private readonly Channel $reload,
         private readonly Watcher $watcher,
+        private readonly Writer $log,
     ) {}
 
     public function reload(): void
@@ -47,7 +48,7 @@ final class Supervisor
     {
         $this->reload();
         $this->watcher->run($group);
-        stderr()->write('Supervisor ' . getmypid() . " is listening for SIGHUP.\n");
+        $this->log->write('Supervisor ' . getmypid() . " is listening for SIGHUP.\n");
 
         $worker = null;
 
@@ -69,16 +70,16 @@ final class Supervisor
                 try {
                     $worker = Process::start($group, $this->command);
                 } catch (ProcessException $error) {
-                    stderr()->write("Could not start the command. {$error->getMessage()}\n");
+                    $this->log->write("Could not start the command. {$error->getMessage()}\n");
 
                     continue;
                 }
 
                 // Reporting the exit independently lets the same signal receiver survive every worker.
-                $group->task(static function () use ($worker) {
+                $group->task(function () use ($worker) {
                     $status = $worker->wait();
                     $result = $status->signal === null ? "code {$status->code}" : "signal {$status->signal}";
-                    stderr()->write("Process {$worker->pid} exited with {$result}.\n");
+                    $this->log->write("Process {$worker->pid} exited with {$result}.\n");
                 });
             }
         } finally {

@@ -12,6 +12,7 @@ use Thesis\HotReload\Internal\Supervisor;
 use Time\TimeException;
 use function Thesis\Async\async;
 use function Thesis\Async\trapSignals;
+use function Thesis\Io\stderr;
 use function Thesis\Time\ms;
 use function Thesis\Time\parseDuration;
 
@@ -77,7 +78,7 @@ if ($debounce->negative) {
 /** @var Channel<true> $reload */
 $reload = new Channel(capacity: 1);
 $watcher = $paths === [] ? new NullWatcher() : new FileWatcher($paths, $debounce, $reload);
-$supervisor = new Supervisor($command, $reload, $watcher);
+$supervisor = new Supervisor($command, $reload, $watcher, stderr());
 trapSignals([SIGHUP, SIGINT, SIGTERM, SIGQUIT], static function (SignalTrap $signals) use ($supervisor) {
     async(static function (Group $group) use ($signals, $supervisor) {
         $group->daemon(static function () use ($signals, $supervisor) {

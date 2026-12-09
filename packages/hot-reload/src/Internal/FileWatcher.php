@@ -96,6 +96,8 @@ final class FileWatcher implements Watcher
         foreach ($this->paths as $path) {
             foreach (self::files($path) as $file) {
                 try {
+                    // Overlapping watch paths need only one hash per file.
+                    // @infection-ignore AssignCoalesce
                     $snapshot[$file] ??= exceptionally(static fn() => hash_file('xxh128', $file));
                 } catch (\ErrorException $error) {
                     clearstatcache(true, $file);
@@ -107,8 +109,6 @@ final class FileWatcher implements Watcher
             }
         }
 
-        ksort($snapshot, SORT_STRING);
-
         return $snapshot;
     }
 
@@ -119,16 +119,18 @@ final class FileWatcher implements Watcher
     {
         if (is_file($path)) {
             yield $path;
-
-            return;
+        } elseif (is_dir($path)) {
+            yield from self::directory($path);
         }
+    }
 
-        if (!is_dir($path)) {
-            return;
-        }
-
+    /**
+     * @return \Generator<string>
+     */
+    private static function directory(string $path): \Generator
+    {
         try {
-            $entries = exceptionally(static fn() => scandir($path, SCANDIR_SORT_NONE));
+            $entries = exceptionally(static fn() => scandir($path));
         } catch (\ErrorException $error) {
             clearstatcache(true, $path);
 

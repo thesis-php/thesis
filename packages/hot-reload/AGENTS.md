@@ -20,6 +20,9 @@
   A second signal can kill the worker during cleanup. Check for a controlling terminal through /dev/tty
   even when stdio is redirected. Scripts stop the supervisor with SIGTERM.
 
+- Exercise the supervisor in the test process with real child workers so Infection can mutate it.
+  The CLI tests run separately to check terminal and signal handling.
+
 ## Decisions
 
 - Rejected: polling file paths and `mtime` alone. An atomic replacement with the same timestamp changed the

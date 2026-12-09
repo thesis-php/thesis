@@ -24,6 +24,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     bin: ['bin/hot-reload'],
-    // The CLI test runs the supervisor in a subprocess, outside Infection's per-test coverage.
-    mutationTesting: false,
+    requireFullMsi: true,
 );
