@@ -25,7 +25,7 @@ final class JsonWriterTest
     public function writesHeaderAndLifecycleOfTask(): void
     {
         $line = __LINE__ + 1;
-        $entries = self::write(static fn() => async(static fn() => delay(sec(1)), name: 'answer'));
+        $entries = self::write(static fn() => async(static fn() => delay(sec(1)), label: 'answer'));
         Assert::same($entries, [
             [
                 'format' => 'thesis/async-trace',
@@ -39,7 +39,7 @@ final class JsonWriterTest
                 'at' => '0',
                 'parent' => null,
                 'daemon' => false,
-                'name' => 'answer',
+                'label' => 'answer',
                 'limit' => null,
                 'location' => ['file' => __FILE__, 'line' => $line],
             ],
@@ -105,9 +105,9 @@ final class JsonWriterTest
 
     public function replacesInvalidUtf8(): void
     {
-        $entries = self::write(static fn() => async(static fn() => null, name: "bad \xFF"));
+        $entries = self::write(static fn() => async(static fn() => null, label: "bad \xFF"));
 
-        Assert::same(array_column(self::ofEvent($entries, 'TaskCreated'), 'name'), ["bad \u{FFFD}"]);
+        Assert::same(array_column(self::ofEvent($entries, 'TaskCreated'), 'label'), ["bad \u{FFFD}"]);
     }
 
     public function countsLinesItCouldNotWriteWithoutThrowing(): void

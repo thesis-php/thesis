@@ -92,7 +92,7 @@ final class LongWaitDetectorTest
         $inner = new Dispatcher([$detector, $listener]);
         async(static fn(Group $group) => observe($outer, static function () use ($outer, $inner, $group) {
             $task = observe($inner, static fn() => observe($outer, static function () use ($group) {
-                $task = $group->task(static fn() => delay(sec(4)), name: 'waiting');
+                $task = $group->task(static fn() => delay(sec(4)), label: 'waiting');
                 delay(sec(1));
 
                 return $task;
@@ -107,7 +107,7 @@ final class LongWaitDetectorTest
     {
         $line = __LINE__ + 2;
         $reports = self::reports(static fn() => async(static function (Group $group) {
-            $group->task(static fn() => delay(sec(10)), name: 'fetch');
+            $group->task(static fn() => delay(sec(10)), label: 'fetch');
         }));
 
         Assert::same($reports, [
@@ -132,11 +132,11 @@ final class LongWaitDetectorTest
     {
         $line = __LINE__ + 2;
         $reports = self::reports(static fn() => async(static function (Group $group) {
-            $group->task(static fn() => delay(sec(30)), name: 'first');
+            $group->task(static fn() => delay(sec(30)), label: 'first');
             $group->task(static function () {
                 delay(sec(2));
                 delay(sec(30));
-            }, name: 'second');
+            }, label: 'second');
         }));
 
         Assert::same($reports, [

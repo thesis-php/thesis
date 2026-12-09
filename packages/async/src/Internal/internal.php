@@ -194,7 +194,7 @@ function some(string $function, int $count, array $tasks): array
                 &$failure,
             ) {
                 try {
-                    $input = $worker->task($task, name: (string) $key);
+                    $input = $worker->task($task, label: $key === '' ? null : (string) $key);
                     // Consume the input's outcome even if another worker reaches the quorum while this one waits.
                     $value = shield($input->await(...));
                 } catch (\Throwable $error) {

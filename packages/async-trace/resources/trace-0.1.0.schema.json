@@ -73,11 +73,11 @@
         "at": {"$ref": "#/$defs/ElapsedNanoseconds"},
         "parent": {"anyOf": [{"$ref": "#/$defs/TaskId"}, {"type": "null"}]},
         "daemon": {"type": "boolean"},
-        "name": {"type": ["string", "null"]},
+        "label": {"type": ["string", "null"], "minLength": 1},
         "limit": {"type": ["string", "null"], "pattern": "^(0|-?[1-9][0-9]*)$"},
         "location": {"anyOf": [{"$ref": "#/$defs/Location"}, {"type": "null"}]}
       },
-      "required": ["event", "taskId", "at", "parent", "daemon", "name", "limit", "location"],
+      "required": ["event", "taskId", "at", "parent", "daemon", "label", "limit", "location"],
       "additionalProperties": false
     },
     "TaskStarted": {

@@ -25,11 +25,12 @@ final class Task implements TaskI, Group, Scope
     /**
      * @template R
      * @param \Closure(Group): R $body
+     * @param ?non-empty-string $label
      * @return R
      */
-    public static function async(\Closure $body, ?string $name = null): mixed
+    public static function async(\Closure $body, ?string $label = null): mixed
     {
-        $task = self::start($body, $name);
+        $task = self::start($body, $label);
 
         try {
             return $task->await();
@@ -41,11 +42,13 @@ final class Task implements TaskI, Group, Scope
     /**
      * @template R
      * @param \Closure(Group): R $body
+     * @param ?non-empty-string $label
      * @return self<R>
      */
-    private static function start(\Closure $body, ?string $name, ?Duration $limit = null): self
+    private static function start(\Closure $body, ?string $label, ?Duration $limit = null): self
     {
-        return self::current()?->startChild($body, false, $name, $limit) ?? new self($body, null, false, $name, $limit);
+        return self::current()?->startChild($body, false, $label, $limit)
+            ?? new self($body, null, false, $label, $limit);
     }
 
     public static function current(): ?self
@@ -60,11 +63,12 @@ final class Task implements TaskI, Group, Scope
      * @template D
      * @param \Closure(Group): R $body
      * @param \Closure(Cancelled): D $onExpiry
+     * @param ?non-empty-string $label
      * @return R|D
      */
-    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $name = null): mixed
+    public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $label = null): mixed
     {
-        $task = self::start($body, $name, $limit);
+        $task = self::start($body, $label, $limit);
 
         $expiryCancellation = null;
         $expire = static function () use ($task, &$expiryCancellation) {
@@ -140,18 +144,19 @@ final class Task implements TaskI, Group, Scope
 
     /**
      * @param \Closure(Group): T $body
+     * @param ?non-empty-string $label
      */
     private function __construct(
         private \Closure $body,
         private ?self $parent,
         private readonly bool $daemon,
-        ?string $name,
+        ?string $label,
         ?Duration $limit,
     ) {
         $this->deadline = $parent?->deadline;
         inheritScopedValues($this);
         LOOP->queue($this);
-        Tracer::$active?->taskCreated($this, $parent, $daemon, $name, $limit);
+        Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
     }
 
     public function remaining(): ?Duration
@@ -322,22 +327,23 @@ final class Task implements TaskI, Group, Scope
         return $this->result;
     }
 
-    public function task(callable $body, ?string $name = null): self
+    public function task(callable $body, ?string $label = null): self
     {
-        return $this->startChild($body(...), false, $name);
+        return $this->startChild($body(...), false, $label);
     }
 
-    public function daemon(callable $body, ?string $name = null): self
+    public function daemon(callable $body, ?string $label = null): self
     {
-        return $this->startChild($body(...), true, $name);
+        return $this->startChild($body(...), true, $label);
     }
 
     /**
      * @template R
      * @param \Closure(Group): R $body
+     * @param ?non-empty-string $label
      * @return self<R>
      */
-    private function startChild(\Closure $body, bool $daemon, ?string $name, ?Duration $limit = null): self
+    private function startChild(\Closure $body, bool $daemon, ?string $label, ?Duration $limit = null): self
     {
         if ($this->isDone) {
             throw new \LogicException('The group has finished.');
@@ -355,7 +361,7 @@ final class Task implements TaskI, Group, Scope
             );
         }
 
-        $child = new self($body, $this, $daemon, $name, $limit);
+        $child = new self($body, $this, $daemon, $label, $limit);
         $this->children ??= new Children();
         $this->children->add($child, $daemon);
 

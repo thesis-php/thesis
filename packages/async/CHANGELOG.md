@@ -20,7 +20,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Schedule a one-shot callback with `timer()`. Pass `referenced: false` for diagnostic timers.
 
-- Name tasks and observe their lifecycle, waits and cancellation with `observe()`. Each event exposes its task ID as `$taskId`.
+- Pass an optional non-empty `$label` to tasks and observe their lifecycle, waits and cancellation with `observe()`. Each event exposes its task ID as `$taskId`.
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 

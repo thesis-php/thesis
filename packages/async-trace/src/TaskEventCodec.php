@@ -68,7 +68,7 @@ final readonly class TaskEventCodec
             'at' => self::elapsed($event->at, $firstEventAt),
             'parent' => $event->parent,
             'daemon' => $event->daemon,
-            'name' => $event->name,
+            'label' => $event->label,
             'limit' => $event->limit === null ? null : toNsString($event->limit),
             'location' => $event->location === null ? null : self::locationFields($event->location),
         ];
@@ -231,8 +231,9 @@ final readonly class TaskEventCodec
         if (\count($fields) !== 8
             || !\array_key_exists('parent', $fields)
             || !\is_bool($fields['daemon'] ?? null)
-            || !\array_key_exists('name', $fields)
-            || ($fields['name'] !== null && !\is_string($fields['name']))
+            || !\array_key_exists('label', $fields)
+            || $fields['label'] === ''
+            || ($fields['label'] !== null && !\is_string($fields['label']))
             || !\array_key_exists('limit', $fields)
             || !\array_key_exists('location', $fields)) {
             throw new \InvalidArgumentException('Invalid TaskCreated fields.');
@@ -243,7 +244,7 @@ final readonly class TaskEventCodec
             at: self::duration($fields['at'] ?? null, signed: false),
             parent: $fields['parent'] === null ? null : self::positiveInt($fields['parent']),
             daemon: $fields['daemon'],
-            name: $fields['name'],
+            label: $fields['label'],
             limit: $fields['limit'] === null ? null : self::duration($fields['limit'], signed: true),
             location: $fields['location'] === null ? null : self::location($fields['location']),
         );

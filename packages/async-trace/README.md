@@ -36,7 +36,7 @@ use function Thesis\Async\observe;
 
 $writer = new JsonWriter(STDERR);
 observe(new Dispatcher([$writer]), static fn() => async(static function (Group $group) use ($fetch) {
-    $group->task($fetch, name: 'fetch');
+    $group->task($fetch, label: 'fetch');
 }));
 ```
 
@@ -180,13 +180,13 @@ as `T2` for an ordinary task or `D2` for a daemon. Both use the recorded ID. Eve
 
 ```json
 {"format":"thesis/async-trace","version":"0.1.0","$schema":"https://raw.githubusercontent.com/thesis-php/async-trace/main/resources/trace-0.1.0.schema.json","startedAt":"2026-11-17T04:38:36.250000+00:00","location":{"file":"/app/main.php","line":10}}
-{"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"name":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
+{"event":"TaskCreated","taskId":1,"at":"0","parent":null,"daemon":false,"label":"request","limit":null,"location":{"file":"/app/main.php","line":12}}
 {"event":"TaskStarted","taskId":1,"at":"0"}
 ```
 
 | Event | Additional fields |
 |---|---|
-| `TaskCreated` | `parent` (null for a root), `daemon`, `name`, `limit` (timeout in nanoseconds), `location` |
+| `TaskCreated` | `parent` (null for a root), `daemon`, `label` (non-empty string or null), `limit` (timeout in nanoseconds), `location` |
 | `TaskStarted` | — |
 | `TaskSuspended` | `callSite`, `target` (joined task ID, otherwise null) |
 | `TaskResumed` | — |

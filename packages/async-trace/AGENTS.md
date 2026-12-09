@@ -87,7 +87,7 @@ lives here. The format is described in `README.md`.
   Rejected: `"v":1` on every line. It lengthens every line to repeat the version of the header line.
 - The event is named by the short name of its class (`TaskCreated`), the same as in the PHP API.
 - The text is made for reading and for comparing in a test, not for parsing: a name or a callee may hold ` in `,
-  an error is the short name of its class. A tool reads the JSONL. Task names are PHP literals
+  an error is the short name of its class. A tool reads the JSONL. Task labels are PHP literals
   of thesis/formatter (`'fetch user'`), so a name with spaces stays one; the seconds are exact (`1.000000001`),
   not `%g`, which rounds to six digits and would hide an order of events a nanosecond apart.
 - A location is `{file, line}` of the full path, not `"file:line"` (a reader would split it, and a path may hold

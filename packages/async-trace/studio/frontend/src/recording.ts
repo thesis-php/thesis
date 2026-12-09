@@ -1,7 +1,7 @@
 type Location = { file: string; line: number };
 type Failure = Location & { class: string; message: string };
 type Payload =
-  | { event: 'TaskCreated'; parent: number | null; daemon: boolean; name: string | null; limit: string | null; location: Location | null }
+  | { event: 'TaskCreated'; parent: number | null; daemon: boolean; label: string | null; limit: string | null; location: Location | null }
   | { event: 'TaskStarted' | 'TaskResumed' }
   | { event: 'TaskSuspended'; callSite: (Location & { function: string; class: string | null }) | null; target: number | null }
   | { event: 'TaskCancellationRequested'; cause: string; by: number | null }
@@ -12,7 +12,7 @@ export type Entry = Payload & { taskId: number; at: bigint; number: number; inde
 export const ms = (at: number | bigint) => Number(at) / 1_000_000;
 
 export type Task = {
-  id: number; parent: number | null; daemon: boolean; name: string | null; location: Location | null;
+  id: number; parent: number | null; daemon: boolean; label: string | null; location: Location | null;
   history: Entry[]; spans: { start: Entry; end?: Entry }[];
 };
 
@@ -43,6 +43,7 @@ export function readRecording(text: string) {
           if (!['Failed', 'Returned', 'Cancelled'].includes(row.outcome)) throw Error('Invalid task outcome');
           break;
         case 'TaskCreated':
+          if (row.label !== null && (typeof row.label !== 'string' || row.label === '')) throw Error('Invalid task label');
           if (row.limit !== null && (typeof row.limit !== 'string' || !/^(0|-?[1-9][0-9]*)$/.test(row.limit))) {
             throw Error('Invalid task timeout');
           }
@@ -55,7 +56,7 @@ export function readRecording(text: string) {
       events.push(entry);
       let task = taskById.get(entry.taskId);
       if (!task) {
-        task = { id: entry.taskId, parent: null, daemon: false, name: null, location: null, history: [], spans: [] };
+        task = { id: entry.taskId, parent: null, daemon: false, label: null, location: null, history: [], spans: [] };
         taskById.set(entry.taskId, task);
       }
       appendTaskEvent(task, entry);
@@ -68,7 +69,7 @@ export function readRecording(text: string) {
 
 function appendTaskEvent(task: Task, entry: Entry) {
   if (entry.event === 'TaskCreated') {
-    task.name = entry.name ?? null;
+    task.label = entry.label;
     task.parent = entry.parent;
     task.daemon = entry.daemon === true;
     task.location = entry.location;
@@ -126,8 +127,8 @@ export function taskRef(id: number, tasks: Map<number, Task>) {
 
 export function taskLabel(id: number, tasks: Map<number, Task>) {
   const ref = taskRef(id, tasks);
-  const name = tasks.get(id)?.name;
-  return name && name !== ref ? ref + ' · ' + name : ref;
+  const label = tasks.get(id)?.label;
+  return label && label !== ref ? ref + ' · ' + label : ref;
 }
 
 export function describeEvent(e: Entry, tasks: Map<number, Task>) {

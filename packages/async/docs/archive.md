@@ -290,20 +290,20 @@ use function Thesis\Async\async;
 use function Thesis\Async\observe;
 
 $dispatcher = new Dispatcher([
-    static function (TaskCreated $event) { echo "#{$event->taskId} {$event->name}\n"; },
+    static function (TaskCreated $event) { echo "#{$event->taskId} {$event->label}\n"; },
 ]);
-observe($dispatcher, static fn() => async($main, name: 'main'));
+observe($dispatcher, static fn() => async($main, label: 'main'));
 ```
 
-Give a task a name with `async()`, `Group::task()`, `Group::daemon()`, `timeout()` or `timeoutOr()`.
+Give a task a non-empty label with `async()`, `Group::task()`, `Group::daemon()`, `timeout()` or `timeoutOr()`.
 The default is null. Tasks created for entries of `all()`, `allSettled()`, `some()` and `race()`
-take the array key as a string. Workers of `each()` and `map()` process multiple entries and have no name.
+use the array key as their label, or null for an empty key. Workers of `each()` and `map()` have no label.
 
 Every `Event\TaskEvent` carries the task's sequential ID and the loop time, including under virtual time.
 
 | Event | Meaning |
 |---|---|
-| `TaskCreated` | The task was queued. Includes its owner ID (null for a root), daemon flag, name, timeout limit and creation location. |
+| `TaskCreated` | The task was queued. Includes its owner ID (null for a root), daemon flag, label, timeout limit and creation location. |
 | `TaskStarted` | The task first runs, before its cancellation check. |
 | `TaskSuspended` | The task yields its fiber. Includes the call site and, for a join, the target task ID. |
 | `TaskResumed` | The task gets its fiber back. An already satisfied wait emits neither wait event. |

@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pinch to zoom and swipe to pan anywhere in the timeline viewport, including below the last task. The horizontal scrollbar spans the plot when zoomed in. Drag the playback cursor anywhere along its vertical line to scrub through events.
 - Trace Studio defaults to equally spaced events and remembers the chosen scale: events, time with compressed waits, or elapsed time. Selecting a timeline event reveals its row in the visible part of the journal. Switching scales keeps the selected event. Event ruler ticks follow recording positions as you pan and zoom. All three modes mark task creation with the Thesis elephant, the first run with a play icon and body completion with a flag.
 - Filled event icons appear above thin running and waiting lines on every scale. The minimum width of a running span equals its line height. The body completion flag takes the final task outcome’s color when it is known. Overlapping icons follow recording order.
-- Task names in the timeline link to their declaration in the configured editor.
+- Task labels in the timeline link to their declaration in the configured editor.
 - The Events header links a local HTML snapshot to its sibling recording in the configured editor.
 - Recordings open at full zoom range with playback controls and a minimap below the timeline. The minimap marks errors and cancellations on the event scale and shows event density on time scales. Double-click the minimap to restore the full recording after zooming in. Tooltips show keyboard shortcuts.
 - Trace Studio remembers the selected playback speed (0.001× to 1×). Space toggles playback after selecting an event, changing speed or using a timeline button.
@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Trace Studio task filter initially hides tasks created in a `vendor` directory.
 - Trace Studio follows the system colour scheme by default and remembers an explicit day or night theme.
 - `JsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 0.1.0. Failed writes count as lost lines even when the application throws on stream warnings. Each event carries its task ID in `taskId`. Nanosecond timestamps and timeout limits are decimal strings. Body completion and final task outcome have separate records.
-- `TextLog` stores each event as a text line for tests on virtual time, including task names, join targets and final outcomes. Replaying a recorded failure shows its original exception class.
+- `TextLog` stores each event as a text line for tests on virtual time, including task labels, join targets and final outcomes. Replaying a recorded failure shows its original exception class.
 - `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.
 - `BlockingDetector` reports code that blocks the event loop past a threshold and records the surrounding waits.
 - `LongWaitDetector` reports a wait when it reaches a threshold, while the wait is still pending and its dispatcher is being observed.

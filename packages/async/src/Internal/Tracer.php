@@ -96,7 +96,10 @@ final class Tracer
         }
     }
 
-    public function taskCreated(Task $task, ?Task $parent, bool $daemon, ?string $name, ?Duration $limit): void
+    /**
+     * @param ?non-empty-string $label
+     */
+    public function taskCreated(Task $task, ?Task $parent, bool $daemon, ?string $label, ?Duration $limit): void
     {
         if ($this->onTaskCreated === null) {
             return;
@@ -110,7 +113,7 @@ final class Tracer
             at: LOOP->now(),
             parent: $parentId,
             daemon: $daemon,
-            name: $name,
+            label: $label,
             limit: $limit,
             location: CallSite::outside([\dirname(__DIR__)], self::CALLER_DEPTH)?->location,
         ));

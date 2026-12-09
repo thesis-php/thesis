@@ -91,7 +91,7 @@ final class Listener
     public function run(): void
     {
         try {
-            async($this->serve(...), name: 'HTTP listener tasks');
+            async($this->serve(...), label: 'HTTP listener tasks');
         } finally {
             $this->socketListener->close();
             $this->context->dispatcher->dispatch(new Event\ServerStopped(
@@ -117,7 +117,7 @@ final class Listener
         $writes = ($this->config->writeTimeout <=> $this->config->idleTimeout) === 0
             ? $idle
             : self::deadlines($group, $this->config->writeTimeout);
-        $acceptor = $group->daemon(fn() => $this->accept($group, $idle, $writes), name: 'HTTP accept');
+        $acceptor = $group->daemon(fn() => $this->accept($group, $idle, $writes), label: 'HTTP accept');
 
         try {
             $this->isReady = true;
@@ -200,7 +200,7 @@ final class Listener
             $this->connections[$connection] = $socket;
             $connection->task = $group->daemon(
                 body: fn() => $this->serveConnection($socket, $connection),
-                name: 'HTTP connection',
+                label: 'HTTP connection',
             );
         }
     }

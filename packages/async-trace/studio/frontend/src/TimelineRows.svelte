@@ -52,7 +52,7 @@
       {/if}
       <div class="task-name">
         <button class="task" aria-label={label} data-tip={label} onclick={() => navigation.inspect(item.history[0])}>{item.location ? ref + ' ·' : label}</button>
-        {#if item.location}{@render sourceLink(item.location, item.name === ref ? null : item.name)}{/if}
+        {#if item.location}{@render sourceLink(item.location, item.label === ref ? null : item.label)}{/if}
       </div>
       <button class="hide-task" data-tip="Hide" aria-label={'Hide '+taskRef(item.id, taskById)} onclick={() => toggleTask(item.id)}>
         <X size={12} aria-hidden="true" />

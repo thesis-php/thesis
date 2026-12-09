@@ -34,7 +34,7 @@ final class ObserveTest
             if ($event instanceof Event\TaskCreated) {
                 Assert::same($event->location?->file, __FILE__);
                 Assert::false($event->daemon);
-                Assert::same([$event->taskId, $event->parent], $event->name === 'root' ? [1, null] : [2, 1]);
+                Assert::same([$event->taskId, $event->parent], $event->label === 'root' ? [1, null] : [2, 1]);
             }
 
             if ($event instanceof Event\TaskSuspended) {
@@ -44,8 +44,8 @@ final class ObserveTest
         };
         $dispatcher = new Dispatcher([$record]);
 
-        $body = static fn(Group $group) => $group->task(static fn() => 42, name: 'child')->await();
-        $value = observe($dispatcher, static fn(): int => async($body, name: 'root'));
+        $body = static fn(Group $group) => $group->task(static fn() => 42, label: 'child')->await();
+        $value = observe($dispatcher, static fn(): int => async($body, label: 'root'));
 
         Assert::same($value, 42);
         Assert::same($events, [
@@ -61,6 +61,25 @@ final class ObserveTest
             Event\TaskEnded::class,
             Event\ObserverDetached::class,
         ]);
+    }
+
+    public function taskLabelsPreserveZeroAndOmitTheEmptyKey(): void
+    {
+        $tasks = ['' => static fn() => 1, 0 => static fn() => 2];
+
+        $runs = [static fn() => all($tasks), static fn() => allSettled($tasks), static fn() => some(2, $tasks)];
+
+        foreach ($runs as $run) {
+            $labels = [];
+            $dispatcher = new Dispatcher([static function (Event\TaskCreated $event) use (&$labels) {
+                if ($event->label !== null) {
+                    $labels[] = $event->label;
+                }
+            }]);
+
+            observe($dispatcher, $run);
+            Assert::same($labels, ['0']);
+        }
     }
 
     public function failedNestedAsyncReportsAnOrdinaryChildAndItsFailure(): void
@@ -214,7 +233,7 @@ final class ObserveTest
                 $outcomes[] = $event->outcome;
             },
         ]);
-        observe($dispatcher, static fn() => timeoutOr(\Thesis\Time\ZERO_DURATION, static fn() => 42, name: 'expired'));
+        observe($dispatcher, static fn() => timeoutOr(\Thesis\Time\ZERO_DURATION, static fn() => 42, label: 'expired'));
 
         Assert::same($causes, [Event\CancelCause::Deadline]);
         Assert::same($outcomes, [Event\Outcome::Cancelled]);

@@ -15,13 +15,14 @@ final readonly class TaskCreated implements TaskEvent
     /**
      * @param positive-int $taskId
      * @param ?positive-int $parent
+     * @param ?non-empty-string $label
      */
     public function __construct(
         public int $taskId,
         public Duration $at,
         public ?int $parent,
         public bool $daemon,
-        public ?string $name,
+        public ?string $label,
         public ?Duration $limit,
         public ?Location $location,
     ) {}

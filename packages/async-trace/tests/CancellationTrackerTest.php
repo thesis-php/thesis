@@ -31,10 +31,10 @@ final class CancellationTrackerTest
             $reports[$report->scope] = [$report->cause, $report->by, $report->reason];
         };
         $program = static function (Group $group) {
-            $group->task(static fn() => delay(sec(5)), name: 'child');
+            $group->task(static fn() => delay(sec(5)), label: 'child');
         };
         $line = __LINE__ + 1;
-        $run = static fn() => timeoutOr(sec(1), $program, name: 'request');
+        $run = static fn() => timeoutOr(sec(1), $program, label: 'request');
         observe(new Dispatcher([new CancellationTracker(), $listener]), $run);
 
         $reason = "the deadline of task 'request' (timeout 1s) at " . __FILE__ . ':' . $line;

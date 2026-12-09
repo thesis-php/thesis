@@ -61,12 +61,13 @@ function queue(callable $callback): void
  * @api
  * @template T
  * @param callable(Group): T $body
+ * @param ?non-empty-string $label
  * @return T
  * @throws \Throwable if the body or an unhandled child task fails
  */
-function async(callable $body, ?string $name = null): mixed
+function async(callable $body, ?string $label = null): mixed
 {
-    return Internal\Task::async($body(...), $name);
+    return Internal\Task::async($body(...), $label);
 }
 
 /**
@@ -85,7 +86,7 @@ function all(array $tasks): array
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task($task, name: (string) $key);
+            $handles[$key] = $group->task($task, label: $key === '' ? null : (string) $key);
         }
 
         return $handles;
@@ -112,7 +113,7 @@ function allSettled(array $tasks): array
         foreach ($tasks as $key => $task) {
             $handles[$key] = $group->task(static function () use ($task, $key) {
                 try {
-                    return [0, async($task, name: (string) $key)];
+                    return [0, async($task, label: $key === '' ? null : (string) $key)];
                 } catch (\Throwable $error) {
                     return [1, $error];
                 }
@@ -314,18 +315,19 @@ function checkpoint(): void
  * @api
  * @template T
  * @param callable(Group): T $body
+ * @param ?non-empty-string $label
  * @return T
  * @throws TimedOut if the deadline cancels the task
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
  */
-function timeout(Duration $limit, callable $body, ?string $name = null): mixed
+function timeout(Duration $limit, callable $body, ?string $label = null): mixed
 {
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
         onExpiry: static fn(Cancelled $cause) => throw new TimedOut($limit, $cause),
-        name: $name,
+        label: $label,
     );
 }
 
@@ -348,17 +350,18 @@ function remaining(): ?Duration
  * @template D
  * @param callable(Group): T $body
  * @param D $default
+ * @param ?non-empty-string $label
  * @return T|D
  * @throws Cancelled if the calling task was cancelled
  * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
  */
-function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $name = null): mixed
+function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $label = null): mixed
 {
     return Internal\Task::timeout(
         limit: $limit,
         body: $body(...),
         onExpiry: static fn() => $default,
-        name: $name,
+        label: $label,
     );
 }
 

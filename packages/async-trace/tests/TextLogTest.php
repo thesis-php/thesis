@@ -21,7 +21,7 @@ final class TextLogTest
     public function writesLifecycleOfNamedTimeout(): void
     {
         $line = __LINE__ + 1;
-        $log = self::record(static fn() => timeoutOr(ms(125), static fn() => delay(sec(1)), name: 'fetch user'));
+        $log = self::record(static fn() => timeoutOr(ms(125), static fn() => delay(sec(1)), label: 'fetch user'));
 
         Assert::same($log->lines, [
             "0 #1 task 'fetch user' (timeout 0.125s) in root",

@@ -22,6 +22,7 @@
 - Trace identities belong to tasks. Worker fibers are reused. Report a suspension only when the task yields,
   and report body completion before joining children so observers can measure time spent running.
   Resolve event dispatchers when observations attach or detach so a task only reads the field for its event.
+  A task label is a non-empty string or null. When a label comes from an array key, the empty key gives null.
   Remove observations by registration key. The same dispatcher can appear on both sides of another dispatcher.
 - Each loop watcher returns a string ID unique across runs and registration types. Cancelling a stale ID is harmless.
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.

@@ -7,7 +7,7 @@
 | `$group->daemon($body)` | A `Task` for a background child | Once the child is scheduled |
 | `$task->await()` | The task's result | When the task completes successfully |
 
-All three calls that start tasks accept a callable body and an optional string `$name`.
+All three calls that start tasks accept a callable body and an optional non-empty string `$label`.
 The body receives its own `Group` and can return a value of any type.
 
 ## Completion

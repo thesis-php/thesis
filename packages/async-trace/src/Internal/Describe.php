@@ -37,8 +37,8 @@ final readonly class Describe
     {
         $label = $event->daemon ? 'daemon' : 'task';
 
-        if ($event->name !== null) {
-            $label .= ' ' . formatValue($event->name);
+        if ($event->label !== null) {
+            $label .= ' ' . formatValue($event->label);
         }
 
         if ($event->limit !== null) {

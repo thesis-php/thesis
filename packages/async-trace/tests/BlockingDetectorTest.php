@@ -31,7 +31,7 @@ final class BlockingDetectorTest
                 delay(sec(1));
                 block(ms(120));
                 delay(sec(1));
-            }, name: 'work');
+            }, label: 'work');
         }));
 
         Assert::same($reports, [
