@@ -16,6 +16,10 @@ import DefaultTheme from 'vitepress/theme';
 </template>
 
 <style scoped>
+:global(html) {
+  scrollbar-gutter: stable;
+}
+
 @media (min-width: 768px) {
   :global(.VPNavBar .VPNavBarMenu) {
     order: -1;
@@ -62,6 +66,8 @@ import DefaultTheme from 'vitepress/theme';
   :global(#app .VPSidebar) {
     top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
     padding-top: 0;
+    background-color: var(--vp-c-bg);
+    border-inline-end: 1px solid var(--vp-c-divider);
   }
 
   :global(#app .VPSidebar .curtain) {
@@ -120,6 +126,7 @@ import DefaultTheme from 'vitepress/theme';
 :global(.VPContent:has(> .VPDoc)),
 :global(#app .VPDoc) {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :global(#app .VPDoc) {
@@ -132,6 +139,7 @@ import DefaultTheme from 'vitepress/theme';
 
 :global(#app .VPDoc > .container > .content) {
   display: flex;
+  min-width: 0;
   padding-bottom: 0;
 }
 
