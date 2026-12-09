@@ -1007,6 +1007,31 @@ epoll add/remove pairs per keep-alive reply. All 18,168,535 timed responses were
 Rejected: enabling this prototype for HTTP. With one request per connection the retention path
 never activated, yet throughput fell and p99 rose in every pair. The cause of that cost is unresolved.
 
+### TLS echo on the Arena 8gbit profile
+
+The Arena fixture sends 10,240 bytes to `POST /echo` and reads them back. On M1 Pro,
+two server vCPUs and four separate zrk vCPUs ran at 4,000 requests/s over 16 TLS
+connections. Three alternating 10-second runs gave the following median cgroup CPU
+time per reply. Separate six-second runs counted successful OpenSSL calls in the workers.
+
+| Entry | CPU µs/reply | SSL_read/reply | SSL_write/reply |
+| --- | ---: | ---: | ---: |
+| Bootgly 1.4.4 | 61.2 | 1 | 1 |
+| Thesis at Arena submission ce160e06 | 88.1 | 2 | 3 |
+| Thesis with a buffered echo handler | 81.5 | 2 | 2 |
+
+At the defaults, the keep-alive head read takes up to 8 KiB and the response writer
+sends the head separately for a known body longer than 8 KiB. In a separate series
+the same streaming handler ran with a 16 KiB head-read ceiling and a 16 KiB ceiling
+for joining an already available fixed-length body to its head. This took about one
+successful SSL_read and one SSL_write per reply. Median CPU fell from 87.5 to 78.0
+µs/reply across three eight-second pairs. The candidate used less CPU in each pair.
+These counts measure library calls, not TCP packets. The changes were tested together.
+
+One timed baseline run in each series recorded one client timeout. The measurements
+establish a CPU difference on this fixture. They do not establish a p99 improvement
+or cover fragmented uploads, slow peers, other body sizes or many idle sockets.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
