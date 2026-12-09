@@ -1032,6 +1032,29 @@ One timed baseline run in each series recorded one client timeout. The measureme
 establish a CPU difference on this fixture. They do not establish a p99 improvement
 or cover fragmented uploads, slow peers, other body sizes or many idle sockets.
 
+#### Adaptive keep-alive reads on mixed request sizes
+
+On the same M1 Pro, compare a fixed 16 KiB first keep-alive read with an 8 KiB
+start, doubling after a full read to a 64 KiB ceiling. After two consecutive reads
+below half the requested size, halve it, down to 8 KiB. Both variants use the same
+16 KiB fixed-length response coalescing threshold. Each of 32 persistent connections
+cycles through a short GET and four echo POSTs of 1, 10, 24 and 56 KiB. A Go client
+on four vCPUs paces 4,000 requests/s against two PHP workers on two other vCPUs.
+It checks the status and every response byte. Each protocol has four alternating
+eight-second pairs. These are medians across runs, with latency measured from the
+client write to receipt and verification of the response.
+
+| Protocol | CPU µs/reply, fixed → adaptive | p99 ms, fixed → adaptive |
+| --- | ---: | ---: |
+| HTTP | 107.10 → 105.79 | 3.28 → 3.95 |
+| HTTPS | 119.62 → 121.17 | 3.79 → 4.62 |
+
+All 512,000 timed replies passed. Adaptive HTTP used less CPU in three pairs,
+HTTPS in two. A separate counter run saw 64 KiB requested on 39.8% of HTTP
+keep-alive reads. On TLS 59.8% requested 32 KiB, none filled that read, and
+none reached 64 KiB. Keep the adaptive ladder experimental: this mix showed
+little CPU difference and no repeatable latency gain over fixed 16 KiB.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
