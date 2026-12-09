@@ -1,6 +1,6 @@
 {
     "name": "thesis/source-location",
-    "description": "Find the file and line of a call, function or class declaration.",
+    "description": "Locates call sites and declarations.",
     "keywords": [
         "php",
         "source-location",
