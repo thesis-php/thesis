@@ -1,7 +1,7 @@
 # Thesis documentation
 
 From the monorepo root, run `make docs-dev` and open <http://localhost:5174>.
-Save the README or its included reference to update the open page. Restart the command after changing a package manifest.
+The development command uses Python 3 to watch the inputs used at startup. Changes to package manifests, READMEs, reference file presence, catalog tooling or dependency files restart the server and regenerate the site. VitePress reloads edits to an existing reference, the project guides and the theme.
 
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 

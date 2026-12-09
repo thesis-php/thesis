@@ -176,7 +176,10 @@ DOCS_BASE ?= /
 docs: docs/catalog.json docs/node_modules/.installed ## Build the VitePress documentation
 	$(DOCKER_COMPOSE) run --rm -e THESIS_DOCS_BASE="$(DOCS_BASE)" docs npm run build
 
-docs-dev: docs/catalog.json docs/node_modules/.installed ## Edit documentation with live updates on localhost:5174
-	$(DOCKER_COMPOSE) run --rm -p 127.0.0.1:5174:5174 docs npm run dev
+docs-dev: ## Edit documentation with live updates on localhost:5174
+	+python3 docs/dev.py "$(MAKE)"
 
-.PHONY: docs docs-dev docs/catalog.json
+docs-serve: docs/catalog.json docs/node_modules/.installed
+	$(DOCKER_COMPOSE) run --rm -T --interactive=false -p 127.0.0.1:5174:5174 docs npm run dev
+
+.PHONY: docs docs-dev docs-serve docs/catalog.json
