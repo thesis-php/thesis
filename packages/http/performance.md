@@ -1007,6 +1007,56 @@ epoll add/remove pairs per keep-alive reply. All 18,168,535 timed responses were
 Rejected: enabling this prototype for HTTP. With one request per connection the retention path
 never activated, yet throughput fell and p99 rose in every pair. The cause of that cost is unresolved.
 
+#### CPU and ready-queue delay at 10,000 GET/s
+
+On M1 Pro, the 16 KiB submission and Bootgly 1.4.4 used two Linux vCPUs each.
+zrk 2.3.0 used four other vCPUs and 1024 persistent connections. Three uninstrumented
+eight-second runs per rate gave the following medians. CPU includes accepting and closing
+the connections. These runs use fewer workers and more requests per worker than the Arena.
+
+| Offered GET/s | Thesis CPU µs/reply | Bootgly CPU µs/reply | Thesis scheduled p99 | Bootgly scheduled p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 59.6 | 69.0 | 3.29 ms | 3.64 ms |
+| 40,000 | 26.9 | 31.4 | 5.33 ms | 7.77 ms |
+| 80,000 | 22.0 | 19.4 | 11.18 ms | 9.35 ms |
+
+In a separate sweep a loopback observer paired kernel timestamps of sampled GETs and
+responses. A second probe sampled every 32nd read wake in Thesis and recorded the time
+from seeing the ready watcher to resuming the reader. Each point ran for nine seconds.
+The observer and the wake probe sample different requests. The wake probe reports 5 µs
+buckets and flushes every 256 samples per worker, so adjacent rates share a partial batch.
+
+| Offered GET/s | Thesis TCP p99 | Bootgly TCP p99 | Thesis read wake to resume, p99 |
+| ---: | ---: | ---: | ---: |
+| 10,000 | 0.87 ms | 0.67 ms | 0.30 ms |
+| 20,000 | 1.21 ms | 0.79 ms | 0.66 ms |
+| 40,000 | 1.70 ms | 0.85 ms | 0.65 ms |
+| 60,000 | 4.70 ms | 1.23 ms | 2.40 ms |
+| 80,000 | 9.51 ms | 2.02 ms | 5.92 ms |
+| 100,000 | 10.54 ms | 3.10 ms | 7.06 ms |
+
+At 10,000 GET/s, 4124 Excimer CPU samples from Thesis put 29.5% in
+`Loop::pollEvents`, 16.3% in `Socket::send`, 9.1% in `Socket::readAvailable` and
+7.2% in constructing or updating a `WatchedStream`. The sampler records the PHP frame
+at the interrupt. A libc counter in a separate run recorded 2.01 empty reads, 2.01 empty
+peeks and 1.01 epoll add/remove pairs per reply. Bootgly recorded fewer than 0.001 empty
+reads and peeks per reply. On plain keep-alive sockets, a prototype waited for read
+readiness before trying the next read. It reduced those counts to 0.01, 0.01 and 0.02.
+Across the three uninstrumented runs per rate, its median CPU time was 52.6, 23.0 and
+19.0 µs/reply. At 80,000 GET/s its median scheduled p99 rose to 25.67 ms.
+
+Rejected: always waiting for readability before the next plain keep-alive read.
+At full rate, three gcannon runs per arm rotated GET, fixed-length POST and chunked POST
+over 256 connections. Median throughput fell from 120.2k to 109.2k replies/s on persistent
+connections, from 95.0k to 86.4k with ten replies per connection, and from 47.3k to 42.4k
+with a fresh connection per request. Median CPU per reply rose in all three workloads.
+
+With the [full 16 KiB submission](https://github.com/http-arena/HttpArena/pull/1878#issuecomment-7539148739)
+inserted into the published H1.1 Composite data on 2026-12-09, Thesis scored 2306.0 and
+Bootgly scored 2245.5. With Flagship, Emerging and Experimental selected, their projected
+ranks were 75 and 77 of 154 with Tuned shown, or 57 and 59 of 126 with Tuned hidden.
+The PR bot reported 30 of 39 for its own comparison.
+
 ### TLS echo on the Arena 8gbit profile
 
 The Arena fixture sends 10,240 bytes to `POST /echo` and reads them back. On M1 Pro,
