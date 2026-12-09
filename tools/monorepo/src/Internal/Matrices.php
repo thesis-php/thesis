@@ -114,7 +114,7 @@ final readonly class Matrices
             'test-alone' => self::sequence('include', $alone),
             'test-32-bit' => self::sequence('include', $bits32),
             'infect' => self::sequence('package', $required),
-            'coverage' => self::sequence('package', array_column($tested, 'dir')),
+            'coverage' => self::sequence('package', array_values(array_diff(array_column($tested, 'dir'), $required))),
         ];
     }
 

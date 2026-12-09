@@ -110,9 +110,25 @@ jobs:
           - time
     steps:
       - uses: actions/checkout@v6
-      - run: make infect P=${{ matrix.package }}
+      - id: baseline
+        run: >-
+          make coverage P=${{ matrix.package }}
+          ARGS="--coverage-xml=var/coverage/${{ matrix.package }}/coverage-xml
+          --log-junit=var/coverage/${{ matrix.package }}/junit.xml"
+      - run: >-
+          make infect P=${{ matrix.package }}
+          ARGS="--coverage=var/coverage/${{ matrix.package }} --skip-initial-tests"
+      - if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        continue-on-error: true
+        uses: codecov/codecov-action@v5
+        with: &codecov-options
+          files: var/coverage/${{ matrix.package }}.xml
+          flags: ${{ matrix.package }}
+          disable_search: true
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}
 
-  # The coverage of every package by its own tests, uploaded to Codecov with the flag of the package for the badge
+  # The coverage of each remaining package by its own tests, uploaded to Codecov with the flag of the package for the badge
   # of its README.md (the components of .github/codecov.yml). On ARM like infect (agents/tests.md).
   # Out of `needs` of the release: a badge does not hold back a release.
   coverage:
@@ -126,9 +142,6 @@ jobs:
           - async
           - async-trace
           - cache
-          - dispatcher
-          - exceptionally
-          - formatter
           - hot-reload
           - http
           - io
@@ -137,17 +150,11 @@ jobs:
           - process
           - source-location
           - testo-plugin
-          - time
     steps:
       - uses: actions/checkout@v6
       - run: make coverage P=${{ matrix.package }}
       - uses: codecov/codecov-action@v5
-        with:
-          files: var/coverage/${{ matrix.package }}.xml
-          flags: ${{ matrix.package }}
-          disable_search: true
-          fail_ci_if_error: true
-          token: ${{ secrets.CODECOV_TOKEN }}
+        with: *codecov-options
 
   # Counts under Valgrind on one PHP and one driver (agents/benchmarks.md). The results are an artifact
   # for `make bench-accept`: `gh run download <run> -p 'tally-*' -D var/tally`.

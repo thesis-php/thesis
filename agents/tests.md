@@ -45,8 +45,10 @@ For tests that depend on callback order, read `fibers.md`.
   in `timestamp()` of time. Until it does again, `make infect` says nothing about functions: go through
   the mutants of a changed one by hand (a bound, a sign, a dropped statement) and check that a test fails.
 - Coverage is for the badge of a package (`tools/monorepo/AGENTS.md`), not a gate: no target, no statuses
-  and no comments of Codecov. The job `coverage` of `check.yaml` runs `make coverage P=<name>` for every package
-  with `tests/` (the matrix is written by `sync`) and uploads its Clover report with the flag `<name>`.
+  and no comments of Codecov. In Check, each package with tests uploads its Clover report with the package flag.
+  For required MSI, the same Testo run writes coverage XML and JUnit for Infection. After Testo passes,
+  Infection reuses those reports with `--skip-initial-tests`. A Codecov upload failure does not block release.
+  The coverage job runs the remaining packages.
   `make coverage` starts RabbitMQ only for the AMQP integration tests so a broker startup failure cannot
   block coverage of the other packages.
   The report of one suite lists the `src/` of every package, so the component `<name>` of `.github/codecov.yml`

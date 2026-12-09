@@ -128,7 +128,7 @@ bench-accept: var vendor ## Make the results of the last `make bench` the expect
 	$(RUN) vendor/bin/tally accept $(ARGS) var/tally $(if $(P),packages/$(P)/benchmarks)
 .PHONY: bench-accept
 
-# (Coverage of one package by its own tests, uploaded by the job coverage of check.yaml (agents/tests.md).
+# (Coverage of one package by its own tests, uploaded by the coverage or infect job of check.yaml (agents/tests.md).
 # A run of every suite at once exhausts 2 GB in Xdebug)
 coverage: var vendor $(if $(filter amqp,$(P)),up) ## Collect the coverage of a package by its tests into var/coverage/<name>.xml P=
 	$(if $(P),,$(error P= names the package))
