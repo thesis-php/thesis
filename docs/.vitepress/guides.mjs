@@ -71,14 +71,17 @@ export async function prepareGuides(packages) {
     await writePage(link, `<!--@include: @/../guides/${file}-->\n`);
     guides.push({ text: title, link });
   }
-  const sectionLinks = { guides: guides[0].link, components: '/' + packages[0].dir + '/' };
-  for (const [section, link] of Object.entries(sectionLinks)) {
-    await writePage('/' + section + '/', [
-      '---', 'layout: page', 'search: false', 'head:', '  - - meta',
-      `    - { http-equiv: refresh, content: "0;url=..${link}" }`,
-      '---', '', `[Continue](${link})`, '',
-    ].join('\n'));
-  }
+  const sectionLinks = { guides: guides[0].link, components: '/components/' };
+  await writePage(sectionLinks.components, [
+    '# Components', '',
+    ...packages.map(({ dir, description }) => `- [${dir}](/${dir}/) — ${description}`),
+    '',
+  ].join('\n'));
+  await writePage('/guides/', [
+    '---', 'layout: page', 'search: false', 'head:', '  - - meta',
+    `    - { http-equiv: refresh, content: "0;url=..${sectionLinks.guides}" }`,
+    '---', '', `[Continue](${sectionLinks.guides})`, '',
+  ].join('\n'));
   await writePage('/', '---\nlayout: page\ntitle: Thesis — Structured concurrency for PHP\ntitleTemplate: false\n---\n\n<DocsHome />\n');
   return { components: sidebar, guides, sectionLinks };
 }

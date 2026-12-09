@@ -22,11 +22,12 @@ export default defineConfig({
     logoLink: '/',
     nav: [
       { text: 'Guides', link: sectionLinks.guides, activeMatch: '^/guides/' },
-      { text: 'Components', link: sectionLinks.components, activeMatch: '^/(' + packages.map(pkg => pkg.dir).join('|') + ')/' },
+      { text: 'Components', link: sectionLinks.components, activeMatch: '^/(components|' + packages.map(pkg => pkg.dir).join('|') + ')/' },
       { text: 'Contributing', link: '/project/contributing/' },
       { text: 'Security', link: '/project/security/' },
     ],
     sidebar: {
+      '/components/': componentSidebar,
       ...Object.fromEntries(packages.map(({ dir }) => ['/' + dir + '/', componentSidebar])),
       '/guides/': [{ text: 'Guides', items: guides }],
     },

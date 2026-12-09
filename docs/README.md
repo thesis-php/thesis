@@ -11,7 +11,7 @@ For longer guides, add `docs/reference.md` inside the package. Its sections foll
 For a multi-page component reference, put chapters in `docs/chapters/01-topic.md`, numbered in reading order.
 Each chapter gets its sidebar label from its first heading and its URL from the filename without the number.
 Put walkthroughs in `docs/guides/topic.md`. The Guides sidebar uses the first heading as the title.
-The home page and top navigation open the first sidebar entry in each section.
+The home page and top navigation link to the component index and the first guide.
 The site uses the default VitePress theme and builds its search index locally.
 
 GitHub Pages publishes the documentation at <https://thesis-php.dev/>.
