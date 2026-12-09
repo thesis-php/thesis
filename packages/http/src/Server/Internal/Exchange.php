@@ -9,6 +9,7 @@ use Thesis\Dispatcher;
 use Thesis\Http\Body;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Context;
+use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
@@ -17,6 +18,7 @@ use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
@@ -36,6 +38,8 @@ final class Exchange
     private ?BodyReader $bodyReader = null;
 
     private ?ContinueResponse $continue = null;
+
+    private ?Response $response = null;
 
     private ?int $status = null;
 
@@ -63,9 +67,14 @@ final class Exchange
     public function run(
         callable $handler,
         Context $context,
+        RequestIdGenerator $requestIdGenerator,
         ?Dispatcher $requestStarted,
         ?Dispatcher $requestEnded,
     ): bool {
+        if ($requestEnded !== null) {
+            $startedAt = now();
+        }
+
         $expect = $this->head->headers->get('expect');
         $rejection = match (true) {
             $this->head->length !== null && $this->head->length > $this->input->maxBodyBytes => Status::CONTENT_TOO_LARGE,
@@ -78,6 +87,7 @@ final class Exchange
         }
 
         $request = new Request(
+            id: $requestIdGenerator->next($this->head->headers),
             method: $this->head->method,
             uri: $this->head->uri,
             headers: $this->head->headers,
@@ -87,10 +97,6 @@ final class Exchange
             tls: $this->socket?->tls,
             clientIp: $this->head->clientIp,
         );
-
-        if ($requestEnded !== null) {
-            $startedAt = now();
-        }
 
         try {
             $requestStarted?->dispatch(new Event\RequestStarted($request));
@@ -109,6 +115,7 @@ final class Exchange
                     status: $this->status,
                     responseWritten: $this->responseWritten,
                     duration: now()->sub($startedAt),
+                    response: $this->response,
                 ));
             }
         }
@@ -129,7 +136,7 @@ final class Exchange
         } catch (Cancelled $error) {
             throw $error;
         } catch (\Throwable $error) {
-            $this->handleFailure($error, $request);
+            $this->handleFailure($error, $request, $context->errorHandler);
 
             return false;
         } finally {
@@ -209,6 +216,7 @@ final class Exchange
             ? !$reframe && $ignoresBody
             : $isEcho && $this->decoder instanceof FixedLengthReader && $this->decoder->isFullyBuffered;
         $this->continue?->commit();
+        $this->response = $response;
         $this->status = $response->status;
         $this->output->writeResponse(
             body: $body,
@@ -223,7 +231,7 @@ final class Exchange
         return $reply->isPersistent && $this->isBodyComplete;
     }
 
-    private function handleFailure(\Throwable $error, Request $request): void
+    private function handleFailure(\Throwable $error, Request $request, ErrorHandler $errorHandler): void
     {
         if ($this->status !== null) {
             throw $error;
@@ -255,8 +263,7 @@ final class Exchange
 
         try {
             $this->status = Status::INTERNAL_SERVER_ERROR;
-            $this->output->writeServerError($this->head, $request);
-            $this->responseWritten = true;
+            $this->writeServerError($request, $errorHandler);
         } catch (Cancelled $cancelled) {
             throw $cancelled;
         } catch (\Throwable) {
@@ -266,13 +273,46 @@ final class Exchange
         throw $error;
     }
 
+    private function writeServerError(Request $request, ErrorHandler $errorHandler): void
+    {
+        $body = null;
+
+        try {
+            try {
+                $response = $errorHandler->handleError(Status::INTERNAL_SERVER_ERROR, $request);
+                $body = $response->takeBody();
+                [$reply, $bytes] = $this->output->encodeHead($response, $body, $this->head, isPersistent: false);
+            } catch (Cancelled $error) {
+                throw $error;
+            } catch (\Throwable) {
+                $this->writeError(Status::INTERNAL_SERVER_ERROR);
+
+                return;
+            }
+
+            $this->response = $response;
+            $this->status = $response->status;
+            $this->output->writeResponse($body, $reply, $bytes);
+            $this->responseWritten = true;
+        } finally {
+            $body?->close();
+        }
+    }
+
     /**
      * @param int<400, 599> $status
      */
     private function writeError(int $status): void
     {
         $this->status = $status;
-        $this->output->writeError($status, $this->head);
+        $this->response = new Response($status);
+        [, $bytes] = $this->output->encodeHead(
+            response: $this->response,
+            body: $this->response->takeBody(),
+            request: $this->head,
+            isPersistent: false,
+        );
+        $this->output->write($bytes);
         $this->responseWritten = true;
     }
 }

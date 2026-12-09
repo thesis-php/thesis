@@ -56,9 +56,9 @@ final readonly class RouterTest
             new Route(Method::GET, '/users/{id}/info', static fn() => new Response(body: 'info')),
         ]);
 
-        $head = new Request(Method::HEAD, new Uri('/users/a+b%20c'));
+        $head = new Request('test', Method::HEAD, new Uri('/users/a+b%20c'));
         Assert::same($router($head, $this->context)->takeBody()->readAll(), 'HEAD a+b c');
-        $post = new Request(Method::POST, new Uri('/users/m%65'));
+        $post = new Request('test', Method::POST, new Uri('/users/m%65'));
         Assert::same($router($post, $this->context)->takeBody()->readAll(), 'me');
         Assert::same($router(getRequest('/users/me/info'), $this->context)->takeBody()->readAll(), 'info');
         Assert::same($router(getRequest('/users/me/42'), $this->context)->takeBody()->readAll(), 'users/42');
@@ -71,7 +71,7 @@ final readonly class RouterTest
     public function returnsNotFoundForAnUnmatchedEmptyPath(): void
     {
         $router = new Router([]);
-        $request = new Request(Method::GET, 'http://example.test');
+        $request = new Request('test', Method::GET, 'http://example.test');
 
         Assert::same($router($request, $this->context)->status, Status::NOT_FOUND);
     }
@@ -109,13 +109,13 @@ final readonly class RouterTest
         ]);
         $uri = new Uri('/');
 
-        Assert::same($router(new Request(Method::HEAD, $uri), $this->context)->takeBody()->readAll(), 'head');
-        Assert::same($router(new Request('123', $uri), $this->context)->takeBody()->readAll(), 'numeric');
+        Assert::same($router(new Request('test', Method::HEAD, $uri), $this->context)->takeBody()->readAll(), 'head');
+        Assert::same($router(new Request('test', '123', $uri), $this->context)->takeBody()->readAll(), 'numeric');
 
-        $response = $router(new Request(Method::POST, $uri), $this->context);
+        $response = $router(new Request('test', Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
         Assert::same($response->headers->get('Allow'), '123, GET, HEAD');
-        $result = $router->match(new Request(Method::POST, $uri));
+        $result = $router->match(new Request('test', Method::POST, $uri));
         Assert::instanceOf($result, MethodNotAllowed::class);
         Assert::same($result->allowedMethods, ['123', 'GET', 'HEAD']);
     }
@@ -133,20 +133,20 @@ final readonly class RouterTest
             new Route(null, '/exact[/]', $forward),
         ]);
 
-        $custom = new Request('PROPFIND', new Uri('/storage/a.txt'));
+        $custom = new Request('test', 'PROPFIND', new Uri('/storage/a.txt'));
         Assert::same($router($custom, $this->context)->takeBody()->readAll(), 'PROPFIND');
         $match = $router->match($custom);
         Assert::instanceOf($match, RouteMatch::class);
         Assert::same($match->route, $fallback);
         Assert::same($match->method, 'PROPFIND');
         Assert::same($match->params, ['path' => 'a.txt']);
-        Assert::same(self::matched($router, new Request('HEAD', $custom->uri))->method, 'GET');
-        $denied = $router(new Request('DELETE', new Uri('/storage/status')), $this->context);
+        Assert::same(self::matched($router, new Request('test', 'HEAD', $custom->uri))->method, 'GET');
+        $denied = $router(new Request('test', 'DELETE', new Uri('/storage/status')), $this->context);
         Assert::same($denied->status, 405);
         Assert::same($denied->headers->get('Allow'), 'GET, HEAD');
         $exact = new Uri('/exact/');
-        Assert::same($router(new Request('*', $exact), $this->context)->takeBody()->readAll(), 'local');
-        Assert::same(self::matched($router, new Request('HEAD', $exact))->method, 'HEAD');
+        Assert::same($router(new Request('test', '*', $exact), $this->context)->takeBody()->readAll(), 'local');
+        Assert::same(self::matched($router, new Request('test', 'HEAD', $exact))->method, 'HEAD');
     }
 
     public function keepsTheRequestMethodAndDefaultsOnADynamicFallback(): void
@@ -155,7 +155,7 @@ final readonly class RouterTest
         $route = new Route(null, '/{group}/items/{id?}', $handler, defaults: ['id' => 'latest']);
         Assert::null($route->methods);
         $router = new Router([$route]);
-        $match = self::matched($router, new Request('HEAD', new Uri('/news/items')));
+        $match = self::matched($router, new Request('test', 'HEAD', new Uri('/news/items')));
         Assert::same($match->method, 'HEAD');
         Assert::same($match->params, ['group' => 'news', 'id' => 'latest']);
         Assert::same(self::matched($router, getRequest('/news/items/42'))->params, ['group' => 'news', 'id' => '42']);
@@ -194,7 +194,7 @@ final readonly class RouterTest
 
     public function keepsNestedMatchesIndependent(): void
     {
-        $get = new Request(Method::HEAD, new Uri('/a/items/42'));
+        $get = new Request('test', Method::HEAD, new Uri('/a/items/42'));
         $inner = new Router([
             new Route(Method::GET, '/{group}/items/{name}', function ($request, $context) use ($get) {
                 Assert::same($request->id, $get->id);
@@ -232,7 +232,7 @@ final readonly class RouterTest
         Assert::same($router($get, $this->context)->status, Status::OK);
         Assert::null($get->attribute(ROUTE_MATCH));
         Assert::null(routeParam($get, 'team'));
-        $response = $router(new Request('get', $get->uri), $this->context);
+        $response = $router(new Request('test', 'get', $get->uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
         Assert::same($response->headers->get('Allow'), 'POST, GET, PUT, HEAD');
         Assert::same($router(getRequest('/a/items/'), $this->context)->status, Status::NOT_FOUND);
@@ -246,11 +246,11 @@ final readonly class RouterTest
             Assert::same($router(getRequest($uri), $this->context)->status, Status::NO_CONTENT);
         }
 
-        $options = new Request(Method::OPTIONS, new Uri('http://example.test'));
-        $connect = new Request(Method::CONNECT, new Uri('//example.test:443'));
+        $options = new Request('test', Method::OPTIONS, new Uri('http://example.test'));
+        $connect = new Request('test', Method::CONNECT, new Uri('//example.test:443'));
         Assert::same($router($options, $this->context)->status, Status::NO_CONTENT);
         Assert::same($router($connect, $this->context)->status, Status::NOT_IMPLEMENTED);
-        $options = new Request(Method::OPTIONS, 'http://example.test?q=1');
+        $options = new Request('test', Method::OPTIONS, 'http://example.test?q=1');
         Assert::same($router($options, $this->context)->status, Status::METHOD_NOT_ALLOWED);
     }
 
@@ -440,9 +440,9 @@ final readonly class RouterTest
         Assert::null($missing->headers->get('Allow'));
         Assert::same($handler(getRequest('/a%2Fb'), $this->context)->status, Status::BAD_REQUEST);
         $uri = new Uri('/abc?q=unused');
-        Assert::same($handler(new Request(Method::GET, $uri), $this->context)->takeBody()->readAll(), 'abc');
-        Assert::same($handler(new Request(Method::HEAD, $uri), $this->context)->status, Status::NO_CONTENT);
-        $response = $handler(new Request(Method::POST, $uri), $this->context);
+        Assert::same($handler(new Request('test', Method::GET, $uri), $this->context)->takeBody()->readAll(), 'abc');
+        Assert::same($handler(new Request('test', Method::HEAD, $uri), $this->context)->status, Status::NO_CONTENT);
+        $response = $handler(new Request('test', Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
         Assert::same($response->headers->get('allow'), 'GET, HEAD');
     }

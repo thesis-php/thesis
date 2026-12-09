@@ -43,7 +43,7 @@ final readonly class CorsTest
             'access-control-request-method' => 'PATCH',
             'access-control-request-headers' => 'authorization',
         ];
-        $request = new Request('OPTIONS', '/item', $fields);
+        $request = new Request('test', 'OPTIONS', '/item', $fields);
         $response = $handler($request, $this->context);
         Assert::same(204, $response->status);
         Assert::same(self::ORIGIN, $response->headers->get('access-control-allow-origin'));
@@ -53,7 +53,7 @@ final readonly class CorsTest
         Assert::same('PATCH', $response->headers->get('access-control-allow-methods'));
         Assert::same('authorization', $response->headers->get('access-control-allow-headers'));
 
-        $response = $handler(new Request('PATCH', '/item', ['origin' => self::ORIGIN]), $this->context);
+        $response = $handler(new Request('test', 'PATCH', '/item', ['origin' => self::ORIGIN]), $this->context);
         Assert::same('ETag, X-Request-Id', $response->headers->get('access-control-expose-headers'));
         Assert::same(null, $response->headers->get('access-control-max-age'));
         Assert::same(404, $response->status);
@@ -65,7 +65,7 @@ final readonly class CorsTest
         $serve = static fn() => new Response(headers: ['vary' => 'Accept-Encoding']);
         $handler = Pipeline::wrap($serve, [new Cors(['*'])]);
         $router = new Router([new Route(['GET', 'OPTIONS'], '/item', $handler)]);
-        $response = $router(new Request('GET', '/item', ['origin' => self::ORIGIN]), $this->context);
+        $response = $router(new Request('test', 'GET', '/item', ['origin' => self::ORIGIN]), $this->context);
         Assert::same('*', $response->headers->get('access-control-allow-origin'));
         Assert::same('Accept-Encoding, Origin', $response->headers->get('vary'));
 
@@ -73,11 +73,11 @@ final readonly class CorsTest
             'origin' => self::ORIGIN,
             'access-control-request-method' => 'GET',
         ];
-        $response = $router(new Request('OPTIONS', '/item', $fields), $this->context);
+        $response = $router(new Request('test', 'OPTIONS', '/item', $fields), $this->context);
         Assert::same(204, $response->status);
         Assert::same(null, $response->headers->get('access-control-max-age'));
 
-        $response = $router(new Request('OPTIONS', '/item'), $this->context);
+        $response = $router(new Request('test', 'OPTIONS', '/item'), $this->context);
         Assert::same(200, $response->status);
         Assert::same(null, $response->headers->get('access-control-allow-origin'));
     }
@@ -85,7 +85,7 @@ final readonly class CorsTest
     public function appliesExposurePolicyToHandlerHeaders(): void
     {
         $cors = new Cors([self::ORIGIN]);
-        $request = new Request('GET', '/', ['origin' => self::ORIGIN]);
+        $request = new Request('test', 'GET', '/', ['origin' => self::ORIGIN]);
         $serve = static fn() => new Response(headers: ['access-control-expose-headers' => 'X-Internal']);
         $response = $cors->handle($request, $this->context, $serve);
         Assert::same(null, $response->headers->get('access-control-expose-headers'));
@@ -94,7 +94,8 @@ final readonly class CorsTest
     public function disablesPreflightCaching(): void
     {
         $cors = new Cors(['*'], maxAge: ZERO_DURATION);
-        $request = new Request('OPTIONS', '/', ['origin' => self::ORIGIN, 'access-control-request-method' => 'GET']);
+        $headers = ['origin' => self::ORIGIN, 'access-control-request-method' => 'GET'];
+        $request = new Request('test', 'OPTIONS', '/', $headers);
         $response = $cors->handle($request, $this->context, static fn() => new Response());
         Assert::same('0', $response->headers->get('access-control-max-age'));
     }
@@ -109,12 +110,12 @@ final readonly class CorsTest
             ['access-control-request-method' => 'DELETE'],
             ['access-control-request-headers' => 'authorization'],
         ] as $override) {
-            $response = $handler(new Request('OPTIONS', '/', $override + $fields), $this->context);
+            $response = $handler(new Request('test', 'OPTIONS', '/', $override + $fields), $this->context);
             Assert::same(403, $response->status);
             Assert::same(null, $response->headers->get('access-control-allow-origin'));
         }
 
-        $response = $handler(new Request('GET', '/', ['origin' => 'https://other.example']), $this->context);
+        $response = $handler(new Request('test', 'GET', '/', ['origin' => 'https://other.example']), $this->context);
         Assert::same(200, $response->status);
         Assert::same(null, $response->headers->get('access-control-allow-origin'));
         Assert::same('Origin', $response->headers->get('vary'));

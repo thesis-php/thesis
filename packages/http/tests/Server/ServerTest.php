@@ -15,6 +15,7 @@ use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\TrustedProxy;
 use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server\Stub\TestRequestIdGenerator;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
@@ -137,11 +138,48 @@ final class ServerTest
                 $event = $ended->await();
                 $client->close();
                 Assert::same($payload, str_starts_with($wire, 'POST') ? 'x' : null);
+                Assert::null($event->response);
                 Assert::null($event->status);
                 Assert::false($event->responseWritten);
                 $server->stop();
             }));
         }
+    }
+
+    public function sharesTheDefaultRequestIdGeneratorAcrossConnections(): void
+    {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
+            $ids = [];
+            $server = new Server(new Config(0), static function (Request $request) use (&$ids) {
+                $ids[] = (string) $request->id;
+
+                return new Response();
+            });
+            $server->start($group);
+            $address = $server->address;
+            \assert($address instanceof InetAddress);
+
+            try {
+                foreach (["X-Request-Id: proxy-42\r\n", '', ''] as $header) {
+                    $client = connect('127.0.0.1', $address->port);
+
+                    try {
+                        $client->write("GET / HTTP/1.1\r\nHost: local\r\n{$header}Connection: close\r\n\r\n");
+
+                        while ($client->read(8192) !== null);
+                    } finally {
+                        $client->close();
+                    }
+                }
+            } finally {
+                $server->stop();
+            }
+
+            Assert::same($ids[0] ?? null, 'proxy-42');
+            $first = $ids[1] ?? '';
+            Assert::string($first)->matchesRegex('/^[a-f0-9]{16}1$/D');
+            Assert::same($ids[2] ?? null, substr($first, 0, -1) . '2');
+        }));
     }
 
     public function datesResponsesWithTheServerClock(): void
@@ -244,6 +282,7 @@ final class ServerTest
                     return new Response(Status::NO_CONTENT);
                 })]),
                 dispatcher: new Dispatcher([$observe]),
+                requestIdGenerator: new RequestIdGenerator\FromHeader(fallback: new TestRequestIdGenerator()),
             );
             $server->start($group);
             $address = $server->address;
@@ -252,7 +291,7 @@ final class ServerTest
 
             try {
                 $client->write(
-                    "HEAD /42 HTTP/1.1\r\nHost: local\r\n\r\n"
+                    "HEAD /42 HTTP/1.1\r\nHost: local\r\nX-Request-Id: upstream-42\r\n\r\n"
                     . "GET /no/match HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
                 );
 
@@ -285,12 +324,15 @@ final class ServerTest
             Assert::same($handled, $route->request);
             Assert::same($route->request->id, $started->request->id);
             Assert::same($ended->request, $started->request);
+            Assert::same((string) $started->request->id, 'upstream-42');
 
             Assert::same($ended->status, Status::NO_CONTENT);
+            Assert::same($ended->response?->status, Status::NO_CONTENT);
             Assert::true($ended->responseWritten);
             $missing = $events[6] ?? null;
             \assert($missing instanceof Event\RequestEnded);
             Assert::same($missing->status, Status::NOT_FOUND);
+            Assert::same($missing->request->id->value, 'test-1');
         }));
     }
 
@@ -351,6 +393,7 @@ final class ServerTest
                 Assert::instanceOf($error, WriteFailed::class);
                 $finished = $exchange->await();
                 Assert::same($finished->status, Status::OK);
+                Assert::same($finished->response?->status, Status::OK);
                 Assert::false($finished->responseWritten);
                 Assert::same('The response write did not complete in time.', $error->getMessage());
             } finally {
@@ -545,6 +588,8 @@ final class ServerTest
                 Assert::same($error, $failure->await());
                 $finished = $exchange->await();
                 Assert::same($finished->status, Status::INTERNAL_SERVER_ERROR);
+                Assert::same($finished->response?->status, Status::INTERNAL_SERVER_ERROR);
+                Assert::same($finished->response->headers->get('content-type'), 'text/html; charset=utf-8');
                 Assert::true($finished->responseWritten);
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
 

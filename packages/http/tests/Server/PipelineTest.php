@@ -66,7 +66,7 @@ final readonly class PipelineTest
 
     public function forwardsTheTransformedRequestThroughTheNextLayer(): void
     {
-        $request = new Request('POST', '/', ['Cookie' => 'name=before'], 'original');
+        $request = new Request('test', 'POST', '/', ['Cookie' => 'name=before'], 'original');
         Assert::same($request->cookies->get('name'), 'before');
 
         $outer = new CallbackMiddleware(static fn(Request $incoming, Context $_, callable $next) => $next(
@@ -95,7 +95,7 @@ final readonly class PipelineTest
 
     public function headerCopiesShareOneBody(): void
     {
-        $request = new Request('POST', '/', body: 'original');
+        $request = new Request('test', 'POST', '/', body: 'original');
         $request->withHeaders([])->takeBody()->close();
 
         Expect::exception(\LogicException::class);

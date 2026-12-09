@@ -69,11 +69,13 @@ final class Request
     }
 
     /**
+     * @param non-empty-string $id
      * @param non-empty-string $method
      * @param HeadersInput $headers
      * @throws InvalidUriException if the URI string is invalid
      */
     public function __construct(
+        string $id,
         public readonly string $method,
         string|Uri $uri,
         array|Headers $headers = EMPTY_HEADERS,
@@ -83,7 +85,7 @@ final class Request
         public readonly ?TlsInfo $tls = null,
         ?string $clientIp = null,
     ) {
-        $this->id = new RequestId();
+        $this->id = new RequestId($id);
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);

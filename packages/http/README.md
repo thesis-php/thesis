@@ -519,30 +519,60 @@ Subscribe by the event class in `Thesis\Http\Server\Event`. Listeners run synchr
 | `RequestHeadRejected` | The parser rejected the head, before the server attempts the error response. Carries the status and parser diagnostic. |
 | `RequestStarted` | The server accepted a parsed request head. Carries the request, including when the server will reject its size or expectation. |
 | `RouteMatched` | The router is about to invoke a matched handler. Carries the request and the match, including the selected route method. |
-| `RequestEnded` | Processing of a parsed request ended, including cancellation and failed writes. Carries the intended final status if available, whether the whole response was written, and elapsed time since the parsed head. |
+| `RequestEnded` | Processing of a parsed request ended, including cancellation and failed writes. Carries the response selected for writing and the intended final status when available, whether the whole response was written, and elapsed time since the parsed head. |
 | `TlsHandshakeFailed`, `ConnectionHandlingFailed` | An exception escaped TLS negotiation or HTTP processing. A listener can accept both with the union type `TlsHandshakeFailed\|ConnectionHandlingFailed`. Each carries the original exception and the connection addresses. |
 
-A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
+Request events begin once the server has parsed the head and assigned the request ID. If a custom ID generator throws,
+the connection closes before either request event. A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.
 The server dispatches `RequestEnded` directly when processing leaves the exchange, including on cancellation.
+Read `$event->response?->headers` for application response headers. The writer has already taken the body.
+A failed write can leave `responseWritten` false with a response present. Cancellation before response selection leaves it null.
 The three request events expose the request as `$event->request`. Use the identity of `$event->request->id` to correlate events,
-including concurrent requests to the same URI. The ID is local to the process. Calling `takeBody()` in a listener
+including concurrent requests to the same URI. Cast the ID to a string for logs or a response header.
+By default, the server uses `FromHeader` to accept a single `X-Request-Id` of 1 to 128 ASCII letters, digits or
+characters from `._:/-`. A missing, repeated or invalid value uses the fallback generator. It draws 8 random bytes
+at server startup and appends a decimal counter starting at 1 to the 16-digit hexadecimal prefix.
+A client can repeat an accepted ID across requests. To rely on IDs assigned by a proxy, configure it to overwrite the header.
+
+Import `FromHeader` and `Sequential` from `Thesis\Http\Server\RequestIdGenerator` to configure `Server`.
+Pass `requestIdGenerator: new FromHeader(name: 'X-Correlation-Id', fallback: new Sequential('worker-'))`
+to choose the header and fallback. To always generate IDs locally, pass `requestIdGenerator: Sequential::withRandomPrefix()`.
+Use `prefixBytes:` to change the random prefix length.
+When constructing a request directly, pass its string ID, for example `new Request('test-42', 'GET', '/')`.
+Each new request owns a distinct ID object even when the strings match. Calling `takeBody()` in a listener
 claims the body for that listener. For an early 413 or 417 the server exposes the parsed headers and an empty body.
+
+To return the assigned ID to clients, place this middleware first in the pipeline:
+
+```php
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Middleware\AddRequestIdToResponse;
+
+$handler = Pipeline::wrap($handler, [new AddRequestIdToResponse()]);
+```
+
+It replaces X-Request-Id on responses returned by the handler or inner middleware, including routing errors.
+Custom generators used with this middleware must produce valid header values without leading or trailing spaces or tabs.
+Pass a name to choose another response header. Protocol rejections and the server-generated 500 bypass the pipeline.
 
 ### Server logging
 
 Pass a PSR-3 logger to `Server\Log`. It logs startup and shutdown at info, HTTP failures at error,
 and TLS failures and rejected request heads at debug. The TCP startup message includes a URL with the bound port.
-Wildcard listeners use a loopback URL and keep the bound address in the log context. Enable the optional access log to record each
-finished request at info, including its method, path, status, write outcome and duration
-in milliseconds. The path excludes the query string.
+Wildcard listeners use a loopback URL and keep the bound address in the log context.
+
+Register `Server\AccessLog` to log requests. Each `RequestStarted` produces a debug record with its
+`request_id`, method and path.
+The info record at completion adds the status, write outcome and duration in milliseconds. Both records omit the query string.
 
 ```php
 use Thesis\Dispatcher;
 use Thesis\Http\Server;
+use Thesis\Http\Server\AccessLog;
 use Thesis\Http\Server\Log;
 
-$server = new Server($config, $handler, dispatcher: new Dispatcher([new Log($logger, accessLog: true)]));
+$server = new Server($config, $handler, dispatcher: new Dispatcher([new Log($logger), new AccessLog($logger)]));
 ```
 
 ### Behind Nginx

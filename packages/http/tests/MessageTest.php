@@ -23,7 +23,7 @@ final class MessageTest
         $fields = ['Content-Type' => 'text/custom', 'X-Test' => ['a', 'b']];
 
         foreach ([
-            new Request('GET', '/', $fields),
+            new Request('test', 'GET', '/', $fields),
             new Response(headers: $fields),
             new Response()->withHeaders($fields),
         ] as $message) {
@@ -37,10 +37,10 @@ final class MessageTest
     public function readsQueryParametersUsingPhpArraySyntax(): void
     {
         $raw = 'tag=a&tag=b&filter%5Btags%5D%5B%5D=c+d&filter%5Btags%5D%5B%5D=e%2Bf';
-        $request = new Request('GET', '/search?' . $raw);
+        $request = new Request('test', 'GET', '/search?' . $raw);
         Assert::same($request->query, ['tag' => 'b', 'filter' => ['tags' => ['c d', 'e+f']]]);
         Assert::same($request->uri->getRawQuery(), $raw);
-        Assert::same(new Request('GET', '/')->query, []);
+        Assert::same(new Request('test', 'GET', '/')->query, []);
     }
 
     public function jsonResponseEncodesValuesAndSetsTheMediaType(): void
@@ -188,7 +188,7 @@ final class MessageTest
 
     public function serverRequestReadsJsonAndHandsOffItsBodyOnce(): void
     {
-        $request = new Request('POST', '/items?id=42', body: '{"id":42}');
+        $request = new Request('test', 'POST', '/items?id=42', body: '{"id":42}');
         Assert::false(new \ReflectionClass($request)->isCloneable());
         Assert::same($request->takeJson(), ['id' => 42]);
 
@@ -198,7 +198,7 @@ final class MessageTest
 
     public function requestDecodesUrlEncodedFieldsOnce(): void
     {
-        $request = new Request('POST', '/?id=query', body: 'id=old&id=new&tag[]=a+b&tag[]=%2B%26');
+        $request = new Request('test', 'POST', '/?id=query', body: 'id=old&id=new&tag[]=a+b&tag[]=%2B%26');
         Assert::same($request->takeUrlEncodedForm(), ['id' => 'new', 'tag' => ['a b', '+&']]);
         Assert::same($request->query, ['id' => 'query']);
         Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
@@ -206,7 +206,7 @@ final class MessageTest
 
     public function formRejectsPayloadAboveByteLimit(): void
     {
-        $request = new Request('POST', '/', body: 'x=1');
+        $request = new Request('test', 'POST', '/', body: 'x=1');
         Assert::instanceOf(thrown(static fn() => $request->takeUrlEncodedForm(limit: 2)), \OverflowException::class);
         Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
     }
@@ -214,7 +214,7 @@ final class MessageTest
     public function formRejectsFieldsAbovePhpInputLimit(): void
     {
         $bytes = str_repeat('x=1&', (int) \ini_get('max_input_vars')) . 'last=2';
-        $request = new Request('POST', '/', body: $bytes);
+        $request = new Request('test', 'POST', '/', body: $bytes);
         Assert::instanceOf(thrown(static fn() => @$request->takeUrlEncodedForm()), \OverflowException::class);
         Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
     }
@@ -227,16 +227,16 @@ final class MessageTest
         try {
             $depth = (int) \ini_get('max_input_nesting_level');
             $name = 'x' . str_repeat('%5Bk%5D', $depth);
-            $valid = new Request('POST', '/', body: $name . '=1');
+            $valid = new Request('test', 'POST', '/', body: $name . '=1');
             Assert::true(isset($valid->takeUrlEncodedForm()['x']));
             Assert::same(\ini_get('display_errors'), '1');
 
-            $request = new Request('POST', '/', body: 'ok=1&' . $name . '%5Bk%5D=2');
+            $request = new Request('test', 'POST', '/', body: 'ok=1&' . $name . '%5Bk%5D=2');
             Assert::instanceOf(thrown($request->takeUrlEncodedForm(...)), \OverflowException::class);
             Assert::same(\ini_get('display_errors'), '1');
 
             $ignored = '..Host-item' . str_repeat('[k]', $depth + 1);
-            $request = new Request('POST', '/', body: 'ok=1&' . $ignored . '=2');
+            $request = new Request('test', 'POST', '/', body: 'ok=1&' . $ignored . '=2');
             Assert::same($request->takeUrlEncodedForm(), ['ok' => '1']);
         } finally {
             ini_set('display_errors', $display);

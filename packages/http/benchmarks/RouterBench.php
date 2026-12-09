@@ -43,7 +43,7 @@ final class RouterBench
                 handler: static fn($request) => new Response(body: routeParam($request, 'id') ?? ''),
             ),
         ]);
-        $request = new Request(Method::GET, new Uri('/users/42'));
+        $request = new Request('bench', Method::GET, new Uri('/users/42'));
 
         $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
@@ -65,7 +65,7 @@ final class RouterBench
             requirements: ['serial' => '[0-9]+', 'code' => '[a-z]+'],
         )]);
         $serial = str_repeat('1', $count);
-        $request = new Request(Method::GET, new Uri("/parts/{$serial}ab"));
+        $request = new Request('bench', Method::GET, new Uri("/parts/{$serial}ab"));
 
         for ($i = 0; $i < 64; ++$i) {
             $result = $router->match($request);
@@ -95,10 +95,10 @@ final class RouterBench
         }
         $router = new Router($routes);
         $requests = [
-            new Request(Method::GET, new Uri('/v50/docs/a/b')),
-            new Request(Method::GET, new Uri('/v60/reports/2026-11')),
-            new Request(Method::GET, new Uri('/v70/archive')),
-            new Request(Method::GET, new Uri('/v80/archive/2026')),
+            new Request('bench', Method::GET, new Uri('/v50/docs/a/b')),
+            new Request('bench', Method::GET, new Uri('/v60/reports/2026-11')),
+            new Request('bench', Method::GET, new Uri('/v70/archive')),
+            new Request('bench', Method::GET, new Uri('/v80/archive/2026')),
         ];
 
         for ($i = 0; $i < $count; ++$i) {

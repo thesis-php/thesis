@@ -260,6 +260,7 @@ final class ChunkedTest
     {
         $chunked = chunked("3\r\nabc\r\n0\r\nX-Checksum: 900150983cd24fb0\r\n\r\n");
         $request = new Request(
+            id: 'test',
             method: 'POST',
             uri: new Uri('http://example.com/'),
             body: $chunked,
@@ -280,7 +281,7 @@ final class ChunkedTest
     {
         $buffer = new Buffer(bytes: "3\r\nabc\r\n0\r\nX-End: yes\r\n\r\nnext");
         $body = new ChunkedReader($buffer, new StringReader(''));
-        $request = new Request('POST', new Uri('/'), body: $body);
+        $request = new Request('test', 'POST', new Uri('/'), body: $body);
 
         $reader = $request->takeBody();
         Assert::same($reader->read(1), 'a');

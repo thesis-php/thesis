@@ -45,6 +45,7 @@ final readonly class DecodeRequestTest
             new DecodeRequest([$codec], maxDecodedBytes: \strlen($payload)),
         ]);
         $request = new Request(
+            id: 'test',
             method: 'POST',
             uri: '/',
             headers: ['content-encoding' => 'deflate', 'accept-encoding' => 'deflate'],
@@ -69,13 +70,13 @@ final readonly class DecodeRequestTest
         }, [new DecodeRequest([new Deflate()], maxDecodedBytes: 3)]);
 
         foreach ([$raw, substr($encoded, 0, -1), $encoded . $encoded, $encoded . 'x'] as $invalid) {
-            $request = new Request('POST', '/', ['content-encoding' => 'deflate'], $invalid);
+            $request = new Request('test', 'POST', '/', ['content-encoding' => 'deflate'], $invalid);
             Assert::same($handler($request, $this->context)->status, 400);
         }
 
         $large = gzcompress('abcd');
         \assert($large !== false);
-        $request = new Request('POST', '/', ['content-encoding' => 'deflate'], $large);
+        $request = new Request('test', 'POST', '/', ['content-encoding' => 'deflate'], $large);
         Assert::same($handler($request, $this->context)->status, 413);
     }
 
@@ -85,7 +86,7 @@ final readonly class DecodeRequestTest
         \assert($gzip !== false);
         $encoded = gzcompress($gzip);
         \assert($encoded !== false);
-        $request = new Request('POST', '/', ['content-encoding' => ['X-GZip', 'deflate']], $encoded);
+        $request = new Request('test', 'POST', '/', ['content-encoding' => ['X-GZip', 'deflate']], $encoded);
         $handler = Pipeline::wrap(static fn(Request $decoded) => $decoded->echo(), [
             new DecodeRequest([new Deflate(), new Gzip()]),
         ]);
@@ -95,7 +96,7 @@ final readonly class DecodeRequestTest
 
     public function rejectsExcessLayersBeforeTakingTheBody(): void
     {
-        $request = new Request('POST', '/', ['content-encoding' => 'gzip, deflate'], 'original');
+        $request = new Request('test', 'POST', '/', ['content-encoding' => 'gzip, deflate'], 'original');
         $handler = Pipeline::wrap(static fn() => new Response(), [
             new DecodeRequest([new Gzip(), new Deflate()], maxLayers: 1),
         ]);
@@ -117,12 +118,13 @@ final readonly class DecodeRequestTest
 
             return new Headers(['x-end' => 'yes', 'content-digest' => 'original']);
         });
-        $request = new Request('POST', '/', [
+        $headers = [
             'content-encoding' => 'GZip',
             'accept-encoding' => 'gzip',
             'content-type' => 'text/plain',
             'content-length' => (string) (\strlen($first) + \strlen($last)),
-        ], $body);
+        ];
+        $request = new Request('test', 'POST', '/', $headers, $body);
         $handler = Pipeline::wrap(static function (Request $decoded) {
             Assert::null($decoded->headers->get('content-encoding'));
             Assert::null($decoded->headers->get('content-length'));
@@ -152,7 +154,7 @@ final readonly class DecodeRequestTest
     #[DataSet(['gzip, br'])]
     public function refusesUnsupportedContentCodings(string $encoding): void
     {
-        $request = new Request('POST', '/', ['content-encoding' => $encoding]);
+        $request = new Request('test', 'POST', '/', ['content-encoding' => $encoding]);
         $handler = Pipeline::wrap(static fn() => new Response(), [new DecodeRequest([new Gzip()])]);
         $response = $handler($request, $this->context);
 
@@ -162,7 +164,7 @@ final readonly class DecodeRequestTest
 
     public function ignoresEmptyListElementsAroundIdentity(): void
     {
-        $request = new Request('POST', '/', ['content-encoding' => ', IDENTITY,'], 'plain');
+        $request = new Request('test', 'POST', '/', ['content-encoding' => ', IDENTITY,'], 'plain');
         $handler = Pipeline::wrap(static fn(Request $incoming) => $incoming->echo(), [new DecodeRequest([])]);
 
         Assert::same($handler($request, $this->context)->takeBody()->readAll(), 'plain');
@@ -170,7 +172,7 @@ final readonly class DecodeRequestTest
 
     public function readsPlainRequestsWithoutTakingTheirBody(): void
     {
-        $request = new Request('POST', '/', body: 'plain');
+        $request = new Request('test', 'POST', '/', body: 'plain');
         $handler = Pipeline::wrap(static fn(Request $incoming) => $incoming->echo(), [new DecodeRequest([new Gzip()])]);
         Assert::same($handler($request, $this->context)->takeBody()->readAll(), 'plain');
     }
@@ -184,7 +186,8 @@ final readonly class DecodeRequestTest
 
             return new Response();
         }, [new DecodeRequest([new Gzip()], 599)]);
-        $response = $handler(new Request('POST', '/', ['content-encoding' => 'gzip'], $bytes . $bytes), $this->context);
+        $request = new Request('test', 'POST', '/', ['content-encoding' => 'gzip'], $bytes . $bytes);
+        $response = $handler($request, $this->context);
         Assert::same($response->status, 413);
     }
 
@@ -200,7 +203,7 @@ final readonly class DecodeRequestTest
         $ignore = Pipeline::wrap(static fn() => new Response(204), [new DecodeRequest([new Gzip()])]);
 
         foreach (['', 'garbage', substr($bytes, 0, -1), $bytes . 'extra'] as $invalid) {
-            $request = new Request('POST', '/', ['content-encoding' => 'gzip'], $invalid);
+            $request = new Request('test', 'POST', '/', ['content-encoding' => 'gzip'], $invalid);
             Assert::same($ignore($request->withBody($invalid), $this->context)->status, 204);
             Assert::same($read($request, $this->context)->status, 400);
         }

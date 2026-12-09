@@ -25,7 +25,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 - Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
 
-- One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
+- One Context per server holds its error handler and dispatcher. Server startup creates the default request ID generator once for all listeners and connections. The request carries the socket addresses, TLS and resolved client IP.
 - Server middleware delegates with `$next()` or `$next($copy)`. It can call again after the previous call returns or throws.
   Each call passes the layer’s request or an explicit copy and the original context. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
@@ -47,7 +47,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - Trailer fields may be pending until the reader finishes.
-- Request copies share a request ID. Header and attribute copies share the body handoff. A replacement body has its own handoff.
+- Each new request wraps its required string ID in a fresh RequestId. Only copies share that object. Header and attribute copies share the body handoff. A replacement body has its own handoff.
   A handler can copy an outgoing response to change its status, headers or body.
   All metadata copies of a response share one body handoff. A replacement body has its own handoff.
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
@@ -157,6 +157,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   whole body under the server limit before returning the bytes, so framing errors surface before the final status.
 - For HEAD, the server writer frames an ordinary handler response with an empty wire body. The exchange
   still closes the original body. An empty handler body may stand in for an unknown representation length.
+- Server\Log and Server\AccessLog subscribe independently to server events and request events respectively.
+- AddRequestIdToResponse writes the assigned request ID even if the incoming header or the handler supplied a different value.
+- RequestEnded includes time spent assigning the ID. It exposes the response selected for writing even if the write fails.
+  Cancellation before selection leaves it null. A later body cleanup failure preserves a completed write.
 - The writer takes the response body once, uses it for framing and writing, and closes it even on failure.
   Keep the incoming decoder to check for a direct echo and to decide whether the connection can be reused.
 - Reuse requires zero remaining bytes for fixed-length input or ready trailers for chunked input.
@@ -183,7 +187,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Resolve RequestStarted, RequestEnded, ConnectionAccepted and ConnectionClosed once per listener with Dispatcher::for().
   Dispatch error events directly when the error occurs.
   The router checks for listeners before creating RouteMatched.
-  RequestStarted, RouteMatched and RequestEnded carry their own version of the request. Correlate these events by the identity of $request->id. A cached request head and URI can serve several keep-alive requests.
+  RequestStarted, RouteMatched and RequestEnded carry their own version of the request. Generate one ID before RequestStarted. Copies retain the same RequestId. The default FromHeader reads X-Request-Id and uses Sequential with a per-instance random prefix as its fallback. Sequential appends the counter directly to the prefix. FromHeader preserves a valid single ID and delegates with the original headers otherwise. A cached request head and URI can serve several keep-alive requests.
 - Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
   request because the proxy can reuse a connection across clients.
 - Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.

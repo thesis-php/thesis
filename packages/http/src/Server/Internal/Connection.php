@@ -9,11 +9,10 @@ use Thesis\Async\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
@@ -59,7 +58,6 @@ final class Connection
         private readonly Reader $input,
         Writer $output,
         private readonly Config $config,
-        ErrorHandler $errorHandler = new HtmlErrorHandler(),
         private readonly ?SocketDeadlines $idle = null,
         ?SocketDeadlines $writes = null,
         private readonly ?Dispatcher $requestStarted = null,
@@ -69,7 +67,7 @@ final class Connection
     ) {
         $this->buffer = new Buffer();
         $this->requestsRemaining = $config->maxRequestsPerConnection;
-        $this->output = new ResponseWriter($output, $config->writeTimeout, $writes, $errorHandler, $clock);
+        $this->output = new ResponseWriter($output, $config->writeTimeout, $writes, $clock);
         $this->bodyInput = new BodyInput($this->buffer, $input, $config->bodyIdleTimeout, $config->maxBodyBytes);
     }
 
@@ -85,6 +83,7 @@ final class Connection
         callable $handler,
         string $scheme = 'http',
         bool $fromTrustedProxy = false,
+        RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),
     ): void {
         $socket = $this->input instanceof Socket ? $this->input : null;
         $this->recheckOnNextRequest = $socket !== null && $this->task !== null;
@@ -119,7 +118,13 @@ final class Connection
                     $this->scheduleDisconnectProbe();
                     $this->recheckOnNextRequest = false;
                 }
-                $canReuse = $exchange->run($handler, $context, $this->requestStarted, $this->requestEnded);
+                $canReuse = $exchange->run(
+                    handler: $handler,
+                    context: $context,
+                    requestIdGenerator: $requestIdGenerator,
+                    requestStarted: $this->requestStarted,
+                    requestEnded: $this->requestEnded,
+                );
             } finally {
                 $this->exchange = null;
                 unset($exchange);
@@ -207,7 +212,7 @@ final class Connection
             return $headReader->read($isKeepAlive);
         } catch (MalformedMessage $error) {
             $this->dispatcher->dispatch(new Event\RequestHeadRejected($error->status, $error->getMessage()));
-            $this->output->writeError($error->status);
+            $this->output->writeRejectedHead($error->status);
 
             return null;
         }

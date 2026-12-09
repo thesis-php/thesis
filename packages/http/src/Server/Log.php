@@ -16,7 +16,6 @@ final readonly class Log implements Subscriber
 {
     public function __construct(
         private LoggerInterface $logger,
-        private bool $accessLog = false,
     ) {}
 
     public function listeners(): iterable
@@ -24,12 +23,9 @@ final readonly class Log implements Subscriber
         yield $this->started(...);
         yield $this->stopping(...);
         yield $this->stopped(...);
-        yield $this->failed(...);
+        yield $this->connectionHandlingFailed(...);
+        yield $this->tlsHandshakeFailed(...);
         yield $this->rejected(...);
-
-        if ($this->accessLog) {
-            yield $this->ended(...);
-        }
     }
 
     private function started(Event\ServerStarted $event): void
@@ -70,34 +66,26 @@ final readonly class Log implements Subscriber
         ]);
     }
 
-    private function failed(Event\ConnectionHandlingFailed|Event\TlsHandshakeFailed $event): void
+    private function connectionHandlingFailed(Event\ConnectionHandlingFailed $event): void
     {
-        $context = [
+        $this->logger->error('HTTP server failed to handle the connection from {peer}', [
             'address' => (string) $event->localAddress,
             'peer' => (string) $event->remoteAddress,
             'exception' => $event->error,
-        ];
+        ]);
+    }
 
-        if ($event instanceof Event\TlsHandshakeFailed) {
-            $this->logger->debug('TLS handshake failed for {peer}', $context);
-        } else {
-            $this->logger->error('HTTP server failed to handle the connection from {peer}', $context);
-        }
+    private function tlsHandshakeFailed(Event\TlsHandshakeFailed $event): void
+    {
+        $this->logger->debug('TLS handshake failed for {peer}', [
+            'address' => (string) $event->localAddress,
+            'peer' => (string) $event->remoteAddress,
+            'exception' => $event->error,
+        ]);
     }
 
     private function rejected(Event\RequestHeadRejected $event): void
     {
         $this->logger->debug('HTTP request head rejected', ['status' => $event->status, 'reason' => $event->reason]);
-    }
-
-    private function ended(Event\RequestEnded $event): void
-    {
-        $this->logger->info('{method} {path}', [
-            'method' => $event->request->method,
-            'path' => $event->request->uri->getRawPath(),
-            'status' => $event->status,
-            'response_written' => $event->responseWritten,
-            'duration_ms' => toMsFloat($event->duration),
-        ]);
     }
 }

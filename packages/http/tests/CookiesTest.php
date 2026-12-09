@@ -18,7 +18,7 @@ final class CookiesTest
 {
     public function readsRepeatedNamesAndPreservesRawValues(): void
     {
-        $request = new Request('GET', '/', ['Cookie' => ['theme=a+b%20=; empty=; broken', 'Theme=x; theme=b']]);
+        $request = new Request('test', 'GET', '/', ['Cookie' => ['theme=a+b%20=; empty=; broken', 'Theme=x; theme=b']]);
 
         Assert::same($request->cookies->get('theme'), 'a+b%20=');
         Assert::same($request->cookies->all('theme'), ['a+b%20=', 'b']);

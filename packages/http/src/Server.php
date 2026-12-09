@@ -17,6 +17,7 @@ use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Listener;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
@@ -87,6 +88,7 @@ final class Server implements Service
         Dispatcher $dispatcher = new Dispatcher(),
         ErrorHandler $errorHandler = new HtmlErrorHandler(),
         private readonly ClockInterface $clock = new WallClock(),
+        private readonly ?RequestIdGenerator $requestIdGenerator = null,
     ) {
         $this->context = new Context($errorHandler, $dispatcher);
         $this->handler = $handler(...);
@@ -104,9 +106,11 @@ final class Server implements Service
             throw new \LogicException('The server has already started.');
         }
 
+        $requestIdGenerator = $this->requestIdGenerator ?? new RequestIdGenerator\FromHeader();
+
         try {
             foreach ($this->config->endpoints as $endpoint) {
-                $this->listeners[] = $this->bind($endpoint);
+                $this->listeners[] = $this->bind($endpoint, $requestIdGenerator);
             }
             $this->task = $group->daemon($this->run(...), name: 'HTTP server');
 
@@ -173,7 +177,7 @@ final class Server implements Service
         }
     }
 
-    private function bind(TcpEndpoint|UnixEndpoint $endpoint): Listener
+    private function bind(TcpEndpoint|UnixEndpoint $endpoint, RequestIdGenerator $requestIdGenerator): Listener
     {
         $socketListener = match (true) {
             $endpoint instanceof TcpEndpoint => listen(
@@ -193,6 +197,7 @@ final class Server implements Service
             tls: $endpoint->tls ?? $this->config->tls,
             maxConnections: $endpoint->maxConnections ?? $this->config->maxConnections,
             context: $this->context,
+            requestIdGenerator: $requestIdGenerator,
             clock: $this->clock,
             trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
         );

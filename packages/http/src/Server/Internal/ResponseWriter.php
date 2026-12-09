@@ -5,16 +5,13 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Async\Cancelled;
 use Thesis\Http\Body;
 use Thesis\Http\Body\FileBody;
 use Thesis\Http\Body\StringBody;
 use Thesis\Http\Method;
-use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Internal\Http1\Framing;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
-use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use Thesis\Io\Closer;
@@ -45,7 +42,6 @@ final class ResponseWriter implements Writer, Closer
         private readonly Writer $output,
         private readonly Duration $timeout,
         private readonly ?SocketDeadlines $deadlines,
-        private readonly ErrorHandler $errorHandler,
         private readonly ClockInterface $clock,
     ) {}
 
@@ -99,39 +95,10 @@ final class ResponseWriter implements Writer, Closer
     /**
      * @param int<400, 599> $status
      */
-    public function writeError(int $status, ?RequestHead $head = null): void
+    public function writeRejectedHead(int $status): void
     {
-        if ($head === null) {
-            $reply = ResponseHead::forInvalidRequest($status);
-        } else {
-            $response = new Response($status);
-            $reply = ResponseHead::of($response, $head, $response->takeBody(), isPersistent: false);
-        }
-
+        $reply = ResponseHead::forInvalidRequest($status);
         $this->write($reply->toString($this->timestamp()));
-    }
-
-    public function writeServerError(RequestHead $head, Request $request): void
-    {
-        $body = null;
-
-        try {
-            try {
-                $response = $this->errorHandler->handleError(Status::INTERNAL_SERVER_ERROR, $request);
-                $body = $response->takeBody();
-                [$reply, $bytes] = $this->encodeHead($response, $body, $head, isPersistent: false);
-            } catch (Cancelled $error) {
-                throw $error;
-            } catch (\Throwable) {
-                $this->writeError(Status::INTERNAL_SERVER_ERROR, $head);
-
-                return;
-            }
-
-            $this->writeResponse($body, $reply, $bytes);
-        } finally {
-            $body?->close();
-        }
     }
 
     public function writeResponse(

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server;
+use Thesis\Http\Server\AccessLog;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Log;
@@ -32,6 +33,7 @@ if ((@include __DIR__ . '/vendor/autoload.php') === false) {
     require dirname(__DIR__, 2) . '/vendor/autoload.php';
 }
 
+$logger = new Logger(new StreamHandler(stderr(), new Console()));
 $server = new Server(
     config: new Config(endpoints: [
         new TcpEndpoint(new InetAddress('0.0.0.0', 18080)),
@@ -57,12 +59,7 @@ $server = new Server(
         }),
         Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
     ]),
-    dispatcher: new Dispatcher([
-        new Log(
-            logger: new Logger(new StreamHandler(stderr(), new Console())),
-            accessLog: true,
-        ),
-    ]),
+    dispatcher: new Dispatcher([new Log($logger), new AccessLog($logger)]),
 );
 
 startTracing();

@@ -18,7 +18,7 @@ function serverContext(): Context
 
 function getRequest(string|Uri $uri): Request
 {
-    return new Request(Method::GET, $uri);
+    return new Request('test', Method::GET, $uri);
 }
 
 /**
