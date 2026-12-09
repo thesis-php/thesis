@@ -15,11 +15,13 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
+- Middleware can forward a request copy with new headers, body or typed attributes. Correlate request events by `$request->id`.
+
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
 - Import the shared body implementations and `ReplayableBody` from `Thesis\Http\Body`.
 
-- Import route definitions, match results and route lookup functions from `Thesis\Http\Server\Router`.
+- Import route definitions, match results and the route match attribute from `Thesis\Http\Server\Router`.
 
 - Import the server request, response and multipart form types from `Thesis\Http\Server`.
 
@@ -93,7 +95,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
   or select `Server\ErrorHandler\JsonErrorHandler` for RFC 9457 Problem Details.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.
-- Read the active route in handlers and middleware with `Server\Router\routeMatch($request)` or a single parameter with `Server\Router\routeParam($request, $name)`.
+- Read the active route in handlers and middleware with `$request->attribute(ROUTE_MATCH)` or a single parameter with `routeParam($request, $name)`.
 - Serve HEAD with a GET handler. The server suppresses the response body and preserves representation headers.
 - Create routes with named constructors for each standard HTTP method and `Route::any()` for a fallback.
   Use `pattern:` for the path template and read it from `Route::$pattern`.

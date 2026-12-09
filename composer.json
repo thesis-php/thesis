@@ -139,7 +139,6 @@
             "packages/http/src/Internal/internal.php",
             "packages/http/src/Server/Internal/Http1/internal.php",
             "packages/http/src/Server/Internal/internal.php",
-            "packages/http/src/Server/Router/Internal/internal.php",
             "packages/http/src/Server/Router/api.php",
             "packages/http/src/api.php",
             "packages/io/src/Internal/internal.php",

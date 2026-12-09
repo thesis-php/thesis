@@ -27,6 +27,13 @@ use const Thesis\Http\EMPTY_HEADERS;
  */
 final class Request
 {
+    public readonly RequestId $id;
+
+    /**
+     * @var array<int, array{Attribute<*>, mixed}>
+     */
+    private array $attributes = [];
+
     public readonly ?string $clientIp;
 
     public readonly Headers $headers;
@@ -76,10 +83,50 @@ final class Request
         public readonly ?TlsInfo $tls = null,
         ?string $clientIp = null,
     ) {
+        $this->id = new RequestId();
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);
         $this->pendingBody = new PendingBody($body);
+    }
+
+    /**
+     * @param HeadersInput $headers
+     */
+    public function withHeaders(array|Headers $headers): self
+    {
+        return clone($this, ['headers' => Headers::normalize($headers), 'parsedCookies' => null]);
+    }
+
+    public function withBody(string|Body $body): self
+    {
+        return clone($this, ['pendingBody' => new PendingBody($body)]);
+    }
+
+    /**
+     * @template T
+     * @param Attribute<T> $key
+     * @param T $value
+     */
+    public function withAttribute(Attribute $key, mixed $value): self
+    {
+        $attributes = $this->attributes;
+        $attributes[spl_object_id($key)] = [$key, $value];
+
+        return clone($this, ['attributes' => $attributes]);
+    }
+
+    /**
+     * @template T
+     * @param Attribute<T> $key
+     * @return T|null
+     */
+    public function attribute(Attribute $key): mixed
+    {
+        /** @var T|null */
+        $value = $this->attributes[spl_object_id($key)][1] ?? null;
+
+        return $value;
     }
 
     /**

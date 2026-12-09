@@ -17,7 +17,7 @@ use Thesis\Http\Server\Router;
 use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Router\RouteMatch;
 use Uri\Rfc3986\Uri;
-use function Thesis\Http\Server\Router\routeMatch;
+use function Thesis\Http\Server\Router\routeParam;
 
 #[Warmup(1)]
 final class RouterBench
@@ -40,7 +40,7 @@ final class RouterBench
             new Route(
                 methods: Method::GET,
                 pattern: '/users/{id}',
-                handler: static fn($request) => new Response(body: routeMatch($request)?->param('id') ?? ''),
+                handler: static fn($request) => new Response(body: routeParam($request, 'id') ?? ''),
             ),
         ]);
         $request = new Request(Method::GET, new Uri('/users/42'));

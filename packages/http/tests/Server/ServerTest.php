@@ -282,8 +282,8 @@ final class ServerTest
             \assert($started instanceof Event\RequestStarted);
             $ended = $events[4] ?? null;
             \assert($ended instanceof Event\RequestEnded);
-            Assert::same($handled, $started->request);
-            Assert::same($route->request, $started->request);
+            Assert::same($handled, $route->request);
+            Assert::same($route->request->id, $started->request->id);
             Assert::same($ended->request, $started->request);
 
             Assert::same($ended->status, Status::NO_CONTENT);

@@ -21,8 +21,8 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\getRequest;
-use function Thesis\Http\Server\Router\routeMatch;
 use function Thesis\Http\Server\Router\routeParam;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 #[Test]
 final readonly class RouterTest
@@ -51,7 +51,7 @@ final readonly class RouterTest
             new Route(
                 methods: Method::GET,
                 pattern: '/{group}/me/{id}',
-                handler: static fn($request) => new Response(body: implode('/', routeMatch($request)->params ?? [])),
+                handler: static fn($request) => new Response(body: implode('/', $request->attribute(ROUTE_MATCH)->params ?? [])),
             ),
             new Route(Method::GET, '/users/{id}/info', static fn() => new Response(body: 'info')),
         ]);
@@ -174,7 +174,7 @@ final readonly class RouterTest
             new Route(
                 methods: Method::GET,
                 pattern: '/{value}',
-                handler: static fn($request) => new Response(body: routeMatch($request)?->param('value') ?? ''),
+                handler: static fn($request) => new Response(body: routeParam($request, 'value') ?? ''),
             ),
         ]);
 
@@ -197,9 +197,9 @@ final readonly class RouterTest
         $get = new Request(Method::HEAD, new Uri('/a/items/42'));
         $inner = new Router([
             new Route(Method::GET, '/{group}/items/{name}', function ($request, $context) use ($get) {
-                Assert::same($request, $get);
+                Assert::same($request->id, $get->id);
                 Assert::same($context, $this->context);
-                Assert::same(routeMatch($request)?->params, ['group' => 'a', 'name' => '42']);
+                Assert::same($request->attribute(ROUTE_MATCH)?->params, ['group' => 'a', 'name' => '42']);
 
                 Assert::same(routeParam($request, 'name'), '42');
                 Assert::null(routeParam($request, 'team'));
@@ -209,7 +209,7 @@ final readonly class RouterTest
         ]);
         $outer = static function (Request $request, Context $context) use ($inner) {
             $response = $inner($request, $context);
-            $match = routeMatch($request);
+            $match = $request->attribute(ROUTE_MATCH);
             Assert::instanceOf($match, RouteMatch::class);
             Assert::same($match->method, Method::GET);
             Assert::same($match->route->pattern, '/{team}/items/{item}');
@@ -230,7 +230,7 @@ final readonly class RouterTest
             yield new Route(Method::PUT, '/{group}/items/{name}', static fn() => new Response());
         })());
         Assert::same($router($get, $this->context)->status, Status::OK);
-        Assert::null(routeMatch($get));
+        Assert::null($get->attribute(ROUTE_MATCH));
         Assert::null(routeParam($get, 'team'));
         $response = $router(new Request('get', $get->uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
@@ -431,7 +431,7 @@ final readonly class RouterTest
             new Route(
                 methods: Method::GET,
                 pattern: '/{id}',
-                handler: static fn($request) => new Response(body: routeMatch($request)?->param('id') ?? ''),
+                handler: static fn($request) => new Response(body: routeParam($request, 'id') ?? ''),
             ),
             new Route(Method::HEAD, '/{id}', static fn() => new Response(Status::NO_CONTENT)),
         ]);
@@ -449,7 +449,7 @@ final readonly class RouterTest
 
     private static function user(Request $request): Response
     {
-        return new Response(body: $request->method . ' ' . (routeMatch($request)?->param('id') ?? ''));
+        return new Response(body: $request->method . ' ' . (routeParam($request, 'id') ?? ''));
     }
 
     private static function matched(Router $router, Request $request): RouteMatch

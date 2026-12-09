@@ -24,7 +24,7 @@ Install with `composer require thesis/http` on 64-bit PHP 8.6+.
 
 ## Messages
 
-Handlers receive a non-cloneable `Request` and return a `Response`. Response copies share one body handoff.
+Handlers receive a `Request` and return a `Response`. Use `withHeaders()` and `withBody()` to derive a copy of either message.
 
 `$request->query` is a PHP array parsed on first access with `parse_str()`.
 For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
@@ -185,9 +185,9 @@ and a `Thesis\Http\Server\Context` shared by all requests to the server. The req
 
 Build a `Router` once and pass it directly to `Server`. The constructor accepts an iterable of routes. Pass one method, a non-empty list of methods, or `null` to each `Route`. Named constructors such as `Route::get()` and `Route::post()` cover every method in `Method`.
 Use `Route::any()` for the fallback. Each route handler receives the request
-and the server context. Inside the route handler and its middleware, `Thesis\Http\Server\Router\routeMatch($request)` returns the active match.
-Use `Thesis\Http\Server\Router\routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
-Outside dispatch `routeMatch()` returns null. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
+and the server context. Inside the route handler and its middleware, `$request->attribute(ROUTE_MATCH)` returns the active match.
+Use `routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
+The router passes a copy with the match attached. Later copies inherit it. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
 
 ```php
@@ -365,7 +365,11 @@ Server middleware can return a response directly or call `$next()`. After that c
 the middleware can call `$next()` again while its own `handle()` is running. Overlapping calls to the
 same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
-Each call starts at the same next layer with the same request and server context.
+Each call starts at the same next layer. Pass a copy to `$next($request)` to change the message downstream.
+`$next()` forwards the request received by this layer. Copies made with `withHeaders()` or `withAttribute()`
+share the original body handoff. `withBody()` gives the copy its own handoff. When wrapping a stream,
+take the source body once and update any headers that describe the transformed bytes.
+Use the same `Server\Attribute<T>` object to write a typed value with `withAttribute()` and read it with `attribute()`.
 The server streams incoming bodies and the pipeline does not buffer them for replay. Once a layer calls
 `takeBody()`, another call on the same request throws a `LogicException`, even if the reader consumed
 no bytes. A `ReplayableBody` lets its owner open another reader, but the request still hands off its body only once.
@@ -481,8 +485,8 @@ Subscribe by the event class in `Thesis\Http\Server\Event`. Listeners run synchr
 A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.
 The server dispatches `RequestEnded` directly when processing leaves the exchange, including on cancellation.
-The three request events expose the request as `$event->request`. Use its object identity to correlate events,
-including concurrent requests to the same URI. The handler receives this same object. Calling `takeBody()` in a listener
+The three request events expose the request as `$event->request`. Use the identity of `$event->request->id` to correlate events,
+including concurrent requests to the same URI. The ID is local to the process. Calling `takeBody()` in a listener
 claims the body for that listener. For an early 413 or 417 the server exposes the parsed headers and an empty body.
 
 ### Server logging

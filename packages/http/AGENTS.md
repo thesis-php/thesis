@@ -26,8 +26,8 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
 
 - One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
-- Server middleware calls `$next()` without arguments. It can call again after the previous call returns or throws.
-  Each call passes the original request and context. Reject overlapping
+- Server middleware delegates with `$next()` or `$next($copy)`. It can call again after the previous call returns or throws.
+  Each call passes the layer’s request or an explicit copy and the original context. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
   wraps any handler and keeps delegation state local to each middleware invocation. Rejected: passing one mutable
   cursor to every layer. If an inner layer returns early, a second call from the outer layer could skip it.
@@ -47,7 +47,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - Trailer fields may be pending until the reader finishes.
-- The incoming request has read-only metadata, no `with…` methods and cannot be cloned.
+- Request copies share a request ID. Header and attribute copies share the body handoff. A replacement body has its own handoff.
   A handler can copy an outgoing response to change its status, headers or body.
   All metadata copies of a response share one body handoff. A replacement body has its own handoff.
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
@@ -82,8 +82,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   See [the measurements](performance.md#http-arena-h1-baseline).
 
 - Request and Response are independent final classes. They share body ownership through `PendingBody`.
-  Rejected: a common `Message` base class. Its copy methods belonged only on the response.
-  Keep one `PendingBody` per message and share it with response metadata copies. Rejected: binding two body
+  Keep one `PendingBody` per message and share it with metadata copies. Rejected: binding two body
   properties by reference and creating the owner on the first clone. This split cleanup between two
   destructors and made ownership depend on PHP preserving the reference across a clone.
   Bypassing both owners in a chunked POST probe saved 6.42% CPU at the paired median, but the probe
@@ -168,8 +167,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   `Router::$list` contains each registered Route once in input order.
 - Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
-- Route handlers receive the request and the server context. routeMatch($request) reads the active match from a WeakMap keyed by request identity.
-  The local type in routeMatch() is needed because PHPStan 2.3.7 ignores dynamicConstantNames for object values.
+- Route handlers receive the request and the server context. $request->attribute(ROUTE_MATCH) reads the typed attribute attached to the routed copy.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
 - Special targets have no route match. Dispatch answers
   `OPTIONS *` with 204 and rejects authority-form `CONNECT` with 501 because the server does not implement tunnels.
@@ -177,7 +175,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Resolve RequestStarted, RequestEnded, ConnectionAccepted and ConnectionClosed once per listener with Dispatcher::for().
   Dispatch error events directly when the error occurs.
   The router checks for listeners before creating RouteMatched.
-  RequestStarted, RouteMatched and RequestEnded carry the same Request as the handler. Correlate these events by request identity. A cached request head and URI can serve several keep-alive requests.
+  RequestStarted, RouteMatched and RequestEnded carry their own version of the request. Correlate these events by the identity of $request->id. A cached request head and URI can serve several keep-alive requests.
 - Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
   request because the proxy can reuse a connection across clients.
 - Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.

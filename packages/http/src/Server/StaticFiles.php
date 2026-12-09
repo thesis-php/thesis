@@ -81,11 +81,11 @@ final readonly class StaticFiles
         return new Route(
             methods: [Method::GET, Method::HEAD, Method::OPTIONS],
             pattern: rtrim($prefix, '/') . '/{path*}',
-            handler: function (Request $request, Context $context) {
-                $path = routeParam($request, 'path') ?? '';
-
-                return $this->serve($path, $request, $context);
-            },
+            handler: fn(Request $request, Context $context) => $this->serve(
+                name: routeParam($request, 'path') ?? '',
+                request: $request,
+                context: $context,
+            ),
         );
     }
 
