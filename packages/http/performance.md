@@ -988,6 +988,25 @@ workload and never reconnected in the keep-alive runs. All 18,100,348 measured r
 Rejected: retaining the read registration for an extra poll as a general loop change. With one
 request per connection the prototype lost throughput and used more CPU in three of four pairs.
 
+#### Retaining the read registration after the second HTTP request
+
+On the same M1 Pro, a connection kept its read registration after receiving a second request.
+Read readiness with no waiter disarmed the idle registration. Closing the socket released it.
+The mixed gcannon workload and four-pair protocol were the same as above.
+
+| Mixed workload | Replies/s, base → prototype | CPU µs/reply | p99 ms |
+| --- | ---: | ---: | ---: |
+| Keep-alive, paced at 75k/s | 75,095 → 75,129 | 26.46 → 25.92 | 36.3 → 45.8 |
+| Keep-alive, full rate | 110,138 → 107,781 | 18.28 → 18.66 | 15.0 → 16.6 |
+| One request per connection, full rate | 43,736 → 42,734 | 45.92 → 46.65 | 55.2 → 58.4 |
+
+At 75k/s, epoll add/remove pairs per reply fell from 0.965 to 0.005 in a separate instrumented run.
+CPU per reply fell in every timed pair (1.1–2.5%). Kernel CPU fell in all four, while user CPU
+rose in all four. p99 improved in two pairs. At full rate the baseline already needed only 0.003
+epoll add/remove pairs per keep-alive reply. All 18,168,535 timed responses were 2xx.
+Rejected: enabling this prototype for HTTP. With one request per connection the retention path
+never activated, yet throughput fell and p99 rose in every pair. The cause of that cost is unresolved.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
