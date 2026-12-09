@@ -947,6 +947,47 @@ In a separate Thesis run a libc counter observed 1,091,284 successful epoll addi
 removals over the worker lifetimes, including startup and shutdown, for 1,122,449 replies.
 That is about 0.97 add/remove pairs per reply.
 
+#### Reusing the read registration across a checkpoint
+
+A prototype kept a read-only registration with no waiters for one additional non-blocking poll.
+This lets the fiber reach its next read after the keep-alive checkpoint and reuse the registration.
+Before a blocking poll or on return from the loop, it flushed the pending updates as usual.
+
+On the same M1 Pro setup at 75,000 GET/s, separate instrumented runs counted 0.910 epoll add/remove
+pairs per reply on the baseline and 0.017 on the prototype. Neither run made an epoll modification.
+Four pairs without the counter (ABBA then BAAB, 15 seconds per run) gave these medians:
+
+| Measurement | Baseline | Prototype |
+| --- | ---: | ---: |
+| CPU per reply | 22.65 µs | 21.65 µs |
+| Kernel CPU per reply | 7.23 µs | 5.93 µs |
+| User CPU per reply | 15.43 µs | 15.72 µs |
+| Scheduled p99 | 77.0 ms | 21.4 ms |
+| Completed replies/s | 74,669 | 74,695 |
+
+CPU per reply fell in all four pairs. Scheduled p99 fell in three pairs and rose from 44.9 to
+92.1 ms in the other. All measured requests returned 2xx. The prototype passed the async and
+HTTP suites on Linux. This experiment covered a plaintext keep-alive GET on epoll.
+
+The follow-up on the same host rotated Arena's GET, fixed-length POST and chunked POST equally.
+gcannon 0.8.4 used four generator vCPUs, 1024 clients and pipeline depth one against two server
+vCPUs. Each row shows the arm medians of four alternating 10-second pairs without instrumentation.
+CPU is server cgroup time per response. Use these p99 values only within the same gcannon workload.
+
+| Mixed workload | Replies/s, base → prototype | CPU µs/reply | p99 ms |
+| --- | ---: | ---: | ---: |
+| Keep-alive, paced at 75k/s | 75,156 → 75,116 | 26.34 → 26.00 | 62.5 → 51.3 |
+| Keep-alive, full rate | 110,026 → 106,921 | 18.29 → 18.83 | 16.4 → 17.4 |
+| One request per connection, full rate | 43,378 → 41,730 | 46.20 → 47.76 | 53.9 → 65.7 |
+
+At 75k/s, CPU fell by 1.1–1.3% in all four pairs. p99 improved in two. Separate counter runs
+measured 0.931 → 0.018 epoll add/remove pairs per reply. At full rate the baseline already
+needed only 0.008 such pairs per keep-alive reply (prototype 0.004). With a fresh connection
+each time, the counts were 0.043 → 0.037. gcannon reconnected after every response in this
+workload and never reconnected in the keep-alive runs. All 18,100,348 measured responses were 2xx.
+Rejected: retaining the read registration for an extra poll as a general loop change. With one
+request per connection the prototype lost throughput and used more CPU in three of four pairs.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
