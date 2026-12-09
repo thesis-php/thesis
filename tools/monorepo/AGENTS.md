@@ -78,7 +78,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   Rejected: the badge of the CI of the monorepo: it is one for all the packages and says nothing of this one.
   Shields.io serves the coverage image so readers can see it when direct requests to Codecov return 403.
   The downloads of Packagist: a new package shows a number near zero.
-  The table of packages in the root `README.md` has the release badge of each.
+  The table of packages in the root `README.md` has the release badge of each library. Composer projects are linked separately.
 - Under the note are links to the forms of a bug and a feature of the monorepo, the changelog
   and `CONTRIBUTING.md`. The forms (`.github/ISSUE_TEMPLATE/bug.yml`, `feature.yml`) are generated: the package
   is a dropdown of the packages, so a report names one exactly. Rejected: an input filled in by the link

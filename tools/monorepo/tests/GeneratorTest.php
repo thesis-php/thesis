@@ -422,17 +422,19 @@ final readonly class GeneratorTest
         $fixture = new Fixture()
             ->package('bytes')
             ->package('async')
+            ->package('demo', "type: 'project'")
         ;
 
         $files = Generator::generate($fixture->load());
 
+        Assert::string($files['README.md'] ?? '')->notContains('thesis/demo');
         Assert
             ::string($files['.github/ISSUE_TEMPLATE/bug.yml'] ?? '')
-            ->contains("      options:\n        - thesis/async\n        - thesis/bytes\n    validations:")
+            ->contains("      options:\n        - thesis/async\n        - thesis/bytes\n        - thesis/demo\n    validations:")
         ;
         Assert
             ::string($files['.github/ISSUE_TEMPLATE/feature.yml'] ?? '')
-            ->contains("        - thesis/bytes\n        - A new package or the monorepo\n")
+            ->contains("        - thesis/bytes\n        - thesis/demo\n        - A new component or the monorepo\n")
         ;
     }
 

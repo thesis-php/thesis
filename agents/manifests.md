@@ -20,7 +20,7 @@ or changing the public API of a package that others use. How the generator works
     and `packages/<name>/CONTRIBUTING.md` and `SECURITY.md`,
   - `packages/<name>/.split`: what the split repository, and so every install, has (`repositories.md`),
   - `skills.json` (`sources`),
-  - the forms of issues in `.github/ISSUE_TEMPLATE/` (the dropdown of the packages),
+  - the forms of issues in `.github/ISSUE_TEMPLATE/` (the dropdown of the split repositories),
   - `.github/codecov.yml`: a component of Codecov per package with `tests/` (`tests.md`),
   - the matrices of the jobs of `check.yaml` and `infection.yaml` that run per package, each under its marker
     (`Matrices`): `test-alone` (every PHP below the monorepo that `php` of the manifest allows),
