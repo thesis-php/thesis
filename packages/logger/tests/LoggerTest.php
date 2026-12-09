@@ -91,7 +91,7 @@ final class LoggerTest
         $output = new RecordingWriter();
         $logger = new Logger(new StreamHandler($output, new Console(colors: false)));
 
-        $logger->info('{0} {0}', ['{other}', 'other' => 42]);
+        $logger->info('{0} {0}', ['other' => 42, 0 => '{other}']);
         $logger->info('Ready {ok}', ['ok' => true]);
 
         Assert::string($output->writes[0] ?? '')->endsWith(" INFO {other} {other} {\"other\":42}\n");

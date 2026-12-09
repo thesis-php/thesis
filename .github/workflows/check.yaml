@@ -108,6 +108,7 @@ jobs:
           - dispatcher
           - exceptionally
           - formatter
+          - logger
           - source-location
           - time
     steps:
@@ -146,7 +147,6 @@ jobs:
           - hot-reload
           - http
           - io
-          - logger
           - net
           - process
           - testo-plugin

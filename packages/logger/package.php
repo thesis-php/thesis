@@ -24,4 +24,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     rootEntry: true,
+    requireFullMsi: true,
 );

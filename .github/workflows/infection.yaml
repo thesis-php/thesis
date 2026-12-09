@@ -27,7 +27,7 @@ jobs:
           - {package: formatter, required: true}
           - {package: http, required: false}
           - {package: io, required: false}
-          - {package: logger, required: false}
+          - {package: logger, required: true}
           - {package: net, required: false}
           - {package: process, required: false}
           - {package: source-location, required: true}
