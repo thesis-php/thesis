@@ -155,7 +155,7 @@ final class StaticFilesTest
                 indexes: ['outside', 'home.page'],
                 mimeTypes: ['page' => 'text/html; charset=utf-8'],
             );
-            $router = new Router([$files->route('/docs'), $files->fileRoute('/home', 'home.page')]);
+            $router = new Router([$files->mount('/docs'), $files->mountFile('/home', 'home.page')]);
 
             foreach (['/docs/', '/home'] as $uri) {
                 $response = $router(new Request(Method::GET, $uri), $context);
@@ -373,7 +373,7 @@ final class StaticFilesTest
                 unlink($directory . '/' . $name);
             }
 
-            $router = new Router([$root->route('/static')]);
+            $router = new Router([$root->mount('/static')]);
             symlink(__FILE__, $directory . '/outside');
             file_put_contents($directory . '/replacement', 'mounted');
             $get = $router(new Request(Method::GET, '/static/replacement'), $context);

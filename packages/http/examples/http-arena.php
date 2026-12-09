@@ -145,7 +145,7 @@ $router = new Router([
             body: implode("\n", $lines),
         );
     }),
-    new StaticFiles('/data/static')->route(prefix: '/static'),
+    new StaticFiles('/data/static')->mount(prefix: '/static'),
 ]);
 
 $server = new Server(

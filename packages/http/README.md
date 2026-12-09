@@ -255,8 +255,8 @@ An explicit error response from an application handler passes through as returne
 
 ### Static files
 
-Pass `StaticFiles` directly to the server to serve a directory at `/`. Use `route()` to mount it under a prefix
-or `fileRoute()` to publish a file under a different URL. Both accept GET, HEAD and OPTIONS.
+Pass `StaticFiles` directly to the server to serve a directory at `/`. Use `mount()` to serve it under a prefix
+or `mountFile()` to publish a file under a different URL. Both accept GET, HEAD and OPTIONS.
 Directory requests look for `index.html` then `index.htm`. Set `indexes: []` to disable index lookup.
 When a static route matches but the file is missing, the server’s error handler handles the 404.
 
@@ -269,7 +269,7 @@ $files = new StaticFiles(
     indexes: ['home.html'],
     mimeTypes: ['html' => 'text/html; charset=utf-8', 'map' => 'application/json'],
 );
-$router = new Router([$files->route('/assets'), $files->fileRoute('/favicon.ico', 'icons/site.ico')]);
+$router = new Router([$files->mount('/assets'), $files->mountFile('/favicon.ico', 'icons/site.ico')]);
 ```
 
 Use lowercase extensions as keys in `mimeTypes`. Each value is the complete media type, including any parameters.

@@ -11,6 +11,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Route;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Server\ServerLogger;
+use Thesis\Http\Server\StaticFiles;
 use Thesis\Http\Server\TcpEndpoint;
 use Thesis\Logger;
 use Thesis\Logger\Formatter\Console;
@@ -23,7 +24,6 @@ use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
 use function Thesis\Async\Trace\startTracing;
-use function Thesis\exceptionally;
 use function Thesis\Http\Server\routeParam;
 use function Thesis\Io\stderr;
 use function Thesis\Time\parseDuration;
@@ -47,11 +47,7 @@ $server = new Server(
         ),
     ]),
     handler: new Router([
-        Route::get('/', static function () {
-            static $html = exceptionally(static fn() => file_get_contents(__DIR__ . '/public/index.html'));
-
-            return async(static fn() => Response::html($html));
-        }),
+        new StaticFiles(__DIR__ . '/public')->mount('/'),
         Route::get('/wait/{duration?}', static function (Request $request) {
             $duration = routeParam($request, 'duration') ?? '0s';
 

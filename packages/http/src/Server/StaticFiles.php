@@ -76,7 +76,7 @@ final readonly class StaticFiles
     /**
      * Serves the directory below a URL prefix through the router.
      */
-    public function route(string $prefix): Route
+    public function mount(string $prefix): Route
     {
         return new Route(
             methods: [Method::GET, Method::HEAD, Method::OPTIONS],
@@ -89,7 +89,7 @@ final readonly class StaticFiles
         );
     }
 
-    public function fileRoute(string $pattern, string $filename): Route
+    public function mountFile(string $pattern, string $filename): Route
     {
         return new Route(
             methods: [Method::GET, Method::HEAD, Method::OPTIONS],
