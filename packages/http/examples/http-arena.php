@@ -176,4 +176,5 @@ $server = new Server(
 async(static function (Group $group) use ($server) {
     $server->start($group);
     awaitShutdownSignal();
+    $server->stop();
 });
