@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitepress';
-import { componentIcon, prepareGuides } from './guides.mjs';
+import { prepareGuides } from './guides.mjs';
 
 const packages = JSON.parse(await readFile('catalog.json', 'utf8'));
 const base = process.env.THESIS_DOCS_BASE || '/';
-await prepareGuides(packages, base);
+const { components, guides, sectionLinks } = await prepareGuides(packages);
+const componentSidebar = [{ text: 'Components', items: components }];
 
 export default defineConfig({
   base,
@@ -16,17 +17,20 @@ export default defineConfig({
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   vite: { publicDir: resolve('public') },
   themeConfig: {
+    sectionLinks,
     logo: { light: '/thesis.svg', dark: '/thesis-dark.svg', alt: 'Thesis' },
     siteTitle: false,
-    logoLink: packages.length === 1 ? base + packages[0].dir + '/' : base,
+    logoLink: '/',
     nav: [
+      { text: 'Guides', link: sectionLinks.guides, activeMatch: '^/guides/' },
+      { text: 'Components', link: sectionLinks.components, activeMatch: '^/(' + packages.map(pkg => pkg.dir).join('|') + ')/' },
       { text: 'Contributing', link: '/project/contributing/' },
       { text: 'Security', link: '/project/security/' },
     ],
-    sidebar: [{
-      text: 'Components',
-      items: packages.map(({ dir, icon }) => ({ text: componentIcon(icon) + ' ' + dir, link: '/' + dir + '/' })),
-    }],
+    sidebar: {
+      ...Object.fromEntries(packages.map(({ dir }) => ['/' + dir + '/', componentSidebar])),
+      '/guides/': [{ text: 'Guides', items: guides }],
+    },
     outline: { level: [2, 4] },
     search: { provider: 'local' },
     socialLinks: [
@@ -41,7 +45,9 @@ export default defineConfig({
         const token = tokens[index];
         const href = token.attrGet('href');
         const dir = env.relativePath?.split('/')[0];
-        if (dir && href && !/^(?:[a-z][a-z0-9+.-]*:|[\/#])/i.test(href)) {
+        if (href?.startsWith('https://thesis-php.dev/')) {
+          token.attrSet('href', base + href.slice('https://thesis-php.dev/'.length));
+        } else if (packages.some(pkg => pkg.dir === dir) && href && !/^(?:[a-z][a-z0-9+.-]*:|[\/#])/i.test(href)) {
           token.attrSet('href', new URL(href, 'https://github.com/thesis-php/thesis/blob/main/packages/' + dir + '/').href);
         }
         return renderLink ? renderLink(tokens, index, options, env, renderer) : renderer.renderToken(tokens, index, options);

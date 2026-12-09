@@ -14,6 +14,7 @@ def inputs(extra=()):
         "Makefile", "compose.yaml", "composer.json", "composer.lock", "monorepo.php",
         "docs/catalog.php", "docs/package*.json", "tools/monorepo/src/**/*.php",
         "packages/*/package.php", "packages/*/README.md", "packages/*/docs/reference.md",
+        "packages/*/docs/chapters/*.md", "docs/guides/*.md",
         *extra,
     ):
         for path in Path(".").glob(pattern):

@@ -16,6 +16,78 @@ import DefaultTheme from 'vitepress/theme';
 </template>
 
 <style scoped>
+@media (min-width: 768px) {
+  :global(.VPNavBar .VPNavBarMenu) {
+    order: -1;
+    margin-inline: 16px auto;
+  }
+
+  :global(.VPNavBar .VPNavBarSearch) {
+    flex-grow: 0;
+  }
+}
+
+@media (min-width: 960px) {
+  :global(#app .VPNavBar) {
+    background-color: var(--vp-nav-bg-color);
+  }
+
+  :global(#app .VPNavBar.has-sidebar .wrapper) {
+    padding-inline: 32px;
+  }
+
+  :global(#app .VPNavBar.has-sidebar .container) {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+
+  :global(#app .VPNavBar.has-sidebar .container > .title) {
+    position: static;
+    width: auto;
+    padding: 0;
+  }
+
+  :global(#app .VPNavBar.has-sidebar .content),
+  :global(#app .VPNavBar.has-sidebar .divider) {
+    padding: 0;
+  }
+
+  :global(#app .VPNavBarTitle.has-sidebar .title) {
+    border-bottom-color: transparent;
+  }
+
+  :global(#app .VPNavBar .divider-line) {
+    background-color: var(--vp-c-divider);
+  }
+
+  :global(#app .VPSidebar) {
+    top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height));
+    padding-top: 0;
+  }
+
+  :global(#app .VPSidebar .curtain) {
+    display: none;
+  }
+}
+
+@media (min-width: 1280px) {
+  :global(.VPNavBar .content-body > .social-links) {
+    margin-right: 0;
+  }
+
+  :global(.VPNavBar .content-body > .appearance) {
+    order: 1;
+  }
+
+  :global(.VPNavBar .content-body > .social-links::before),
+  :global(.VPNavBar .content-body > .appearance::before) {
+    content: "";
+    width: 1px;
+    height: 24px;
+    margin: 0 12px;
+    background: var(--vp-c-divider);
+  }
+}
+
 :global(.vp-doc :not(pre) > code) {
   display: inline-block;
   max-width: 100%;
