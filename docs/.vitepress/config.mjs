@@ -13,7 +13,6 @@ export default defineConfig({
   title: 'Thesis',
   description: 'Thesis PHP component documentation',
   srcDir: '.generated',
-  appearance: { initialValue: 'light' },
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   vite: { publicDir: resolve('public') },
   themeConfig: {
