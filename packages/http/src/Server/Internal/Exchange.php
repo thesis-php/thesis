@@ -27,7 +27,7 @@ use const Thesis\Http\EMPTY_BODY;
 
 /**
  * @internal
- * @phpstan-import-type Handler from \Thesis\Http\Server\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server
  */
 final class Exchange
 {

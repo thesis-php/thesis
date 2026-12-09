@@ -8,6 +8,8 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Net\InetAddress;
 
 #[Test]

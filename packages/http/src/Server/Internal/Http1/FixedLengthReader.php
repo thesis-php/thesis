@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1;
 
+use Thesis\Http\Body\StreamingBody;
 use Thesis\Http\Headers;
-use Thesis\Http\StreamingBody;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;

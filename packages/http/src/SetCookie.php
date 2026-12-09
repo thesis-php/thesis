@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Time\Duration;
-use function Thesis\Http\Server\Internal\isToken;
+use function Thesis\Http\Internal\isToken;
 use function Thesis\Time\toSec;
 use const Thesis\Time\ZERO_DURATION;
 

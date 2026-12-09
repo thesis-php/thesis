@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1;
 
+use Thesis\Http\Body\StreamingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
-use Thesis\Http\StreamingBody;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
-use function Thesis\Http\Server\Internal\quote;
+use function Thesis\Http\Internal\quote;
 use const Thesis\Http\EMPTY_HEADERS;
-use const Thesis\Http\Server\Internal\TOKEN_CHARS;
+use const Thesis\Http\Internal\TOKEN_CHARS;
 
 /**
  * Reads a chunked body through the last chunk and its trailers.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http;
 
+use Thesis\Http\Body\StringBody;
+
 /**
  * @api
  */

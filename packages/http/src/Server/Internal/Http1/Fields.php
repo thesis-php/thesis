@@ -6,9 +6,9 @@ namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
-use function Thesis\Http\Server\Internal\isFieldValue;
-use function Thesis\Http\Server\Internal\isToken;
-use function Thesis\Http\Server\Internal\quote;
+use function Thesis\Http\Internal\isFieldValue;
+use function Thesis\Http\Internal\isToken;
+use function Thesis\Http\Internal\quote;
 use const Thesis\Http\EMPTY_HEADERS;
 
 /**

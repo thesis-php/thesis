@@ -7,6 +7,7 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Http\Body\FileBody;
 use Thesis\Io\ReadFailed;
 
 #[Test]

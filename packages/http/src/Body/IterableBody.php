@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Http\Body;
+
+use Thesis\Async\Cancelled;
+use Thesis\Http\Headers;
+use Thesis\Io\ReadFailed;
+use Thesis\Io\StreamClosed;
+use const Thesis\Http\EMPTY_HEADERS;
+
+/**
+ * Streams string chunks as the reader requests them.
+ *
+ * @api
+ *
+ * @phpstan-type GeneratorChunks = \Generator<mixed, string, mixed, void|Headers>
+ */
+final class IterableBody extends StreamingBody
+{
+    public ?int $size {
+        get => null;
+    }
+
+    public bool $isBuffered {
+        get => false;
+    }
+
+    public readonly bool $mayHaveTrailers;
+
+    /**
+     * @var ?GeneratorChunks
+     */
+    private ?\Generator $chunks;
+
+    private ?Headers $trailers;
+
+    private int $offset = 0;
+
+    private bool $advance = false;
+
+    /**
+     * @param GeneratorChunks|iterable<string>|\Closure(): GeneratorChunks $chunks
+     */
+    public function __construct(\Generator|iterable|\Closure $chunks)
+    {
+        $this->chunks = match (true) {
+            $chunks instanceof \Generator => $chunks,
+            is_iterable($chunks) => self::generate($chunks),
+            default => $chunks(),
+        };
+        $this->mayHaveTrailers = $chunks instanceof \Generator || $chunks instanceof \Closure;
+        $this->trailers = $this->mayHaveTrailers ? null : EMPTY_HEADERS;
+    }
+
+    /**
+     * @param iterable<string> $chunks
+     * @return \Generator<mixed, string, mixed, void>
+     */
+    private static function generate(iterable $chunks): \Generator
+    {
+        yield from $chunks;
+    }
+
+    protected function readPayload(int $max): ?string
+    {
+        $chunks = $this->chunks ?? throw new StreamClosed('The iterable body is closed.');
+
+        do {
+            try {
+                if ($this->advance) {
+                    $chunks->next();
+                }
+
+                $chunk = $chunks->current();
+            } catch (Cancelled $error) {
+                $this->close();
+
+                throw $error;
+            } catch (\Throwable $error) {
+                $this->close();
+
+                throw new ReadFailed('Failed to read an iterable body chunk.', previous: $error);
+            }
+
+            /** @phpstan-ignore identical.alwaysFalse */
+            if ($this->chunks === null) {
+                throw new StreamClosed('The iterable body is closed.');
+            }
+
+            if (!$chunks->valid()) {
+                $this->trailers ??= $chunks->getReturn() ?? EMPTY_HEADERS;
+
+                return null;
+            }
+
+            $bytes = substr($chunk, $this->offset, $max);
+            $this->offset += \strlen($bytes);
+            $this->advance = $this->offset === \strlen($chunk);
+
+            if ($this->advance) {
+                $this->offset = 0;
+            }
+        } while ($bytes === '');
+
+        return $bytes;
+    }
+
+    public function trailers(): Headers
+    {
+        return $this->trailers ?? throw new \LogicException('The iterable body trailers are still pending.');
+    }
+
+    public function close(): void
+    {
+        $this->chunks = null;
+    }
+
+    private function __clone() {}
+}

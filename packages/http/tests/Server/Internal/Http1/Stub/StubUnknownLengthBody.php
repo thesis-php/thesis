@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1\Stub;
 
 use Thesis\Http\Body;
+use Thesis\Http\Body\StringBody;
 use Thesis\Http\Headers;
-use Thesis\Http\StringBody;
 
 final class StubUnknownLengthBody implements Body
 {

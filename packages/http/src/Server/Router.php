@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Thesis\Http\Method;
-use Thesis\Http\Server\Internal\RouteNode;
-use Thesis\Http\Server\Internal\RouteSegment;
+use Thesis\Http\Server\Router\Internal\RouteNode;
+use Thesis\Http\Server\Router\Internal\RouteSegment;
+use Thesis\Http\Server\Router\MethodNotAllowed;
+use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server\Router\RouteFailure;
+use Thesis\Http\Server\Router\RouteMatch;
 use Thesis\Http\Status;
+use function Thesis\Http\Internal\isToken;
 use function Thesis\Http\Server\Internal\decodeRequestPath;
-use function Thesis\Http\Server\Internal\isToken;
-use const Thesis\Http\Server\Internal\ROUTE_MATCHES;
+use const Thesis\Http\Server\Router\Internal\ROUTE_MATCHES;
 
 /**
  * @api

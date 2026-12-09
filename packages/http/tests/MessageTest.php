@@ -8,6 +8,7 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Http\Body\StringBody;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Event;
 
 use Thesis\Http\Server\Request;
-use Thesis\Http\Server\RouteMatch;
+use Thesis\Http\Server\Router\RouteMatch;
 
 /**
  * @api

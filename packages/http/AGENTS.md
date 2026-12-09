@@ -7,10 +7,19 @@ Measure GET and POST over TCP with concurrent clients. Compare CPU per response,
 Use deep pipelines as a stress test. When changing scheduling, also measure the depth-one clients
 separately under mixed load: total throughput can rise while those clients wait longer.
 
-The server and its messages live in `Thesis\Http\Server`. A server request carries peer information and
+The server class lives in `Thesis\Http` and its messages live in `Thesis\Http\Server`. A server request carries peer information and
 an incoming body. A server response describes what the handler wants to send. The planned client has
 its own message types because it owns the opposite ends of these exchanges. Both components start
 in this package. Cookie field types, headers and the streaming body contract live in `Thesis\Http`.
+
+The shared body interface lives in `Thesis\Http`. Its implementations and specialized contracts live in
+`Thesis\Http\Body`.
+
+The router entry point is `Server\Router`. Its route definitions, match results and lookup functions live in the
+`Server\Router` namespace, and its routing tree is internal to that namespace.
+
+Shared header syntax lives in `Thesis\Http\Internal`. File bodies and static responses share the open file
+and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belong to `Server\StaticFiles\Internal`.
 
 ## Invariants
 
@@ -19,10 +28,10 @@ in this package. Cookie field types, headers and the streaming body contract liv
 - One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
 - Server middleware calls `$next()` without arguments. It can call again after the previous call returns or throws.
   Each call passes the original request and context. Reject overlapping
-  calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Pipeline`
+  calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
   wraps any handler and keeps delegation state local to each middleware invocation. Rejected: passing one mutable
   cursor to every layer. If an inner layer returns early, a second call from the outer layer could skip it.
-- `Server\Pipeline::wrap()` returns the original callable for an empty iterable. Collect middleware once in
+- `Server\Middleware\Pipeline::wrap()` returns the original callable for an empty iterable. Collect middleware once in
   iteration order, including values with repeated keys.
 - Allocate one continuation per middleware invocation.
   Comparing `9ffb998` with the initial `Next` in `d30cffb`, Tally on PHP 8.6 aarch64 measured 0 B of extra peak
@@ -63,6 +72,9 @@ in this package. Cookie field types, headers and the streaming body contract liv
   when iterating. The codec reads the underlying array and casts names when it writes them.
 
 ## Decisions
+
+- HTTP token validation and chunk extension parsing share `Internal\TOKEN_CHARS`. Rejected: a static
+  `Token` class. It only wrapped the alphabet and the `isToken()` check.
 
 - Rejected: passing raw response strings to the HTTP/1 writer through `takePayload()`.
   Avoiding one `StringBody` allocation per short response improved throughput in the HTTP Arena baseline,
@@ -169,7 +181,9 @@ in this package. Cookie field types, headers and the streaming body contract liv
 - Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
   request because the proxy can reuse a connection across clients.
 - Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.
-  The default error page contains only the status and its standard reason phrase. The router owns Allow. Error handlers format responses before the final head. If formatting a 500 fails,
+  HTML is the default. The JSON handler uses RFC 9457 with the implicit about:blank type and omits the title
+  when the status has no known reason phrase. Both formats expose only the status and its reason phrase.
+  The router owns Allow. Error handlers format responses before the final head. If formatting a 500 fails,
   preserve the original failure for ConnectionHandlingFailed and attempt an empty 500 only before writing starts.
 - Match a requirement against its parameter value. Wrapping fragments together in capturing groups
   changes numbered backreferences and can mistake user-named captures for route parameters.
@@ -321,7 +335,7 @@ The server codec lives in `Server\Internal\Http1`. Content-Length and chunk size
   Check the trailer count as each line arrives, even when the final empty line has not arrived.
 - `ChunkedReader` changes its state only when a step is complete, so a cancelled read continues from the same
   step: the CRLF after a chunk, the size line, each line of the trailers.
-- An error message quotes bytes from a peer through `Server\Internal\quote()`: escaped (log injection) and cut
+- An error message quotes bytes from a peer through `Internal\quote()`: escaped (log injection) and cut
   to 64 bytes.
 - The number of fields is limited before the fields get into an array: PHP arrays do not randomize their hash,
   so thousands of colliding names would make the parsing quadratic.

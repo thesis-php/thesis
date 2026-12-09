@@ -9,6 +9,8 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use function Thesis\Http\getRequest;
 
@@ -19,7 +21,7 @@ final readonly class PipelineTest
 
     public function __construct()
     {
-        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
     }
 
     public function emptyMiddlewareReturnsTheOriginalHandler(): void

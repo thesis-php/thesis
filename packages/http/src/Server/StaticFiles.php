@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use League\MimeTypeDetection\ExtensionMimeTypeDetector;
-use Thesis\Http\IterableBody;
+use Thesis\Http\Body\Internal\OpenedFile;
+use Thesis\Http\Body\IterableBody;
 use Thesis\Http\Method;
-use Thesis\Http\Server\Internal\FilePreconditions;
-use Thesis\Http\Server\Internal\FileRanges;
-use Thesis\Http\Server\Internal\MultipartFile;
-use Thesis\Http\Server\Internal\OpenedFile;
-use Thesis\Http\Server\Internal\StaticFileCache;
+use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server\StaticFiles\Internal\FilePreconditions;
+use Thesis\Http\Server\StaticFiles\Internal\FileRanges;
+use Thesis\Http\Server\StaticFiles\Internal\MultipartFile;
+use Thesis\Http\Server\StaticFiles\Internal\StaticFileCache;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use function Thesis\Http\Server\Internal\decodeRequestPath;
+use function Thesis\Http\Server\Router\routeParam;
 
 /**
  * Streams files from a directory in response to GET and HEAD requests.

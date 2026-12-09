@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
+use Thesis\Http\Body\StreamingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
-use Thesis\Http\StreamingBody;
 use Thesis\Io\IoException;
 
 /**

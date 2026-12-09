@@ -8,8 +8,8 @@ use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;
-use function Thesis\Http\Server\Internal\isToken;
-use function Thesis\Http\Server\Internal\quote;
+use function Thesis\Http\Internal\isToken;
+use function Thesis\Http\Internal\quote;
 
 /**
  * An HTTP/1.1 request head contains the request line and header lines. The server parses it. The head carries the request details, HTTP version, body framing

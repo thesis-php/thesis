@@ -9,15 +9,15 @@ use Tally\Attribute\DataProvider;
 use Tally\Attribute\Warmup;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\DefaultErrorHandler;
-use Thesis\Http\Server\Pipeline;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use Uri\Rfc3986\Uri;
 
 /**
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
  */
 #[Warmup(1)]
 final class ServerPipelineBench
@@ -34,7 +34,7 @@ final class ServerPipelineBench
 
     public function __construct()
     {
-        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $this->request = new Request('GET', new Uri('/'));
     }
 

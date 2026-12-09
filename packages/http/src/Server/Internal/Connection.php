@@ -9,8 +9,8 @@ use Thesis\Async\Task;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\DefaultErrorHandler;
 use Thesis\Http\Server\ErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
@@ -27,7 +27,7 @@ use function Thesis\Io\close;
 
 /**
  * @internal
- * @phpstan-import-type Handler from \Thesis\Http\Server\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server
  */
 final class Connection
 {
@@ -59,7 +59,7 @@ final class Connection
         private readonly Reader $input,
         Writer $output,
         private readonly Config $config,
-        ErrorHandler $errorHandler = new DefaultErrorHandler(),
+        ErrorHandler $errorHandler = new HtmlErrorHandler(),
         private readonly ?SocketDeadlines $idle = null,
         ?SocketDeadlines $writes = null,
         private readonly ?Dispatcher $requestStarted = null,

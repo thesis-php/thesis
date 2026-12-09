@@ -8,8 +8,10 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
+use Thesis\Http\Server\Middleware\Gzip;
 use Thesis\Http\Status;
 
 #[Test]
@@ -20,7 +22,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'static-');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path), cacheBytes: 0);
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename($path);
 
         try {
@@ -101,7 +103,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'leap-');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path));
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename($path);
         $date = 'Sat, 31 Dec 2016 23:59:60 GMT';
 
@@ -128,7 +130,7 @@ final class StaticFilesTest
     {
         $files = new StaticFiles(__DIR__);
         $gzip = new Gzip();
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
         $headers = ['Range' => 'bytes=0-0', 'Accept-Encoding' => 'gzip, identity;q=0'];
 
@@ -144,7 +146,7 @@ final class StaticFilesTest
     {
         $directory = sys_get_temp_dir() . '/static-' . bin2hex(random_bytes(8));
         mkdir($directory);
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         try {
             file_put_contents($directory . '/home.page', 'first');
@@ -188,7 +190,7 @@ final class StaticFilesTest
     public static function checksStrongConditionsBeforeCacheAndRangeConditions(): void
     {
         $files = new StaticFiles(__DIR__);
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
         $head = $files(new Request(Method::HEAD, $uri), $context);
         $etag = $head->headers->get('etag');
@@ -223,7 +225,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'ranges');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path), mimeTypes: ['' => 'text/plain; charset=utf-8'], cacheBytes: 0);
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename($path);
 
         try {
@@ -273,7 +275,7 @@ final class StaticFilesTest
         \assert($path !== false);
         $uri = '/' . basename($path);
         $directory = \dirname($path);
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         try {
             file_put_contents($path, str_repeat('0123456789', 8192));
@@ -305,7 +307,7 @@ final class StaticFilesTest
         mkdir($directory);
         mkdir($directory . '/first');
         mkdir($directory . '/second');
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         try {
             file_put_contents($directory . '/first/message', 'old');
@@ -336,7 +338,7 @@ final class StaticFilesTest
         $directory = sys_get_temp_dir() . '/document-root-' . bin2hex(random_bytes(8));
         mkdir($directory);
         mkdir($directory . '/public');
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         $types = [
             'css' => 'text/css',

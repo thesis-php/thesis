@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
+use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Log;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
-use Thesis\Http\Server\Route;
 use Thesis\Http\Server\Router;
-use Thesis\Http\Server\Server;
-use Thesis\Http\Server\ServerLogger;
+use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles;
-use Thesis\Http\Server\TcpEndpoint;
 use Thesis\Logger;
 use Thesis\Logger\Formatter\Console;
 use Thesis\Logger\StreamHandler;
@@ -24,7 +24,7 @@ use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
 use function Thesis\Async\Trace\startTracing;
-use function Thesis\Http\Server\routeParam;
+use function Thesis\Http\Server\Router\routeParam;
 use function Thesis\Io\stderr;
 use function Thesis\Time\parseDuration;
 
@@ -58,7 +58,7 @@ $server = new Server(
         Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
     ]),
     dispatcher: new Dispatcher([
-        new ServerLogger(
+        new Log(
             logger: new Logger(new StreamHandler(stderr(), new Console())),
             accessLog: true,
         ),

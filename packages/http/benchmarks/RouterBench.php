@@ -10,14 +10,14 @@ use Tally\Attribute\Warmup;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\DefaultErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
-use Thesis\Http\Server\Route;
-use Thesis\Http\Server\RouteMatch;
 use Thesis\Http\Server\Router;
+use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server\Router\RouteMatch;
 use Uri\Rfc3986\Uri;
-use function Thesis\Http\Server\routeMatch;
+use function Thesis\Http\Server\Router\routeMatch;
 
 #[Warmup(1)]
 final class RouterBench
@@ -45,7 +45,7 @@ final class RouterBench
         ]);
         $request = new Request(Method::GET, new Uri('/users/42'));
 
-        $context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         for ($i = 0; $i < $count; ++$i) {
             if ($router($request, $context)->takeBody()->readAll() !== '42') {

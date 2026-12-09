@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http;
 
-use function Thesis\Http\Server\Internal\isToken;
+use function Thesis\Http\Internal\isToken;
 
 /**
  * @api

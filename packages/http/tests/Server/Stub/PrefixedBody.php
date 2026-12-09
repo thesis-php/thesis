@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Stub;
 
 use Thesis\Http\Body;
+use Thesis\Http\Body\StreamingBody;
 use Thesis\Http\Headers;
-use Thesis\Http\StreamingBody;
 
 final class PrefixedBody extends StreamingBody
 {

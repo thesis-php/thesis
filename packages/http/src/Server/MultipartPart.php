@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
+use Thesis\Http\Body\StreamingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
-use Thesis\Http\StreamingBody;
 use const Thesis\Http\EMPTY_HEADERS;
 
 /**

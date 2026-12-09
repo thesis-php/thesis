@@ -7,9 +7,12 @@
   Calling `queue()` directly from a `pcntl_signal()` handler is unsupported: it could interrupt a queue update.
   This lets the loop use an ordinary FIFO without handling reentrant writes during that update.
 - Every top-level symbol (class, interface, trait, enum, function, constant) in `src/` is marked either `@api`
-  or `@internal` in its PHPDoc, never both. Internal symbols live in an `Internal` namespace inside the package or one of its components
-  (for example, `Thesis\Http\Server\Internal\...`) and nothing else does, so the namespace alone tells a user what is safe to depend on.
-  Tests are not marked: they are not part of the API.
+  or `@internal` in its PHPDoc, never both. An `Internal` namespace contains only internal symbols, so callers can
+  recognize private implementation details by name. Put each internal symbol in the `Internal` namespace
+  of the package or component that owns it. A wholly internal subsystem
+  can have its own namespace under that `Internal`. When several components share an internal symbol,
+  place it under their nearest common owner. Rejected: mirroring the public component tree under a single
+  package-wide `Internal`, which separates a component from its implementation.
 - Public symbols normally live in `Thesis\<Name>\`. A package whose main entry point is named after the package
   may expose it in `Thesis\`, for example `Thesis\Dispatcher` or `Thesis\exceptionally()`.
   A root function may have public variants alongside it when they perform the same operation and their names

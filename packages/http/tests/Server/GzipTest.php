@@ -9,12 +9,14 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Server\Internal\GzipBody;
+use Thesis\Http\Body\StringBody;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
+use Thesis\Http\Server\Middleware\Gzip;
+use Thesis\Http\Server\Middleware\Internal\GzipBody;
 use Thesis\Http\Server\Stub\PrefixedBody;
 use Thesis\Http\Status;
-use Thesis\Http\StringBody;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
 
@@ -25,7 +27,7 @@ final readonly class GzipTest
 
     public function __construct()
     {
-        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
     }
 
     public function refusesExcludedRepresentations(): void

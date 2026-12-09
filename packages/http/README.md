@@ -30,6 +30,9 @@ Handlers receive a non-cloneable `Request` and return a `Response`. Response cop
 For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
 Use `$request->uri->getRawQuery()` for the original query string.
 
+The streaming contract is `Thesis\Http\Body`. Import `StringBody`, `FileBody`, `IterableBody`, `StreamingBody`
+and `ReplayableBody` from the `Thesis\Http\Body` namespace.
+
 Message constructors, `withHeaders()` and `StringBody` trailers accept a `Headers` object or an array
 mapping each field name to a string or list of strings.
 
@@ -62,7 +65,7 @@ return Response::eventStream(static function () use ($events) {
 
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
 Use `Response::html($body)` for a UTF-8 HTML string or stream.
-For a local file, use `Response::html(new FileBody($path))` with `Thesis\Http\FileBody`.
+For a local file, use `Response::html(new FileBody($path))` with `Thesis\Http\Body\FileBody`.
 The body opens the file and gets its size from the same handle. Both constructors default to status 200.
 Use `withAddedHeaders()` to append field lines to the response, or `withHeader()` to replace its `Content-Type`.
 
@@ -77,7 +80,7 @@ the media type in your handler. It takes the body once and returns an array with
 Exceeding the byte limit or PHP's input limits throws `OverflowException`. If the server locks `display_errors` on,
 form decoding throws `RuntimeException` because PHP silently drops fields over its nesting limit.
 
-Use `$request->takeMultipartForm()` to take a multipart/form-data body once and stream its parts in
+Use `$request->takeMultipartForm()` to take a multipart/form-data body once and stream its `Thesis\Http\Server\MultipartPart` objects in
 wire order. Names are literal and may repeat. Each part is a reader with a field name, an optional
 client-supplied filename and an optional content type. Finish using the part before advancing.
 The next iteration skips any unread bytes. Closing an unfinished part abandons the form.
@@ -174,26 +177,26 @@ Serve HTTP/1 requests on one or more TCP or Unix listeners. Each connection runs
 Requests on the same connection run in order. The handler receives a `Thesis\Http\Server\Request`
 and a `Thesis\Http\Server\Context` shared by all requests to the server. The request exposes the accepted socket’s
 `localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Server\Response`.
-`Thesis\Http\Server\Server` defines two PHPStan types for this signature. The server constructor accepts
+`Thesis\Http\Server` defines two PHPStan types for this signature. The server constructor accepts
 `Handler` and stores the resulting closure as `HandlerClosure`. Import the latter with
-`@phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server`.
+`@phpstan-import-type HandlerClosure from \Thesis\Http\Server`.
 
 ### Routing
 
 Build a `Router` once and pass it directly to `Server`. The constructor accepts an iterable of routes. Pass one method, a non-empty list of methods, or `null` to each `Route`. Named constructors such as `Route::get()` and `Route::post()` cover every method in `Method`.
 Use `Route::any()` for the fallback. Each route handler receives the request
-and the server context. Inside the route handler and its middleware, `Thesis\Http\Server\routeMatch($request)` returns the active match.
-Use `Thesis\Http\Server\routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
+and the server context. Inside the route handler and its middleware, `Thesis\Http\Server\Router\routeMatch($request)` returns the active match.
+Use `Thesis\Http\Server\Router\routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
 Outside dispatch `routeMatch()` returns null. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
 
 ```php
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Route;
+use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Router;
-use Thesis\Http\Server\Server;
-use function Thesis\Http\Server\routeParam;
+use Thesis\Http\Server;
+use function Thesis\Http\Server\Router\routeParam;
 
 $router = new Router([
     Route::get('/users/me', static fn() => new Response(body: 'Current user')),
@@ -236,8 +239,13 @@ The router answers the former with 204 and the latter with 501.
 Percent escapes are decoded once. An invalid escape, an encoded slash or a NUL yields 400.
 For example, `/users/a%252Fb` passes `a%2Fb` to the handler.
 
-By default, routing errors and server-generated 500 responses carry a small HTML page with the status code
-and its standard reason phrase when known. Pass an optional `Server\ErrorHandler` to the server to customize routing errors and 500 responses:
+The default `Server\ErrorHandler\HtmlErrorHandler` returns an HTML page for routing errors and server-generated
+500 responses. For an API, pass `errorHandler: new Server\ErrorHandler\JsonErrorHandler()` to the server.
+It returns [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457.html) with
+`Content-Type: application/problem+json`. For example, a missing route produces
+`{"status":404,"title":"Not Found"}`. The handler omits `title` when the reason phrase is unknown.
+
+Pass an optional `Server\ErrorHandler` to the server to customize routing errors and 500 responses:
 
 ```php
 $errorHandler = new class implements \Thesis\Http\Server\ErrorHandler {
@@ -306,7 +314,7 @@ controlled by trusted writers because path resolution and opening the file are s
 use Thesis\Async\Group;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Server;
+use Thesis\Http\Server;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\async;
 
@@ -340,14 +348,14 @@ in iteration order, ignoring keys. An empty iterable returns the original handle
 concurrent requests.
 
 ```php
-use Thesis\Http\Server\Server;
-use Thesis\Http\Server\Pipeline;
+use Thesis\Http\Server;
+use Thesis\Http\Server\Middleware\Pipeline;
 
 $pipeline = Pipeline::wrap($handler, [$accessLog, $authorization]);
 $server = new Server($config, $pipeline);
 ```
 
-Install ext-zlib and use `new Thesis\Http\Server\Gzip()` to negotiate gzip on a handler. It streams the compressed body and forwards trailers.
+Install ext-zlib and use `new Thesis\Http\Server\Middleware\Gzip()` to negotiate gzip on a handler. It streams the compressed body and forwards trailers.
 Compression weakens strong ETags and removes digests of the original bytes. The middleware adds `Accept-Encoding` to `Vary` on eligible responses, including when the client receives the original body.
 
 The first middleware receives the request first and the response last.
@@ -367,15 +375,15 @@ A retry runs downstream code again, so any side effects from an earlier attempt 
 
 #### Cross-origin requests
 
-Use `Server\Cors` to share responses with browser code from other origins. Origins match exactly,
+Use `Server\Middleware\Cors` to share responses with browser code from other origins. Origins match exactly,
 including scheme and port. Pass `['*']` for public access, or list origins explicitly to allow credentials.
 Methods default to GET and HEAD. List any additional request header names a browser may ask to send.
 
 ```php
 use Thesis\Http\Server\Response;
-use Thesis\Http\Server\Cors;
-use Thesis\Http\Server\Pipeline;
-use Thesis\Http\Server\Route;
+use Thesis\Http\Server\Middleware\Cors;
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Router;
 
 $cors = new Cors(
@@ -412,6 +420,7 @@ only for an allowed origin and method. The handler remains responsible for autho
 The server constructor takes a `Config` and the request handler and does no I/O.
 Pass an integer port to listen on `127.0.0.1`. With `new Config(0)`, the OS chooses the port.
 To specify the address, pass a string such as `'0.0.0.0:8080'` or `'[::1]:8080'`, or pass an `InetAddress`.
+Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 For Unix, pass an absolute socket path such as `'/run/app.sock'`. Use `UnixEndpoint` for a relative path.
 Both endpoint types let you set `backlog`, which defaults to 511. `TcpEndpoint` also takes `reusePort` and `noDelay`.
 
@@ -478,7 +487,7 @@ claims the body for that listener. For an early 413 or 417 the server exposes th
 
 ### Server logging
 
-Pass a PSR-3 logger to `ServerLogger`. It logs startup and shutdown at info, HTTP failures at error,
+Pass a PSR-3 logger to `Server\Log`. It logs startup and shutdown at info, HTTP failures at error,
 and TLS failures and rejected request heads at debug. The TCP startup message includes a URL with the bound port.
 Wildcard listeners use a loopback URL and keep the bound address in the log context. Enable the optional access log to record each
 finished request at info, including its method, path, status, write outcome and duration
@@ -486,10 +495,10 @@ in milliseconds. The path excludes the query string.
 
 ```php
 use Thesis\Dispatcher;
-use Thesis\Http\Server\Server;
-use Thesis\Http\Server\ServerLogger;
+use Thesis\Http\Server;
+use Thesis\Http\Server\Log;
 
-$server = new Server($config, $handler, dispatcher: new Dispatcher([new ServerLogger($logger, accessLog: true)]));
+$server = new Server($config, $handler, dispatcher: new Dispatcher([new Log($logger, accessLog: true)]));
 ```
 
 ### Behind Nginx

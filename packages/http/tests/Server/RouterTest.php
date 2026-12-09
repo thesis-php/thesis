@@ -10,11 +10,19 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
+use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\Router\MethodNotAllowed;
+use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server\Router\RouteFailure;
+use Thesis\Http\Server\Router\RouteMatch;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\getRequest;
+use function Thesis\Http\Server\Router\routeMatch;
+use function Thesis\Http\Server\Router\routeParam;
 
 #[Test]
 final readonly class RouterTest
@@ -23,7 +31,7 @@ final readonly class RouterTest
 
     public function __construct()
     {
-        $this->context = new Context(new DefaultErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
     }
 
     public function listsOriginalRoutesInRegistrationOrder(): void

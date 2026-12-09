@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Thesis\Http\Body;
+use Thesis\Http\Body\IterableBody;
 use Thesis\Http\Headers;
-use Thesis\Http\IterableBody;
 use Thesis\Http\Server\Internal\PendingBody;
 use Thesis\Http\SetCookie;
 use Thesis\Http\Status;

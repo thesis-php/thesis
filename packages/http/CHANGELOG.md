@@ -15,7 +15,13 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
-- Import the server, its request and response, and multipart form types from `Thesis\Http\Server`.
+- Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
+
+- Import the shared body implementations and `ReplayableBody` from `Thesis\Http\Body`.
+
+- Import route definitions, match results and route lookup functions from `Thesis\Http\Server\Router`.
+
+- Import the server request, response and multipart form types from `Thesis\Http\Server`.
 
 - Move socket addresses, TLS and client IP from the server context to the request. Share one context across all listeners.
 
@@ -37,7 +43,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
-- Add `Server\Cors` middleware for a router or individual handler, with credentials, exposed response headers
+- Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
   and a configurable preflight cache lifetime.
 
 - Stream multipart form fields and file uploads with `Request::takeMultipartForm()`.
@@ -63,7 +69,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Add status constants and reason phrases for 205 Reset Content and 300 Multiple Choices.
 
-- Negotiate streaming gzip compression with the server middleware `Server\Gzip`.
+- Negotiate streaming gzip compression with the server middleware `Server\Middleware\Gzip`.
 
 - Supply headers and string body trailers as arrays, request URIs as strings, and queries as encoded strings or parameter arrays.
 - Append field lines with `Response::withAddedHeaders()`.
@@ -77,16 +83,17 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Use `Router::$list` to read the original routes in registration order.
 - Cancel the active server exchange when the peer disconnects after sending the request body.
 
-- Log server events and optional per-request access records to a PSR-3 logger with `ServerLogger`.
+- Log server events and optional per-request access records to a PSR-3 logger with `Server\Log`.
 - Observe server, connection, request and routing events through a dispatcher in place of the server error callback.
   RequestStarted, RouteMatched and RequestEnded carry the request object. The server emits RequestEnded with duration, status and response write outcome.
   Handlers and middleware can publish application events through `Context::$dispatcher`.
 
 - Server middleware receives the server context as the second argument of `handle()`, before `$next`.
-- Serve a default HTML page for routing errors and server-generated 500 responses.
+- Format routing errors and server-generated 500 responses with `Server\ErrorHandler\HtmlErrorHandler` by default
+  or select `Server\ErrorHandler\JsonErrorHandler` for RFC 9457 Problem Details.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.
-- Read the active route in handlers and middleware with `Server\routeMatch($request)` or a single parameter with `Server\routeParam($request, $name)`.
+- Read the active route in handlers and middleware with `Server\Router\routeMatch($request)` or a single parameter with `Server\Router\routeParam($request, $name)`.
 - Serve HEAD with a GET handler. The server suppresses the response body and preserves representation headers.
 - Create routes with named constructors for each standard HTTP method and `Route::any()` for a fallback.
   Use `pattern:` for the path template and read it from `Route::$pattern`.
@@ -97,7 +104,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Share immutable headers, HTTP methods and status codes across roles.
 - Read streaming bodies incrementally or collect a whole unread payload. Replayable bodies can open independent readers.
 - Intercept server exchanges with `Server\Middleware`.
-  Pass an iterable to `Server\Pipeline::wrap()` to run ordered middleware and retry after the next handler returns or throws.
+  Pass an iterable to `Server\Middleware\Pipeline::wrap()` to run ordered middleware and retry after the next handler returns or throws.
 - Serve multiple TCP or Unix endpoints with one `Server`, with TLS and connection limits per endpoint.
   Start listening with `Server::start($group)` and wait for active exchanges with `stop()`.
 - Serve TCP and Unix connections concurrently with a bounded number of open sockets.

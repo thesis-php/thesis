@@ -10,9 +10,9 @@ use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Config\TrustedProxy;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
-use Thesis\Http\Server\TrustedProxy;
 use Thesis\Net\Address;
 use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
@@ -28,7 +28,7 @@ use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
  */
 final class Listener
 {
