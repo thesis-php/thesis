@@ -79,6 +79,6 @@ export async function prepareGuides(packages) {
       '---', '', `[Continue](${link})`, '',
     ].join('\n'));
   }
-  await writePage('/', '---\nlayout: page\ntitle: Documentation\n---\n\n<DocsHome />\n');
+  await writePage('/', '---\nlayout: page\ntitle: Thesis — Structured concurrency for PHP\ntitleTemplate: false\n---\n\n<DocsHome />\n');
   return { components: sidebar, guides, sectionLinks };
 }
