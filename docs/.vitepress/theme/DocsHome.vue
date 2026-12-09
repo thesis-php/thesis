@@ -34,6 +34,8 @@ const { theme, isDark } = useData();
             <mask id="trail-window" maskUnits="userSpaceOnUse" x="14" y="0" width="402" height="228">
               <rect x="14" width="402" height="228" fill="url(#trail-fade)"/>
             </mask>
+            <!-- The lower calf turns around its centre on a gentler curve inside the trail. -->
+            <path id="lower-run" d="M100 99 C143 99 148 172 181 172 H278 C297 172 303 101 345 101"/>
           </defs>
           <text class="php-tag" x="14" y="126" dy="0.5ex" textLength="57" aria-hidden="true">&lt;?php</text>
           <g class="trails">
@@ -43,21 +45,21 @@ const { theme, isDark } = useData();
           </g>
           <g class="still">
             <use href="#elephant" x="26" y="58" width="78" height="59"/>
-            <use href="#elephant" x="183" y="10" width="44" height="33"/>
-            <use href="#elephant" x="227" y="164" width="44" height="33"/>
+            <use href="#elephant" x="183" y="5" width="44" height="33"/>
+            <use href="#elephant" x="227" y="156" width="44" height="33"/>
           </g>
           <g class="running">
-            <g v-for="(trail, i) in ['upper-trail', 'lower-trail']" :key="trail" opacity="0">
-              <animateMotion dur="4.911s" repeatCount="indefinite" calcMode="linear"
-                :keyTimes="i === 0 ? '0;0.1501;0.6266;1' : '0;0.1501;0.7976;1'" :keyPoints="i === 0 ? '0.24;0.24;0.76;0.76' : '0.18;0.18;0.80;0.80'">
+            <g v-for="(trail, i) in ['upper-trail', 'lower-run']" :key="trail" opacity="0">
+              <animateMotion rotate="auto" dur="4.911s" repeatCount="indefinite" calcMode="linear"
+                :keyTimes="i === 0 ? '0;0.125;0.65;1' : '0;0.085;0.85;1'" :keyPoints="i === 0 ? '0.18;0.18;0.82;0.82' : '0;0;1;1'">
                 <mpath :href="'#' + trail"/>
               </animateMotion>
               <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4.911s" repeatCount="indefinite"
-                :keyTimes="i === 0 ? '0;0.1501;0.1990;0.5900;0.6266;1' : '0;0.1501;0.1990;0.7611;0.7976;1'"/>
+                :keyTimes="i === 0 ? '0;0.125;0.175;0.59;0.65;1' : '0;0.085;0.12;0.795;0.85;1'"/>
               <g>
                 <animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0"
                   dur="0.24s" repeatCount="indefinite"/>
-                <use href="#elephant" x="-22" y="-33" width="44" height="33"/>
+                <use href="#elephant" x="-22" :y="i === 0 ? -38 : -16.5" width="44" height="33"/>
               </g>
             </g>
             <g mask="url(#trail-window)">
