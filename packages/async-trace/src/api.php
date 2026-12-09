@@ -10,14 +10,15 @@ use Thesis\SourceLocation\CallSite;
  * Records task events until stop() or program shutdown.
  *
  * @api
- * @param non-empty-string|null $path base path to which the recorder appends .jsonl and .html
- * @param non-empty-string|null $dir directory for relative trace paths
+ * @param non-empty-string|null $path output base path, or a directory ending in / to mirror the entry script
  * @param bool|null $history keep a timestamped recording for each run
+ * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
+ * @throws \InvalidArgumentException if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened
  */
-function startTracing(?string $path = null, ?string $dir = null, ?bool $history = null): Tracing
+function startTracing(?string $path = null, ?bool $history = null, ?string $mount = null): Tracing
 {
-    return Tracing::open($path, $dir, $history, CallSite::immediate()?->location);
+    return Tracing::open($path, $history, $mount, CallSite::immediate()?->location);
 }
 
 /**
@@ -26,15 +27,16 @@ function startTracing(?string $path = null, ?string $dir = null, ?bool $history 
  * @api
  * @template T
  * @param callable(): T $fn
- * @param non-empty-string|null $path base path to which the recorder appends .jsonl and .html
- * @param non-empty-string|null $dir directory for relative trace paths
+ * @param non-empty-string|null $path output base path, or a directory ending in / to mirror the entry script
  * @param bool|null $history keep a timestamped recording for each run
+ * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
  * @return T
+ * @throws \InvalidArgumentException if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened
  */
-function trace(callable $fn, ?string $path = null, ?string $dir = null, ?bool $history = null): mixed
+function trace(callable $fn, ?string $path = null, ?bool $history = null, ?string $mount = null): mixed
 {
-    $tracing = Tracing::open($path, $dir, $history, CallSite::immediate()?->location);
+    $tracing = Tracing::open($path, $history, $mount, CallSite::immediate()?->location);
 
     try {
         return $fn();

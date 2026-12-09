@@ -9,8 +9,10 @@ lives here. The format is described in `README.md`.
   Create the ignore file exclusively so concurrent recorders preserve existing Git rules.
 
 - Hold each JSONL file lock, including for timestamped recordings, until the HTML export finishes. Concurrent recorders use separate JSONL files
-  and publish to the same HTML path. Resolve script-derived and relative paths under THESIS_TRACE_DIR (default var/traces). Absolute paths bypass it. Apply history mode to the chosen base path before appending .jsonl and .html.
+  and publish to the same HTML path. Resolve relative paths from the PHP working directory. A trailing slash (including the default var/traces/) appends the script-derived name. Apply history mode to the chosen base path before appending .jsonl and .html.
 
+- Capture the path map when recording starts. Show the local JSONL path first, then the host path if it differs. Use host paths for Studio and editor links and their tooltips.
+  Keep recorded paths for file access, JSONL and snippet lookup. The journal link already uses the browser’s local path.
 - For wait compression, count a task that emitted TaskBodyEnded as waiting until TaskEnded. Its children may still be running.
 - When revealing a journal event, use the part of the journal visible in the browser window. A row inside the journal can still be below the viewport.
 - On the event axis, use the same recording indices for ruler labels and grid lines. Zoom changes the tick spacing.

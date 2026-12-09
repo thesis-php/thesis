@@ -36,8 +36,8 @@
 
   const embedded = document.getElementById('trace-data');
   if (!embedded) throw Error('No recording is embedded in this HTML file.');
-  const { name: fileName, contents, sources = {} }: {
-    name: string; contents: string; sources?: Record<string, Record<number, string>>;
+  const { name: fileName, contents, mount, sources = {} }: {
+    name: string; contents: string; mount?: { host: string; local: string } | null; sources?: Record<string, Record<number, string>>;
   } = JSON.parse(embedded.textContent!);
   const { events, startedAt, taskById } = readRecording(contents);
   const tasks = Array.from(taskById.values());
@@ -50,26 +50,21 @@
     catch { /* The theme still applies to this page. */ }
   }
   let editor = $state('phpstorm');
-  let recordedRoot = $state('');
-  let localRoot = $state('');
   try {
     const saved = JSON.parse(localStorage.getItem('thesis-trace-editor') ?? '{}');
     if (saved.editor === 'vscode') editor = saved.editor;
-    if (typeof saved.recordedRoot === 'string') recordedRoot = saved.recordedRoot;
-    if (typeof saved.localRoot === 'string') localRoot = saved.localRoot;
   } catch { /* Preferences are optional for local HTML files. */ }
   $effect(() => {
     try {
-      if (editor === 'phpstorm' && !recordedRoot && !localRoot) localStorage.removeItem('thesis-trace-editor');
-      else localStorage.setItem('thesis-trace-editor', JSON.stringify({ editor, recordedRoot, localRoot }));
+      if (editor === 'phpstorm') localStorage.removeItem('thesis-trace-editor');
+      else localStorage.setItem('thesis-trace-editor', JSON.stringify({ editor }));
     }
     catch { /* The settings still apply to this page. */ }
   });
+  function hostPath(file: string) {
+    return mount && file.startsWith(mount.local + '/') ? mount.host + file.slice(mount.local.length) : file;
+  }
   function editorLink(file: string, line: number) {
-    const root = recordedRoot.replace(/\/+$/, '');
-    if (recordedRoot.startsWith('/') && localRoot.startsWith('/') && file.startsWith(root + '/')) {
-      file = localRoot.replace(/\/+$/, '') + file.slice(root.length);
-    }
     return editor === 'vscode'
       ? 'vscode://file' + file.split('/').map(encodeURIComponent).join('/') + ':' + line + ':1'
       : 'phpstorm://open?file=' + encodeURIComponent(file) + '&line=' + line;
@@ -463,7 +458,6 @@
     theme = 'system';
     delete document.documentElement.dataset.theme;
     editor = 'phpstorm';
-    recordedRoot = localRoot = '';
     speed = 0.1;
     changeAxis('event');
     expandedWaits.clear();
@@ -530,7 +524,8 @@
 {/snippet}
 
 {#snippet sourceLink(location: { file: string; line: number }, name?: string | null)}
-  <a class="source-link" href={editorLink(location.file, location.line)} data-tip={location.file + ':' + location.line}>{#if name}{name}{:else}{@render locationLabel(location)}{/if}</a>
+  {@const file = hostPath(location.file)}
+  <a class="source-link" href={editorLink(file, location.line)} data-tip={file + ':' + location.line}>{#if name}{name}{:else}{@render locationLabel(location)}{/if}</a>
 {/snippet}
 
 {#snippet eventDetail(entry: Entry, text: string)}
@@ -792,8 +787,6 @@
     <section aria-labelledby="source-settings">
       <h3 id="source-settings">Source links</h3>
       <label class="preference-row">Open in <span class="select-control"><select bind:value={editor}><option value="phpstorm">PhpStorm</option><option value="vscode">VS Code</option></select><ChevronDown size={14} aria-hidden="true" /></span></label>
-      <label class="preference-row">Recorded directory <input type="text" bind:value={recordedRoot} placeholder="/app" /></label>
-      <label class="preference-row">Local directory <input type="text" bind:value={localRoot} placeholder="/home/me/project" /></label>
     </section>
   </div>
   <footer class="settings-footer">

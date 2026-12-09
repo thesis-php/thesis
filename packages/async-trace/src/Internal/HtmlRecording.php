@@ -15,8 +15,9 @@ use function Thesis\exceptionally;
  */
 final class HtmlRecording
 {
-    public static function save(string $path, string $html, ?float $deadline): void
+    public static function save(string $path, string $html, ?float $deadline, ?Mount $mount): void
     {
+        $mountJson = json_encode($mount, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $directory = \dirname($html);
         $temporary = exceptionally(static fn() => tempnam($directory, '.trace-'));
 
@@ -25,9 +26,9 @@ final class HtmlRecording
 
             try {
                 if ($deadline === null) {
-                    self::write($path, $output);
+                    self::write($path, $output, $mountJson);
                 } else {
-                    self::export($path, $output, $deadline);
+                    self::export($path, $output, $deadline, $mountJson);
                 }
             } finally {
                 exceptionally(static fn() => fclose($output));
@@ -44,7 +45,7 @@ final class HtmlRecording
     /**
      * @param resource $output
      */
-    public static function write(string $path, mixed $output): void
+    public static function write(string $path, mixed $output, string $mountJson): void
     {
         $viewer = exceptionally(static fn() => file_get_contents(\dirname(__DIR__, 2) . '/resources/trace.html'));
         $parts = explode('<!-- embedded recording -->', $viewer);
@@ -58,7 +59,8 @@ final class HtmlRecording
         $input = exceptionally(static fn() => fopen($path, 'r'));
 
         try {
-            $header = '<script type="application/json" id="trace-data">{"name":' . $name . ',"contents":"';
+            $header = '<script type="application/json" id="trace-data">{"name":' . $name
+                . ',"mount":' . $mountJson . ',"contents":"';
             self::append($output, $parts[0] . $header);
 
             $locations = [];
@@ -83,7 +85,7 @@ final class HtmlRecording
     /**
      * @param resource $output
      */
-    private static function export(string $path, mixed $output, float $deadline): void
+    private static function export(string $path, mixed $output, float $deadline, string $mountJson): void
     {
         if (hrtime(true) >= $deadline) {
             throw new \RuntimeException('The HTML export timed out.');
@@ -96,7 +98,7 @@ final class HtmlRecording
         $php = \PHP_SAPI === 'cli' ? PHP_BINARY : PHP_BINDIR . '/php';
         $script = \dirname(__DIR__, 2) . '/resources/snapshot.php';
         $process = @proc_open(
-            command: [$php, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=', $script, $path],
+            command: [$php, '-d', 'auto_prepend_file=', '-d', 'auto_append_file=', $script, $path, $mountJson],
             descriptor_spec: [
                 0 => ['file', '/dev/null', 'r'],
                 1 => ['file', '/dev/null', 'w'],

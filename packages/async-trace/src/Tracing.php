@@ -29,27 +29,30 @@ final class Tracing
     /**
      * @internal
      * @param non-empty-string|null $path
-     * @param non-empty-string|null $dir
      */
-    public static function open(?string $path, ?string $dir, ?bool $history, ?Location $location): self
-    {
+    public static function open(
+        ?string $path,
+        ?bool $history,
+        ?string $mount,
+        ?Location $location,
+    ): self {
         try {
-            $base = $path ?? self::environmentPath('THESIS_TRACE_PATH') ?? self::scriptPath();
+            $parsedMount = Internal\Mount::parse($mount ?? self::environmentPath('THESIS_TRACE_MOUNT'));
+            $base = $path ?? self::environmentPath('THESIS_TRACE_PATH') ?? self::DIRECTORY . '/';
 
-            if (!str_starts_with($base, '/')) {
-                $directory = $dir ?? self::environmentPath('THESIS_TRACE_DIR') ?? self::DIRECTORY;
-                self::prepareDirectory($directory);
-                $root = exceptionally(static fn() => realpath($directory));
-                $base = $root . '/' . $base;
+            if (str_ends_with($base, '/')) {
+                $base .= self::scriptPath();
             }
 
-            self::prepareDirectory(\dirname($base . '.html'));
-
+            $directory = \dirname($base . '.html');
+            self::prepareDirectory($directory);
+            $root = exceptionally(static fn() => realpath($directory));
+            $base = rtrim($root, '/') . '/' . basename($base);
             $history ??= getenv('THESIS_TRACE_HISTORY') === '1';
             $mask = umask(0o077);
 
             try {
-                return self::createRecording($base, $history, $location);
+                return self::createRecording($base, $history, $parsedMount, $location);
             } finally {
                 umask($mask);
             }
@@ -57,11 +60,6 @@ final class Tracing
             throw new \RuntimeException("Cannot open trace recording: {$error->getMessage()}", previous: $error);
         }
     }
-
-    /**
-     * @var non-empty-string
-     */
-    private readonly string $path;
 
     private readonly int|false $pid;
 
@@ -77,15 +75,14 @@ final class Tracing
      * @param resource $stream
      */
     private function __construct(
-        string $path,
+        private readonly string $path,
         private readonly mixed $stream,
         private readonly string $html,
+        private readonly ?Internal\Mount $mount,
         ?Location $location,
     ) {
         $this->detach = attachObserver(new Dispatcher([new JsonWriter($stream, location: $location)]));
         $this->pid = getmypid();
-        $resolved = realpath($path);
-        $this->path = $resolved === false ? $path : $resolved;
 
         if (self::$active === null) {
             // Loading the exporter during shutdown can exhaust the remaining PHP memory.
@@ -105,8 +102,10 @@ final class Tracing
         self::$shutdownMemory ??= str_repeat(' ', 128 * 1024);
         $this->number = ++self::$lastNumber;
         self::$active[$this->number] = $this;
-        $this->report($location === null ? 'Started' : "Started from {$location}");
-        $this->report("Writing JSONL to {$this->path}");
+        $this->report($location === null
+            ? 'Started'
+            : "Started from {$this->displayPath($location->file)}:{$location->line}");
+        $this->reportJsonlPath('Writing JSONL to');
     }
 
     /**
@@ -139,15 +138,30 @@ final class Tracing
 
         try {
             exceptionally(fn() => fflush($this->stream));
-            Internal\HtmlRecording::save($this->path, $this->html, $deadline);
-            $url = 'file://' . str_replace('%2F', '/', rawurlencode($this->html));
+            Internal\HtmlRecording::save($this->path, $this->html, $deadline, $this->mount);
+            $url = 'file://' . str_replace('%2F', '/', rawurlencode($this->displayPath($this->html)));
             $this->report("Open in Studio → {$url}");
         } catch (\Throwable $error) {
             $this->report("Cannot save Trace Studio HTML: {$error->getMessage()}");
-            $this->report("Saved JSONL to {$this->path}");
+            $this->reportJsonlPath('Saved JSONL to');
         } finally {
             @fclose($this->stream);
         }
+    }
+
+    private function reportJsonlPath(string $label): void
+    {
+        $this->report("{$label} {$this->path}");
+        $hostPath = $this->displayPath($this->path);
+
+        if ($hostPath !== $this->path) {
+            $this->report("JSONL file on host: {$hostPath}");
+        }
+    }
+
+    private function displayPath(string $path): string
+    {
+        return $this->mount?->hostPath($path) ?? $path;
     }
 
     private function report(string $message): void
@@ -207,15 +221,17 @@ final class Tracing
             return;
         }
 
+        self::prepareDirectory(\dirname($directory));
+
         try {
-            exceptionally(static fn() => mkdir($directory, 0o700, recursive: true));
+            exceptionally(static fn() => mkdir($directory, 0o700));
         } catch (\ErrorException $error) {
             if (!is_dir($directory)) {
                 throw $error;
             }
         }
 
-        if ($directory === self::DIRECTORY) {
+        if (exceptionally(static fn() => realpath($directory)) === realpath(self::DIRECTORY)) {
             self::createIgnoreFile();
         }
     }
@@ -238,8 +254,12 @@ final class Tracing
         }
     }
 
-    private static function createRecording(string $base, bool $history, ?Location $location): self
-    {
+    private static function createRecording(
+        string $base,
+        bool $history,
+        ?Internal\Mount $mount,
+        ?Location $location,
+    ): self {
         if ($history) {
             $base .= '.' . date('Y-m-d\TH-i-s');
         }
@@ -277,7 +297,7 @@ final class Tracing
                 if ($locked !== null) {
                     exceptionally(static fn() => ftruncate($stream, 0));
 
-                    return new self($path, $stream, $html, $location);
+                    return new self($path, $stream, $html, $mount, $location);
                 }
             } catch (\Throwable $error) {
                 @fclose($stream);

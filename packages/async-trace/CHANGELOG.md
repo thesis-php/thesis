@@ -10,10 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Task suspensions expose the call site with the PHP function and class names.
-- Configure both `startTracing()` and `trace()` with `path`, `dir`, and `history`. Each argument overrides its corresponding environment variable (`THESIS_TRACE_PATH`, `THESIS_TRACE_DIR`, or `THESIS_TRACE_HISTORY`).
+- Configure both `startTracing()` and `trace()` with `path`, `history`, and `mount`. Each argument overrides its corresponding environment variable (`THESIS_TRACE_PATH`, `THESIS_TRACE_HISTORY`, or `THESIS_TRACE_MOUNT`).
 - `startTracing()` returns a `Tracing` handle. Call `$tracing->stop()` to finish early or let shutdown save the snapshot.
 
-- The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show its JSONL path at startup.
+- The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show the JSONL path at startup and on export failure, followed by the host path when it differs.
 - The JSONL header gives the wall-clock time of the first event in `startedAt`. Its `$schema` field links to the JSON Schema describing the header and all task events.
 - `TaskEventCodec` encodes and decodes task events from `Thesis\Async\Event` directly.
 - `Thesis\Async\Trace\trace()` writes task events to a file (mirroring the entry script’s path in `./var/traces/` by default, with a timestamp suffix when using `THESIS_TRACE_HISTORY=1`) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with the JSONL path printed if export fails.

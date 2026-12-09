@@ -75,12 +75,20 @@ Each non-null argument overrides its environment variable for that recording.
 
 | Argument | Environment variable | Default |
 | --- | --- | --- |
-| `path` | `THESIS_TRACE_PATH` | Entry script path without the `.php` suffix |
-| `dir` | `THESIS_TRACE_DIR` | `var/traces` under the working directory |
+| `path` | `THESIS_TRACE_PATH` | `var/traces/` |
 | `history` | `THESIS_TRACE_HISTORY` | `false`. Set the variable to `1` to enable history. |
+| `mount` | `THESIS_TRACE_MOUNT` | No mapping |
 
-A relative `path` starts in `dir`. An absolute `path` bypasses `dir`. Both extensions are appended to the full path.
-For example, `startTracing(path: 'jobs/run', dir: 'logs')` writes `logs/jobs/run.jsonl` and `logs/jobs/run.html`.
+Set `mount` to `/host/project:/workspace` to open console paths and Studio source links on the host.
+For example, in Compose run from the project root, use `THESIS_TRACE_MOUNT: "${PWD}:/workspace"`.
+The equivalent PHP option is `mount: '/host/project:/workspace'`. With `/host/project` or `/host/project:`,
+the recorder uses its working directory at recording start as the second path. Use absolute directories without colons.
+An empty string disables mapping. Paths outside the mapped directory keep their original names.
+The JSONL and source snippets use the recorded paths.
+
+Relative paths start in the PHP working directory. A trailing slash keeps the entry script’s name and subdirectories.
+For example, running `jobs/run.php` with `path: 'logs/'` writes `logs/jobs/run.jsonl` and `logs/jobs/run.html`.
+Use `path: 'logs/jobs/run'` to write to that same pair of files from any entry script.
 With `history: true`, both names include the same timestamp before the extension, such as
 `logs/jobs/run.2026-12-09T14-30-05.html`. Recordings started in the same second get a numeric suffix.
 An open failure throws before the callback runs. The callback returns its result or propagates its exception.
@@ -90,7 +98,8 @@ it saves a standalone HTML snapshot beside the recording and prints its full `fi
 for recorded locations under the current working directory, with up to two lines on either side. Open the HTML file
 directly or send that file to someone.
 On `exit()` or a PHP fatal error, a separate PHP process builds the HTML from the partial JSONL.
-The recorder prints the HTML URL on success and the JSONL path if saving the snapshot fails.
+At startup and on export failure, the recorder prints the JSONL path used by PHP. If mapping changes that path,
+it also prints the host path on a separate line. A successful export prints the HTML URL.
 Active recordings share a five-second export deadline at shutdown. At the deadline the recorder stops the child process,
 removes the incomplete snapshot and prints the JSONL path. An application that handles `SIGCHLD` can receive it when the child process exits.
 If saving the HTML fails, the recorder reports the error to stderr.

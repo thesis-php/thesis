@@ -64,7 +64,8 @@ docker compose run --rm -p 127.0.0.1:18080:18080 -e THESIS_TRACE_PATH=/workspace
 ```
 
 Each request handler runs in a task named after its method and path, such as `GET /wait/250ms`.
-Open `demo.html` in the checkout. Without the environment variable, open `var/traces/packages/demo/app.html`.
+Press Ctrl-C, then open the printed Studio link. Compose maps `/workspace` to the checkout for console and editor links.
+With the command above, the snapshot is `demo.html` in the checkout. Without the environment variable, open `var/traces/packages/demo/app.html`.
 
 To watch the demo in Docker, run this from the same directory:
 

@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 const template = await readFile(new URL('../../../resources/trace.html', import.meta.url), 'utf8');
 const fixture = await readFile(new URL('./catalog.jsonl', import.meta.url), 'utf8');
 
-async function openViewer(t, contents = fixture) {
+async function openViewer(t, contents = fixture, mount = null) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -17,7 +17,7 @@ async function openViewer(t, contents = fixture) {
   const dir = await mkdtemp(join(tmpdir(), 'trace-studio-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'catalog.html');
-  const data = JSON.stringify({ name: 'catalog.jsonl', contents }).replaceAll('<', '\\u003c');
+  const data = JSON.stringify({ name: 'catalog.jsonl', contents, mount }).replaceAll('<', '\\u003c');
   await writeFile(path, template.replace('<!-- embedded recording -->',
     () => '<script type="application/json" id="trace-data">' + data + '</script>'));
   await page.goto(pathToFileURL(path).href);
@@ -39,6 +39,14 @@ test('selecting a child in the journal expands its branch and keeps selection ac
     assert.equal(await page.locator('.event.active code').first().textContent(), 'E3');
     assert.equal(await page.locator('.row.selected').getAttribute('data-task-id'), '2');
   }
+});
+
+test('source links use the embedded mount and the journal uses the opened snapshot directory', async t => {
+  const page = await openViewer(t, fixture, { host: '/host project', local: '/app' });
+  const link = page.locator('a[href="phpstorm://open?file=%2Fhost%20project%2Findex.php&line=12"]').first();
+  assert.equal(await link.getAttribute('data-tip'), '/host project/index.php:12');
+  const journal = await page.getByRole('link', { name: 'catalog.jsonl' }).getAttribute('href');
+  assert.equal(new URL(journal).searchParams.get('file'), new URL(page.url()).pathname.replace(/\.html$/, '.jsonl'));
 });
 
 test('a recording stopped before its first event opens the empty timeline', async t => {
