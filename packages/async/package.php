@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization.',
+    description: 'Native structured concurrency for PHP.',
     licenseSince: 2026,
     version: '0.1',
     keywords: [
@@ -42,4 +43,6 @@ return new Manifest(
             reason: "The property is non-negative-int, the parameter is positive-int: promotion would lose the property's type.",
         ),
     ],
+    dist: ['assets'],
+    documentation: new Documentation(icon: 'workflow'),
 );

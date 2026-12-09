@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { icons } from '@iconify-json/lucide';
@@ -36,6 +36,10 @@ export async function prepareGuides(packages, base) {
     }
     sections.push('[Changelog](CHANGELOG.md)');
     await writePage('/' + dir + '/', sections.join('\n\n') + '\n');
+    const assets = resolve('../packages', dir, 'assets');
+    if (existsSync(assets)) {
+      await symlink(assets, resolve(directory, dir, 'assets'), 'dir');
+    }
   }
   if (packages.length === 1) {
     const url = '/' + packages[0].dir + '/';

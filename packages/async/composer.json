@@ -1,6 +1,6 @@
 {
     "name": "thesis/async",
-    "description": "Experimental fiber event loop with task tracing, timers, channels, locks and lazy initialization.",
+    "description": "Native structured concurrency for PHP.",
     "keywords": [
         "php",
         "async",
