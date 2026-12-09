@@ -19,7 +19,7 @@
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import Flag from '@lucide/svelte/icons/flag';
   import Pause from '@lucide/svelte/icons/pause';
-  import Plus from '@lucide/svelte/icons/plus';
+  import Elephant from './Elephant.svelte';
   import Play from '@lucide/svelte/icons/play';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import Info from '@lucide/svelte/icons/info';
@@ -632,7 +632,7 @@
           <span>{'D{N}'} · Daemon</span>
         </div>
         <div class="legend">
-          <span><span class="marker created" aria-hidden="true"><Plus /></span>Created</span>
+          <span><span class="marker created" aria-hidden="true"><Elephant /></span>Created</span>
           <span><span class="marker" aria-hidden="true"><Play /></span>Started</span>
           <span><i class="slice" aria-hidden="true"></i>Running</span>
           <span><i class="slice wait" aria-hidden="true"></i>Suspended</span>

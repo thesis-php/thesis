@@ -3,7 +3,7 @@ import Flag from '@lucide/svelte/icons/flag';
 import Hand from '@lucide/svelte/icons/hand';
 import Check from '@lucide/svelte/icons/check';
 import X from '@lucide/svelte/icons/x';
-import Plus from '@lucide/svelte/icons/plus';
+import Elephant from './Elephant.svelte';
 import Play from '@lucide/svelte/icons/play';
 import type { Entry } from './recording';
 
@@ -11,7 +11,7 @@ export const outcomeIcons = { Failed: ExclamationMark, Cancelled: X, Returned: C
 
 export function markerIcon(entry: Entry) {
   switch (entry.event) {
-    case 'TaskCreated': return Plus;
+    case 'TaskCreated': return Elephant;
     case 'TaskStarted': return Play;
     case 'TaskEnded': return outcomeIcons[entry.outcome];
     case 'TaskCancellationRequested': return Hand;

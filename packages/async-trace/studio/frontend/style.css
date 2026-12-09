@@ -364,6 +364,8 @@ h3 { margin: 6px 0; font: 20px var(--mono); }
 .segmented button:focus-visible svg { stroke-width: 3; }
 
 @media (hover: hover) {
+  .source-link:hover { color: light-dark(#193575, color-mix(in srgb, var(--brand) 75%, var(--text))); }
+
   :is(.sources, .transport, .timeline-heading) button:enabled:hover,
   .settings-button:enabled:hover {
     background: color-mix(in srgb, var(--brand) 6%, var(--panel));
