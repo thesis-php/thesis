@@ -14,6 +14,38 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class NestedAsyncTest
 {
+    public function aFinishedGroupRejectsNewChildren(): void
+    {
+        $group = async(static fn(Group $group) => $group);
+        Expect::exception(\LogicException::class)->withMessage('The group has finished.');
+        $group->task(static fn() => null);
+    }
+
+    public function cancellingACompletedTaskPreservesItsResult(): void
+    {
+        $task = async(static fn(Group $group) => $group->task(static fn() => 42));
+        $task->cancel();
+        Assert::same($task->await(), 42);
+    }
+
+    public function anotherTaskCannotStartWorkThroughACancelledGroup(): void
+    {
+        /** @var Deferred<Group> */
+        $ready = new Deferred();
+        $result = async(static function (Group $owner) use ($ready) {
+            $task = $owner->daemon(static function (Group $group) use ($ready) {
+                $ready->complete($group);
+                shield(checkpoint(...));
+            });
+            $group = $ready->await();
+            $task->cancel();
+
+            return thrown(static fn() => $group->task(static fn() => null));
+        });
+
+        Assert::instanceOf($result, TaskCancelled::class);
+    }
+
     public function aMainCallbackCannotStartWorkThroughACancelledGroup(): void
     {
         $error = null;
@@ -453,10 +485,21 @@ final class NestedAsyncTest
     {
         $failure = new \DomainException();
         $caught = thrown(static fn() => async(static function (Group $group) use ($failure) {
-            $child = $group->task(static fn() => throw $failure);
+            $child = $group->task(static function (Group $child) use ($failure) {
+                $child->task(static fn() => throw $failure);
+
+                try {
+                    checkpoint();
+                } finally {
+                    // The owner starts awaiting this child after the grandchild has already cancelled it.
+                    shield(checkpoint(...));
+
+                    throw $failure;
+                }
+            });
 
             try {
-                checkpoint();
+                delay(sec(20));
             } finally {
                 Assert::same(thrown(static fn() => shield($child->await(...))), $failure);
             }

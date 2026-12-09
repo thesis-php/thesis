@@ -11,6 +11,20 @@ use Thesis\Dispatcher;
 #[Test]
 final class ObserveTest
 {
+    public function detachingTwiceNotifiesOnlyOnce(): void
+    {
+        $calls = 0;
+        $detach = attachObserver(new Dispatcher([
+            static function (Event\ObserverDetached $event) use (&$calls) {
+                ++$calls;
+            },
+        ]));
+        $detach();
+        $detach();
+
+        Assert::same($calls, 1);
+    }
+
     public function tracesAJoinAndTheFinalOutcome(): void
     {
         $events = [];

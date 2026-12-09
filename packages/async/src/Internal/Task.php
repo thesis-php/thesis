@@ -252,7 +252,9 @@ final class Task implements TaskI, Group, Scope
 
     public function cancelChildrenForCleanup(): void
     {
-        $this->children?->requestCancellation(CancelCause::CancelChildren, self::current());
+        // Only a running worker calls this on its owner.
+        \assert($this->children !== null);
+        $this->children->requestCancellation(CancelCause::CancelChildren, self::current());
     }
 
     private function cancelAndJoinIfRunning(): void
@@ -401,7 +403,9 @@ final class Task implements TaskI, Group, Scope
             if ($awaitedByParent && $this->failureWaiter !== null) {
                 // A deadline joins through cleanup even if its caller has been cancelled.
                 $this->failureWaiter->throwIfCancelledUnlessShielded();
-                $this->failureWaiter->children?->acknowledgeFailure($this);
+                // The awaiting parent keeps its children until its body finishes.
+                \assert($this->failureWaiter->children !== null);
+                $this->failureWaiter->children->acknowledgeFailure($this);
             }
         } catch (\Throwable $error) {
             if ($awaitedByParent && $this->failureWaiter !== null) {

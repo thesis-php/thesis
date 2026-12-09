@@ -11,6 +11,17 @@ use function Thesis\Async\Tests\thrown;
 #[Test]
 final class FiberLocalTest
 {
+    public function aCopyKeepsTheDefaultAndStartsWithoutBindings(): void
+    {
+        $value = new FiberLocal('default');
+        $value->with('bound', static function () use ($value) {
+            $copy = clone $value;
+            Assert::false($copy->isset());
+            Assert::same($copy->get(), 'default');
+            Assert::same($copy->with('other', $value->get(...)), 'bound');
+        });
+    }
+
     public function boundNullIsNotReplacedByDefault(): void
     {
         /** @var FiberLocal<?string> */

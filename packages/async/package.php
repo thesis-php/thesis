@@ -44,5 +44,6 @@ return new Manifest(
         ),
     ],
     dist: ['assets'],
+    requireFullMsi: true,
     documentation: new Documentation(icon: 'workflow'),
 );
