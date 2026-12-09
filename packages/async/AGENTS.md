@@ -6,8 +6,9 @@
   The body can return or throw while the task is still waiting for children.
   Call the task started by `timeout()` a task and its callable the body.
 - `Group` is the interface for starting children. `Task` is the handle for awaiting or cancelling the same task.
+  Only `Internal\Task` implements these two interfaces.
   A child can be an ordinary child or a daemon. The parent owns both.
-- Return `Awaitable<T>` when callers only need to await a task or deferred.
+- Applications can implement `Awaitable<T>` for their own operations. Return it when callers only need to await the result.
 - Awaiting a task delivers its result or throws. Joining a task waits for completion.
   A wait has a suspension. Name the object $suspension. A waiter is the task or fiber that waits. A wake signals that the wait can finish. The loop resumes the waiting fiber.
 

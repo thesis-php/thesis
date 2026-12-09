@@ -7,6 +7,8 @@ namespace Thesis\Async\Event;
 use Time\Duration;
 
 /**
+ * The runtime emits these task events. Application code must not implement or extend this interface.
+ *
  * @api
  * @phpstan-sealed TaskCreated|TaskStarted|TaskSuspended|TaskResumed|TaskCancellationRequested|TaskBodyEnded|TaskEnded
  */

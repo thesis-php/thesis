@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 The package was rewritten around a task-based event loop. Start a group with `async()` and children with `Group::task()`.
+The runtime provides both `Group` and `Task`. PHPStan rejects other implementations.
 
 ### Added
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 /**
+ * Implement this interface to expose the result of a custom asynchronous operation.
+ *
  * @api
  *
  * @template-covariant T = mixed

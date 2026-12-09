@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 /**
+ * The runtime passes a group to each task body. Application code must not implement or extend this interface.
+ *
  * @api
+ *
+ * @phpstan-sealed Internal\Task
  */
 interface Group
 {

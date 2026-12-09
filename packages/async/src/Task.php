@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 /**
+ * The runtime returns a handle for each child task. Application code must not implement or extend this interface.
+ *
  * @api
+ *
+ * @phpstan-sealed Internal\Task
  *
  * @template-covariant T = mixed
  * @extends Awaitable<T>
