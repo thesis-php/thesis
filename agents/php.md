@@ -7,6 +7,7 @@ is not here: the tools fix the code anyway. The rules of tests are in `tests.md`
 
 ### Form
 
+- Omit the opening `<?php` tag from every PHP example in documentation.
 - No syntax of PHP 8.6 yet (partial application, default values of `readonly` properties): not every analyzer
   parses it. The functions and classes of 8.6 (`Time\Duration`, `clamp()`) may be used. Rector applies the sets
   up to 8.5 only, for the same reason. A package whose manifest requires an older PHP has no syntax or API newer
