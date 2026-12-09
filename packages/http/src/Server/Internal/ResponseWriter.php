@@ -149,14 +149,14 @@ final class ResponseWriter implements Writer, Closer
             return;
         }
 
-        $shortLength = $remaining !== null && $remaining <= 8192;
+        $shortLength = $remaining !== null && $remaining <= 16 * 1024;
         $shortChunk = $head->framing === Framing::Chunked && \strlen($bytes) <= 8192
             && ($first === null || \strlen($first) <= 8192);
         $ready = $first !== null || $buffered || ($shortLength && $body->isBuffered);
 
         if ($ready && ($shortLength || $shortChunk)) {
             try {
-                $chunk = $first ?? self::readBody($body, $remaining, max: 8192);
+                $chunk = $first ?? self::readBody($body, $remaining, max: $remaining ?? 8192);
                 $first = null;
             } catch (\Throwable $error) {
                 $this->write($bytes);

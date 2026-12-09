@@ -248,13 +248,13 @@ contract for streaming bytes and trailers. Server implementation details live in
   next request while other clients run. A lone read starts its deadline after yielding.
   If the first bytes match the last head including its final delimiter,
   keep only the trailing bytes in the buffer. They may include a body and a pipelined request.
-  After a read below 2 KiB, ask for 2 KiB next time. A full 2 KiB read restores the usual 8 KiB size.
+  Read up to 16 KiB at the start of each keep-alive request, bounded by the configured head limit.
 - The keep-alive read can receive a whole head under the idle timeout. Keep bytes after its delimiter
   for the body or next request. Only a head that still needs bytes needs a head timer.
 - Keep-alive has no request count limit by default. This lets busy clients reuse the socket without periodic
   reconnects. The idle timeout still applies between requests. An explicit request limit closes after the last response.
 - Write a small string body with its response head. Reading a stream can wait for the peer to receive
-  the head, so send the head before reading a streaming body. A small fixed-length echo can share
+  the head, so send the head before reading a streaming body. A fixed-length echo of up to 16 KiB can share
   that write when the connection already has all its remaining input. A large string is already in memory:
   send it in blocks of up to 64 KiB to amortize the socket write and its timer. Read a regular FileBody in blocks of up to 16 KiB. Other streaming reads stay at 8 KiB.
 - Read Unix seconds for Date on final responses, including errors. The final WallClock follows system time.

@@ -1055,6 +1055,13 @@ keep-alive reads. On TLS 59.8% requested 32 KiB, none filled that read, and
 none reached 64 KiB. Keep the adaptive ladder experimental: this mix showed
 little CPU difference and no repeatable latency gain over fixed 16 KiB.
 
+The submitted server now reads up to 16 KiB on each keep-alive head wait and can write
+a ready fixed-length body of up to 16 KiB with its response head. On the official
+[8gbit rerun](https://github.com/http-arena/HttpArena/pull/1878#issuecomment-7538471529),
+CPU per reply fell from 159.33 to 122.08 µs and p99 from 337 to 269 µs against the
+[previous run](https://github.com/http-arena/HttpArena/pull/1878#issuecomment-7537923942).
+Rate was 49,302 and 49,267 replies/s respectively. Only 8gbit was remeasured.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s

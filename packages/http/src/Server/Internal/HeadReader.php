@@ -26,11 +26,6 @@ final class HeadReader
     private ?RequestHead $lastHead = null;
 
     /**
-     * @var positive-int
-     */
-    private int $readSize = 8192;
-
-    /**
      * @param 'http'|'https' $scheme the scheme of the connection
      */
     public function __construct(
@@ -53,7 +48,7 @@ final class HeadReader
             if ($isKeepAlive && $this->buffer->count() === 0) {
                 $this->buffer->drain();
                 // Once a byte arrives, the entire remainder shares one deadline.
-                $max = min($this->readSize, $this->config->maxHeadBytes);
+                $max = min(16 * 1024, $this->config->maxHeadBytes);
                 $first = $this->idle !== null && $this->input instanceof Socket
                     ? $this->idle->read($this->input, $max)
                     : ioTimeoutOr($this->config->idleTimeout, fn() => $this->input->read($max));
@@ -61,9 +56,6 @@ final class HeadReader
                 if ($first === null) {
                     return null;
                 }
-
-                // A short exchange needs little read space. Grow again if the peer fills it.
-                $this->readSize = \strlen($first) < 2048 ? 2048 : 8192;
 
                 // The delimiter is part of the match. Everything after it belongs to the body or the next request.
                 if ($this->lastWire !== null && $this->lastHead !== null && str_starts_with($first, $this->lastWire)) {
