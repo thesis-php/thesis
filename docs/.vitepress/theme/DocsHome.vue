@@ -90,13 +90,13 @@ const { theme, isDark } = useData();
     <nav aria-label="Documentation sections">
       <a :href="withBase(theme.sectionLinks.guides)">
         <span class="pages" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="arrow" aria-hidden="true">↗</span>
+        <span class="arrow" aria-hidden="true">→</span>
         <h2>Guides</h2>
         <p>Learn structured concurrency, one example at a time.</p>
       </a>
       <a :href="withBase(theme.sectionLinks.components)">
         <span class="blocks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="arrow" aria-hidden="true">↗</span>
+        <span class="arrow" aria-hidden="true">→</span>
         <h2>Components</h2>
         <p>Explore the packages and look up their APIs.</p>
       </a>
@@ -171,6 +171,7 @@ nav {
 nav a {
   position: relative;
   padding: clamp(24px, 4vw, 44px);
+  padding-bottom: 60px;
   border: 1px solid var(--vp-c-divider);
   border-radius: 16px;
   background: color-mix(in srgb, var(--vp-c-bg) 44%, transparent);
@@ -180,9 +181,17 @@ nav a {
 
 h2 { margin-top: 28px; font-size: clamp(32px, 4vw, 50px); }
 nav p { margin-top: 10px; line-height: 1.5; }
-nav a:is(:hover, :focus-visible) h2 { text-decoration: underline; text-underline-offset: 5px; }
+nav a:is(:hover, :focus-visible) {
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 55%, var(--vp-c-divider));
+}
 nav a:focus-visible { outline: 3px solid var(--vp-c-text-1); outline-offset: 3px; }
-.arrow { position: absolute; top: 22px; right: 28px; font-size: 27px; }
+.arrow { position: absolute; bottom: 22px; right: 28px; font-size: 27px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  nav a { transition: border-color 240ms ease-out; }
+  .arrow { transition: transform 240ms ease-out; }
+  nav a:is(:hover, :focus-visible) .arrow { transform: translateX(4px); }
+}
 
 .pages, .blocks { height: 44px; width: 52px; display: block; position: relative; }
 .pages i { position: absolute; width: 34px; height: 38px; border: 2px solid; border-radius: 3px; background: var(--vp-c-bg-soft); }
