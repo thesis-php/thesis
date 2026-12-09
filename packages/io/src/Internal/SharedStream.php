@@ -85,7 +85,7 @@ final class SharedStream implements Reader, Writer, Closer
                 $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
 
                 if (!self::ready($stream, write: false)) {
-                    if (!$this->wait(write: false)) {
+                    if (!$this->watcher->readable()) {
                         throw new StreamClosed('The stream was closed while reading.');
                     }
 
@@ -119,32 +119,31 @@ final class SharedStream implements Reader, Writer, Closer
         }
 
         $this->pacer->pace();
+        // The local permit releases at scope exit. LocalMutex only wakes the next writer.
         $lock = $this->writeMutex->acquire();
+        $length = \strlen($bytes);
 
-        try {
-            $length = \strlen($bytes);
+        $written = 0;
 
-            for ($written = 0; $written < $length; $written += $sent) {
-                $stream = $this->stream ?? throw new StreamClosed('The stream was closed while writing.');
-                $sent = 0;
+        while ($written < $length) {
+            $stream = $this->stream ?? throw new StreamClosed('The stream was closed while writing.');
 
-                if (!self::ready($stream, write: true)) {
-                    if (!$this->wait(write: true)) {
-                        throw new StreamClosed('The stream was closed while writing.');
-                    }
-
-                    continue;
+            if (!self::ready($stream, write: true)) {
+                if (!$this->watcher->writable()) {
+                    throw new StreamClosed('The stream was closed while writing.');
                 }
 
-                error_clear_last();
-                $sent = @fwrite($stream, substr($bytes, $written, self::PIPE_BUF));
-
-                if ($sent === false) {
-                    throw new WriteFailed(lastError('Failed to write to the stream.'));
-                }
+                continue;
             }
-        } finally {
-            $lock->release();
+
+            error_clear_last();
+            $sent = @fwrite($stream, substr($bytes, $written, self::PIPE_BUF));
+
+            if ($sent === false) {
+                throw new WriteFailed(lastError('Failed to write to the stream.'));
+            }
+
+            $written += $sent;
         }
     }
 
@@ -159,14 +158,6 @@ final class SharedStream implements Reader, Writer, Closer
         $this->stream = null;
         $this->watcher->close();
         @fclose($stream);
-    }
-
-    /**
-     * Waits until a read or a write may not block, false once the stream is closed.
-     */
-    private function wait(bool $write): bool
-    {
-        return $write ? $this->watcher->writable() : $this->watcher->readable();
     }
 
     /**

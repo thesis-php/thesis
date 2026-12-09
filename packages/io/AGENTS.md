@@ -85,5 +85,7 @@ The README documents the stream and buffer APIs and their design decisions.
 
 ## Tests
 
+- Test standard-stream behavior on a `SharedStream` in the test process as well as through a child. Infection
+  installs its mutant in the test process. A separately launched PHP interpreter loads the original source.
 - `BufferFuzzTest` compares `Buffer` with the deliberately naive `ReferenceBuffer` on random sequences of operations.
   A new `Buffer` method gets a counterpart in `ReferenceBuffer` with a different algorithm and joins the fuzz test.

@@ -126,11 +126,12 @@ final class DnsResolver implements Resolver
         }
 
         // An absolute name skips the search domains: its answer may differ from that of the name without the dot.
+        // Swapping the two private key formats keeps the two entries distinct.
+        // @infection-ignore Ternary
         $cacheKey = $absolute ? "{$name}." : $name;
         $cached = $this->cache[$cacheKey] ?? null;
 
-        // An entry that expires in this very nanosecond is as good as expired: no test can hit it.
-        if ($cached !== null && /* @infection-ignore GreaterThan */ $cached->expiresAt > toNs(now())) {
+        if ($cached !== null && $cached->expiresAt > toNs(now())) {
             return $cached->addresses;
         }
 

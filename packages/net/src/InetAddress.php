@@ -23,6 +23,8 @@ final readonly class InetAddress implements Address
 
         $ip = trim($parts[1], '[]');
         $port = (int) $parts[2];
+        // The regex requires a non-empty IP and decimal port digits. This assertion narrows their types.
+        // @infection-ignore LogicalAnd
         \assert($ip !== '' && $port >= 0);
 
         if ($port > 65535) {

@@ -56,7 +56,7 @@ final class Stream implements Reader, Writer, Closer
     /**
      * Only allocated on contention. A rendezvous hands ownership directly to the first waiting writer.
      *
-     * @var ?Channel<true>
+     * @var ?Channel<null>
      */
     private ?Channel $waitingWriters = null;
 
@@ -141,7 +141,9 @@ final class Stream implements Reader, Writer, Closer
         }
 
         if ($this->writing) {
-            ($this->waitingWriters ??= new Channel(0))->receive();
+            // A negative capacity also buffers nothing. Capacity one parks a spare token after the last
+            // writer leaves. The next writer takes it immediately, with the same order and extra work.
+            ($this->waitingWriters ??= new Channel(/* @infection-ignore DecrementInteger, IncrementInteger */ 0))->receive();
         }
 
         $this->writing = true;
@@ -167,8 +169,8 @@ final class Stream implements Reader, Writer, Closer
                     return;
                 }
 
-                if ($sent === 0 && !$this->watcher->writable()) {
-                    throw new StreamClosed('The stream was closed while writing.');
+                if ($sent === 0) {
+                    $this->watcher->writable();
                 }
 
                 $chunk = substr($bytes, $written, self::WRITE_CHUNK);
@@ -180,7 +182,7 @@ final class Stream implements Reader, Writer, Closer
 
             throw $error;
         } finally {
-            $this->writing = $this->waitingWriters?->trySend(true) === SendResult::Sent;
+            $this->writing = $this->waitingWriters?->trySend(null) === SendResult::Sent;
         }
     }
 

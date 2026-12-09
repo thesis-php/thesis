@@ -7,12 +7,18 @@ namespace Thesis\Net;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Async\Channel;
 use Thesis\Async\Group;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\now;
 use function Thesis\Async\queue;
+use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
+use function Thesis\Time\sec;
 
 #[Test]
 final class ServerTest
@@ -32,7 +38,7 @@ final class ServerTest
 
         $accepted = async(static function (Group $group) use ($server) {
             $accepted = $group->task($server->accept(...));
-            delay(ms(10));
+            checkpoint();
             $server->close();
 
             return $accepted->await();
@@ -56,16 +62,15 @@ final class ServerTest
         $server = listen('127.0.0.1', 0);
 
         async(static function (Group $group) use ($server) {
-            $closed = false;
-            $closing = $group->task(static function () use ($server, &$closed) {
-                $server->awaitClose();
-                $closed = true;
-            });
-            delay(ms(10));
-            Assert::false($closed);
+            $closing = $group->task($server->awaitClose(...));
+            $other = $group->task($server->awaitClose(...));
+            checkpoint();
+            Assert::false($closing->isDone);
+            Assert::false($other->isDone);
 
             $server->close();
             $closing->await();
+            $other->await();
             $server->awaitClose();
             Assert::true($server->isClosed);
         });
@@ -101,30 +106,55 @@ final class ServerTest
         Assert::same($greetings, ['hello a', 'hello b', 'hello c']);
     }
 
+    #[VirtualTime(shuffle: false)]
+    public function backsOffAfterCompetingAcceptsWakeForOneConnection(): void
+    {
+        $server = listen('127.0.0.1', 0);
+        $address = 'tcp://' . $server->address;
+        timeout(sec(10), static function (Group $group) use ($server, $address) {
+            // One connection wakes all accepts. One wins and the others back off.
+            // On their retry, the losers wait for readability before starting their next backoff.
+            $delays = [0, 5, 0, 10, 0, 20, 0, 40, 0, 80, 0, 160, 0, 320, 0, 640, 0, 1000, 0, 1000];
+            /** @var Channel<Socket|null> */
+            $accepted = new Channel(0);
+
+            foreach ($delays as $_) {
+                $group->task(static fn() => $accepted->send($server->accept()));
+            }
+
+            checkpoint();
+
+            foreach ($delays as $delay) {
+                checkpoint();
+                $start = now();
+                $client = stream_socket_client($address);
+                \assert($client !== false);
+                checkpoint();
+                checkpoint();
+                Assert::notNull($accepted->receive());
+                Assert::equals(now()->sub($start), ms($delay));
+                fclose($client);
+            }
+        });
+        $server->close();
+    }
+
+    #[VirtualTime(shuffle: false)]
     public function acceptsAConnectionAsSoonAsItArrives(): void
     {
         $server = listen('127.0.0.1', 0);
-        \assert($server->address instanceof InetAddress);
-        $port = $server->address->port;
-
-        // An accept that polled with the backoff of a failed accept would look at 315 ms, then at 635 ms:
-        // the connection comes in the middle, where a delay in the start of the accept shifts nothing.
-        $latency = async(static function (Group $group) use ($server, $port) {
-            $accepted = $group->task(static function () use ($server) {
-                $server->accept();
-
-                return hrtime(true);
-            });
-            delay(ms(400));
-            $connectedAt = hrtime(true);
-            $client = connect('127.0.0.1', $port);
-            $acceptedAt = $accepted->await();
-            $client->close();
-
-            return $acceptedAt - $connectedAt;
+        async(static function (Group $group) use ($server) {
+            $accepted = $group->task($server->accept(...));
+            delay(ms(1));
+            $start = now();
+            $client = stream_socket_client('tcp://' . $server->address);
+            \assert($client !== false);
+            checkpoint();
+            checkpoint();
+            Assert::notNull($accepted->await());
+            Assert::equals(now(), $start);
+            fclose($client);
         });
-
-        Assert::true($latency < 50_000_000);
         $server->close();
     }
 

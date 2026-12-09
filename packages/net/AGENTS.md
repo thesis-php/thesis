@@ -39,7 +39,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   the stream: it yields for a tick after 16 calls in one tick, so a peer that never pauses, one that reads faster
   than we write (another process on the same host), or a flood of connections does not starve the event loop.
   It yields *before* the operation, so a cancelled read has taken nothing and a cancelled write has sent nothing.
-- A second `enableTls()` during a handshake is a `LogicException` (`$handshaking`): without it the second one
+- A second `enableTls()` during a handshake is a `LogicException` (`$tlsStarted`): without it the second one
   waits for good and its records mix with those of the first.
 - The `reading` flag is held for the whole `read()`. An overlapping read throws `ConcurrentRead` even when bytes
   have arrived for the pending read. Otherwise an overlapping read could take those bytes and leave the pending
@@ -129,5 +129,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `error_clear_last()` it tests: a later suspension lets other fibers replace it.
 - A test of leaked sockets counts `get_resources('stream')` with `gc_disable()`: the cycle collector frees
   a forgotten socket some time later, and whether it has run decides the count.
+- Competing accepts can all wake for one connection. On unshuffled virtual time, the winner accepts it and
+  the others wait out the backoff. Repeating this checks the doubling and cap without a wall-clock tolerance.
 - Timing tests against the backoff of `Server::accept()` (5 ms doubling) connect in the middle of a long gap
   between its polls: the start of an accept shifts them by tens of milliseconds.

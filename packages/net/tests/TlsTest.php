@@ -7,6 +7,7 @@ namespace Thesis\Net;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\TimedOut;
 use Thesis\Io\WriteFailed;
@@ -198,6 +199,7 @@ final class TlsTest
             $first = $group->task(static fn() => $client->enableTls($clientTls));
             delay(ms(10));
 
+            Assert::same($client->tryWrite('unused'), 0);
             // Without the check the second handshake waits for good.
             $failure = thrown(static fn() => timeout(sec(1), static fn() => $client->enableTls($clientTls)));
 
@@ -271,7 +273,12 @@ final class TlsTest
         ]);
 
         Assert::same($client->tryWrite('x'), 0);
+        /** @var Deferred<true> */
+        $ready = new Deferred();
+        $server->onReadHangUp(static fn() => $ready->complete(true));
         $client->write('y');
+        Assert::true(timeoutOr(sec(1), $ready->await(...), default: false));
+        Assert::true(timeoutOr(sec(1), $server->awaitReadHangUp(...), default: false));
         Assert::same($server->read(1), 'y');
     }
 

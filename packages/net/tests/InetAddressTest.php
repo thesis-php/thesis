@@ -18,6 +18,7 @@ final class InetAddressTest
      */
     #[DataSet(['127.0.0.1:0', '127.0.0.1', 0], 'IPv4 with an OS-assigned port')]
     #[DataSet(['[::1]:65535', '::1', 65535], 'IPv6 with the highest port')]
+    #[DataSet(['[FE80::A]:53', 'FE80::A', 53], 'uppercase IPv6')]
     public function parsesAddressWithPort(string $address, string $ip, int $port): void
     {
         Assert::equals(InetAddress::fromString($address), new InetAddress($ip, $port));

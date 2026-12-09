@@ -26,9 +26,9 @@ jobs:
           - {package: exceptionally, required: true}
           - {package: formatter, required: true}
           - {package: http, required: false}
-          - {package: io, required: false}
+          - {package: io, required: true}
           - {package: logger, required: true}
-          - {package: net, required: false}
+          - {package: net, required: true}
           - {package: process, required: false}
           - {package: source-location, required: true}
           - {package: testo-plugin, required: false}

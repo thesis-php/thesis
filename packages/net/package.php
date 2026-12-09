@@ -33,4 +33,5 @@ return new Manifest(
     ],
     optional: ['ext-intl', 'ext-sockets'],
     testoPlugins: [new EventLoopPlugin()],
+    requireFullMsi: true,
 );

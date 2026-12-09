@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Channel;
+use Thesis\Async\Deferred;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use function Thesis\Net\Internal\address;
@@ -57,9 +57,9 @@ final class Server
     private readonly Pacer $pacer;
 
     /**
-     * @var ?Channel<never>
+     * @var ?Deferred<null>
      */
-    private ?Channel $closed = null;
+    private ?Deferred $closed = null;
 
     /**
      * @param resource $stream
@@ -91,8 +91,6 @@ final class Server
     {
         $this->pacer->pace();
         $backoff = 5 * 1_000_000;
-        // As true, only the first wait would begin with the first backoff, 5 ms: too short for a test to tell.
-        // @infection-ignore FalseValue
         $woken = false;
 
         while ($this->stream !== null) {
@@ -127,9 +125,7 @@ final class Server
     public function awaitClose(): void
     {
         if (!$this->isClosed) {
-            foreach ($this->closed ??= new Channel(0) as $_) {
-                // Only closing the channel wakes the waiters.
-            }
+            ($this->closed ??= new Deferred())->await();
         }
     }
 
@@ -153,7 +149,7 @@ final class Server
             @unlink($this->unixPath);
         }
 
-        $this->closed?->close();
+        $this->closed?->complete(null);
         $this->closed = null;
     }
 }

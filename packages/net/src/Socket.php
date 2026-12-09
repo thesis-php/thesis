@@ -92,14 +92,14 @@ final class Socket implements Reader, Writer, Closer
     /**
      * Only allocated on contention. A rendezvous hands ownership directly to the first waiting writer.
      *
-     * @var ?Channel<true>
+     * @var ?Channel<null>
      */
     private ?Channel $waitingWriters = null;
 
     /**
-     * Whether {@see enableTls()} is in progress: a second handshake would interleave its records with the first.
+     * Plaintext writes stop as soon as the handshake starts. A failed handshake closes the socket.
      */
-    private bool $handshaking = false;
+    private bool $tlsStarted = false;
 
     /**
      * @param resource $stream
@@ -229,8 +229,8 @@ final class Socket implements Reader, Writer, Closer
                     return;
                 }
 
-                if ($sent === 0 && !$this->watcher->writable()) {
-                    throw new SocketClosed('The socket was closed while writing.');
+                if ($sent === 0) {
+                    $this->watcher->writable();
                 }
 
                 $chunk = substr($bytes, $written, self::WRITE_CHUNK);
@@ -263,7 +263,7 @@ final class Socket implements Reader, Writer, Closer
 
         $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
 
-        if ($this->writing || $this->tls !== null || $this->handshaking || !$this->pacer->tryPace()) {
+        if ($this->writing || $this->tlsStarted || !$this->pacer->tryPace()) {
             return 0;
         }
 
@@ -330,7 +330,7 @@ final class Socket implements Reader, Writer, Closer
             throw new \LogicException('TLS is already enabled.');
         }
 
-        if ($this->handshaking) {
+        if ($this->tlsStarted) {
             throw new \LogicException('TLS is already being enabled.');
         }
 
@@ -349,7 +349,7 @@ final class Socket implements Reader, Writer, Closer
         }
 
         stream_context_set_options($stream, ['ssl' => [...$options, 'peer_certificate' => null]]);
-        $this->handshaking = true;
+        $this->tlsStarted = true;
 
         try {
             while (true) {
@@ -376,8 +376,6 @@ final class Socket implements Reader, Writer, Closer
             $this->close();
 
             throw $error;
-        } finally {
-            $this->handshaking = false;
         }
 
         $this->tls = TlsInfo::fromStream($stream, $captured);
@@ -431,7 +429,8 @@ final class Socket implements Reader, Writer, Closer
     private function beginWrite(): void
     {
         if ($this->writing) {
-            ($this->waitingWriters ??= new Channel(0))->receive();
+            // A negative capacity never buffers a handoff either.
+            ($this->waitingWriters ??= new Channel(/* @infection-ignore DecrementInteger */ 0))->receive();
         }
 
         $this->writing = true;
@@ -439,6 +438,6 @@ final class Socket implements Reader, Writer, Closer
 
     private function endWrite(): void
     {
-        $this->writing = $this->waitingWriters?->trySend(true) === SendResult::Sent;
+        $this->writing = $this->waitingWriters?->trySend(null) === SendResult::Sent;
     }
 }

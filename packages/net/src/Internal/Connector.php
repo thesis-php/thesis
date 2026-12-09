@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal;
 
-use Thesis\Async\Cancelled;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
 use Thesis\Async\StreamWatcher;
@@ -73,7 +72,7 @@ final readonly class Connector
      */
     private static function race(array $ips, callable $attempt): Socket|string
     {
-        /** @var Channel<Socket|non-empty-string|\Throwable> room for every attempt to report */
+        /** @var Channel<Socket|non-empty-string> room for every attempt to report */
         $outcomes = new Channel(\count($ips));
 
         // Only two attempts that connect in one tick leave a socket in the channel, and no test can time that.
@@ -86,15 +85,7 @@ final readonly class Connector
 
                 foreach ($ips as $i => $ip) {
                     $group->daemon(static function () use ($attempt, $ip, $outcomes) {
-                        try {
-                            $outcome = $attempt($ip);
-                        } catch (Cancelled $error) {
-                            throw $error;
-                        } catch (\Throwable $error) {
-                            $outcome = $error;
-                        }
-
-                        $outcomes->send($outcome);
+                        $outcomes->send($attempt($ip));
                     });
                     ++$running;
 
@@ -114,10 +105,6 @@ final readonly class Connector
                         }
 
                         --$running;
-
-                        if ($outcome instanceof \Throwable) {
-                            throw $outcome;
-                        }
 
                         if ($outcome instanceof Socket) {
                             return $outcome;

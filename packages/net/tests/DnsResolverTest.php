@@ -12,9 +12,9 @@ use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\timeout;
-use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -187,33 +187,31 @@ final class DnsResolverTest
         Assert::same($addresses, ['10.0.0.1']);
     }
 
-    public function closesTheSocketsOfItsQueries(): void
+    #[DataSet(['udp', new Zone(silent: true)])]
+    #[DataSet(['tcp', new Zone(a: ['10.0.0.1'], truncated: true, byteByByte: true)])]
+    public function closesTheSocketsOfACancelledQuery(string $transport, Zone $zone): void
     {
-        // A socket left open is freed by the cycle collector some time later: the test must not depend on when.
-        gc_disable();
+        $before = get_resources('stream');
+        $opened = timeout(sec(2), static function (Group $group) use ($transport, $zone, $before) {
+            $dns = FakeDns::start($group, ['db.test' => $zone]);
+            $resolving = $group->task(static fn() => new DnsResolver([$dns->address])->resolve('db.test'));
 
-        try {
-            $before = \count(get_resources('stream'));
+            while (!\in_array("{$transport} db.test A", $dns->queries, strict: true)) {
+                checkpoint();
+            }
 
-            self::resolve(['big.test' => new Zone(a: ['10.0.0.1'], truncated: true)], 'big.test');
-            // cancelled while it waits for the answer over UDP, then over TCP
-            timeoutOr(ms(100), static fn() => self::resolve(['db.test' => new Zone(silent: true)], 'db.test'));
-            async(static function (Group $group) {
-                $dns = FakeDns::start($group, ['big.test' => new Zone(a: ['10.0.0.1'], truncated: true, byteByByte: true)]);
-                $resolving = $group->task(static fn() => new DnsResolver([$dns->address])->resolve('big.test'));
+            // Keep the descriptors alive so PHP's reference counting cannot close them for the resolver.
+            $opened = array_diff_key(get_resources('stream'), $before);
+            $resolving->cancel();
+            Assert::instanceOf(thrown($resolving->await(...)), TaskCancelled::class);
 
-                // the answer over TCP comes a byte at a time: once asked, the query is reading it
-                while (!\in_array('tcp big.test A', $dns->queries, strict: true)) {
-                    delay(ms(1));
-                }
+            return $opened;
+        });
 
-                $resolving->cancel();
-                Assert::instanceOf(thrown($resolving->await(...)), TaskCancelled::class);
-            });
+        Assert::notSame($opened, []);
 
-            Assert::same(\count(get_resources('stream')), $before);
-        } finally {
-            gc_enable();
+        foreach ($opened as $stream) {
+            Assert::false(\is_resource($stream));
         }
     }
 
@@ -257,18 +255,22 @@ final class DnsResolverTest
         }));
     }
 
-    public function cachesForTheTtl(): void
+    #[VirtualTime(shuffle: false)]
+    #[DataSet([2, 2])]
+    #[DataSet([100_000, 86_400])]
+    public function cachesForTheTtlUpToOneDay(int $ttl, int $expiresAfter): void
     {
-        $zone = new Zone(a: ['10.0.0.1'], ttl: 1);
+        $zone = new Zone(a: ['10.0.0.1'], ttl: $ttl);
 
-        $queries = async(static function (Group $group) use ($zone) {
+        $queries = async(static function (Group $group) use ($zone, $expiresAfter) {
             $dns = FakeDns::start($group, ['db.test' => $zone]);
             $resolver = new DnsResolver([$dns->address]);
 
             $resolver->resolve('db.test');
+            delay(sec($expiresAfter - 1));
             $resolver->resolve('db.test');
             Assert::same(\count($dns->queries), 2);
-            delay(ms(1010));
+            delay(sec(1));
             $resolver->resolve('db.test');
 
             return \count($dns->queries);
@@ -277,18 +279,36 @@ final class DnsResolverTest
         Assert::same($queries, 4);
     }
 
-    public function evictsTheOldestOfAFullCache(): void
+    #[VirtualTime(shuffle: false)]
+    public function onlyACacheableAnswerEvictsTheOldestOfAFullCache(): void
     {
-        $queries = self::queriesAfterFillingTheCache(new Zone(a: ['10.0.0.1']));
+        async(static function (Group $group) {
+            $zone = ['uncached.test' => new Zone(a: ['10.0.0.1'], ttl: 0), 'new.test' => self::a('10.0.0.1')];
 
-        Assert::same($queries, ['udp host0.test AAAA', 'udp host0.test A', 'udp host1.test AAAA', 'udp host1.test A']);
-    }
+            for ($i = 1; $i <= 1024; ++$i) {
+                $zone["host{$i}.test"] = self::a('10.0.0.1');
+            }
 
-    public function evictsNothingForAZeroTtl(): void
-    {
-        $queries = self::queriesAfterFillingTheCache(new Zone(a: ['10.0.0.1'], ttl: 0));
+            $dns = FakeDns::start($group, $zone);
+            $resolver = new DnsResolver([$dns->address]);
 
-        Assert::same($queries, ['udp host0.test AAAA', 'udp host0.test A', 'udp host0.test AAAA', 'udp host0.test A']);
+            for ($i = 1; $i <= 1024; ++$i) {
+                $resolver->resolve("host{$i}.test");
+            }
+
+            $dns->queries = [];
+            $resolver->resolve('uncached.test');
+            $resolver->resolve('uncached.test');
+            $resolver->resolve('host1.test');
+            Assert::same($dns->queries, ['udp uncached.test AAAA', 'udp uncached.test A', 'udp uncached.test AAAA', 'udp uncached.test A']);
+
+            $dns->queries = [];
+            $resolver->resolve('new.test');
+            $resolver->resolve('host2.test');
+            $resolver->resolve('host1.test');
+
+            Assert::same($dns->queries, ['udp new.test AAAA', 'udp new.test A', 'udp host1.test AAAA', 'udp host1.test A']);
+        });
     }
 
     public function doesNotCacheAZeroTtl(): void
@@ -329,38 +349,6 @@ final class DnsResolverTest
     {
         Assert::notSame(DnsResolver::system()->resolve('localhost'), []);
         Assert::same(DnsResolver::system(), DnsResolver::system());
-    }
-
-    /**
-     * Resolves host1.test to host1024.test into a cache that holds 1024, then host0.test of $next twice,
-     * then host2.test and host1.test, the oldest.
-     *
-     * @return list<string> the queries after the cache is full
-     */
-    private static function queriesAfterFillingTheCache(Zone $next): array
-    {
-        return async(static function (Group $group) use ($next) {
-            $zone = ['host0.test' => $next];
-
-            for ($i = 1; $i <= 1024; ++$i) {
-                $zone["host{$i}.test"] = self::a('10.0.0.1');
-            }
-
-            $dns = FakeDns::start($group, $zone);
-            $resolver = new DnsResolver([$dns->address]);
-
-            for ($i = 1; $i <= 1024; ++$i) {
-                $resolver->resolve("host{$i}.test");
-            }
-
-            $full = \count($dns->queries);
-            $resolver->resolve('host0.test');
-            $resolver->resolve('host0.test');
-            $resolver->resolve('host2.test');
-            $resolver->resolve('host1.test');
-
-            return \array_slice($dns->queries, $full);
-        });
     }
 
     /**

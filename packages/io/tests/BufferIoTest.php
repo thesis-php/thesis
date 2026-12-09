@@ -6,6 +6,7 @@ namespace Thesis\Io;
 
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 
@@ -110,6 +111,26 @@ final class BufferIoTest
         Assert::same($buffer->readUntil("\n"), 'fgh');
     }
 
+    #[DataSet([false], 'same cursor')]
+    #[DataSet([true], 'advanced cursor')]
+    public function fillUntilSearchesReplacedBytesFromTheStart(bool $advance): void
+    {
+        $buffer = new Buffer(bytes: 'abc');
+        $reader = new CallbackReader('x', static function () use ($buffer, $advance) {
+            $buffer->drain();
+
+            if ($advance) {
+                $buffer->write('x')->read(1);
+            }
+
+            $buffer->write('|');
+        });
+
+        $buffer->fillUntil($reader, '|');
+
+        Assert::same($buffer->drain(), '|x');
+    }
+
     public function fillUntilDoesNotReadWhenDelimiterIsBuffered(): void
     {
         $reader = new ChunkedReader('xyz');
@@ -210,7 +231,9 @@ final class BufferIoTest
         $failure = thrown(static fn() => $buffer->flush($writer));
 
         Assert::instanceOf($failure, WriteFailed::class);
-        Assert::same($buffer->drain(), 'bcd');
+        $retry = new RecordingWriter();
+        $buffer->flush($retry);
+        Assert::same($retry->writes, ['bcd']);
     }
 
     public function flushThatFailedKeepsOnlyTheUnreadBytesWrittenMeanwhile(): void
@@ -227,19 +250,29 @@ final class BufferIoTest
         Assert::same($buffer->drain(), 'abce');
     }
 
+    public function sliceCanFlushWhileItsSourceIsFlushing(): void
+    {
+        $buffer = new Buffer(bytes: 'a');
+        $output = new RecordingWriter();
+        $writer = new FailingWriter(static function () use ($buffer, $output) {
+            $buffer->write('b')->slice(1)->flush($output);
+        });
+
+        Assert::instanceOf(thrown(static fn() => $buffer->flush($writer)), WriteFailed::class);
+        Assert::same($output->writes, ['b']);
+        Assert::same($buffer->drain(), 'a');
+    }
+
     public function flushRejectsAnotherFlushInProgress(): void
     {
         $buffer = new Buffer(bytes: 'a');
-        $failure = null;
-        $writer = new FailingWriter(static function () use ($buffer, &$failure) {
+        $writer = new FailingWriter(static function () use ($buffer) {
             $buffer->write('b');
-            $failure = thrown(static fn() => $buffer->flush(new RecordingWriter()));
+            $buffer->flush(new RecordingWriter());
         });
 
-        thrown(static fn() => $buffer->flush($writer));
-
-        Assert::instanceOf($failure, \LogicException::class);
-        Assert::same($buffer->drain(), 'ab');
+        Expect::exception(\LogicException::class)->withMessage('Another fiber is flushing the buffer.');
+        $buffer->flush($writer);
     }
 
     public function flushDoesNotWriteEmptyBuffer(): void

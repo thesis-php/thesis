@@ -27,4 +27,5 @@ return new Manifest(
         'thesis/testo-plugin' => '*',
     ],
     testoPlugins: [new EventLoopPlugin()],
+    requireFullMsi: true,
 );

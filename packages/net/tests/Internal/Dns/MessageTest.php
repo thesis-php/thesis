@@ -180,6 +180,22 @@ final class MessageTest
         Message::parse(self::bytes('00018180000100010000000004746573740000010001c00c0001'), $query);
     }
 
+    public function rejectsMultipleQuestions(): void
+    {
+        $query = Message::query(1, 'test', Message::A);
+        Expect::exception(DnsFailed::class)->withMessage('Malformed response: 2 questions.');
+
+        Message::parse(self::bytes('000181800002000000000000'), $query);
+    }
+
+    public function rejectsAnInvalidOwnerLabel(): void
+    {
+        $query = Message::query(1, 'test', Message::A);
+        Expect::exception(DnsFailed::class)->withMessage('Malformed response: a bad label.');
+
+        Message::parse(self::bytes('0001818000010001000000000474657374000001000140'), $query);
+    }
+
     public function rejectsAQuery(): void
     {
         $query = Message::query(1, 'test', Message::A);

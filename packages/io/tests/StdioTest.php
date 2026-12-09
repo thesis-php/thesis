@@ -203,10 +203,120 @@ final class StdioTest
         Assert::same($stderr, "blocking\nblocking\n");
     }
 
+    #[DataSet([false], 'owned stream')]
+    #[DataSet([true], 'shared stream')]
+    public function silentErrorsUseTheFallbackMessage(bool $shared): void
+    {
+        stream_wrapper_register('selectable', SelectableStream::class);
+
+        try {
+            $handle = fopen('selectable://fail', 'r+');
+            \assert($handle !== false);
+            $stream = $shared ? new SharedStream($handle) : new Stream($handle);
+            @trigger_error('previous warning', E_USER_WARNING);
+            $failure = thrown(static fn() => $stream->read(1));
+            Assert::same($failure->getMessage(), 'Failed to read from the stream.');
+            @trigger_error('previous warning', E_USER_WARNING);
+            $failure = thrown(static fn() => $stream->write('x'));
+            Assert::same($failure->getMessage(), 'Failed to write to the stream.');
+        } finally {
+            stream_wrapper_unregister('selectable');
+        }
+    }
+
+    public function sharedWriteFitsEachCallWithinPipeBuf(): void
+    {
+        stream_wrapper_register('selectable', SelectableStream::class);
+
+        try {
+            $handle = fopen('selectable://record', 'w');
+            \assert($handle !== false);
+            new SharedStream($handle)->write(str_repeat('x', 8193));
+
+            Assert::same(SelectableStream::$writes, [4096, 4096, 1]);
+        } finally {
+            stream_wrapper_unregister('selectable');
+        }
+    }
+
+    public function sharedReadLeavesTheRemainingBytesOnTheDescriptor(): void
+    {
+        $pair = self::pair();
+        $reader = new SharedStream($pair[0]);
+        fwrite($pair[1], 'abc');
+
+        Assert::same($reader->read(1), 'a');
+        Assert::same(stream_get_meta_data($pair[0])['unread_bytes'], 0);
+        Assert::same($reader->read(2), 'bc');
+        $reader->close();
+        fclose($pair[1]);
+    }
+
+    #[DataSet([false], 'reads')]
+    #[DataSet([true], 'writes')]
+    public function sharedOperationsYieldAfterSixteenCalls(bool $write): void
+    {
+        $pair = self::pair();
+        $reader = new SharedStream($pair[0]);
+        fwrite($pair[1], str_repeat('x', 17));
+
+        async(static function (Group $group) use ($reader, $write) {
+            $tick = $group->task(static fn() => null);
+
+            $operation = $write ? static fn() => $reader->write('x') : static fn() => $reader->read(1);
+            $reader->write('');
+
+            for ($i = 0; $i < 16; ++$i) {
+                $operation();
+            }
+
+            Assert::false($tick->isDone);
+            $operation();
+            Assert::true($tick->isDone);
+        });
+        $reader->close();
+        fclose($pair[1]);
+    }
+
+    public function closingSharedStreamWakesItsReader(): void
+    {
+        $pair = self::pair();
+        $reader = new SharedStream($pair[0]);
+
+        timeout(sec(1), static function (Group $group) use ($reader) {
+            $pending = $group->task(static fn() => thrown(static fn() => $reader->read(1)));
+            delay(ms(1));
+            Assert::false($pending->isDone);
+            $reader->close();
+            $failure = $pending->await();
+            Assert::instanceOf($failure, StreamClosed::class);
+            Assert::same($failure->getMessage(), 'The stream was closed while reading.');
+        });
+        fclose($pair[1]);
+    }
+
+    public function sharedStreamWritesEveryChunkAndCloseIsIdempotent(): void
+    {
+        $pair = self::pair();
+        $writer = new SharedStream($pair[0]);
+        $peer = new Stream($pair[1]);
+        $bytes = random_bytes(16_385);
+
+        $writer->write('');
+        $writer->write($bytes);
+        $writer->close();
+        $writer->close();
+        $writer->write('');
+
+        Assert::same(readAll($peer), $bytes);
+        Assert::true($writer->isClosed);
+        Assert::instanceOf(thrown(static fn() => $writer->read(1)), StreamClosed::class);
+        Assert::instanceOf(thrown(static fn() => $writer->write('x')), StreamClosed::class);
+    }
+
     public function sharedStreamRejectsOverlapAndKeepsThePendingRead(): void
     {
-        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
-        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $pair = self::pair();
         $reader = new SharedStream($pair[0]);
         $peer = new Stream($pair[1]);
 
@@ -218,6 +328,8 @@ final class StdioTest
 
                 Assert::instanceOf(thrown(static fn() => $reader->read(1)), ConcurrentRead::class);
                 Assert::same($read->await(), 'x');
+                $peer->write('y');
+                Assert::same($reader->read(1), 'y');
             });
         } finally {
             $reader->close();
@@ -249,6 +361,17 @@ final class StdioTest
         $stderr = self::runChild($code, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], output: 2);
 
         Assert::same($stderr, 'blocking');
+    }
+
+    /**
+     * @return array{resource, resource}
+     */
+    private static function pair(): array
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+
+        return [$pair[0], $pair[1]];
     }
 
     /**

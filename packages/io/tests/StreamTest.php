@@ -6,6 +6,7 @@ namespace Thesis\Io;
 
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Lifecycle\AfterTest;
 use Testo\Test;
@@ -65,9 +66,10 @@ final class StreamTest
             timeout(sec(1), static function (Group $group) use ($stream) {
                 $group->task(static fn() => $stream->write('AA'));
                 $group->task(static fn() => $stream->write('B'));
+                $group->task(static fn() => $stream->write('C'));
             });
 
-            Assert::same(PausingWriteStream::$bytes, 'AAB');
+            Assert::same(PausingWriteStream::$bytes, 'AABC');
         } finally {
             stream_wrapper_unregister('pausing-write');
         }
@@ -304,42 +306,23 @@ final class StreamTest
         });
     }
 
-    public function readsThatNeverWaitStillLetOtherTasksRun(): void
+    #[DataSet([false], 'reads')]
+    #[DataSet([true], 'writes')]
+    public function readyOperationsYieldAfterSixteenCalls(bool $write): void
     {
-        $stream = new Stream(self::memory(str_repeat('x', 1000)));
+        $stream = new Stream(self::memory(str_repeat('x', 17)));
+        async(static function (Group $group) use ($stream, $write) {
+            $tick = $group->task(static fn() => null);
+            $operation = $write ? static fn() => $stream->write('x') : static fn() => $stream->read(1);
 
-        $readsWhenTicked = async(static function (Group $group) use ($stream) {
-            $done = new \stdClass();
-            $done->reads = 0;
-            $ticked = $group->task(static fn() => $done->reads);
-
-            for (; $done->reads < 1000; ++$done->reads) {
-                $stream->read(1);
+            for ($i = 0; $i < 16; ++$i) {
+                $operation();
             }
 
-            return $ticked->await();
+            Assert::false($tick->isDone);
+            $operation();
+            Assert::true($tick->isDone);
         });
-
-        Assert::true($readsWhenTicked < 1000);
-    }
-
-    public function writesThatNeverWaitStillLetOtherTasksRun(): void
-    {
-        $stream = new Stream(self::open('php://memory', 'w'));
-
-        $writesWhenTicked = async(static function (Group $group) use ($stream) {
-            $done = new \stdClass();
-            $done->writes = 0;
-            $ticked = $group->task(static fn() => $done->writes);
-
-            for (; $done->writes < 1000; ++$done->writes) {
-                $stream->write('x');
-            }
-
-            return $ticked->await();
-        });
-
-        Assert::true($writesWhenTicked < 1000);
     }
 
     public function readDoesNotAllocateTheWholeMaxUpFront(): void
@@ -352,6 +335,28 @@ final class StreamTest
         $right->read(512 * 1_048_576);
 
         Assert::true(memory_get_peak_usage() - $before < 4 * 1_048_576);
+    }
+
+    public function writeToAFullStreamLetsTheReaderDrainIt(): void
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $out = new Stream($pair[0]);
+        $in = new Stream($pair[1]);
+        $bytes = str_repeat('x', 65_536);
+
+        while (fwrite($pair[0], $bytes) > 0);
+
+        timeout(sec(1), static function (Group $group) use ($out, $in) {
+            $write = $group->task(static fn() => $out->write('!'));
+            checkpoint();
+            Assert::false($write->isDone);
+            do {
+                $bytes = $in->read(65_536);
+                Assert::notNull($bytes);
+            } while (!str_ends_with($bytes, '!'));
+            $write->await();
+        });
     }
 
     public function writeCancelledAfterAPartClosesTheStream(): void
@@ -411,9 +416,8 @@ final class StreamTest
         \assert(\is_string($file));
         $this->file = $file;
         $stream = new Stream(self::open($file, 'r'));
-        Expect::exception(WriteFailed::class);
-
-        $stream->write('abc');
+        Assert::instanceOf(thrown(static fn() => $stream->write('abc')), WriteFailed::class);
+        Assert::false($stream->isClosed);
     }
 
     public function throwsOnFailedRead(): void

@@ -73,6 +73,32 @@ final class SocketTest
         $right->close();
     }
 
+    public function fullSocketReportsZeroDespiteAnEarlierWarning(): void
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        \assert(\is_array($pair) && isset($pair[0], $pair[1]));
+        $socket = Socket::create($pair[0], unix: true);
+        $bytes = str_repeat('x', 65_536);
+
+        while (fwrite($pair[0], $bytes) > 0);
+
+        @trigger_error('unrelated', E_USER_WARNING);
+        Assert::same($socket->tryWrite('x'), 0);
+        $peer = Socket::create($pair[1], unix: true);
+        timeout(sec(1), static function (Group $group) use ($socket, $peer) {
+            $write = $group->task(static fn() => $socket->write('!'));
+            checkpoint();
+            Assert::false($write->isDone);
+            do {
+                $bytes = $peer->read(65_536);
+                Assert::notNull($bytes);
+            } while (!str_ends_with($bytes, '!'));
+            $write->await();
+        });
+        $socket->close();
+        $peer->close();
+    }
+
     public function triesAReadWithoutWaitingForData(): void
     {
         [$left, $right] = socketPair();
@@ -83,12 +109,8 @@ final class SocketTest
         Assert::same($right->read(1), 'y');
         $left->close();
 
-        try {
-            $right->tryRead(1);
-            Assert::fail('Expected EOF after the peer closed the socket.');
-        } catch (UnexpectedEof) {
-            $right->close();
-        }
+        Assert::instanceOf(thrown(static fn() => $right->tryRead(1)), UnexpectedEof::class);
+        $right->close();
     }
 
     public function immediateWritesStopAtThePacingLimitUntilTheNextTick(): void
@@ -171,14 +193,16 @@ final class SocketTest
         $a = str_repeat('a', 2_000_000);
         $b = str_repeat('b', 2_000_000);
 
-        $received = async(static function (Group $group) use ($left, $right, $a, $b) {
+        $received = timeout(sec(2), static function (Group $group) use ($left, $right, $a, $b) {
             $group->task(static fn() => $left->write($a));
             $group->task(static fn() => $left->write($b));
+            $group->task(static fn() => $left->write('c'));
 
-            return readExactly($right, 4_000_000);
+            return readExactly($right, 4_000_001);
         });
 
-        Assert::true($received === $a . $b);
+        Assert::true($received === $a . $b . 'c');
+        Assert::same($left->tryWrite('d'), 1);
     }
 
     public function readsThatNeverWaitStillLetOtherCallbacksRun(): void
@@ -247,9 +271,14 @@ final class SocketTest
         [$left] = socketPair();
         $left->close();
 
+        $left->write('');
+        Assert::same($left->tryWrite(''), 0);
+        Assert::instanceOf(thrown(static fn() => $left->onReadHangUp(static fn() => null)), SocketClosed::class);
         $failures = [
+            thrown(static fn() => $left->tryWrite('x')),
             thrown(static fn() => $left->write('x')),
             thrown($left->closeWrite(...)),
+            thrown(static fn() => timeout(ms(100), $left->closeWrite(...))),
             thrown(static fn() => $left->enableTls(new ClientTls(peerName: 'server.test'))),
         ];
 
@@ -302,6 +331,7 @@ final class SocketTest
         async(static function (Group $group) use ($left) {
             $group->daemon(static fn() => $left->read(1));
             delay(ms(10));
+            Assert::instanceOf(thrown(static fn() => $left->tryRead(1)), ConcurrentRead::class);
             $left->read(1);
         });
         unset($right);
@@ -417,9 +447,11 @@ final class SocketTest
     {
         [$left, $right] = socketPair();
         $right->close();
-        Expect::exception(WriteFailed::class)->withMessageContaining('Broken pipe');
+        $failure = thrown(static fn() => $left->write('x'));
 
-        $left->write('x');
+        Assert::instanceOf($failure, WriteFailed::class);
+        Assert::string($failure->getMessage())->contains('Broken pipe');
+        Assert::false($left->isClosed);
     }
 
     public function closeWriteWaitsForTheWriteInProgress(): void
@@ -448,6 +480,7 @@ final class SocketTest
         Assert::same(readExactly($server, 7), 'request');
 
         Assert::null($server->read(1));
+        Assert::instanceOf(thrown(static fn() => $client->tryWrite('late')), WriteFailed::class);
         $server->write('response');
         Assert::same(readExactly($client, 8), 'response');
     }
