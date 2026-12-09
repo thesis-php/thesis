@@ -891,6 +891,62 @@ pair. Every reply was 2xx and gcannon reported zero connection, read or timeout 
 JSON Compressed reopened each connection after 25 requests. The other workloads had zero
 reconnects. The official Arena host uses different hardware and a different worker count.
 
+### Where the latency-1m tail starts
+
+At `3ce5af0b`, the [Arena run](https://github.com/http-arena/HttpArena/pull/1878#issuecomment-7535546297)
+delivered 996,633 replies/s. Median latency was 366 µs, p90 was 1.07 ms and p99 was 439 ms. The
+generator reported up to 867 ms of schedule lag. zrk 2.3.0 measures from the intended send time on
+each connection. A late reply can therefore delay the measurement of later requests on that connection
+before they reach the server. With 1024 connections and one outstanding request each, the mean time
+actually in flight was at most about 1.03 ms at that rate. The measured mean was 9.71 ms.
+
+On an Apple M1 Pro in Docker Desktop, two vCPUs ran the server and four separate vCPUs ran zrk 2.3.0.
+Both entries answered the Arena GET on loopback with 1024 keep-alive connections. Bootgly used the
+Arena 1.4.4 kit with its tracing JIT buffer set to 128 MiB: PHP disables JIT with its 256 MiB setting
+on arm64. Each offered rate ran for 20 seconds. A separate observer on another vCPU paired kernel
+timestamps of GETs and responses for a sample of client ports. These are two distributions over
+different populations. The TCP sample excluded seven invalid timestamp pairs out of 464,836.
+
+| Offered GET/s | Thesis zrk p99 | Thesis TCP p99 | Bootgly zrk p99 | Bootgly TCP p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 40,000 | 89 ms | 12.6 ms | 12 ms | 2.6 ms |
+| 60,000 | 167 ms | 11.1 ms | 58 ms | 7.9 ms |
+| 70,000 | 106 ms | 14.7 ms | 28 ms | 6.3 ms |
+| 80,000 | 276 ms | 15.3 ms | 27 ms | 6.0 ms |
+| 100,000 | 300 ms | 16.2 ms | 199 ms | 9.3 ms |
+
+The tail varied between runs below 80,000 GET/s. Without the observer, at 60,000 GET/s Thesis
+recorded 23 ms and Bootgly 80 ms. At 80,000 GET/s Thesis recorded 259 ms and Bootgly 102 ms.
+In the two 80,000 GET/s runs the Thesis workers each used 91–95% of a vCPU. With four workers
+and four server vCPUs the unobserved 80,000 GET/s run reached p99 of 26 ms. Two shorter repeats
+recorded 37 and 132 ms with two workers and 11 and 363 ms with four. Adding CPU did not reliably
+remove the tail. The generator kept the same four vCPUs throughout. In the two-worker repeats,
+the 1024 connections split 515/509 and 503/521. Both workers were busy.
+The official runner has a different CPU, 64 workers and no published per-worker timings.
+
+#### CPU profile at 75,000 GET/s on M1 Pro
+
+Using the same two server vCPUs and 1024 connections as above, alternate the entries in ABBA order
+at 75,000 GET/s for 15 s each. The four uninstrumented runs served 74.2k–74.7k replies/s without
+errors. The cgroup CPU time divided by completed requests averaged:
+
+| Entry | User µs/reply | Kernel µs/reply | Total µs/reply |
+| --- | ---: | ---: | ---: |
+| Thesis | 16.81 | 7.26 | 24.07 |
+| Bootgly | 11.25 | 11.85 | 23.11 |
+
+Two separate runs per entry with tracing JIT enabled used Excimer 1.2.8 with a 4 ms CPU-time
+period in each active HTTP worker. Of 12,390 recorded Thesis samples, the leaf PHP frame was
+`Socket::send` in 20.2%, `Socket::readAvailable` in 13.5%, and either the `WatchedStream`
+constructor or its `update()` in 8.6%. Constructor samples came through `Socket::read()` waiting
+for readability. Update samples came through `Streams::flush()`. Of 9805 Bootgly samples, 35.2%
+ended in `Select::loop`, 24.6% in `Packages::writing` and 14.3% in the HTTP encoder.
+These are PHP stack samples at VM interrupt points. Time in a native operation can appear in its caller.
+
+In a separate Thesis run a libc counter observed 1,091,284 successful epoll additions and as many
+removals over the worker lifetimes, including startup and shutdown, for 1,122,449 replies.
+That is about 0.97 add/remove pairs per reply.
+
 ### Worker count at a fixed request rate
 
 On Linux x86_64 at `76461b5`, an open-loop client scheduled 10,000 routed GETs/s
