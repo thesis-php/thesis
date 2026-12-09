@@ -27,7 +27,7 @@ use function Thesis\Io\close;
 
 /**
  * @internal
- * @phpstan-import-type Handler from \Thesis\Http\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server\Server
  */
 final class Connection
 {

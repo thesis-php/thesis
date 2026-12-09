@@ -2,20 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http;
+namespace Thesis\Http\Server;
 
 use Psr\Clock\ClockInterface;
 use Thesis\Async\Group;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
 use Thesis\Dispatcher;
-use Thesis\Http\Server\Config;
-use Thesis\Http\Server\Context;
-use Thesis\Http\Server\DefaultErrorHandler;
-use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Internal\Listener;
-use Thesis\Http\Server\TcpEndpoint;
-use Thesis\Http\Server\UnixEndpoint;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
 use Thesis\Time\WallClock;

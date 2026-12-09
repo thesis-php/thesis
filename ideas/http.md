@@ -1,67 +1,14 @@
 # HTTP client and server design
 
-The client, server, messages and HTTP/1 codec live in [thesis/http](../packages/http/README.md).
-The [package notes](../packages/http/AGENTS.md) record their design decisions. The server
-binds its configured endpoint when `start()` runs, and it closes a connection after an unread body. The [HTTP/1 client](../packages/http/README.md) pools
-persistent connections by origin once the response body is complete. The server extensions below remain proposals.
+The HTTP server lives in [thesis/http](../packages/http/README.md). The client will start in the same
+package. Revisit the package boundary once both implementations have callers.
 
-## One set of messages for both directions
+## Server and client messages
 
-`Request` and `Response` live in `thesis/http` and are used by the client and the server alike: there is no
-`ServerRequest` or `ClientResponse`. The reason is proxies and gateways: `amphp/http-client` and `amphp/http-server`
-have a `Request` each, and proxying means converting one into the other. Go has one `http.Request` for both
-sides and it works, but its request also carries fields that mean something on the server only (`RemoteAddr`,
-`TLS`, `RequestURI`): empty and meaningless in a request the client builds. We don't repeat that.
-
-The rule: **a message holds the semantics of HTTP only, the transport goes beside it.**
-
-```php
-// thesis/http, shared by the client and the server
-// Request properties
-string $method;
-Uri $uri;
-Headers $headers;
-Reader $body;
-?Headers $trailers;
-
-// Response properties
-int $status;
-Headers $headers;
-Reader $body;
-?Headers $trailers;
-```
-
-The server passes connection information as the handler's second argument:
-
-```php
-use Thesis\Http;
-
-$server = new Http\Server(
-    config: new Http\Server\Config(endpoint: '0.0.0.0:8080'),
-    handler: static fn(Http\Request $request, Http\Server\Context $context) =>
-        new Http\Response(body: new Http\StringBody("hello {$context->remoteAddress}")),
-);
-$server->start($group);
-```
-
-A handler that does not need the context does not declare it: PHP passes an extra argument to a closure
-silently, so the simple handler stays `static fn(Request $request) => new Response(...)`.
-
-## The client and the handler have one shape
-
-The proposed client is `callable(Request): Response`, the handler of the server is `callable(Request, Context): Response`
-(the server as a function, as in Finagle). Then:
-
-- middleware that only needs messages can use `callable(Request, next): Response`:
-  a header transformation or message logger can serve both sides. Retries need client-side attempt state;
-  server access logs need connection context and the outcome of writing the response;
-- a proxy is almost one line:
-  ```php
-  handler: static fn(Request $request) => $client(
-      clone($request, ['uri' => $request->uri->withHost('backend')]),
-  ),
-  ```
-- a test calls the handler directly, without a socket, and a client pointed at a handler is an in-memory transport.
+Server handlers receive a `Server\Request` with the accepted connection's metadata and return a
+`Server\Response` describing the reply. A client constructs an outgoing request and receives a
+response whose body can hold a pooled connection. Give the client its own message types.
+A proxy maps the messages explicitly and can pass the streaming body on to its destination.
 
 ## The body
 
@@ -178,8 +125,8 @@ flowchart TD
     drain -->|Failure or limit reached| close
 ```
 
-The `Thesis\Http\Internal\Http1` codec lives in `thesis/http`. The client formats request heads and
-parses response heads. The server does the reverse. Both need the same framing rules. For example, a response
+The server codec lives in `Thesis\Http\Server\Internal\Http1`. The planned client will format request heads and
+parse response heads. The server does the reverse. Both need the same framing rules. For example, a response
 to HEAD ends after the fields even when Content-Length describes the size of the representation.
 
 The head parsers accept a complete head as a string. `FixedLengthReader` reads the declared number of bytes.
@@ -189,7 +136,6 @@ bytes already in the buffer, and constructing the appropriate body reader. The H
 share this work between client and server. Timeouts, pooling and the choice to drain or close a connection
 belong to its owner.
 
-The codec depends on the shared messages in `thesis/http`. The protocol package can hold other HTTP versions.
 An HTTP/2 implementation needs connection-wide HPACK state, flow control and dispatch of interleaved frames
 to individual streams. Applications can still read each stream through the same `Reader`. Defer a common codec
 interface until both implementations have callers that need one.
@@ -248,7 +194,7 @@ The options:
 2. Structured: `send(Request, callable(Response): T): T`, the client reclaims the connection after the callback. In the spirit
    of `async`, but awkward when the response is passed on (a proxy).
 
-The first client implements option 1 and releases the connection with the body. A future alternative ties the incoming body to the scope of the task that called `send()`.
+The proposed client uses option 1 and releases the connection with the body. A future alternative ties the incoming body to the scope of the task that called `send()`.
 When the scope ends, the client returns a reusable connection to the pool or closes it. A proxy works, and a leak lasts
 no longer than the task. To check on `async`: whether such a binding works without cycles (the trap of
 fiber keys in `agents/fibers.md`).

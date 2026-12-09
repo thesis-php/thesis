@@ -7,6 +7,8 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 use function Thesis\Time\ms;
 
 #[Test]

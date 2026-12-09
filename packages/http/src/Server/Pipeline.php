@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Internal\Next;
 
 /**
  * Wraps a request handler with ordered server middleware.
  *
  * @api
- * @phpstan-import-type Handler from \Thesis\Http\Server
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
  */
 final readonly class Pipeline
 {

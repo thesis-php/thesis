@@ -10,8 +10,6 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;

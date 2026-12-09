@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Request;
+use Thesis\Http\Server\Request;
 use Thesis\Http\Status;
 
 /**

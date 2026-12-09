@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
-use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Route;
 use Thesis\Http\Server\Router;
+use Thesis\Http\Server\Server;
 use Thesis\Http\Server\ServerLogger;
 use Thesis\Http\Server\StaticFiles;
 use Thesis\Http\Server\TcpEndpoint;

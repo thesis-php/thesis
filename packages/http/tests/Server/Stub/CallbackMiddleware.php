@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 
 final readonly class CallbackMiddleware implements Middleware
 {

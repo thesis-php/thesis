@@ -12,8 +12,6 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Internal\GzipBody;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;

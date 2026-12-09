@@ -8,8 +8,8 @@ use Thesis\Http\Method;
 
 /**
  * @api
- * @phpstan-import-type Handler from \Thesis\Http\Server
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
  */
 final readonly class Route
 {

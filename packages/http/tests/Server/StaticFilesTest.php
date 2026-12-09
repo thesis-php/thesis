@@ -8,7 +8,6 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Status;

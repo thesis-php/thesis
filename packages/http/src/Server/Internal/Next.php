@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 
 /**
  * @internal
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
  */
 final class Next
 {

@@ -10,8 +10,8 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Headers;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Internal\Http1\Stub\StubUnknownLengthBody;
+use Thesis\Http\Server\Response;
 use Thesis\Http\StringBody;
 
 #[Test]

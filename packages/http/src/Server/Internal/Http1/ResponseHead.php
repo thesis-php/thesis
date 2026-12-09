@@ -7,7 +7,7 @@ namespace Thesis\Http\Server\Internal\Http1;
 use Thesis\Http\Body;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
-use Thesis\Http\Response;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use const Thesis\Http\EMPTY_HEADERS;
 

@@ -2,9 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http;
+namespace Thesis\Http\Server;
 
+use Thesis\Http\Body;
+use Thesis\Http\Headers;
+use Thesis\Http\IterableBody;
 use Thesis\Http\Server\Internal\PendingBody;
+use Thesis\Http\SetCookie;
+use Thesis\Http\Status;
+use const Thesis\Http\EMPTY_BODY;
+use const Thesis\Http\EMPTY_HEADERS;
 
 /**
  * Outgoing HTTP response. Metadata copies share one body handoff.

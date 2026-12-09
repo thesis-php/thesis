@@ -6,7 +6,7 @@ namespace Thesis\Http\Server\Internal;
 
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
-use Thesis\Http\Request;
+use Thesis\Http\Server\Request;
 use Thesis\Http\Server\RouteMatch;
 use Time\Duration;
 use function Thesis\Async\async;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\Headers;
-use Thesis\Http\Response;
+use Thesis\Http\Server\Response;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 

@@ -7,10 +7,10 @@ Measure GET and POST over TCP with concurrent clients. Compare CPU per response,
 Use deep pipelines as a stress test. When changing scheduling, also measure the depth-one clients
 separately under mixed load: total throughput can rise while those clients wait longer.
 
-The package implements the HTTP server. Work on the outgoing client is deferred, including its connection pool
-and middleware. Keep `Request` and `Response` in `Thesis\Http` so a future client can share them
-without moving the public types. Handlers receive a request and return a response. Both use the same `Body`
-contract for streaming bytes and trailers. Server implementation details live in `Server\Internal`.
+The server and its messages live in `Thesis\Http\Server`. A server request carries peer information and
+an incoming body. A server response describes what the handler wants to send. The planned client has
+its own message types because it owns the opposite ends of these exchanges. Both components start
+in this package. Cookie field types, headers and the streaming body contract live in `Thesis\Http`.
 
 ## Invariants
 
@@ -53,7 +53,7 @@ contract for streaming bytes and trailers. Server implementation details live in
 - Whole-body collection limits payload bytes after decoding (8 MiB by default). When an active collection
   fails or is cancelled, close the reader to release its resources. A competing read leaves the owner alone.
 - A message carries the meaning of HTTP. Protocol version, reason phrase and framing belong to the codec.
-  The codec uses the shared message types. Messages use no codec types.
+  The codec uses the server message types. Messages use no codec types.
 - An eligible HEAD or 304 response can carry `Content-Length` in its headers as representation metadata.
   The codec validates the field against the request method and response status.
 - `Headers` cannot hold a name that is not a token, or a value with a control character other than the tab.

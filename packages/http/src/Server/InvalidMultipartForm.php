@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http;
+namespace Thesis\Http\Server;
 
 use Thesis\Io\IoException;
 

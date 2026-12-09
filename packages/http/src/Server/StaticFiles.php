@@ -7,8 +7,6 @@ namespace Thesis\Http\Server;
 use League\MimeTypeDetection\ExtensionMimeTypeDetector;
 use Thesis\Http\IterableBody;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Internal\FilePreconditions;
 use Thesis\Http\Server\Internal\FileRanges;
 use Thesis\Http\Server\Internal\MultipartFile;

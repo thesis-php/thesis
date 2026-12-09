@@ -9,8 +9,6 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Stub\CallbackMiddleware;
 use function Thesis\Http\getRequest;
 

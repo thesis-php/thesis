@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http;
+namespace Thesis\Http\Server;
 
+use Thesis\Http\Body;
+use Thesis\Http\Cookies;
+use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\Internal\PendingBody;
 use Thesis\Net\Address;
@@ -12,6 +15,8 @@ use Thesis\Net\TlsInfo;
 use Uri\InvalidUriException;
 use Uri\Rfc3986\Uri;
 use function Thesis\exceptionally;
+use const Thesis\Http\EMPTY_BODY;
+use const Thesis\Http\EMPTY_HEADERS;
 
 /**
  * Incoming HTTP request.

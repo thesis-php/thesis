@@ -8,8 +8,6 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use function Thesis\Time\ms;
 use const Thesis\Time\ZERO_DURATION;
 

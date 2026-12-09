@@ -171,12 +171,12 @@ foreach ($headers as $name => $lines) {
 ## Server
 
 Serve HTTP/1 requests on one or more TCP or Unix listeners. Each connection runs in its own task.
-Requests on the same connection run in order. The handler receives a `Thesis\Http\Request`
+Requests on the same connection run in order. The handler receives a `Thesis\Http\Server\Request`
 and a `Thesis\Http\Server\Context` shared by all requests to the server. The request exposes the accepted socket’s
-`localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Response`.
-`Thesis\Http\Server` defines two PHPStan types for this signature. The server constructor accepts
+`localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Server\Response`.
+`Thesis\Http\Server\Server` defines two PHPStan types for this signature. The server constructor accepts
 `Handler` and stores the resulting closure as `HandlerClosure`. Import the latter with
-`@phpstan-import-type HandlerClosure from \Thesis\Http\Server`.
+`@phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server`.
 
 ### Routing
 
@@ -188,11 +188,11 @@ Outside dispatch `routeMatch()` returns null. Read the selected method from `$ma
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
 
 ```php
-use Thesis\Http\Response;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Route;
 use Thesis\Http\Server\Router;
-use Thesis\Http\Server;
+use Thesis\Http\Server\Server;
 use function Thesis\Http\Server\routeParam;
 
 $router = new Router([
@@ -241,9 +241,9 @@ and its standard reason phrase when known. Pass an optional `Server\ErrorHandler
 
 ```php
 $errorHandler = new class implements \Thesis\Http\Server\ErrorHandler {
-    public function handleError(int $status, \Thesis\Http\Request $request): \Thesis\Http\Response
+    public function handleError(int $status, \Thesis\Http\Server\Request $request): \Thesis\Http\Server\Response
     {
-        return new \Thesis\Http\Response($status, body: "Request failed ($status)");
+        return new \Thesis\Http\Server\Response($status, body: "Request failed ($status)");
     }
 };
 
@@ -304,9 +304,9 @@ controlled by trusted writers because path resolution and opening the file are s
 
 ```php
 use Thesis\Async\Group;
-use Thesis\Http\Request;
+use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Config;
-use Thesis\Http\Server;
+use Thesis\Http\Server\Server;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\async;
 
@@ -340,7 +340,7 @@ in iteration order, ignoring keys. An empty iterable returns the original handle
 concurrent requests.
 
 ```php
-use Thesis\Http\Server;
+use Thesis\Http\Server\Server;
 use Thesis\Http\Server\Pipeline;
 
 $pipeline = Pipeline::wrap($handler, [$accessLog, $authorization]);
@@ -372,7 +372,7 @@ including scheme and port. Pass `['*']` for public access, or list origins expli
 Methods default to GET and HEAD. List any additional request header names a browser may ask to send.
 
 ```php
-use Thesis\Http\Response;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Cors;
 use Thesis\Http\Server\Pipeline;
 use Thesis\Http\Server\Route;
@@ -486,7 +486,7 @@ in milliseconds. The path excludes the query string.
 
 ```php
 use Thesis\Dispatcher;
-use Thesis\Http\Server;
+use Thesis\Http\Server\Server;
 use Thesis\Http\Server\ServerLogger;
 
 $server = new Server($config, $handler, dispatcher: new Dispatcher([new ServerLogger($logger, accessLog: true)]));

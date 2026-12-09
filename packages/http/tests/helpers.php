@@ -8,6 +8,7 @@ use Testo\Assert;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\DefaultErrorHandler;
+use Thesis\Http\Server\Request;
 use Uri\Rfc3986\Uri;
 
 function serverContext(): Context

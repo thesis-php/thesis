@@ -8,8 +8,6 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\ContinueReader;
 use Thesis\Http\Server\Stub\PrefixedBody;

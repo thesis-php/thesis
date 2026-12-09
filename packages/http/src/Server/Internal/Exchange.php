@@ -8,8 +8,6 @@ use Thesis\Async\Cancelled;
 use Thesis\Dispatcher;
 use Thesis\Http\Body;
 use Thesis\Http\Method;
-use Thesis\Http\Request;
-use Thesis\Http\Response;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\ChunkedReader;
@@ -18,6 +16,8 @@ use Thesis\Http\Server\Internal\Http1\Framing;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\Version;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
@@ -27,7 +27,7 @@ use const Thesis\Http\EMPTY_BODY;
 
 /**
  * @internal
- * @phpstan-import-type Handler from \Thesis\Http\Server
+ * @phpstan-import-type Handler from \Thesis\Http\Server\Server
  */
 final class Exchange
 {

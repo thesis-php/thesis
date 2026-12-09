@@ -15,13 +15,15 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
+- Import the server, its request and response, and multipart form types from `Thesis\Http\Server`.
+
 - Move socket addresses, TLS and client IP from the server context to the request. Share one context across all listeners.
 
 - Name the server, listener, accept, connection and socket deadline tasks in async traces.
 
 - Run the HTTP server on `thesis/async`. Pass a `Thesis\Async\Group` to `Server::start()`.
 
-- Server handlers receive a non-cloneable `Request` with read-only metadata.
+- Server handlers receive a non-cloneable `Server\Request` with read-only metadata.
   `$request->query` returns a PHP array parsed with `parse_str()` on first access.
 
 ### Fixed

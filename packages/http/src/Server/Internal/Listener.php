@@ -28,7 +28,7 @@ use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type HandlerClosure from \Thesis\Http\Server\Server
  */
 final class Listener
 {
