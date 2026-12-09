@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'PSR-3 logger with direct JSON and colored console output.',
+    description: 'A simple, non-blocking PSR-3 logger with JSON output.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'logging', 'psr-3', 'psr-20', 'ndjson', 'console'],
@@ -25,4 +26,5 @@ return new Manifest(
     ],
     rootEntry: true,
     requireFullMsi: true,
+    documentation: new Documentation(icon: 'scroll-text'),
 );

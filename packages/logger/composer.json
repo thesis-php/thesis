@@ -1,6 +1,6 @@
 {
     "name": "thesis/logger",
-    "description": "PSR-3 logger with direct JSON and colored console output.",
+    "description": "A simple, non-blocking PSR-3 logger with JSON output.",
     "keywords": [
         "php",
         "async",

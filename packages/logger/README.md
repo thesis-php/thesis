@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/logger/)
+
 > This read-only repository mirrors
 > [`packages/logger`](https://github.com/thesis-php/thesis/tree/main/packages/logger).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -20,8 +22,22 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Logger implements PSR-3. Stream output runs on the calling fiber and propagates formatting and write errors.
-The default minimum level is `info`. Pass `minLevel` to change it.
+A simple, non-blocking [PSR-3](https://www.php-fig.org/psr/psr-3/) logger with JSON output.
+
+```php
+use Thesis\Logger;
+
+use function Thesis\Io\stderr;
+
+date_default_timezone_set('Europe/Moscow');
+
+$logger = new Logger(stderr());
+$logger->info('Worker {worker} is ready', ['worker' => 3]);
+```
+
+```json
+{"time":"2026-12-09T12:00:00.123456+03:00","level":"info","message":"Worker 3 is ready","context":{"worker":3}}
+```
 
 ## Installation
 
@@ -29,59 +45,68 @@ The default minimum level is `info`. Pass `minLevel` to change it.
 composer require thesis/logger
 ```
 
-Requires 64-bit PHP 8.6+.
-
-## Usage
-
-```php
-use Thesis\Logger;
-use function Thesis\Io\stderr;
-
-$logger = new Logger(stderr());
-$logger->info('Worker {worker} is ready', ['worker' => 3]);
-```
-
 ## Output formats
 
-`Formatter\Json` is the default. Each NDJSON line has `time` (RFC 3339 with microseconds), `level`, `message`
-and a `context` object. Scalar fields keep their JSON types.
-
-Use `Formatter\Console` for a text line with a timestamp, a colored level label, the message and any context.
-By default, the console omits fields already used in the message. When every field was used, the line ends with the
-message. Pass `removeUsedContextFields: false` to print the full context. Pass `colors: false` for plain text.
+For terminal output, use `Console`:
 
 ```php
 use Thesis\Logger\Formatter\Console;
 use Thesis\Logger\StreamHandler;
 
 $logger = new Logger(new StreamHandler(stderr(), new Console()));
+$logger->info('Worker {worker} is ready', ['worker' => 3]);
 ```
 
-Implement `Formatter::format(Record $record)` to provide your own format. The stream handler calls it with the
-`DateTimeImmutable` captured at the log call, the interpolated message and the normalized context.
-Return the formatted record. `StreamHandler` appends `\n` and writes the result to the stream.
+```text
+[2026-12-09T12:00:00.123456+03:00] INFO Worker 3 is ready
+```
 
-During capture, formatting and output, a stream handler ignores calls back into the same handler on the calling fiber.
-Other fibers, including tasks started by the formatter, can still log through it.
+Pass `colors: false` to `Console` for plain text or `removeUsedContextFields: false` to print every field.
+For a custom format, implement `Thesis\Logger\Formatter` and pass it to `StreamHandler`. Return one formatted record
+from `format()`. The handler appends the newline.
 
-## Time and timezone
+## Log levels
 
-`Logger` snapshots the time from its PSR-20 `ClockInterface` in the calling fiber before converting the message. The default `Thesis\Time\WallClock` uses the
-PHP default timezone. Both built-in formatters preserve the offset returned by the clock. Pass your own clock
-to control the timestamp, or use `WallClock` with a fixed timezone.
+The default minimum level is `info`. To include debug messages, lower the threshold when creating the logger.
+
+```php
+use Psr\Log\LogLevel;
+
+$logger = new Logger(stderr(), minLevel: LogLevel::DEBUG);
+```
+
+## Timestamps
+
+Both formatters write [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) timestamps.
+Pass a [PSR-20](https://www.php-fig.org/psr/psr-20/) clock to set the time source or timezone.
 
 ```php
 use Thesis\Time\WallClock;
 
-$logger = new Logger(stderr(), clock: new WallClock(new DateTimeZone('UTC')));
+$clock = new WallClock(new \DateTimeZone('UTC'));
+$logger = new Logger(stderr(), clock: $clock);
 ```
 
-## Messages and context
+## Message context
 
-Scalar context values fill matching `{key}` placeholders in every format. Missing keys stay in the message.
-The context keeps its fields after interpolation. An exception under
-`exception` becomes an object with `type`, `message`, `file` and `line`. Other objects, arrays and resources in the context
-are represented by their type. A `Stringable` message is cast to a string on the calling fiber.
-Non-finite floats are written as `null`. The logger considers the first 32 entries, skips keys with invalid
-UTF-8, a leading NUL or more than 128 bytes, and limits text to 1024 bytes. If an exception carries a
-non-scalar message, the exception summary uses its type. Unset file and line fields become `''` and `0`.
+Scalar values fill matching `{key}` placeholders. Missing keys stay in the message. To log an exception with its
+type, message, file and line, pass it under the [PSR-3](https://www.php-fig.org/psr/psr-3/#13-context) `exception` key.
+
+```php
+$logger->error('Worker stopped', ['exception' => $error]);
+```
+
+Other objects, arrays and resources appear as their type. Non-finite floats become `null`. The logger considers
+the first 32 context entries and skips keys longer than 128 bytes, keys starting with a NUL byte and invalid UTF-8 keys.
+It truncates text to 1024 bytes. A non-scalar exception message appears as its type. Unset file and line fields
+become `''` and `0`.
+
+## Errors and fibers
+
+Use a [PSR-3](https://www.php-fig.org/psr/psr-3/#11-basics) level for both `minLevel` and `log()`. An unknown level throws
+[`Psr\Log\InvalidArgumentException`](https://github.com/php-fig/log/blob/3.0.2/src/InvalidArgumentException.php).
+Formatting and write errors propagate to the caller.
+
+The stream handler captures the timestamp before casting a [`Stringable`](https://www.php.net/Stringable) message.
+During capture, formatting and writing, it ignores recursive calls on the same fiber. Other fibers can log through
+the same handler.

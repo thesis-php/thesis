@@ -38,6 +38,8 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 
 - Match the scope of the edit. A heading change alters the heading. A link request adds markup to existing words.
   Keep examples intact and avoid adding a sentence just to link a symbol that occurs only in code.
+- Link named standards and external APIs to their official documentation. Repeat a link when it points readers to
+  a specific rule for the task at hand. Leave familiar terms such as JSON, UTF-8 and UTC as plain text.
 - Link PHP functions and constants mentioned in prose directly to the PHP Manual. Use language-neutral URLs and inline
   Markdown, for example [`fgets()`](https://www.php.net/fgets) and
   [`E_WARNING`](https://www.php.net/errorfunc.constants#constant.e-warning). Use the same style for relevant classes
