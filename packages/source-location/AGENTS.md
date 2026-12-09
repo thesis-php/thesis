@@ -20,6 +20,8 @@
 - The code of `eval()` is located at the line of the outermost `eval()`: its file is "foo.php(7) : eval()'d code",
   a nested `eval()` appends more, so match the entire trailing chain. A marker in a directory name belongs to the path. Take only a positive
   line (`[1-9]\d*`, else `Location::$line` would be 0) and spans a newline in the path (`/s`).
+- Directory exclusions match whole path components. The filesystem root excludes every absolute path.
+  A directory containing NUL cannot be passed to `realpath()`.
 - CallSite preserves PHP frame names, including NUL in anonymous class names. Format them for display in formatter.
 - The call-site tests use the root package’s `install_path`, which requires Composer runtime API 2.1 in development.
 - `CallSite::outside()` takes `debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, $limit)`: the arguments of the frames would hold

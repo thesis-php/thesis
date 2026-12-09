@@ -107,6 +107,7 @@ jobs:
           - dispatcher
           - exceptionally
           - formatter
+          - source-location
           - time
     steps:
       - uses: actions/checkout@v6
@@ -148,7 +149,6 @@ jobs:
           - logger
           - net
           - process
-          - source-location
           - testo-plugin
     steps:
       - uses: actions/checkout@v6

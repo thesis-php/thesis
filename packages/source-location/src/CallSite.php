@@ -18,7 +18,8 @@ final readonly class CallSite
      */
     public static function immediate(): ?self
     {
-        $frame = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1] ?? null;
+        // A third frame costs more to collect and leaves frame 1 unchanged.
+        $frame = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, /* @infection-ignore IncrementInteger */ 2)[1] ?? null;
 
         return $frame === null ? null : self::fromFrame($frame);
     }
@@ -67,14 +68,13 @@ final readonly class CallSite
     public static function fromFrame(array $frame): ?self
     {
         $file = $frame['file'] ?? '';
-        $line = $frame['line'] ?? 0;
         $function = $frame['function'] ?? '';
 
-        if ($function === '' || $file === '' || $line < 1) {
+        if ($function === '' || $file === '' || !isset($frame['line']) || $frame['line'] < 1) {
             return null;
         }
 
-        return new self(location: Location::of($file, $line), function: $function, class: $frame['class'] ?? null);
+        return new self(location: Location::of($file, $frame['line']), function: $function, class: $frame['class'] ?? null);
     }
 
     /**

@@ -21,6 +21,8 @@ final readonly class Location
     public static function of(string $file, int $line): self
     {
         if (!str_ends_with($file, " : eval()'d code")) {
+            // Without this return, ordinary paths reach the same result after running the regex.
+            // @infection-ignore ReturnRemoval
             return new self($file, $line);
         }
 

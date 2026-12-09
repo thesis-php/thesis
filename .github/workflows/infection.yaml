@@ -30,7 +30,7 @@ jobs:
           - {package: logger, required: false}
           - {package: net, required: false}
           - {package: process, required: false}
-          - {package: source-location, required: false}
+          - {package: source-location, required: true}
           - {package: testo-plugin, required: false}
           - {package: time, required: true}
     steps:

@@ -16,6 +16,32 @@ final class CallSiteTest
         Assert::null(CallSite::fromFrame(['file' => __FILE__, 'line' => __LINE__]));
     }
 
+    public function skipsFrameWithoutSourceLine(): void
+    {
+        Assert::null(CallSite::fromFrame(['file' => __FILE__, 'function' => __FUNCTION__]));
+        Assert::null(CallSite::fromFrame(['file' => __FILE__, 'line' => 0, 'function' => __FUNCTION__]));
+        Assert::null(CallSite::fromFrame(['file' => '', 'line' => 1, 'function' => __FUNCTION__]));
+    }
+
+    public function skipsCallsUnderTheFilesystemRoot(): void
+    {
+        Assert::null(CallSite::outside(['/'], 1));
+    }
+
+    public function keepsCallWhenDirectoryMatchesOnlyPartOfItsPath(): void
+    {
+        $site = CallSite::outside([__DIR__ . '/CallSite'], 1);
+
+        Assert::equals($site?->location, Location::of(__FILE__, __LINE__ - 2));
+    }
+
+    public function acceptsDirectoryWithNullByte(): void
+    {
+        $site = CallSite::outside(["/missing\0directory"], 1);
+
+        Assert::equals($site?->location, Location::of(__FILE__, __LINE__ - 2));
+    }
+
     public function capturesTheImmediateCall(): void
     {
         $capture = static fn() => CallSite::immediate();

@@ -20,5 +20,6 @@ return new Manifest(
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',
     ],
+    requireFullMsi: true,
     documentation: new Documentation(icon: 'file-search'),
 );
