@@ -89,8 +89,6 @@ import DefaultTheme from 'vitepress/theme';
 }
 
 :global(.vp-doc :not(pre) > code) {
-  display: inline-block;
-  max-width: 100%;
   padding: 1px 4px;
   line-height: 1.35;
   overflow-wrap: anywhere;
