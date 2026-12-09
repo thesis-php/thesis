@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.165",
+    "beasties": "^0.4.3",
     "vitepress": "1.6.4"
   }
 }

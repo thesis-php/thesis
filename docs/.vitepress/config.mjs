@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import Beasties from 'beasties';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vitepress';
 import { prepareGuides } from './guides.mjs';
@@ -15,6 +16,18 @@ export default defineConfig({
   srcDir: '.generated',
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   vite: { publicDir: resolve('public') },
+  async buildEnd({ outDir }) {
+    const home = resolve(outDir, 'index.html');
+    const css = new Beasties({
+      path: outDir,
+      publicPath: base,
+      preload: 'media',
+      fonts: false,
+      allowRules: [/\.dark\b/],
+    });
+    const html = await readFile(home, 'utf8');
+    await writeFile(home, await css.process(html.replaceAll('rel="preload stylesheet"', 'rel="stylesheet"')));
+  },
   themeConfig: {
     sectionLinks,
     logo: { light: '/thesis.svg', dark: '/thesis-dark.svg', alt: 'Thesis' },
