@@ -60,7 +60,7 @@ final class InflatingBodyReader extends ExclusiveReader implements BodyReader
         try {
             while ($this->offset === \strlen($this->output)) {
                 if ($this->closed) {
-                    throw new StreamClosed('The decoded request body is closed.');
+                    throw new StreamClosed('The decoded body is closed.');
                 }
 
                 if ($this->finished) {
@@ -72,12 +72,12 @@ final class InflatingBodyReader extends ExclusiveReader implements BodyReader
                     $bytes = $this->source->read(1024);
 
                     if ($this->closed) { // @phpstan-ignore if.alwaysFalse (close() can run while the read waits)
-                        throw new StreamClosed('The decoded request body is closed.');
+                        throw new StreamClosed('The decoded body is closed.');
                     }
 
                     if ($bytes === null) {
                         if (!$this->memberEnded) {
-                            throw new DecodingFailed('Incomplete compressed request body.');
+                            throw new DecodingFailed('Incomplete compressed body.');
                         }
 
                         $this->finished = true;
@@ -116,13 +116,13 @@ final class InflatingBodyReader extends ExclusiveReader implements BodyReader
         try {
             $output = exceptionally(fn() => inflate_add($context, $this->input));
         } catch (\ErrorException $error) {
-            throw new DecodingFailed('Invalid compressed request body.', previous: $error);
+            throw new DecodingFailed('Invalid compressed body.', previous: $error);
         }
 
         $remaining = $this->remaining - \strlen($output);
 
         if ($remaining < 0) {
-            throw new DecodingFailed('The decoded request body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
+            throw new DecodingFailed('The decoded body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
         }
 
         $this->remaining = $remaining;
@@ -141,7 +141,7 @@ final class InflatingBodyReader extends ExclusiveReader implements BodyReader
     public function trailers(): Headers
     {
         if ($this->mayHaveTrailers && !$this->finished) {
-            throw new \LogicException('Decoded request trailers are pending.');
+            throw new \LogicException('Decoded trailers are pending.');
         }
 
         return $this->source->trailers()->without('content-digest', 'repr-digest');

@@ -16,7 +16,7 @@ use Thesis\Http\Internal\Http1\Framing;
 use Thesis\Http\Internal\Http1\Version;
 use Thesis\Http\Server\Internal\Http1\Stub\StubUnknownLengthBodyReader;
 use Thesis\Http\Server\Response;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 #[Covers(ResponseHead::class)]

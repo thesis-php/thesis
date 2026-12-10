@@ -13,7 +13,7 @@ use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;
 use Thesis\Http\Server\Request;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 #[Covers(Request::class)]

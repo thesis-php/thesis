@@ -8,6 +8,7 @@ use Thesis\Async\Group;
 use Thesis\Async\LocalKeyedSemaphore;
 use Thesis\Async\Lock;
 use Thesis\Http\BodyReader;
+use Thesis\Http\Client\Config;
 use Thesis\Http\Client\Request;
 use Thesis\Http\Client\Response;
 use Thesis\Http\Internal\Http1\ChunkedReader;
@@ -39,21 +40,15 @@ final readonly class Http1Transport
     private LocalKeyedSemaphore $slots;
 
     /**
-     * @param positive-int $maxConnectionsPerOrigin maximum simultaneous HTTP exchanges for a scheme, host and port
-     * @param non-negative-int $maxIdleConnections maximum sockets retained by this client between requests
      * @param null|callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector
-     * @param positive-int $maxResponseHeadBytes
      */
     public function __construct(
-        private ClientTls $tls = new ClientTls(),
-        int $maxConnectionsPerOrigin = 10,
-        int $maxIdleConnections = 32,
-        ?callable $connector = null,
-        private int $maxResponseHeadBytes = 64 * 1024,
+        private Config $config,
+        ?callable $connector,
     ) {
         $this->connect = $connector === null ? connect(...) : $connector(...);
-        $this->slots = new LocalKeyedSemaphore($maxConnectionsPerOrigin);
-        $this->pool = new ConnectionPool($maxIdleConnections);
+        $this->slots = new LocalKeyedSemaphore($config->maxConnectionsPerOrigin);
+        $this->pool = new ConnectionPool($config->maxIdleConnections);
     }
 
     /**
@@ -85,7 +80,7 @@ final readonly class Http1Transport
                 $origin = $scheme . '://' . strtolower($host) . ':' . $port;
                 $slot = $this->slots->acquire($origin);
 
-                $tls = $scheme === 'https' ? $this->tls : null;
+                $tls = $scheme === 'https' ? $this->config->tls : null;
                 $socket = $this->pool->take($origin) ?? ($this->connect)($host, $port, $tls);
                 $protocol = $socket->tls?->alpnProtocol;
 
@@ -104,7 +99,7 @@ final readonly class Http1Transport
                         }, 'HTTP client upload');
                     }
 
-                    return ResponseHead::read($buffer, $socket, $head->method, $this->maxResponseHeadBytes);
+                    return ResponseHead::read($buffer, $socket, $head->method, $this->config->maxResponseHeadBytes);
                 }, 'HTTP client exchange');
             } finally {
                 $body->close();

@@ -9,7 +9,7 @@ use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
 use function Thesis\exceptionally;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
 use const Thesis\Http\EMPTY_BODY;
 

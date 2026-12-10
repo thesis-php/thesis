@@ -60,3 +60,61 @@ Prepended layers run first. Both methods preserve argument order and share the o
 Final headers complete `send()`, including HTTP error statuses. The caller owns the response body.
 Read through the message boundary to allow reuse. Closing an unfinished body releases the pool slot
 and closes the socket. Reads may fail after `send()` returns. Chunked trailers are available at EOF.
+
+## Configuration
+
+Pass TLS and pool or response limits in a `Client\Config`. Each new client creates its own pool, even with a shared
+config. Use `withAppendedMiddleware()` or `withPrependedMiddleware()` to share a client's pool between services.
+
+```php
+use Thesis\Http\Client\Config;
+
+$config = new Config(maxConnectionsPerOrigin: 4, maxIdleConnections: 0);
+$client = new Client(config: $config, middleware: [$auth]);
+```
+
+## Reading responses
+
+`$response->readBytes(limit: ...)` collects the remaining bytes from the current cursor.
+`$response->readJson()` reads the same bytes and decodes JSON into associative arrays by default.
+Use `associative: false` for objects. Invalid JSON throws `JsonException`.
+Both helpers limit collection to 8 MiB by default and throw `OverflowException` on excess.
+Read `$response->body` incrementally for larger downloads.
+
+With ext-zlib the client advertises gzip and deflate. A matching response is decoded as it is read.
+The returned headers describe the decoded body. Trailers are available at EOF.
+An explicit `Accept-Encoding` leaves the bytes and headers under application control.
+Range requests and partial responses retain their original representation.
+Set `maxDecodedBytes` in `Client\Config` to bound decompression across streaming reads as well as collection.
+Its default is `PHP_INT_MAX`. Invalid compressed data and excess decoded bytes raise `ContentCoding\DecodingFailed`.
+
+## Redirects
+
+Install `Client\Middleware\FollowRedirects` in the constructor to follow relative or absolute HTTP redirects.
+By default a client returns the first response. The middleware follows at most ten transitions and returns the last
+response with its body readable when the limit is reached.
+
+```php
+use Thesis\Http\Client\Middleware\FollowRedirects;
+
+$client = new Client(middleware: [new FollowRedirects(limit: 5)]);
+```
+
+A 303 changes the method to GET except for HEAD. A 301 or 302 changes POST to GET.
+Switching to GET discards the upload and its content headers. Other transitions, including 307 and 308,
+preserve the method and string payload. When a transition would resend a stream, the client returns the redirect.
+The next request drops application headers when the origin changes. Middleware inside `FollowRedirects`
+runs again for each destination, so credential middleware must check the destination before adding credentials.
+HTTPS-to-HTTP redirects, invalid locations and destinations containing user info return the redirect response.
+
+## Deadlines
+
+Wrap the entire exchange in a task deadline to cover waiting for a pool slot, connecting, uploading,
+receiving headers and reading the response. A deadline around `send()` alone ends when the headers arrive.
+
+```php
+use function Thesis\Async\timeout;
+use function Thesis\Time\sec;
+
+$data = timeout(sec(5), static fn() => $client->send($request)->readJson());
+```

@@ -50,6 +50,14 @@ final readonly class Request
         return clone($this, ['headers' => $this->headers->with($name, $value)]);
     }
 
+    /**
+     * @param HeadersInput $headers
+     */
+    public function withHeaders(array|Headers $headers): self
+    {
+        return clone($this, ['headers' => Headers::normalize($headers)]);
+    }
+
     public function withUri(string|Uri $uri): self
     {
         return clone($this, ['uri' => \is_string($uri) ? new Uri($uri) : $uri]);
@@ -65,6 +73,11 @@ final readonly class Request
         }
 
         return clone($this, ['payload' => new PendingBody($this->payload->take())]);
+    }
+
+    public function canReplayBody(): bool
+    {
+        return \is_string($this->payload);
     }
 
     public function takeBody(): BodyReader

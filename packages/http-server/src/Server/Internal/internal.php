@@ -6,12 +6,9 @@ namespace Thesis\Http\Server\Internal;
 
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
-use Thesis\Http\Body\InMemory;
-use Thesis\Http\BodyReader;
 use Time\Duration;
 use function Thesis\Async\async;
 use function Thesis\Async\timeoutOr;
-use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -64,30 +61,4 @@ function ioTimeoutOr(Duration $limit, callable $body, mixed $default = null): mi
     });
 
     return $result;
-}
-
-/**
- * Collects the remaining bytes. The caller owns the reader and closes it after using its trailers.
- *
- * @internal
- * @param non-negative-int $limit
- * @throws \OverflowException if the remaining payload exceeds the limit
- */
-function collectBody(BodyReader $body, int $limit = DEFAULT_BUFFER_LIMIT): string
-{
-    $chunkSize = $body instanceof InMemory ? max(1, $limit) : 8192;
-    $remaining = $limit;
-    $bytes = '';
-
-    while (($chunk = $body->read(max(1, min($chunkSize, $remaining)))) !== null) {
-        $remaining -= \strlen($chunk);
-
-        if ($remaining < 0) {
-            throw new \OverflowException("The body exceeds {$limit} bytes.");
-        }
-
-        $bytes .= $chunk;
-    }
-
-    return $bytes;
 }

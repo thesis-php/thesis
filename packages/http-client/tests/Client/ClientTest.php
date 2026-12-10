@@ -8,10 +8,14 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
 use Thesis\Async\Group;
+use Thesis\Async\TimedOut;
 use Thesis\Http\Body\Chunks;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\Client;
+use Thesis\Http\Client\Middleware\FollowRedirects;
 use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Stub\CallbackMiddleware;
+use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Certificate;
@@ -29,6 +33,150 @@ use const Thesis\Http\EMPTY_BODY;
 #[Covers(Client::class)]
 final class ClientTest
 {
+    public function readsTheRemainingBytesAndJsonWithALimit(): void
+    {
+        $response = new Response(200, body: new InMemory('x{"n":2}'));
+        Assert::same($response->body->read(1), 'x');
+        Assert::same($response->readJson(limit: 7), ['n' => 2]);
+        Assert::same(new Response(204)->readBytes(limit: 0), '');
+        $large = new Response(200, body: new Chunks(['abcd']));
+        Assert::instanceOf(self::thrown(static fn() => $large->readBytes(3)), \OverflowException::class);
+        Assert::instanceOf(self::thrown(static fn() => $large->body->read(1)), StreamClosed::class);
+        $invalid = new Response(200, body: new InMemory('{'));
+        Assert::instanceOf(self::thrown($invalid->readJson(...)), \JsonException::class);
+    }
+
+    public function followsARelativeRedirectAndReadsCompressedJsonOnOneSlot(): void
+    {
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $group->task(static function () use ($peer) {
+                $buffer = new Buffer();
+                $buffer->fillUntil($peer, "\r\n\r\n");
+                Assert::string($buffer->drain())->contains('POST /v1/start');
+                $peer->write("HTTP/1.1 303 See Other\r\nLocation: ../end\r\nContent-Length: 0\r\n\r\n");
+                $buffer->fillUntil($peer, "\r\n\r\n");
+                $headers = $buffer->drain();
+                Assert::string($headers)->contains('GET /end HTTP/1.1')->contains('Accept-Encoding: gzip, deflate');
+                $bytes = gzencode('{"ok":true}');
+                \assert($bytes !== false);
+                $size = dechex(\strlen($bytes));
+                $peer->write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Encoding: gzip\r\n\r\n");
+                $peer->write("{$size}\r\n{$bytes}\r\n0\r\nX-End: yes\r\n\r\n");
+            });
+            $client = new Client(
+                config: new Config(maxConnectionsPerOrigin: 1),
+                middleware: [new FollowRedirects()],
+                connector: static fn() => $socket,
+            );
+            $response = $client->send(new Request('POST', 'http://example.test/v1/start'));
+            Assert::null($response->headers->get('content-encoding'));
+            Assert::same($response->readJson(), ['ok' => true]);
+            Assert::same($response->body->trailers()->get('x-end'), 'yes');
+        }));
+    }
+
+    public function redirectDropsHeadersAcrossOriginsAndKeepsAStreamed307Readable(): void
+    {
+        $exchange = new CallbackMiddleware(static function (Request $request) {
+            if ($request->uri->getRawHost() === 'first.test') {
+                return new Response(307, ['Location' => 'https://second.test/'], new InMemory('redirect'));
+            }
+
+            Assert::same($request->headers->isEmpty, true);
+            Assert::same($request->method, 'PUT');
+            Assert::same($request->takeBody()->read(7), 'payload');
+
+            return new Response(204);
+        });
+        $client = new Client(middleware: [new FollowRedirects(), $exchange]);
+        $uri = 'https://first.test/';
+        $headers = ['X-Api-Key' => 'secret'];
+        Assert::same($client->send(new Request('PUT', $uri, $headers, 'payload'))->status, 204);
+        $response = $client->send(new Request('PUT', $uri, $headers, new Chunks(['payload'])));
+        Assert::same($response->status, 307);
+        Assert::same($response->readBytes(), 'redirect');
+    }
+
+    public function decodedOverflowReleasesTheSlotAndExplicitEncodingReturnsWireBytes(): void
+    {
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $compressed = gzcompress('long');
+            \assert($compressed !== false);
+            $group->task(static function () use ($peer, $compressed) {
+                foreach ([1, 2] as $attempt) {
+                    $buffer = new Buffer();
+                    $buffer->fillUntil($peer, "\r\n\r\n");
+                    $length = \strlen($compressed);
+                    $peer->write("HTTP/1.1 200 OK\r\nContent-Length: {$length}\r\nContent-Encoding: deflate\r\n\r\n{$compressed}");
+                }
+            });
+            $client = new Client(
+                config: new Config(maxConnectionsPerOrigin: 1, maxDecodedBytes: 3),
+                connector: static fn() => $socket,
+            );
+            $request = new Request('GET', 'http://example.test');
+            $response = $client->send($request);
+            Assert::instanceOf(self::thrown($response->readBytes(...)), DecodingFailed::class);
+            $raw = $client->send($request->withHeader('Accept-Encoding', 'deflate'));
+            Assert::same($raw->headers->get('content-encoding'), 'deflate');
+            Assert::same($raw->readBytes(), $compressed);
+        }));
+    }
+
+    public function deadlinesCancelAQueuedRequestAndAnIncompleteDownload(): void
+    {
+        [$first, $peer] = socketPair();
+        [$second, $other] = socketPair();
+        $peer->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nx");
+        $other->write("HTTP/1.1 204 No Content\r\n\r\n");
+        $sockets = [$first, $second];
+        $client = new Client(config: new Config(maxConnectionsPerOrigin: 1), connector: static function () use (&$sockets) {
+            return array_shift($sockets) ?? throw new \LogicException();
+        });
+        $request = new Request('GET', 'http://example.test');
+        $response = $client->send($request);
+        $limit = Duration::fromMilliseconds(5);
+        Assert::instanceOf(self::thrown(static fn() => timeout($limit, static fn() => $client->send($request))), TimedOut::class);
+        Assert::instanceOf(self::thrown(static fn() => timeout($limit, static fn() => $response->readBytes())), TimedOut::class);
+        Assert::same(timeout(Duration::fromSeconds(1), static fn() => $client->send($request))->status, 204);
+    }
+
+    public function cancellingAnUploadClosesItsReaderAndReleasesTheSlot(): void
+    {
+        [$first, $peer] = socketPair();
+        [$second, $other] = socketPair();
+        $other->write("HTTP/1.1 204 No Content\r\n\r\n");
+        $sockets = [$first, $second];
+        $client = new Client(config: new Config(maxConnectionsPerOrigin: 1), connector: static function () use (&$sockets) {
+            return array_shift($sockets) ?? throw new \LogicException();
+        });
+        $upload = new Chunks(static function () {
+            yield 'first';
+            \Thesis\Async\delay(Duration::fromSeconds(10));
+            yield 'last';
+        });
+        $uri = 'http://example.test';
+        $request = new Request('POST', $uri, body: $upload);
+        $error = self::thrown(static fn() => timeout(Duration::fromMilliseconds(10), static fn() => $client->send($request)));
+        Assert::instanceOf($error, TimedOut::class);
+        Assert::instanceOf(self::thrown(static fn() => $upload->read(1)), StreamClosed::class);
+        $peer->close();
+        Assert::same($client->send(new Request('GET', $uri))->status, 204);
+    }
+
+    public function returnsTheLastRedirectWithItsBodyAtTheLimit(): void
+    {
+        $exchange = new CallbackMiddleware(static fn(Request $request) => new Response(
+            status: 302,
+            headers: ['Location' => $request->uri->getRawPath() . '/next'],
+            body: new InMemory($request->uri->getRawPath()),
+        ));
+        $client = new Client(middleware: [new FollowRedirects(limit: 1), $exchange]);
+        Assert::same($client->send(new Request('GET', 'https://example.test/start'))->readBytes(), '/start/next');
+    }
+
     public function middlewareCanForwardModifiedRequestsAndShortCircuit(): void
     {
         $outer = new CallbackMiddleware(static function (Request $request, Pipeline $pipeline) {
@@ -104,7 +252,7 @@ final class ClientTest
         $peer->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\na");
         $other->write("HTTP/1.1 204 No Content\r\n\r\n");
         $sockets = [$first, $second];
-        $client = new Client(maxConnectionsPerOrigin: 1, connector: static function () use (&$sockets) {
+        $client = new Client(config: new Config(maxConnectionsPerOrigin: 1), connector: static function () use (&$sockets) {
             return array_shift($sockets) ?? throw new \LogicException();
         });
         $request = new Request('GET', 'http://example.test');
@@ -242,7 +390,7 @@ final class ClientTest
                     Assert::same($buffer->read(7), 'payload');
                     $socket->write("HTTP/1.1 204 No Content\r\n\r\n");
                 });
-                $client = new Client(tls: new ClientTls(peerName: 'localhost', caFile: $file));
+                $client = new Client(config: new Config(tls: new ClientTls(peerName: 'localhost', caFile: $file)));
                 $request = new Request('POST', "https://{$listener->address}/", body: 'payload');
                 Assert::same($client->send($request)->status, 204);
             }));

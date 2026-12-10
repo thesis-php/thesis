@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Internal;
 
+use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
+use Thesis\Io\ConcurrentRead;
+use Thesis\Io\IoException;
+use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
+
 /**
  * The characters allowed in a token (RFC 9110). A method and a field name are tokens.
  *
@@ -56,4 +62,32 @@ function quote(string $bytes): string
     }
 
     return '"' . addcslashes($bytes, "\0..\37\"\\\177..\377") . '"';
+}
+
+/**
+ * Collects the remaining bytes. The caller owns the reader and closes it after using its trailers.
+ *
+ * @internal
+ * @param non-negative-int $limit
+ * @throws ConcurrentRead if another read is pending
+ * @throws IoException if reading fails
+ * @throws \OverflowException if the remaining payload exceeds the limit
+ */
+function collectBody(BodyReader $body, int $limit = DEFAULT_BUFFER_LIMIT): string
+{
+    $chunkSize = $body instanceof InMemory ? max(1, $limit) : 8192;
+    $remaining = $limit;
+    $bytes = '';
+
+    while (($chunk = $body->read(max(1, min($chunkSize, $remaining)))) !== null) {
+        $remaining -= \strlen($chunk);
+
+        if ($remaining < 0) {
+            throw new \OverflowException("The body exceeds {$limit} bytes.");
+        }
+
+        $bytes .= $chunk;
+    }
+
+    return $bytes;
 }

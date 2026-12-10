@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http;
 
+use Thesis\Http\Client\Config;
+use Thesis\Http\Client\Internal\DecodeResponse;
 use Thesis\Http\Client\Internal\Http1Transport;
 use Thesis\Http\Client\Middleware;
 use Thesis\Http\Client\Middleware\Pipeline;
@@ -17,7 +19,10 @@ use Thesis\Net\Socket;
  */
 final readonly class Client
 {
-    private Http1Transport $transport;
+    /**
+     * @var \Closure(Request): Response
+     */
+    private \Closure $transport;
 
     /**
      * @var list<Middleware>
@@ -31,28 +36,17 @@ final readonly class Client
 
     /**
      * @param iterable<Middleware> $middleware outermost first
-     * @param positive-int $maxConnectionsPerOrigin
-     * @param non-negative-int $maxIdleConnections
      * @param null|callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector opens a socket to the origin
-     * @param positive-int $maxResponseHeadBytes combined limit for informational heads and the final head per exchange
      */
     public function __construct(
+        public Config $config = new Config(),
         iterable $middleware = [],
-        ClientTls $tls = new ClientTls(),
-        int $maxConnectionsPerOrigin = 10,
-        int $maxIdleConnections = 32,
         ?callable $connector = null,
-        int $maxResponseHeadBytes = 64 * 1024,
     ) {
-        $this->transport = new Http1Transport(
-            tls: $tls,
-            maxConnectionsPerOrigin: $maxConnectionsPerOrigin,
-            maxIdleConnections: $maxIdleConnections,
-            connector: $connector,
-            maxResponseHeadBytes: $maxResponseHeadBytes,
-        );
+        $transport = new Http1Transport($config, $connector);
+        $this->transport = Pipeline::wrap($transport->send(...), [new DecodeResponse($config->maxDecodedBytes)]);
         $this->middleware = iterator_to_array($middleware, preserve_keys: false);
-        $this->dispatch = Pipeline::wrap($this->transport->send(...), $this->middleware);
+        $this->dispatch = Pipeline::wrap($this->transport, $this->middleware);
     }
 
     /**
@@ -80,7 +74,7 @@ final readonly class Client
 
         return clone($this, [
             'middleware' => $middleware,
-            'dispatch' => Pipeline::wrap($this->transport->send(...), $middleware),
+            'dispatch' => Pipeline::wrap($this->transport, $middleware),
         ]);
     }
 
@@ -93,7 +87,7 @@ final readonly class Client
 
         return clone($this, [
             'middleware' => $middleware,
-            'dispatch' => Pipeline::wrap($this->transport->send(...), $middleware),
+            'dispatch' => Pipeline::wrap($this->transport, $middleware),
         ]);
     }
 }

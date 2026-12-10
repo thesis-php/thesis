@@ -15,7 +15,7 @@ use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Status;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 final class StaticFilesTest

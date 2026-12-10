@@ -19,9 +19,9 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StringReader;
 use Thesis\Io\UnexpectedEof;
 use Uri\Rfc3986\Uri;
+use function Thesis\Http\Internal\collectBody;
 use function Thesis\Http\Internal\Http1\encodeChunk;
 use function Thesis\Http\Internal\Http1\encodeLastChunk;
-use function Thesis\Http\Server\Internal\collectBody;
 use function Thesis\Http\thrown;
 
 #[Test]

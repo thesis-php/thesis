@@ -7,3 +7,6 @@ Keep server classes out of this package.
   A short circuit closes an unclaimed upload. A pool slot stays with the response body through completion or close.
   A final response during an incomplete upload prevents socket reuse.
 - Derived clients share the transport and pool. Middleware order belongs to each client.
+- Decode only a representation the client negotiated. Preserve user-selected encodings, HEAD metadata and ranges.
+- Follow redirects within the caller's deadline. Release each intermediate body before acquiring the next slot.
+  Drop application headers across origins. Return the redirect when it would require replaying a stream.

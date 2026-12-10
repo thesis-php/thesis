@@ -21,7 +21,7 @@ use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 final readonly class EncodeResponseTest

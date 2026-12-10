@@ -21,7 +21,7 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\getRequest;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 use function Thesis\Http\thrown;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 

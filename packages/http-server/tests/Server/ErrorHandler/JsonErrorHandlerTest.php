@@ -12,7 +12,7 @@ use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Status;
 use function Thesis\Http\getRequest;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 #[Covers(JsonErrorHandler::class)]

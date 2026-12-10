@@ -11,7 +11,7 @@ use Testo\Test;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 #[Covers(Request::class)]

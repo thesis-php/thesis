@@ -9,7 +9,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Server\Middleware\AddRequestIdToResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
-use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\Internal\collectBody;
 use function Thesis\Http\serverContext;
 
 #[Test]
