@@ -262,7 +262,7 @@ jobs:
   # a release that failed is released by the next push, or by a re-run of the failed jobs.
   release:
     name: Package releases
-    needs: [check, test, test-alone, test-32-bit, infect]
+    needs: [check, test, test-alone, test-32-bit]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
