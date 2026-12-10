@@ -27,7 +27,7 @@ return new Manifest(
             reason: 'A class of a package is recognized by its name: the extension does not require the packages it knows.',
         ),
     ],
-    documentation: new Documentation(icon: 'scan-search'),
+    documentation: new Documentation(icon: 'phpstan'),
     dist: ['extension.neon'],
     type: 'phpstan-extension',
     // phpstan/extension-installer includes the configs of an installed package of type phpstan-extension

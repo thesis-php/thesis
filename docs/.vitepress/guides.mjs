@@ -5,8 +5,18 @@ import { icons } from '@iconify-json/lucide';
 
 const directory = resolve('.generated');
 
+// The elephant and magnifying glass from phpstan.org, redrawn on Lucide's 24px grid.
+const phpstanIcon = `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2.4 12.5C1.1 8.3 4.2 1.6 7.2 2.2l1.5.8M8 3.5c2.7-1.8 5.8-1.8 8.4 0"/>
+  <path d="M16 3.2c2.5-3.7 7.5 3.4 6 8.7-.8 3.4-4.2 4.6-5.3 1.4M18 7.2c.3 3.1 0 5-1.4 6.2-1.9 4.3-3.7 8.3-7.2 8.3-2.3 0-4.1-2.4-5.9-5.4-1.2-2.2.5-4 2.4-2.6l3 2.6"/>
+  <circle cx="9" cy="8.8" r="3.6"/><path d="m7.7 12.2-1 2.3m8-6.1q.6-.8 1.2 0"/>
+</g>`;
+
+const customIcons = { phpstan: phpstanIcon };
+
 export function componentIcon(name) {
-  return `<svg class="component-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">${icons.icons[name].body}</svg>`;
+  const body = customIcons[name] ?? icons.icons[name].body;
+  return `<svg class="component-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">${body}</svg>`;
 }
 
 async function writePage(route, body) {
