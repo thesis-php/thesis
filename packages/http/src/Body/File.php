@@ -13,7 +13,7 @@ use Thesis\Io\ReadFailed;
  *
  * @api
  */
-final class FileBody extends FileReader
+final class File extends FileReader
 {
     /**
      * @throws ReadFailed if the path cannot be opened as a regular file or its size cannot be read

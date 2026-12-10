@@ -9,10 +9,11 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\Headers;
-use Thesis\Http\Server\Internal\Http1\Stub\StubUnknownLengthBody;
+use Thesis\Http\Server\Internal\Http1\Stub\StubUnknownLengthBodyReader;
 use Thesis\Http\Server\Response;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 #[Covers(ResponseHead::class)]
@@ -77,7 +78,7 @@ final readonly class ResponseHeadTest
     public function writesBodyOfUnknownLengthInChunks(): void
     {
         $head = outgoingResponseHead(
-            response: new Response(body: new StubUnknownLengthBody('abc')),
+            response: new Response(body: new StubUnknownLengthBodyReader('abc')),
             request: requestHead('GET / HTTP/1.1'),
         );
 
@@ -93,7 +94,7 @@ final readonly class ResponseHeadTest
     public function endsBodyOfUnknownLengthWithConnectionForHttp10(): void
     {
         $head = outgoingResponseHead(
-            response: new Response(body: new StubUnknownLengthBody('abc')),
+            response: new Response(body: new StubUnknownLengthBodyReader('abc')),
             request: requestHead('GET / HTTP/1.0', 'Connection: keep-alive'),
         );
 
@@ -115,13 +116,13 @@ final readonly class ResponseHeadTest
             actual: $head->toString(now: 0),
             expected: head('HTTP/1.1 200 OK', self::DATE, 'Transfer-Encoding: chunked', '', ''),
         );
-        Assert::same($body->readAll(), '');
+        Assert::same(collectBody($body), '');
         Assert::same($body->trailers()->get('x-end'), 'yes');
     }
 
     public function rejectsTrailersForHttp10(): void
     {
-        $response = new Response(body: new StringBody('', new Headers(['x-count' => '1'])));
+        $response = new Response(body: new InMemory('', new Headers(['x-count' => '1'])));
         Expect::exception(\ValueError::class)->withMessage('An HTTP/1.0 response cannot have trailers.');
 
         outgoingResponseHead($response, requestHead('GET / HTTP/1.0'));
@@ -129,7 +130,7 @@ final readonly class ResponseHeadTest
 
     public function rejectsTrailersForAResponseWithoutABody(): void
     {
-        $response = new Response(204, body: new StringBody('', new Headers(['x-count' => '1'])));
+        $response = new Response(204, body: new InMemory('', new Headers(['x-count' => '1'])));
         Expect::exception(\ValueError::class)->withMessage('A response without a body cannot have trailers.');
 
         outgoingResponseHead($response, requestHead('GET / HTTP/1.1'));
@@ -272,7 +273,7 @@ final readonly class ResponseHeadTest
     {
         $get = 'GET / HTTP/1.1';
         $connection = 'The header "%s" belongs to an HTTP/1.1 connection and is written by the codec.';
-        $stream = new StubUnknownLengthBody('abc');
+        $stream = new StubUnknownLengthBodyReader('abc');
 
         foreach (['content-length', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade'] as $name) {
             yield $name => [$get, new Response(headers: new Headers([$name => '1'])), \sprintf($connection, $name)];

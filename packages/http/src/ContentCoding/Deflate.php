@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Http\ContentCoding;
 
-use Thesis\Http\Body;
-use Thesis\Http\ContentCoding\Internal\DeflatingBody;
-use Thesis\Http\ContentCoding\Internal\InflatingBody;
+use Thesis\Http\BodyReader;
+use Thesis\Http\ContentCoding\Internal\DeflatingBodyReader;
+use Thesis\Http\ContentCoding\Internal\InflatingBodyReader;
 use Thesis\Http\ContentDecoder;
 use Thesis\Http\ContentEncoder;
 
@@ -34,13 +34,13 @@ final class Deflate implements ContentDecoder, ContentEncoder
         return \extension_loaded('zlib');
     }
 
-    public function decode(Body $body, int $maxDecodedBytes): Body
+    public function decode(BodyReader $body, int $maxDecodedBytes): BodyReader
     {
-        return new InflatingBody($body, $maxDecodedBytes, ZLIB_ENCODING_DEFLATE);
+        return new InflatingBodyReader($body, $maxDecodedBytes, ZLIB_ENCODING_DEFLATE);
     }
 
-    public function encode(Body $body): Body
+    public function encode(BodyReader $body): BodyReader
     {
-        return new DeflatingBody($body, ZLIB_ENCODING_DEFLATE);
+        return new DeflatingBodyReader($body, ZLIB_ENCODING_DEFLATE);
     }
 }

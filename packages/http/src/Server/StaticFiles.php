@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use League\MimeTypeDetection\ExtensionMimeTypeDetector;
+use Thesis\Http\Body\Chunks;
 use Thesis\Http\Body\Internal\OpenedFile;
-use Thesis\Http\Body\IterableBody;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles\Internal\FilePreconditions;
@@ -231,7 +231,7 @@ final readonly class StaticFiles
         return new Response(
             status: Status::PARTIAL_CONTENT,
             headers: $headers,
-            body: new IterableBody($chunks),
+            body: new Chunks($chunks),
         );
     }
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Body;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\Http1\Fields;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
@@ -27,7 +27,7 @@ final class MultipartReader
     private bool $eof = false;
 
     private function __construct(
-        private readonly Body $body,
+        private readonly BodyReader $body,
         private readonly string $marker,
     ) {}
 
@@ -36,10 +36,10 @@ final class MultipartReader
      * @param positive-int $maxHeaderBytes
      * @return \Traversable<int, MultipartPart>
      */
-    public static function parts(Body $body, Headers $headers, int $maxParts, int $maxHeaderBytes): \Traversable
+    public static function parts(BodyReader $body, ?string $contentType, int $maxParts, int $maxHeaderBytes): \Traversable
     {
         try {
-            $parameters = self::parameters($headers->get('content-type') ?? '', 'multipart/form-data');
+            $parameters = self::parameters($contentType ?? '', 'multipart/form-data');
             $boundary = $parameters['boundary'] ?? '';
 
             if (preg_match("~^[0-9A-Za-z'()+_,./:=? -]{1,70}$~D", $boundary) !== 1 || str_ends_with($boundary, ' ')) {
@@ -82,10 +82,11 @@ final class MultipartReader
 
                 yield $part;
 
-                $part->discard();
+                while ($part->read(8192) !== null);
             }
 
-            $this->body->discard();
+            // The HTTP body can contain an epilogue after the closing multipart boundary.
+            while ($this->body->read(8192) !== null);
         } finally {
             $this->close();
         }

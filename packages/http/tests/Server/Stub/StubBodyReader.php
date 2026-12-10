@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use const Thesis\Http\EMPTY_HEADERS;
 
-final class ReaderBody extends StreamingBody
+final class StubBodyReader extends ExclusiveReader implements BodyReader
 {
     public bool $isBuffered = true;
 
@@ -25,7 +26,7 @@ final class ReaderBody extends StreamingBody
         public readonly ?int $size,
     ) {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         return $this->reader->read($max);
     }

@@ -120,6 +120,9 @@ Different fibers may take turns reading from the same reader. A reader allows on
 An overlapping call immediately throws `Thesis\Io\ConcurrentRead`. The pending read continues. On a duplex stream,
 writes may proceed during a read. Closing the reader makes a pending read throw an `IoException` such as `StreamClosed`.
 
+Custom readers can extend `Thesis\Io\ExclusiveReader` and implement `protected doRead(int $max): ?string`.
+Its final `read()` guards the entire operation and releases the guard even when reading throws.
+
 `Buffer` works with streams to provide exact reads and batched writes. If the stream ends before the required bytes or delimiter
 arrive, `fill()` and `fillUntil()` throw `UnexpectedEof`.
 

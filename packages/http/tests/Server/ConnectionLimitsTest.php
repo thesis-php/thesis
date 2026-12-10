@@ -61,9 +61,9 @@ final class ConnectionLimitsTest
     }
 
     #[VirtualTime]
-    public function appliesTheStrictestRateOnlyWhileWaitingForInput(): void
+    public function appliesTheMinimumRateOnlyWhileWaitingForInput(): void
     {
-        foreach ([[2, 10, 408], [10, 2, 408], [2, 2, 200]] as [$first, $second, $status]) {
+        foreach ([10 => 408, 2 => 200] as $rate => $status) {
             $input = new TimedReader([
                 [null, "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\nConnection: close\r\n\r\n"],
                 [ms(500), 'a'],
@@ -71,14 +71,11 @@ final class ConnectionLimitsTest
                 [ms(500), 'c'],
             ]);
             $output = new RecordingWriter();
-            $connection = new Connection($input, $output, new Config('/test.sock'));
-            $connection->run(serverContext(), static function (Request $request) use ($first, $second) {
-                $request->requireBodyRate($first);
-                $request->requireBodyRate($second);
-                $body = $request->takeBody();
-                $body->read(1);
-                delay(sec(10));
-                $body->discard();
+            $connection = new Connection($input, $output, new Config('/test.sock', minBodyBytesPerSecond: $rate));
+            $connection->run(serverContext(), static function (Request $request) {
+                foreach ($request->body->getIterator(1) as $chunk) {
+                    delay(sec(10));
+                }
 
                 return new Response();
             });
@@ -132,8 +129,7 @@ final class ConnectionLimitsTest
 
         $connection = new Connection($input, $output, new Config('/test.sock', bodyIdleTimeout: sec(3)));
         $connection->run(serverContext(), static function (Request $request) {
-            $body = $request->takeBody();
-            Assert::same($body->read(1) . $body->read(1), 'ab');
+            Assert::same($request->body->readBytes(), 'ab');
 
             return new Response();
         });
@@ -153,7 +149,7 @@ final class ConnectionLimitsTest
 
         $connection = new Connection($input, $output, new Config('/test.sock', bodyIdleTimeout: sec(1)));
         $connection->run(serverContext(), static function (Request $request) {
-            $request->takeBody()->read(1);
+            $request->body->readBytes();
 
             return new Response();
         });
@@ -257,15 +253,14 @@ final class ConnectionLimitsTest
                 config: new Config('/test.sock', maxBodyBytes: $limit),
             );
             $connection->run(serverContext(), static function (Request $request) {
-                $reader = $request->takeBody();
                 $body = '';
 
-                while (($chunk = $reader->read(2)) !== null) {
+                foreach ($request->body->getIterator(2) as $chunk) {
                     $body .= $chunk;
                 }
 
                 Assert::same($body, 'ab');
-                Assert::same($reader->trailers()->get('x-end'), 'yes');
+                Assert::same($request->body->trailers()->get('x-end'), 'yes');
 
                 return new Response();
             });

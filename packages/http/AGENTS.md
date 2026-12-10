@@ -12,7 +12,7 @@ an incoming body. A server response describes what the handler wants to send. Th
 its own message types because it owns the opposite ends of these exchanges. Both components start
 in this package. Cookie field types, headers and the streaming body contract live in `Thesis\Http`.
 
-The shared body interface lives in `Thesis\Http`. Its implementations and specialized contracts live in
+The shared body interface is `Thesis\Http\BodyReader`. Its implementations and specialized contracts live in
 `Thesis\Http\Body`.
 
 The router entry point is `Server\Router`. Its route definitions, match results and lookup functions live in the
@@ -38,13 +38,15 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   memory instead of 160 B for the empty pipeline. In ten alternating pairs with CLI OPcache off, its median
   dispatch time fell from 390 ns to 186 ns. Four layers over an in-memory HTTP/1 connection showed no clear time gain.
 - Server retries preserve the request's body handoff. Keep incoming bodies streaming. Once a layer takes the body,
-  calling that layer again cannot give it a fresh reader, even when the body implements `ReplayableBody`.
+  calling that layer again cannot give it a fresh reader.
   Retry work that uses a decoded DTO after deserialization, where the caller can account for side effects.
 
-- On requests and responses, `takeJson()` shares the single handoff with `takeBody()`, including when decoding fails.
+- RequestBody implements IteratorAggregate. Obtaining its iterator, calling a read method and Request::echo() share one claim on the
+  incoming body. Calling RequestBody::trailers() never claims or advances the body. Failure keeps the claim.
 - URL-encoded forms share the request body handoff. A PHP input limit must fail the whole form because partial fields could change its meaning.
   With `display_errors` enabled, PHP drops fields over `max_input_nesting_level` without raising a warning.
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
+  After the closing boundary, consume the remaining HTTP body through EOF so its trailers are available.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - Trailer fields may be pending until the reader finishes.
 - A request has one identity and one body handoff.
@@ -52,13 +54,11 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   All metadata copies of a response share one body handoff. A replacement body has its own handoff.
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
   Replacing the response payload replaces its trailers as well.
-- `readAll()` returns the whole body or fails once bytes have been consumed. Streaming implementations
-  can extend `StreamingBody` to enforce this across partial reads and keep exclusive access until a read finishes.
-- IterableBody advances its producer only after the reader asks for more bytes. An SSE producer may wait
+- BodyReader reads incrementally. Message helpers collect from the current cursor and limit the remaining bytes.
+- Chunks advances its producer only after the reader asks for more bytes. An SSE producer may wait
   indefinitely for the next event, so advancing early would also delay the current event.
-- IterableBody declares possible trailers for generators and factories before the first read. The constructor gets
+- Chunks declares possible trailers for generators and factories before the first read. The constructor gets
   the generator from the factory and leaves iteration to the reader.
-- Discard consumes the remaining bytes under one exclusive read and returns the final trailers at EOF.
 - Whole-body collection limits payload bytes after decoding (8 MiB by default). When an active collection
   fails or is cancelled, close the reader to release its resources. A competing read leaves the owner alone.
 - A message carries the meaning of HTTP. Protocol version, reason phrase and framing belong to the codec.
@@ -77,12 +77,11 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   `Token` class. It only wrapped the alphabet and the `isToken()` check.
 
 - Rejected: passing raw response strings to the HTTP/1 writer through `takePayload()`.
-  Avoiding one `StringBody` allocation per short response improved throughput in the HTTP Arena baseline,
-  but required separate string and reader paths for framing, writing and cleanup. Keep one `Body` path in the server.
+  Avoiding one `InMemory` allocation per short response improved throughput in the HTTP Arena baseline,
+  but required separate string and reader paths for framing, writing and cleanup. Keep one `BodyReader` path in the server.
   See [the measurements](performance.md#http-arena-h1-baseline).
 
-- Request and Response are independent final classes. They share body ownership through `PendingBody`.
-  Keep one `PendingBody` per message and share it with metadata copies. Rejected: binding two body
+- Request owns its incoming body. Response shares one `PendingBody` with its metadata copies. Rejected: binding two body
   properties by reference and creating the owner on the first clone. This split cleanup between two
   destructors and made ownership depend on PHP preserving the reference across a clone.
   Bypassing both owners in a chunked POST probe saved 6.42% CPU at the paired median, but the probe
@@ -107,7 +106,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - `Headers` stores names in lowercase (HTTP/2 requires it). The HTTP/1.1 codec writes them as `Content-Type`
   (`ucwords()` by hyphens): lowercase names are valid, but some peers compare names case-sensitively.
   So `ETag` is written as `Etag`, as Go does.
-- `StringBody::$size` reads the string length through a hook. In a PHP 8.6 microbenchmark, storing the length
+- `InMemory::$size` reads the string length through a hook. In a PHP 8.6 microbenchmark, storing the length
   made construction with one size read 3% faster and with two reads 12% faster. Construction alone cost 13% more.
   Storing both size and trailer presence did not give a repeatable gain on the tracing-JIT Arena mix.
   In five alternating pairs before the time limit, the candidate lost three; the median paired change was −9.5%.
@@ -117,8 +116,6 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   implementation can block the event loop. PSR-7 has no standard access to trailers, which can arrive at EOF.
   It requires preserving header name case, while `Headers` stores lowercase names. Interoperability belongs in adapters at the
   application boundary, where the adapter can define which streams and message fields it supports.
-- Each reader opened by `ReplayableBody::fresh()` can itself open an independent reader for another attempt.
-  A general body is one-shot. Reading a streaming body never opens a replacement stream.
 - Rejected: using `Once` for incoming trailers. Reading before EOF must leave later reads able to see the final fields.
   `Once` can cache a premature exception or an unavailable value. The body owns its final fields and exposes them without advancing the reader.
 
@@ -140,8 +137,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
 - Encoded and decoded readers own a single source and zlib context. Keep them non-cloneable.
-- Freeze both limits when the reader is taken. Count decoded payload for size and transport waits for rate.
-  Each exchange owns its limits and rate allowance. Its transport reader never retains the request.
+- The server sets the body size limit and minimum transport rate. Methods that collect a body can set a smaller limit. Each exchange owns its rate allowance. Its transport reader never retains the request.
   For a stream at the limit, read once more to distinguish EOF and trailers from an extra byte.
 - Codecs declare the canonical name first and any aliases after it. Match all names case-insensitively and advertise only canonical names.
 - Skip identity and empty list elements when counting request coding layers.
@@ -154,14 +150,15 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   and trailers. HEAD and 304 describe the negotiated encoding without sending a body.
 - One buffer belongs to the connection. Finish writing the response before checking whether the incoming body
   ended. `Request::echo()` hands the reader to a 200 response, including its trailers. It uses the same single
-  handoff as `takeBody()`. The response writer can read it after the handler returns. The caller sets response
+  claim as `RequestBody::getIterator()`. The response writer can read it after the handler returns. The caller sets response
   headers explicitly. The Arena `POST /echo` streams the upload. Its compliance route `POST /spec` reads the
   whole body under the server limit before returning the bytes, so framing errors surface before the final status.
 - For HEAD, the server writer frames an ordinary handler response with an empty wire body. The exchange
   still closes the original body. An empty handler body may stand in for an unknown representation length.
 - Server\Log and Server\AccessLog subscribe independently to server events and request events respectively.
 - RequestEnded exposes the response selected for writing even if the write fails.
-  Cancellation before selection leaves it null. A later body cleanup failure preserves a completed write.
+  Cancellation before selection leaves it null. Dispatch the event even if closing the request or response body
+  throws after the write. In that case responseWritten stays true.
 - The writer takes the response body once, uses it for framing and writing, and closes it even on failure.
   Keep the incoming decoder to check for a direct echo and to decide whether the connection can be reused.
 - Reuse requires zero remaining bytes for fixed-length input or ready trailers for chunked input.
@@ -281,7 +278,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Write a small string body with its response head. Reading a stream can wait for the peer to receive
   the head, so send the head before reading a streaming body. A fixed-length echo of up to 16 KiB can share
   that write when the connection already has all its remaining input. A large string is already in memory:
-  send it in blocks of up to 64 KiB to amortize the socket write and its timer. Read a regular FileBody in blocks of up to 16 KiB. Other streaming reads stay at 8 KiB.
+  send it in blocks of up to 64 KiB to amortize the socket write and its timer. Read a regular File in blocks of up to 16 KiB. Other streaming reads stay at 8 KiB.
 - Read Unix seconds for Date on final responses, including errors. The final WallClock follows system time.
   For any other PSR-20 clock, read its timestamp on each response. Format the time in UTC and preserve
   a Date supplied by the handler.

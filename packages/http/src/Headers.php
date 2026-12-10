@@ -189,13 +189,16 @@ final class Headers implements \IteratorAggregate
     }
 
     /**
-     * @internal
+     * Adds each field’s lines after the existing lines for that name.
+     *
+     * @param HeadersInput $headers
+     * @throws \ValueError if a name or a value is not valid
      */
-    public function append(self $headers): self
+    public function withAddedHeaders(array|self $headers): self
     {
         $lines = $this->lines;
 
-        foreach ($headers->lines as $name => $values) {
+        foreach (self::normalize($headers)->lines as $name => $values) {
             $lines[$name] = [...($lines[$name] ?? []), ...$values];
         }
 

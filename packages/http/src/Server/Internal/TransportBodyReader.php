@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\IoException;
 
 /**
  * @internal
  */
-final class BodyReader extends StreamingBody
+final class TransportBodyReader extends ExclusiveReader implements BodyReader
 {
     public ?int $size {
         get => $this->body->size;
@@ -42,7 +43,7 @@ final class BodyReader extends StreamingBody
 
     private function __clone() {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         if ($this->failure !== null) {
             throw $this->failure;

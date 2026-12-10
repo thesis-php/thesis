@@ -57,6 +57,7 @@ final readonly class Config
      * @param ?Duration $shutdownTimeout time for active exchanges to finish after shutdown, defaults to 5 seconds
      * @param list<TcpEndpoint|UnixEndpoint> $endpoints listening endpoints in bind order, used instead of $endpoint
      * @param non-negative-int $maxCodingLayers
+     * @param positive-int|null $minBodyBytesPerSecond minimum transport rate during reads, or null to disable
      * @throws \ValueError if neither or both endpoint options are supplied
      * @throws \ValueError if a timeout is negative
      * @throws \ValueError if an endpoint string is neither an absolute Unix path nor a valid TCP address
@@ -76,6 +77,7 @@ final readonly class Config
         ?Duration $shutdownTimeout = null,
         array $endpoints = [],
         public int $maxCodingLayers = 4,
+        public ?int $minBodyBytesPerSecond = null,
     ) {
         if ($endpoint === null && $endpoints === []) {
             throw new \ValueError('Supply at least one listening endpoint.');

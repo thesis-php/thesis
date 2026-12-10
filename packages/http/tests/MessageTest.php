@@ -8,14 +8,15 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 #[Covers(Request::class)]
 #[Covers(Response::class)]
-#[Covers(StringBody::class)]
+#[Covers(InMemory::class)]
 final class MessageTest
 {
     public function acceptsHeaderArraysForMessagesAndTrailers(): void
@@ -31,7 +32,7 @@ final class MessageTest
             Assert::same($message->headers->all('x-test'), ['a', 'b']);
         }
 
-        Assert::same(new StringBody('', $fields)->trailers()->all('x-test'), ['a', 'b']);
+        Assert::same(new InMemory('', $fields)->trailers()->all('x-test'), ['a', 'b']);
     }
 
     public function readsQueryParametersUsingPhpArraySyntax(): void
@@ -48,14 +49,14 @@ final class MessageTest
         $response = Response::json(['id' => 42], status: Status::CREATED);
         Assert::same($response->status, Status::CREATED);
         Assert::same($response->headers->get('content-type'), 'application/json');
-        Assert::same($response->takeBody()->readAll(), '{"id":42}');
+        Assert::same(collectBody($response->takeBody()), '{"id":42}');
         Expect::exception(\JsonException::class);
         Response::json(NAN);
     }
 
     public function htmlResponseKeepsTheSuppliedBody(): void
     {
-        $body = new StringBody('<p>Hello</p>');
+        $body = new InMemory('<p>Hello</p>');
         $response = Response::html($body);
         Assert::same($response->status, Status::OK);
         Assert::same($response->headers->get('content-type'), 'text/html; charset=utf-8');
@@ -79,7 +80,7 @@ final class MessageTest
         }
     }
 
-    public function eventStreamAcceptsTheSameChunksAsIterableBody(): void
+    public function eventStreamAcceptsArraysGeneratorsAndFactories(): void
     {
         $chunk = "data: hello\n\n";
         $factory = static function () use ($chunk) {
@@ -91,7 +92,7 @@ final class MessageTest
             Assert::same($response->status, 200);
             Assert::same($response->headers->get('content-type'), 'text/event-stream');
             Assert::same($response->headers->get('cache-control'), 'no-cache');
-            Assert::same($response->takeBody()->readAll(), $chunk);
+            Assert::same(collectBody($response->takeBody()), $chunk);
         }
     }
 
@@ -109,69 +110,10 @@ final class MessageTest
         Assert::same($json->headers, Response::json(1)->headers);
     }
 
-    public function replacesTheBodyAndMediaTypeWithJson(): void
-    {
-        $message = new Response(Status::CREATED);
-        $original = $message->withHeaders(['Content-Type' => 'text/plain', 'X-Id' => '42'])->withBody('old');
-        $copy = $original->withJson(['id' => 42]);
-        Assert::same($copy->headers->all('content-type'), ['application/json']);
-        Assert::same($copy->headers->get('x-id'), '42');
-        Assert::same($copy->takeJson(), ['id' => 42]);
-        Assert::same($original->headers->get('content-type'), 'text/plain');
-        Assert::instanceOf(thrown(static fn() => $original->withJson(NAN)), \JsonException::class);
-        Assert::same($original->takeBody()->readAll(), 'old');
-    }
-
-    public function encodesJsonWithTheSuppliedFlagsAndDepth(): void
-    {
-        $message = new Response();
-        Assert::same($message->withJson([NAN], JSON_PARTIAL_OUTPUT_ON_ERROR)->takeBody()->readAll(), '[0]');
-        $copy = $message->withJson('/path', JSON_UNESCAPED_SLASHES, 1);
-        Assert::same($copy->takeBody()->readAll(), '"/path"');
-        Expect::exception(\JsonException::class);
-        $message->withJson(value: [['nested']], flags: 0, depth: 1);
-    }
-
-    public function readsJsonObjectsAsObjectsOrAssociativeArrays(): void
-    {
-        $response = new Response();
-        Assert::same($response->withBody('{"id":42}')->takeJson(), ['id' => 42]);
-        Assert::instanceOf($response->withBody('{}')->takeJson(associative: false), \stdClass::class);
-        Assert::null($response->withBody('null')->takeJson(limit: 4));
-        $large = '123456789012345678901234567890';
-        Assert::same($response->withBody($large)->takeJson(flags: JSON_BIGINT_AS_STRING), $large);
-        Expect::exception(\JsonException::class);
-        $response->takeJson();
-    }
-
-    public function invalidJsonConsumesTheSharedHandoff(): void
-    {
-        $response = new Response()->withBody('{');
-        $copy = $response->withHeader('accept', 'application/json');
-        Assert::instanceOf(thrown(static fn() => $response->takeJson(flags: 0)), \JsonException::class);
-        Expect::exception(\LogicException::class);
-        $copy->takeBody();
-    }
-
-    public function responseCopiesShareTheJsonBodyHandoff(): void
-    {
-        $response = new Response(body: '{"id":42}');
-        $copy = $response->withStatus(Status::CREATED);
-        Assert::same($copy->takeJson(), ['id' => 42]);
-        Expect::exception(\LogicException::class);
-        $response->takeBody();
-    }
-
-    public function boundsJsonBeforeDecoding(): void
-    {
-        Expect::exception(\OverflowException::class);
-        new Response()->withBody('null')->takeJson(limit: 3);
-    }
-
     public function outgoingCopiesShareTheBodyAndReplaceTrailersWithIt(): void
     {
         $trailers = new Headers(['x-count' => '1']);
-        $body = new StringBody('payload', $trailers);
+        $body = new InMemory('payload', $trailers);
         $original = new Response(body: $body);
         $copy = $original->withAddedHeader('set-cookie', 'a=1')->withAddedHeader('set-cookie', 'b=2');
         $taken = $copy->takeBody();
@@ -179,7 +121,7 @@ final class MessageTest
         Assert::same($taken->trailers(), $trailers);
         Assert::same($copy->headers->all('set-cookie'), ['a=1', 'b=2']);
         $replacement = $copy->withBody('new')->takeBody();
-        Assert::same($replacement->readAll(), 'new');
+        Assert::same(collectBody($replacement), 'new');
         Assert::same($replacement->trailers(), EMPTY_HEADERS);
 
         Expect::exception(\LogicException::class);
@@ -190,33 +132,71 @@ final class MessageTest
     {
         $request = new Request('POST', '/items?id=42', body: '{"id":42}');
         Assert::false(new \ReflectionClass($request)->isCloneable());
-        Assert::same($request->takeJson(), ['id' => 42]);
+        Assert::same($request->body->readJson(), ['id' => 42]);
 
         Expect::exception(\LogicException::class);
-        $request->takeBody();
+        $request->body->getIterator();
+    }
+
+    public function iteratingTheBodyUsesTheDefaultChunkSizeAndClaimsItOnce(): void
+    {
+        $first = str_repeat('a', 8192);
+        $body = new Request('POST', '/', body: $first . 'b')->body;
+        $chunks = [];
+
+        foreach ($body as $chunk) {
+            $chunks[] = $chunk;
+        }
+
+        Assert::same($chunks, [$first, 'b']);
+        Expect::exception(\LogicException::class);
+        iterator_count($body);
+    }
+
+    public function openingChunksClaimsTheBodyBeforeIteration(): void
+    {
+        $request = new Request('POST', '/', body: 'abc');
+        $body = $request->body;
+        Assert::same($body, $request->body);
+        Assert::false(new \ReflectionClass($body)->isCloneable());
+        $chunks = $body->getIterator(2);
+        Assert::instanceOf(thrown($request->echo(...)), \LogicException::class);
+        Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
+        Assert::same(iterator_to_array($chunks), ['ab', 'c']);
+    }
+
+    public function echoClaimsTheSameBodyAsTheReader(): void
+    {
+        $request = new Request('POST', '/', body: 'abc');
+        $body = $request->body;
+        $response = $request->echo();
+        unset($request);
+
+        Assert::instanceOf(thrown($body->readBytes(...)), \LogicException::class);
+        Assert::same(collectBody($response->takeBody()), 'abc');
     }
 
     public function requestDecodesUrlEncodedFieldsOnce(): void
     {
         $request = new Request('POST', '/?id=query', body: 'id=old&id=new&tag[]=a+b&tag[]=%2B%26');
-        Assert::same($request->takeUrlEncodedForm(), ['id' => 'new', 'tag' => ['a b', '+&']]);
+        Assert::same($request->body->readUrlEncodedForm(), ['id' => 'new', 'tag' => ['a b', '+&']]);
         Assert::same($request->query, ['id' => 'query']);
-        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+        Assert::instanceOf(thrown($request->body->getIterator(...)), \LogicException::class);
     }
 
     public function formRejectsPayloadAboveByteLimit(): void
     {
         $request = new Request('POST', '/', body: 'x=1');
-        Assert::instanceOf(thrown(static fn() => $request->takeUrlEncodedForm(limit: 2)), \OverflowException::class);
-        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+        Assert::instanceOf(thrown(static fn() => $request->body->readUrlEncodedForm(limit: 2)), \OverflowException::class);
+        Assert::instanceOf(thrown($request->body->getIterator(...)), \LogicException::class);
     }
 
     public function formRejectsFieldsAbovePhpInputLimit(): void
     {
         $bytes = str_repeat('x=1&', (int) \ini_get('max_input_vars')) . 'last=2';
         $request = new Request('POST', '/', body: $bytes);
-        Assert::instanceOf(thrown(static fn() => @$request->takeUrlEncodedForm()), \OverflowException::class);
-        Assert::instanceOf(thrown($request->takeBody(...)), \LogicException::class);
+        Assert::instanceOf(thrown(static fn() => @$request->body->readUrlEncodedForm()), \OverflowException::class);
+        Assert::instanceOf(thrown($request->body->getIterator(...)), \LogicException::class);
     }
 
     public function formRejectsExcessNestingWithErrorDisplayEnabled(): void
@@ -228,16 +208,16 @@ final class MessageTest
             $depth = (int) \ini_get('max_input_nesting_level');
             $name = 'x' . str_repeat('%5Bk%5D', $depth);
             $valid = new Request('POST', '/', body: $name . '=1');
-            Assert::true(isset($valid->takeUrlEncodedForm()['x']));
+            Assert::true(isset($valid->body->readUrlEncodedForm()['x']));
             Assert::same(\ini_get('display_errors'), '1');
 
             $request = new Request('POST', '/', body: 'ok=1&' . $name . '%5Bk%5D=2');
-            Assert::instanceOf(thrown($request->takeUrlEncodedForm(...)), \OverflowException::class);
+            Assert::instanceOf(thrown($request->body->readUrlEncodedForm(...)), \OverflowException::class);
             Assert::same(\ini_get('display_errors'), '1');
 
             $ignored = '..Host-item' . str_repeat('[k]', $depth + 1);
             $request = new Request('POST', '/', body: 'ok=1&' . $ignored . '=2');
-            Assert::same($request->takeUrlEncodedForm(), ['ok' => '1']);
+            Assert::same($request->body->readUrlEncodedForm(), ['ok' => '1']);
         } finally {
             ini_set('display_errors', $display);
         }
@@ -251,41 +231,31 @@ final class MessageTest
         EMPTY_BODY->close();
         Assert::same(new Response()->takeBody(), EMPTY_BODY);
         Assert::same($response->withBody('')->takeBody(), EMPTY_BODY);
-        Assert::same(EMPTY_BODY->fresh(), EMPTY_BODY);
         Assert::null(EMPTY_BODY->read(1));
-        Assert::same(EMPTY_BODY->readAll(limit: 0), '');
+        Assert::same(collectBody(EMPTY_BODY, limit: 0), '');
         Assert::same(EMPTY_BODY->trailers(), EMPTY_HEADERS);
 
         Expect::exception(\LogicException::class);
         $response->takeBody();
     }
 
-    public function replayPreservesTrailersEvenForAnEmptyPayload(): void
+    public function emptyInMemoryBodyPreservesTrailers(): void
     {
         $fields = new Headers(['x-final' => 'yes']);
-        $fresh = new StringBody('', $fields)->fresh();
-        Assert::true($fresh->mayHaveTrailers);
-        Assert::same($fresh->readAll(), '');
-        Assert::same($fresh->trailers(), $fields);
-        Assert::false(new StringBody('payload')->mayHaveTrailers);
+        $body = new InMemory('', $fields);
+        Assert::true($body->mayHaveTrailers);
+        Assert::same(collectBody($body), '');
+        Assert::same($body->trailers(), $fields);
+        Assert::false(new InMemory('payload')->mayHaveTrailers);
     }
 
-    public function discardConsumesTheRemainingStringAndPreservesReplay(): void
+    public function readingToEofPreservesTrailers(): void
     {
         $fields = new Headers(['x-end' => 'yes']);
-        $body = new StringBody('payload', $fields);
+        $body = new InMemory('payload', $fields);
         Assert::same($body->read(1), 'p');
-        Assert::same($body->discard(), $fields);
+        Assert::same($body->read(8), 'ayload');
+        Assert::same($body->trailers(), $fields);
         Assert::null($body->read(1));
-        Assert::same($body->fresh()->readAll(), 'payload');
-    }
-
-    public function wholeBodyReadsRejectAPartiallyConsumedUpload(): void
-    {
-        $body = new StringBody('12345');
-        Assert::same($body->read(2), '12');
-        Assert::same($body->fresh()->readAll(), '12345');
-        Expect::exception(\LogicException::class);
-        $body->readAll();
     }
 }

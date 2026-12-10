@@ -21,6 +21,7 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\getRequest;
+use function Thesis\Http\Server\Internal\collectBody;
 use function Thesis\Http\Server\Router\routeMatch;
 use function Thesis\Http\Server\Router\routeParam;
 use function Thesis\Http\thrown;
@@ -58,11 +59,11 @@ final readonly class RouterTest
         ]);
 
         $head = new Request(Method::HEAD, new Uri('/users/a+b%20c'));
-        Assert::same($router($head, $this->context)->takeBody()->readAll(), 'HEAD a+b c');
+        Assert::same(collectBody($router($head, $this->context)->takeBody()), 'HEAD a+b c');
         $post = new Request(Method::POST, new Uri('/users/m%65'));
-        Assert::same($router($post, $this->context)->takeBody()->readAll(), 'me');
-        Assert::same($router(getRequest('/users/me/info'), $this->context)->takeBody()->readAll(), 'info');
-        Assert::same($router(getRequest('/users/me/42'), $this->context)->takeBody()->readAll(), 'users/42');
+        Assert::same(collectBody($router($post, $this->context)->takeBody()), 'me');
+        Assert::same(collectBody($router(getRequest('/users/me/info'), $this->context)->takeBody()), 'info');
+        Assert::same(collectBody($router(getRequest('/users/me/42'), $this->context)->takeBody()), 'users/42');
 
         $response = $router(getRequest('/users/me'), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
@@ -83,9 +84,9 @@ final readonly class RouterTest
         $context = new Context(new TextErrorHandler(), new Dispatcher());
 
         $response = $router(getRequest('/'), $context);
-        Assert::same($response->takeBody()->readAll(), 'GET 405');
+        Assert::same(collectBody($response->takeBody()), 'GET 405');
         Assert::same($response->headers->get('Allow'), Method::POST);
-        Assert::same($router(getRequest('/missing'), $context)->takeBody()->readAll(), 'GET 404');
+        Assert::same(collectBody($router(getRequest('/missing'), $context)->takeBody()), 'GET 404');
     }
 
     public function ordersOverlappingParameterizedShapesLeftToRight(): void
@@ -96,9 +97,9 @@ final readonly class RouterTest
             new Route(Method::GET, '/users/{a}/{b}', static fn() => new Response(body: 'users')),
         ]);
 
-        Assert::same($router(getRequest('/users/files/1'), $this->context)->takeBody()->readAll(), 'users');
-        Assert::same($router(getRequest('/other/files/1'), $this->context)->takeBody()->readAll(), 'files');
-        Assert::same($router(getRequest('/one/two/info'), $this->context)->takeBody()->readAll(), 'info');
+        Assert::same(collectBody($router(getRequest('/users/files/1'), $this->context)->takeBody()), 'users');
+        Assert::same(collectBody($router(getRequest('/other/files/1'), $this->context)->takeBody()), 'files');
+        Assert::same(collectBody($router(getRequest('/one/two/info'), $this->context)->takeBody()), 'info');
     }
 
     public function prefersExplicitStaticHeadAndKeepsNumericMethodsAsStrings(): void
@@ -110,8 +111,8 @@ final readonly class RouterTest
         ]);
         $uri = new Uri('/');
 
-        Assert::same($router(new Request(Method::HEAD, $uri), $this->context)->takeBody()->readAll(), 'head');
-        Assert::same($router(new Request('123', $uri), $this->context)->takeBody()->readAll(), 'numeric');
+        Assert::same(collectBody($router(new Request(Method::HEAD, $uri), $this->context)->takeBody()), 'head');
+        Assert::same(collectBody($router(new Request('123', $uri), $this->context)->takeBody()), 'numeric');
 
         $response = $router(new Request(Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
@@ -135,7 +136,7 @@ final readonly class RouterTest
         ]);
 
         $custom = new Request('PROPFIND', new Uri('/storage/a.txt'));
-        Assert::same($router($custom, $this->context)->takeBody()->readAll(), 'PROPFIND');
+        Assert::same(collectBody($router($custom, $this->context)->takeBody()), 'PROPFIND');
         $match = $router->match($custom);
         Assert::instanceOf($match, RouteMatch::class);
         Assert::same($match->route, $fallback);
@@ -146,7 +147,7 @@ final readonly class RouterTest
         Assert::same($denied->status, 405);
         Assert::same($denied->headers->get('Allow'), 'GET, HEAD');
         $exact = new Uri('/exact/');
-        Assert::same($router(new Request('*', $exact), $this->context)->takeBody()->readAll(), 'local');
+        Assert::same(collectBody($router(new Request('*', $exact), $this->context)->takeBody()), 'local');
         Assert::same(self::matched($router, new Request('HEAD', $exact))->method, 'HEAD');
     }
 
@@ -185,7 +186,7 @@ final readonly class RouterTest
 
         foreach (['/%252F' => '%2F', '/%2e%2e' => '..', '/%3F' => '?'] as $path => $value) {
             $request = getRequest($path);
-            Assert::same($router($request, $this->context)->takeBody()->readAll(), $value);
+            Assert::same(collectBody($router($request, $this->context)->takeBody()), $value);
         }
 
         foreach (['/', '/x/'] as $path) {
@@ -456,7 +457,7 @@ final readonly class RouterTest
         Assert::null($missing->headers->get('Allow'));
         Assert::same($handler(getRequest('/a%2Fb'), $this->context)->status, Status::BAD_REQUEST);
         $uri = new Uri('/abc?q=unused');
-        Assert::same($handler(new Request(Method::GET, $uri), $this->context)->takeBody()->readAll(), 'abc');
+        Assert::same(collectBody($handler(new Request(Method::GET, $uri), $this->context)->takeBody()), 'abc');
         Assert::same($handler(new Request(Method::HEAD, $uri), $this->context)->status, Status::NO_CONTENT);
         $response = $handler(new Request(Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);

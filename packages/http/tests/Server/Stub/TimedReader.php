@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Io\Reader;
+use Thesis\Io\ExclusiveReader;
 use Time\Duration;
 use function Thesis\Async\delay;
 
-final class TimedReader implements Reader
+final class TimedReader extends ExclusiveReader
 {
     /**
      * @param list<array{?Duration, non-empty-string}> $parts delay before each part and the bytes to deliver
@@ -17,7 +17,7 @@ final class TimedReader implements Reader
         private array $parts,
     ) {}
 
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         if ($this->parts === []) {
             return null;

@@ -10,7 +10,7 @@ use Thesis\Async\SendResult;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
-use Thesis\Io\Reader;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
@@ -26,7 +26,7 @@ use function Thesis\Net\Internal\lastError;
  *
  * @api
  */
-final class Socket implements Reader, Writer, Closer
+final class Socket extends ExclusiveReader implements Writer, Closer
 {
     /**
      * Bytes passed to one fwrite() after a partial write, so that a large write is not copied for every syscall.
@@ -82,11 +82,6 @@ final class Socket implements Reader, Writer, Closer
 
     private readonly Pacer $pacer;
 
-    /**
-     * Held even while the pacer yields, so a later read cannot take bytes meant for the pending read.
-     */
-    private bool $reading = false;
-
     private bool $writing = false;
 
     /**
@@ -120,30 +115,20 @@ final class Socket implements Reader, Writer, Closer
      * Reads that find bytes every time still yield to the event loop now and then,
      * so a peer that never pauses does not starve the other tasks.
      */
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
-        if ($this->reading) {
-            throw new ConcurrentRead('A read is already in progress on the socket.');
-        }
+        $this->pacer->pace();
 
-        $this->reading = true;
+        while (true) {
+            $bytes = $this->readAvailable($max);
 
-        try {
-            $this->pacer->pace();
-
-            while (true) {
-                $bytes = $this->readAvailable($max);
-
-                if ($bytes !== null) {
-                    return $bytes === '' ? null : $bytes;
-                }
-
-                if (!$this->watcher->readable()) {
-                    throw new SocketClosed('The socket was closed while reading.');
-                }
+            if ($bytes !== null) {
+                return $bytes === '' ? null : $bytes;
             }
-        } finally {
-            $this->reading = false;
+
+            if (!$this->watcher->readable()) {
+                throw new SocketClosed('The socket was closed while reading.');
+            }
         }
     }
 
@@ -185,8 +170,8 @@ final class Socket implements Reader, Writer, Closer
      */
     public function tryRead(int $max): ?string
     {
-        if ($this->reading) {
-            throw new ConcurrentRead('A read is already in progress on the socket.');
+        if ($this->isReading) {
+            throw new ConcurrentRead('A read is already in progress.');
         }
 
         $bytes = $this->readAvailable($max);
@@ -334,7 +319,7 @@ final class Socket implements Reader, Writer, Closer
             throw new \LogicException('TLS is already being enabled.');
         }
 
-        if ($this->reading || $this->writing) {
+        if ($this->isReading || $this->writing) {
             throw new \LogicException('TLS cannot be enabled while another fiber reads or writes.');
         }
 

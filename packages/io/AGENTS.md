@@ -24,7 +24,7 @@ The README documents the stream and buffer APIs and their design decisions.
 - At most one `read()` per reader may be in progress. Different fibers may take turns. Every reader rejects an
   overlapping call immediately with `ConcurrentRead` and leaves the pending read in progress. A reader that can
   suspend or call user code guards the read before it can yield or be reentered. The write and close contracts
-  apply during a pending read.
+  apply during a pending read. Extend `ExclusiveReader` to share this guard across implementations.
 - `StringReader::$size` is the total size in bytes, including bytes already read. `StringReader` advances an
   offset into the original string and reads without suspending the fiber.
 - A read that throws, `Cancelled` included, has taken nothing: `Buffer::fill()` loses no bytes only because of it.
@@ -39,7 +39,7 @@ The README documents the stream and buffer APIs and their design decisions.
   while the reader waits. `fillUntil()` searches everything again once the buffer has changed meanwhile.
 - `Buffer`, `Order` and the interfaces are independent of the event loop. A reader or writer propagates
   cancellation from its own runtime. The resource and standard streams use thesis/async.
-- `Stream` and `SharedStream` hold the `reading` flag for the whole `read()`, including `pace()`.
+- `Stream` and `SharedStream` hold the `isReading` flag for the whole `read()`, including `pace()`.
   They reject an overlapping read with `ConcurrentRead` even when bytes have arrived for the pending read.
   Otherwise an overlapping read could take those bytes and leave the pending read waiting.
 - One `fread()` asks for at most 1 MiB (`MAX_READ`): PHP allocates the whole length before reading, so a length

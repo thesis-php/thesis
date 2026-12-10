@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Thesis\Http\ContentCoding\Internal;
 
-use Thesis\Http\Body;
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\StreamClosed;
 use function Thesis\exceptionally;
 
 /**
  * @internal
  */
-final class InflatingBody extends StreamingBody
+final class InflatingBodyReader extends ExclusiveReader implements BodyReader
 {
     public ?int $size {
         get => null;
@@ -48,14 +48,14 @@ final class InflatingBody extends StreamingBody
      * @param ZLIB_ENCODING_GZIP|ZLIB_ENCODING_DEFLATE $encoding
      */
     public function __construct(
-        private readonly Body $source,
+        private readonly BodyReader $source,
         private int $remaining,
         private readonly int $encoding,
     ) {}
 
     private function __clone() {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         try {
             while ($this->offset === \strlen($this->output)) {

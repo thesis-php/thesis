@@ -55,7 +55,7 @@ $router = new Router([
         $sum = $a + $b;
 
         if ($request->method === Method::POST) {
-            $c = filter_var($request->takeBody()->readAll(), FILTER_VALIDATE_INT);
+            $c = filter_var($request->body->readBytes(), FILTER_VALIDATE_INT);
 
             if ($c === false) {
                 return new Response(status: Status::BAD_REQUEST);
@@ -116,16 +116,16 @@ $router = new Router([
         ->withHeader('Content-Type', 'application/octet-stream')),
     Route::get('/spec', static fn() => new Response(headers: ['Content-Type' => 'text/plain'], body: 'spec ok')),
     Route::options('/spec', static function (Request $request) {
-        $request->takeBody()->discard();
+        iterator_count($request->body);
 
         return new Response(headers: ['Allow' => 'GET, HEAD, POST, OPTIONS']);
     }),
     Route::post('/spec', static fn(Request $request) => new Response(
         headers: ['Content-Type' => 'application/octet-stream'],
-        body: $request->takeBody()->readAll(limit: $maxBodyBytes),
+        body: $request->body->readBytes(limit: $maxBodyBytes),
     )),
     new Route([Method::GET, Method::POST], '/spec/headers', static function (Request $request) {
-        $request->takeBody()->discard();
+        iterator_count($request->body);
 
         $lines = [];
         $host = $request->uri->getRawHost();

@@ -326,7 +326,7 @@ final class SocketTest
     public function rejectsASecondReader(): void
     {
         [$left, $right] = socketPair();
-        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the socket.');
+        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         async(static function (Group $group) use ($left) {
             $group->daemon(static fn() => $left->read(1));
@@ -351,7 +351,7 @@ final class SocketTest
     public function secondReaderIsAnErrorEvenIfBytesHaveArrivedForTheFirst(): void
     {
         [$left, $right] = socketPair();
-        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the socket.');
+        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         // without the error, the first reader would wait forever for the bytes the second has taken
         timeout(sec(1), static fn() => async(static function (Group $group) use ($left, $right) {

@@ -48,7 +48,7 @@ final class RouterBench
         $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         for ($i = 0; $i < $count; ++$i) {
-            if ($router($request, $context)->takeBody()->readAll() !== '42') {
+            if ($router($request, $context)->takeBody()->read(3) !== '42') {
                 throw new \LogicException('Wrong parameter.');
             }
         }

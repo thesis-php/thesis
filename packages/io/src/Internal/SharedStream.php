@@ -8,8 +8,7 @@ use Thesis\Async\LocalMutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
-use Thesis\Io\ConcurrentRead;
-use Thesis\Io\Reader;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Io\WriteFailed;
@@ -30,7 +29,7 @@ use Thesis\Io\Writer;
  *
  * @internal
  */
-final class SharedStream implements Reader, Writer, Closer
+final class SharedStream extends ExclusiveReader implements Writer, Closer
 {
     private const int PIPE_BUF = 4096;
 
@@ -52,8 +51,6 @@ final class SharedStream implements Reader, Writer, Closer
 
     private readonly Pacer $pacer;
 
-    private bool $reading = false;
-
     private readonly LocalMutex $writeMutex;
 
     /**
@@ -70,45 +67,35 @@ final class SharedStream implements Reader, Writer, Closer
         $this->writeMutex = new LocalMutex();
     }
 
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
-        if ($this->reading) {
-            throw new ConcurrentRead('A read is already in progress on the stream.');
-        }
+        $this->pacer->pace();
 
-        $this->reading = true;
+        while (true) {
+            $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
 
-        try {
-            $this->pacer->pace();
-
-            while (true) {
-                $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
-
-                if (!self::ready($stream, write: false)) {
-                    if (!$this->watcher->readable()) {
-                        throw new StreamClosed('The stream was closed while reading.');
-                    }
-
-                    continue;
+            if (!self::ready($stream, write: false)) {
+                if (!$this->watcher->readable()) {
+                    throw new StreamClosed('The stream was closed while reading.');
                 }
 
-                error_clear_last();
-                $bytes = @fread($stream, min($max, self::MAX_READ));
-
-                if ($bytes === false) {
-                    throw new ReadFailed(lastError('Failed to read from the stream.'));
-                }
-
-                if ($bytes !== '') {
-                    return $bytes;
-                }
-
-                if (feof($stream)) {
-                    return null;
-                }
+                continue;
             }
-        } finally {
-            $this->reading = false;
+
+            error_clear_last();
+            $bytes = @fread($stream, min($max, self::MAX_READ));
+
+            if ($bytes === false) {
+                throw new ReadFailed(lastError('Failed to read from the stream.'));
+            }
+
+            if ($bytes !== '') {
+                return $bytes;
+            }
+
+            if (feof($stream)) {
+                return null;
+            }
         }
     }
 

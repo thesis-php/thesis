@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Thesis\Http\ContentCoding\Internal;
 
-use Thesis\Http\Body;
-use Thesis\Http\Body\StreamingBody;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 
 /**
  * @internal
  */
-final class DeflatingBody extends StreamingBody
+final class DeflatingBodyReader extends ExclusiveReader implements BodyReader
 {
     private const int READ_SIZE = 8192;
 
@@ -44,13 +44,13 @@ final class DeflatingBody extends StreamingBody
      * @param ZLIB_ENCODING_GZIP|ZLIB_ENCODING_DEFLATE $encoding
      */
     public function __construct(
-        private readonly Body $body,
+        private readonly BodyReader $body,
         private readonly int $encoding,
     ) {}
 
     private function __clone() {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         while ($this->offset === \strlen($this->output)) {
             if ($this->closed) {
@@ -74,7 +74,7 @@ final class DeflatingBody extends StreamingBody
             }
 
             $this->finished = $bytes === null
-                || ($this->body instanceof StringBody && \strlen($bytes) < self::READ_SIZE);
+                || ($this->body instanceof InMemory && \strlen($bytes) < self::READ_SIZE);
             $output = deflate_add($this->context, $bytes ?? '', $this->finished ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
 
             if ($output === false) {

@@ -18,6 +18,8 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StringReader;
 use Thesis\Io\UnexpectedEof;
 use Uri\Rfc3986\Uri;
+use function Thesis\Http\Server\Internal\collectBody;
+use function Thesis\Http\thrown;
 
 #[Test]
 #[Covers(ChunkedReader::class)]
@@ -25,13 +27,15 @@ final class ChunkedTest
 {
     private const string HELLO_WORLD = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
 
-    public function discardReadsThroughTrailersAfterAPartialRead(): void
+    public function readsTrailersAfterTheLastChunk(): void
     {
         $reader = chunked("5\r\nhello\r\n0\r\nX-End: yes\r\n\r\n");
         Assert::same($reader->read(2), 'he');
-        $fields = $reader->discard();
+        Assert::same($reader->read(8), 'llo');
+        Assert::null($reader->read(8));
+        $fields = $reader->trailers();
         Assert::same($fields->get('x-end'), 'yes');
-        Assert::same($reader->discard()->toArray(), $fields->toArray());
+        Assert::same($reader->trailers()->toArray(), $fields->toArray());
         Assert::null($reader->read(1));
     }
 
@@ -47,7 +51,7 @@ final class ChunkedTest
         $reading->start();
         $buffer->write("5\r\n");
         $source->beforeRead = null;
-        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the body.');
+        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         try {
             $reader->read(1);
@@ -118,7 +122,7 @@ final class ChunkedTest
         $chunked = chunked(self::HELLO_WORLD);
 
         Assert::true($chunked->mayHaveTrailers);
-        Assert::same($chunked->readAll(), 'hello world');
+        Assert::same(collectBody($chunked), 'hello world');
         Assert::true($chunked->isComplete);
         Assert::false($chunked->mayHaveTrailers);
         Assert::same(lines($chunked->trailers()), []);
@@ -265,15 +269,13 @@ final class ChunkedTest
             body: $chunked,
         );
 
-        $body = $request->takeBody();
-        Assert::same($body, $chunked);
+        Assert::instanceOf(thrown(static fn() => $request->body->trailers()), \LogicException::class);
+        $chunks = $request->body->getIterator();
         Assert::false($chunked->isComplete);
-        Assert::same($body->read(3), 'abc');
-        Assert::false($chunked->isComplete);
-        Assert::same(readAll($body), '');
+        Assert::same(iterator_to_array($chunks), ['abc']);
 
         Assert::true($chunked->isComplete);
-        Assert::same($body->trailers()->get('x-checksum'), '900150983cd24fb0');
+        Assert::same($request->body->trailers()->get('x-checksum'), '900150983cd24fb0');
     }
 
     public function readsRemainingRequestBodyThroughItsTrailers(): void
@@ -282,13 +284,10 @@ final class ChunkedTest
         $body = new ChunkedReader($buffer, new StringReader(''));
         $request = new Request('POST', new Uri('/'), body: $body);
 
-        $reader = $request->takeBody();
-        Assert::same($reader->read(1), 'a');
-        Assert::false($body->isComplete);
-        Assert::same(readAll($reader), 'bc');
-        $trailers = $reader->trailers();
+        Assert::same(iterator_to_array($request->body->getIterator(1)), ['a', 'b', 'c']);
+        $trailers = $request->body->trailers();
         Assert::same($trailers->get('x-end'), 'yes');
-        Assert::same($reader->trailers(), $trailers);
+        Assert::same($request->body->trailers(), $trailers);
         Assert::same($buffer->drain(), 'next');
     }
 
@@ -296,7 +295,7 @@ final class ChunkedTest
     {
         $response = new Response(body: chunked("3\r\nab"));
         Expect::exception(ReadFailed::class);
-        $response->takeBody()->readAll();
+        collectBody($response->takeBody());
     }
 
     public function goesOnAfterReadThatHasFailed(): void

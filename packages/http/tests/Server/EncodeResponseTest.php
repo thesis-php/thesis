@@ -9,17 +9,18 @@ use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Stub\PrefixCoding;
-use Thesis\Http\Server\Stub\PrefixedBody;
+use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 final readonly class EncodeResponseTest
@@ -44,7 +45,7 @@ final readonly class EncodeResponseTest
         $response = $middleware->handle($request, $this->context, static fn() => new Response(body: 'body'));
 
         Assert::same($response->headers->get('content-encoding'), $expected);
-        $bytes = $response->takeBody()->readAll();
+        $bytes = collectBody($response->takeBody());
         Assert::same($expected === 'gzip' ? gzdecode($bytes) : $bytes, $expected === 'gzip' ? 'body' : '!body');
     }
 
@@ -71,7 +72,7 @@ final readonly class EncodeResponseTest
         $payload = str_repeat('payload', 3000);
         $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
             headers: ['vary' => 'Origin', 'content-length' => (string) \strlen($payload)],
-            body: new StringBody($payload, ['x-end' => 'yes', 'repr-digest' => 'original']),
+            body: new InMemory($payload, ['x-end' => 'yes', 'repr-digest' => 'original']),
         ));
         Assert::same('Origin, Accept-Encoding', $response->headers->get('vary'));
         Assert::same($compressed ? 'gzip' : null, $response->headers->get('content-encoding'));
@@ -104,7 +105,7 @@ final readonly class EncodeResponseTest
         Assert::same('gzip', $response->headers->get('content-encoding'));
         Assert::same(null, $response->headers->get('content-length'));
         Assert::same('W/"v1"', $response->headers->get('etag'));
-        Assert::same('', $response->takeBody()->readAll());
+        Assert::same('', collectBody($response->takeBody()));
     }
 
     public function preservesRangeBytesAndVariesOnEncoding(): void
@@ -116,7 +117,7 @@ final readonly class EncodeResponseTest
         ));
         Assert::same('Accept-Encoding', $response->headers->get('vary'));
         Assert::same(null, $response->headers->get('content-encoding'));
-        Assert::same('part', $response->takeBody()->readAll());
+        Assert::same('part', collectBody($response->takeBody()));
     }
 
     public function refusesAnUnacceptableRangeEvenWithAnEncodedErrorPage(): void
@@ -136,10 +137,10 @@ final readonly class EncodeResponseTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
         $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
-            body: new PrefixedBody(new StringBody('tail')),
+            body: new PrefixedBodyReader(new InMemory('tail')),
         ));
 
-        Assert::same('!tail', gzdecode($response->takeBody()->readAll()));
+        Assert::same('!tail', gzdecode(collectBody($response->takeBody())));
     }
 
     public function closingDuringTheFirstReadStopsCompression(): void
@@ -165,7 +166,7 @@ final readonly class EncodeResponseTest
         $response = $middleware->handle($request, $this->context, $next);
         Assert::same('*', $response->headers->get('vary'));
         $body = $response->takeBody();
-        Assert::same('', gzdecode($body->readAll()));
+        Assert::same('', gzdecode(collectBody($body)));
         Assert::null($body->read(1));
     }
 
@@ -187,6 +188,6 @@ final readonly class EncodeResponseTest
         Assert::same($headers['vary'] ?? null, $response->headers->get('vary'));
         Assert::same($headers['content-length'] ?? null, $response->headers->get('content-length'));
         Assert::same($headers['content-encoding'] ?? null, $response->headers->get('content-encoding'));
-        Assert::same('', $response->takeBody()->readAll());
+        Assert::same('', collectBody($response->takeBody()));
     }
 }

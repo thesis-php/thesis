@@ -277,7 +277,7 @@ final class StreamTest
     public function secondConcurrentReaderIsAnError(): void
     {
         [$left, $right] = self::pair();
-        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the stream.');
+        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         async(static function (Group $group) use ($right) {
             $pending = $group->task(static fn() => $right->read(1));
@@ -295,7 +295,7 @@ final class StreamTest
     public function secondReaderIsAnErrorEvenIfBytesHaveArrivedForTheFirst(): void
     {
         [$left, $right] = self::pair();
-        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress on the stream.');
+        Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         // without the error, the first reader would wait forever for the bytes the second has taken
         timeout(sec(1), static function (Group $group) use ($left, $right) {

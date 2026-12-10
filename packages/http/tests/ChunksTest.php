@@ -7,16 +7,17 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\IterableBody;
+use Thesis\Http\Body\Chunks;
 use Thesis\Io\StreamClosed;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
-final class IterableBodyTest
+final class ChunksTest
 {
     public static function readsOnlyAsFarAsRequested(): void
     {
         $advanced = false;
-        $body = new IterableBody(static function () use (&$advanced) {
+        $body = new Chunks(static function () use (&$advanced) {
             yield '';
             yield 'first';
             $advanced = true;
@@ -35,7 +36,7 @@ final class IterableBodyTest
 
     public static function closingWhileTheGeneratorWaitsFailsThePendingRead(): void
     {
-        $body = new IterableBody(static function () {
+        $body = new Chunks(static function () {
             \Fiber::suspend();
 
             yield 'x';
@@ -52,7 +53,7 @@ final class IterableBodyTest
 
     public static function closingBeforeReadingSkipsIteration(): void
     {
-        $body = new IterableBody(static function () {
+        $body = new Chunks(static function () {
             yield throw new \LogicException('Unexpected iteration.');
         });
         $body->close();
@@ -71,10 +72,11 @@ final class IterableBodyTest
         };
 
         foreach ([$produce(), $produce] as $chunks) {
-            $body = new IterableBody($chunks);
+            $body = new Chunks($chunks);
             Assert::true($body->mayHaveTrailers);
             Assert::same($body->read(1), 'a');
-            Assert::same($body->discard(), $trailers);
+            Assert::same($body->read(8), 'bc');
+            Assert::null($body->read(8));
             $body->close();
             Assert::same($body->trailers(), $trailers);
         }
@@ -82,7 +84,7 @@ final class IterableBodyTest
 
     public static function keepsGeneratorTrailersPendingUntilEof(): void
     {
-        $body = new IterableBody(static function () {
+        $body = new Chunks(static function () {
             yield 'last';
         });
         Assert::same($body->read(4), 'last');
@@ -93,9 +95,9 @@ final class IterableBodyTest
 
     public static function collectsAnIterable(): void
     {
-        $body = new IterableBody(['one', '', 'two']);
+        $body = new Chunks(['one', '', 'two']);
         Assert::false($body->mayHaveTrailers);
         Assert::same($body->trailers(), EMPTY_HEADERS);
-        Assert::same($body->readAll(), 'onetwo');
+        Assert::same(collectBody($body), 'onetwo');
     }
 }

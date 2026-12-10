@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1;
 
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Io\Buffer;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
@@ -18,7 +19,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  *
  * @internal
  */
-final class FixedLengthReader extends StreamingBody
+final class FixedLengthReader extends ExclusiveReader implements BodyReader
 {
     public bool $isBuffered {
         get => false;
@@ -55,7 +56,7 @@ final class FixedLengthReader extends StreamingBody
 
     private function __clone() {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         if ($this->remaining === 0) {
             return null;

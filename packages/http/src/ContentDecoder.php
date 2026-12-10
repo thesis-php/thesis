@@ -17,10 +17,10 @@ interface ContentDecoder
     /**
      * Transfers ownership of the source to a new body on success. Closing the result closes the source.
      * The resulting body forwards trailers and drops digests of the source bytes.
-     * Enforce the byte limit across all reads, including discard().
+     * Enforce the byte limit across all reads.
      * Report invalid content or excess decoded bytes with ContentCoding\DecodingFailed.
      *
      * @param non-negative-int $maxDecodedBytes
      */
-    public function decode(Body $body, int $maxDecodedBytes): Body;
+    public function decode(BodyReader $body, int $maxDecodedBytes): BodyReader;
 }

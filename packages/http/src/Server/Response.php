@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
-use Thesis\Http\Body;
-use Thesis\Http\Body\IterableBody;
+use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\PendingBody;
 use Thesis\Http\SetCookie;
@@ -17,7 +17,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  * Outgoing HTTP response. Metadata copies share one body handoff.
  *
  * @api
- * @phpstan-import-type GeneratorChunks from IterableBody
+ * @phpstan-import-type GeneratorChunks from Chunks
  * @phpstan-import-type HeadersInput from Headers
  */
 final readonly class Response
@@ -25,7 +25,7 @@ final readonly class Response
     /**
      * @param int<100, 999> $status
      */
-    public static function html(string|Body $body, int $status = Status::OK): self
+    public static function html(string|BodyReader $body, int $status = Status::OK): self
     {
         /** @var Headers $headers */
         static $headers = new Headers(['Content-Type' => 'text/html; charset=utf-8']);
@@ -56,7 +56,7 @@ final readonly class Response
             'Cache-Control' => 'no-cache',
         ]);
 
-        return new self(headers: $headers, body: new IterableBody($chunks));
+        return new self(headers: $headers, body: new Chunks($chunks));
     }
 
     /**
@@ -111,7 +111,7 @@ final readonly class Response
     public function __construct(
         public int $status = Status::OK,
         array|Headers $headers = EMPTY_HEADERS,
-        string|Body $body = EMPTY_BODY,
+        string|BodyReader $body = EMPTY_BODY,
     ) {
         $this->headers = Headers::normalize($headers);
         $this->pendingBody = new PendingBody($body);
@@ -140,7 +140,7 @@ final readonly class Response
      */
     public function withAddedHeaders(array|Headers $headers): self
     {
-        return $this->withHeaders($this->headers->append(Headers::normalize($headers)));
+        return $this->withHeaders($this->headers->withAddedHeaders($headers));
     }
 
     /**
@@ -176,48 +176,13 @@ final readonly class Response
      *
      * @throws \LogicException if this message or a copy has already handed off the body
      */
-    public function takeBody(): Body
+    public function takeBody(): BodyReader
     {
         return $this->pendingBody->take();
     }
 
-    /**
-     * Takes the body and decodes the whole payload as JSON.
-     * If you need trailers, use takeBody() and read the body to the end before calling trailers().
-     *
-     * @param int<1, 2147483647> $depth
-     * @param non-negative-int $limit maximum payload bytes to collect
-     * @throws \LogicException if the body has already been taken or partially read
-     * @throws \OverflowException if the payload exceeds the limit
-     * @throws \JsonException if decoding fails
-     */
-    public function takeJson(
-        bool $associative = true,
-        int $depth = 512,
-        int $flags = 0,
-        int $limit = Body::DEFAULT_BUFFER_LIMIT,
-    ): mixed {
-        return $this->pendingBody->takeJson($associative, $depth, $flags, $limit);
-    }
-
-    public function withBody(string|Body $body): self
+    public function withBody(string|BodyReader $body): self
     {
         return clone($this, ['pendingBody' => new PendingBody($body)]);
-    }
-
-    /**
-     * Returns a copy with the value encoded as JSON and Content-Type set to application/json.
-     *
-     * @param positive-int $depth
-     * @throws \JsonException if encoding fails and JSON_PARTIAL_OUTPUT_ON_ERROR is unset
-     */
-    public function withJson(mixed $value, int $flags = 0, int $depth = 512): self
-    {
-        $json = json_encode(value: $value, flags: $flags | JSON_THROW_ON_ERROR, depth: $depth);
-
-        return clone($this, [
-            'headers' => $this->headers->with('content-type', 'application/json'),
-            'pendingBody' => new PendingBody($json),
-        ]);
     }
 }

@@ -8,11 +8,12 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\IterableBody;
+use Thesis\Http\Body\Chunks;
 use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;
 use Thesis\Http\Server\Request;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 #[Covers(Request::class)]
@@ -28,10 +29,10 @@ final class MultipartFormTest
             . "file payload\r\n--a:b\r\n{$field}valid\0\r\n--a:bX\r\n--a:b--invalid\r\n--a:b-- \r\nepilogue";
 
         foreach ([1, 2, 5, 8192] as $size) {
-            $request = self::request(new IterableBody(str_split($bytes, $size)));
+            $request = self::request(new Chunks(str_split($bytes, $size)));
             $values = [];
 
-            foreach ($request->takeMultipartForm() as $part) {
+            foreach ($request->body->readMultipartForm() as $part) {
                 if ($part->name === 'file') {
                     Assert::same($part->filename, 'my;file');
                     Assert::same($part->contentType, 'image/png');
@@ -40,30 +41,45 @@ final class MultipartFormTest
                     continue;
                 }
 
-                $values[] = [$part->name, $part->readAll()];
+                $values[] = [$part->name, collectBody($part)];
             }
 
             Assert::same($values, [['tag', ''], ['tag', "valid\0\r\n--a:bX\r\n--a:b--invalid"]]);
         }
     }
 
+    public function consumesTheEpilogueBeforeExposingTrailers(): void
+    {
+        $trailers = new Headers(['x-end' => 'yes']);
+        $body = new Chunks(static function () use ($trailers) {
+            yield "--a:b--\r\n";
+            yield 'epilogue';
+
+            return $trailers;
+        });
+        $request = self::request($body);
+
+        Assert::same(iterator_to_array($request->body->readMultipartForm()), []);
+        Assert::same($request->body->trailers(), $trailers);
+    }
+
     public function takesTheBodyBeforeIteration(): void
     {
         $request = self::request('--a:b--');
-        $request->takeMultipartForm();
+        $request->body->readMultipartForm();
         Expect::exception(\LogicException::class);
-        $request->takeBody();
+        $request->body->getIterator();
     }
 
     public function yieldsPayloadBeforeAskingForMoreBytes(): void
     {
-        $body = new IterableBody(static function () {
+        $body = new Chunks(static function () {
             yield "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\nA";
 
             throw new \LogicException('The consumer has not requested more payload.');
         });
 
-        foreach (self::request($body)->takeMultipartForm() as $part) {
+        foreach (self::request($body)->body->readMultipartForm() as $part) {
             Assert::same($part->read(8192), 'A');
             break;
         }
@@ -71,13 +87,13 @@ final class MultipartFormTest
 
     public function readsAFalseDelimiterWithoutWaitingForAnotherByte(): void
     {
-        $body = new IterableBody(static function () {
+        $body = new Chunks(static function () {
             yield "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n--a:bX";
 
             throw new \LogicException('The delimiter already has an invalid suffix.');
         });
 
-        foreach (self::request($body)->takeMultipartForm() as $part) {
+        foreach (self::request($body)->body->readMultipartForm() as $part) {
             Assert::same($part->read(1), "\r");
             break;
         }
@@ -87,14 +103,14 @@ final class MultipartFormTest
     {
         $request = self::request("--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\nunfinished");
         Expect::exception(InvalidMultipartForm::class);
-        iterator_to_array($request->takeMultipartForm());
+        iterator_to_array($request->body->readMultipartForm());
     }
 
     public function limitsPartHeaders(): void
     {
         $request = self::request("--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n--a:b--");
         Expect::exception(InvalidMultipartForm::class);
-        iterator_to_array($request->takeMultipartForm(maxHeaderBytes: 16));
+        iterator_to_array($request->body->readMultipartForm(maxHeaderBytes: 16));
     }
 
     public function limitsPartCount(): void
@@ -102,10 +118,10 @@ final class MultipartFormTest
         $part = "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n";
         $request = self::request($part . $part . '--a:b--');
         Expect::exception(InvalidMultipartForm::class);
-        iterator_to_array($request->takeMultipartForm(maxParts: 1));
+        iterator_to_array($request->body->readMultipartForm(maxParts: 1));
     }
 
-    private static function request(string|Body $body): Request
+    private static function request(string|BodyReader $body): Request
     {
         return new Request('POST', '/', ['Content-Type' => 'multipart/form-data; boundary="a:b"'], $body);
     }

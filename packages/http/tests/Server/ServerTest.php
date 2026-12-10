@@ -53,7 +53,7 @@ final class ServerTest
         timeout(sec(2), static fn() => async(static function (Group $group) {
             foreach ([[null, 204], [[], 415], [[new Gzip()], 415]] as [$decoders, $status]) {
                 $handler = static function (Request $request) {
-                    Assert::same($request->takeBody()->readAll(), 'upload');
+                    Assert::same($request->body->readBytes(), 'upload');
 
                     return new Response(204);
                 };
@@ -158,7 +158,7 @@ final class ServerTest
                         if ($request->method === 'POST') {
                             // Leave the final byte for the body reader while the watcher receives the half-close.
                             delay(ms(20));
-                            $payload = $request->takeBody()->readAll();
+                            $payload = $request->body->readBytes();
                         }
 
                         delay(sec(3600));

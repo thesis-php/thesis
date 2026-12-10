@@ -10,6 +10,7 @@ use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
@@ -25,7 +26,7 @@ use const Thesis\Time\ZERO_DURATION;
  *
  * @internal
  */
-final class BodyInput implements Reader
+final class BodyInput extends ExclusiveReader
 {
     private float $credit = 1.0;
 
@@ -33,13 +34,14 @@ final class BodyInput implements Reader
 
     /**
      * @param non-negative-int $maxBodyBytes
+     * @param ?positive-int $minBytesPerSecond
      */
     public function __construct(
         private readonly Buffer $buffer,
         private readonly Reader $input,
         private readonly Duration $idleTimeout,
         public readonly int $maxBodyBytes,
-        public readonly BodyReadLimits $limits = new BodyReadLimits(),
+        private readonly ?int $minBytesPerSecond = null,
     ) {}
 
     /**
@@ -54,9 +56,9 @@ final class BodyInput implements Reader
         };
     }
 
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
-        $rate = $this->limits->minBytesPerSecond;
+        $rate = $this->minBytesPerSecond;
 
         if ($rate !== null) {
             $start = now();

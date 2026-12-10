@@ -17,8 +17,6 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
-- Import the shared body implementations and `ReplayableBody` from `Thesis\Http\Body`.
-
 - Import route definitions, match results and the route match lookup functions from `Thesis\Http\Server\Router`.
 
 - Import the server request, response and multipart form types from `Thesis\Http\Server`.
@@ -43,31 +41,33 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
-- Tighten decoded size and minimum transport rate before taking the request body.
+- Append field lines from an array or another header collection with `Headers::withAddedHeaders()`.
+
+- Implement streaming bodies with `Thesis\Http\BodyReader`, or use `Body\InMemory`, `Body\File` and `Body\Chunks`.
+- Read or iterate over the decoded payload once through `$request->body`. Use `$request->body->trailers()` for final fields.
+- Set the minimum incoming transport rate with `Config::$minBodyBytesPerSecond`.
 
 - Add `Headers::withVary()` to merge field names when composing middleware.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
   and a configurable preflight cache lifetime.
 
-- Stream multipart form fields and file uploads with `Request::takeMultipartForm()`.
+- Stream multipart form fields and file uploads with `RequestBody::readMultipartForm()`.
 
 - Trust one reverse proxy per TCP endpoint for the client IP and external request scheme.
 
 - Read request cookies through `$request->cookies` and append `Set-Cookie` fields with `Response::withAddedCookie()`.
 
-- Stream responses from an iterable of strings or a generator factory with `IterableBody`. Generators can return trailer fields.
+- Stream responses from an iterable of strings or a generator factory with `Chunks`. Generators can return trailer fields.
   Use `Response::eventStream()` to stream formatted server-sent events with `Cache-Control: no-cache`.
 
 - Accept a PSR-20 clock in `Server` to set the time used for the HTTP Date header.
 
 - Stream the request body and its trailers back to the caller with `Request::echo()`.
 
-- Stream a local file as a request or response body with `new FileBody($path)`.
+- Stream a local file as a request or response body with `new File($path)`.
 - Serve directories with `StaticFiles::mount()` and file aliases with `StaticFiles::mountFile()`,
   with conditional requests, streamed multipart ranges, index files and configurable caching.
-
-- Consume the rest of a body and receive its trailers with `Body::discard()`.
 
 - Support installations without ext-zlib. The Gzip and Deflate codecs use this optional extension.
 
@@ -86,9 +86,9 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Redirect with `Response::movedPermanently()` (301), `Response::found()` (302), `Response::seeOther()` (303),
   `Response::temporaryRedirect()` (307) or `Response::permanentRedirect()` (308).
 - Create JSON and HTML responses using `Response::json()` and `Response::html()`.
-- Decode URL-encoded request bodies with `Request::takeUrlEncodedForm()`. Exceeding PHP's field count or nesting limit throws `OverflowException`.
+- Decode URL-encoded request bodies with `RequestBody::readUrlEncodedForm()`. Exceeding PHP's field count or nesting limit throws `OverflowException`.
 
-- Set a JSON body with `withJson()` and take and decode it with `takeJson()` on requests and responses. Both methods enable `JSON_THROW_ON_ERROR` with any supplied flags.
+- Decode request JSON with `RequestBody::readJson()`. It enables `JSON_THROW_ON_ERROR` with any supplied flags.
 
 - Use `Router::$list` to read the original routes in registration order.
 - Cancel the active server exchange when the peer disconnects after sending the request body.

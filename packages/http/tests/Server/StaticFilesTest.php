@@ -14,6 +14,7 @@ use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Status;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 final class StaticFilesTest
@@ -29,7 +30,7 @@ final class StaticFilesTest
         try {
             $empty = $files(new Request(Method::GET, $uri, ['Range' => 'bytes=-3']), $context);
             Assert::same($empty->status, Status::OK);
-            Assert::same($empty->takeBody()->readAll(), '');
+            Assert::same(collectBody($empty->takeBody()), '');
 
             file_put_contents($path, 'abcdef');
             touch($path, 784111777);
@@ -50,7 +51,7 @@ final class StaticFilesTest
                     $response = $files(new Request($method, $uri, $headers), $context);
                     Assert::same($response->status, Status::NOT_MODIFIED);
                     Assert::same($response->headers->get('etag'), $etag);
-                    Assert::same($response->takeBody()->readAll(), '');
+                    Assert::same(collectBody($response->takeBody()), '');
                 }
             }
 
@@ -63,7 +64,7 @@ final class StaticFilesTest
             ] as $headers) {
                 $response = $files(new Request(Method::GET, $uri, $headers), $context);
                 Assert::same($response->status, Status::OK);
-                Assert::same($response->takeBody()->readAll(), 'abcdef');
+                Assert::same(collectBody($response->takeBody()), 'abcdef');
             }
 
             $gzip = new EncodeResponse([new Gzip()]);
@@ -73,7 +74,7 @@ final class StaticFilesTest
             Assert::same($cached->status, Status::NOT_MODIFIED);
             Assert::same($cached->headers->get('etag'), 'W/' . $etag);
             Assert::same($cached->headers->get('content-encoding'), 'gzip');
-            Assert::same($cached->takeBody()->readAll(), '');
+            Assert::same(collectBody($cached->takeBody()), '');
 
             foreach (['3-4' => 'de', '3-' => 'def', '-3' => 'def', '3-999' => 'def'] as $range => $expected) {
                 $headers = ['Range' => 'bytes=' . $range, 'If-Range' => $etag, 'Accept-Encoding' => 'gzip'];
@@ -139,7 +140,7 @@ final class StaticFilesTest
             $request = new Request(Method::GET, $uri, $headers + $conditions);
             $response = $gzip->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($response->status, Status::NOT_ACCEPTABLE);
-            Assert::same($response->takeBody()->readAll(), '');
+            Assert::same(collectBody($response->takeBody()), '');
         }
     }
 
@@ -164,7 +165,7 @@ final class StaticFilesTest
                 Assert::same($response->headers->get('content-type'), 'text/html; charset=utf-8');
                 $body = $response->takeBody();
                 Assert::true($body->isBuffered);
-                Assert::same($body->readAll(), 'first');
+                Assert::same(collectBody($body), 'first');
                 $options = $router(new Request(Method::OPTIONS, $uri), $context);
                 Assert::same($options->status, Status::NO_CONTENT);
                 Assert::same($options->headers->get('allow'), 'GET, HEAD, OPTIONS');
@@ -179,7 +180,7 @@ final class StaticFilesTest
             file_put_contents($directory . '/home.page', 'other');
             touch($directory . '/home.page', $date);
             $changed = $router(new Request(Method::GET, '/home'), $context);
-            Assert::same($changed->takeBody()->readAll(), 'other');
+            Assert::same(collectBody($changed->takeBody()), 'other');
             Assert::notSame($changed->headers->get('etag'), $previous);
         } finally {
             @unlink($directory . '/outside');
@@ -220,7 +221,7 @@ final class StaticFilesTest
         $encoded = $middleware->handle($request, $context, static fn() => $files($request, $context));
         Assert::same($encoded->status, Status::PRECONDITION_FAILED);
         Assert::same($encoded->headers->get('content-encoding'), 'gzip');
-        Assert::string((string) gzdecode($encoded->takeBody()->readAll()))->contains('412');
+        Assert::string((string) gzdecode(collectBody($encoded->takeBody())))->contains('412');
     }
 
     public static function streamsMultipartFromOneVersionAndCoalescesRanges(): void
@@ -250,7 +251,7 @@ final class StaticFilesTest
             $head = ResponseHead::of($response, RequestHead::parse('GET / HTTP/1.0'), $body);
             Assert::same($head->status, Status::PARTIAL_CONTENT);
             Assert::same(
-                actual: $body->readAll(),
+                actual: collectBody($body),
                 expected: "--{$boundary}\r\n"
                     . "Content-Type: text/plain; charset=utf-8\r\nContent-Range: bytes 1-3/10\r\n\r\n123\r\n"
                     . "--{$boundary}\r\n"
@@ -260,7 +261,7 @@ final class StaticFilesTest
 
             $single = $files(new Request(Method::GET, $uri, ['Range' => 'bytes=0-1,2-3']), $context);
             Assert::same($single->headers->get('content-range'), 'bytes 0-3/10');
-            Assert::same($single->takeBody()->readAll(), 'abcd');
+            Assert::same(collectBody($single->takeBody()), 'abcd');
             $headers = ['Range' => 'bytes=0-1', 'Accept-Encoding' => 'gzip, identity;q=0'];
             $request = new Request(Method::GET, $uri, $headers);
             $middleware = new EncodeResponse([new Gzip()]);
@@ -293,7 +294,7 @@ final class StaticFilesTest
             $other = new StaticFiles($directory, assetBuildId: 'first');
             $partial = $other($request, $context);
             Assert::same($partial->status, Status::PARTIAL_CONTENT);
-            Assert::same($partial->takeBody()->readAll(), '789');
+            Assert::same(collectBody($partial->takeBody()), '789');
 
             file_put_contents($path . '.next', str_repeat('abcdefghij', 8192));
             rename($path . '.next', $path);
@@ -321,13 +322,13 @@ final class StaticFilesTest
             symlink('first', $directory . '/current');
             $root = new StaticFiles($directory . '/current');
             $get = new Request(Method::GET, '/message');
-            Assert::same($root($get, $context)->takeBody()->readAll(), 'old');
+            Assert::same(collectBody($root($get, $context)->takeBody()), 'old');
 
             symlink('second', $directory . '/next');
             rename($directory . '/next', $directory . '/current');
             $head = $root(new Request(Method::HEAD, '/message'), $context);
             Assert::same($head->headers->get('Content-Length'), '11');
-            Assert::same($root($get, $context)->takeBody()->readAll(), 'new release');
+            Assert::same(collectBody($root($get, $context)->takeBody()), 'new release');
         } finally {
             @unlink($directory . '/next');
             @unlink($directory . '/current');
@@ -375,8 +376,8 @@ final class StaticFilesTest
                 $head = $root(new Request(Method::HEAD, $uri), $context);
                 Assert::same($head->headers->get('Content-Length'), '6');
                 Assert::same($head->headers->get('Content-Type'), $type);
-                Assert::same($head->takeBody()->readAll(), '');
-                Assert::same($root(new Request(Method::GET, $uri), $context)->takeBody()->readAll(), 'second');
+                Assert::same(collectBody($head->takeBody()), '');
+                Assert::same(collectBody($root(new Request(Method::GET, $uri), $context)->takeBody()), 'second');
                 unlink($directory . '/' . $name);
             }
 
@@ -384,7 +385,7 @@ final class StaticFilesTest
             symlink(__FILE__, $directory . '/outside');
             file_put_contents($directory . '/replacement', 'mounted');
             $get = $router(new Request(Method::GET, '/static/replacement'), $context);
-            Assert::same($get->takeBody()->readAll(), 'mounted');
+            Assert::same(collectBody($get->takeBody()), 'mounted');
             $head = $router(new Request(Method::HEAD, '/static/%72eplacement'), $context);
             Assert::same($head->headers->get('Content-Length'), '7');
             $miss = $router(new Request(Method::GET, '/replacement'), $context);

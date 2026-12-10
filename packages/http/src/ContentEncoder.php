@@ -19,5 +19,5 @@ interface ContentEncoder
      * The resulting body forwards trailers and drops digests of the source bytes.
      * Weaken strong ETags in trailers of the encoded representation.
      */
-    public function encode(Body $body): Body;
+    public function encode(BodyReader $body): BodyReader;
 }

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1\Stub;
 
-use Thesis\Http\Body;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 
-final class StubUnknownLengthBody implements Body
+final class StubUnknownLengthBodyReader implements BodyReader
 {
     public ?int $size {
         get => null;
@@ -22,26 +22,16 @@ final class StubUnknownLengthBody implements Body
         get => $this->body->mayHaveTrailers;
     }
 
-    private readonly StringBody $body;
+    private readonly InMemory $body;
 
     public function __construct(string $bytes)
     {
-        $this->body = new StringBody($bytes);
+        $this->body = new InMemory($bytes);
     }
 
     public function read(int $max): ?string
     {
         return $this->body->read($max);
-    }
-
-    public function discard(): Headers
-    {
-        return $this->body->discard();
-    }
-
-    public function readAll(int $limit = self::DEFAULT_BUFFER_LIMIT): string
-    {
-        return $this->body->readAll($limit);
     }
 
     public function trailers(): Headers

@@ -27,9 +27,7 @@ final class DecodeRequestTest
         $output = self::exchange($encoded, 'X-GZip, deflate', static function (Request $request) use ($length) {
             Assert::same($request->headers->get('content-encoding'), 'X-GZip, deflate');
             Assert::same($request->headers->get('content-length'), $length);
-            $body = $request->takeBody();
-            Assert::same($body->read(2), 'ab');
-            $body->discard();
+            Assert::same(implode('', iterator_to_array($request->body->getIterator(2))), 'abcabc');
 
             return new Response(204);
         });
@@ -39,17 +37,17 @@ final class DecodeRequestTest
     public function enforcesTheDecodedLimitAndValidatesCorruptStreamsWhenRead(): void
     {
         $read = static function (Request $request) {
-            $request->limitBodySize(3);
-            $request->takeJson();
+            $request->body->readJson();
 
             return new Response(204);
         };
 
-        foreach (['[1]' => 204, '[12]' => 413] as $json => $status) {
-            $bytes = gzencode($json);
+        foreach ([64 => 204, 65 => 413] as $length => $status) {
+            $bytes = gzencode(str_pad('[1]', $length));
             \assert($bytes !== false);
-            Assert::string(self::exchange($bytes, 'gzip', $read))->startsWith("HTTP/1.1 {$status} ");
-            Assert::string(self::exchange(substr($bytes, 0, -1), 'gzip', $read))->startsWith($status === 413 ? 'HTTP/1.1 413 ' : 'HTTP/1.1 400 ');
+            $response = self::exchange($bytes, 'gzip', $read, new Config('/test.sock', maxBodyBytes: 64));
+            Assert::string($response)->startsWith("HTTP/1.1 {$status} ");
+            Assert::string(self::exchange(substr($bytes, 0, -1), 'gzip', $read))->startsWith('HTTP/1.1 400 ');
         }
 
         Assert::string(self::exchange('bad', 'gzip', static fn() => new Response(204)))->startsWith('HTTP/1.1 204 ');
@@ -61,7 +59,7 @@ final class DecodeRequestTest
         $raw = gzdeflate('abc');
         \assert($encoded !== false && $raw !== false);
         $read = static function (Request $request) {
-            $request->takeBody()->discard();
+            iterator_count($request->body);
 
             return new Response(204);
         };
@@ -84,8 +82,12 @@ final class DecodeRequestTest
     /**
      * @param callable(Request, Context): Response $handler
      */
-    private static function exchange(string $bytes, string $coding, callable $handler): string
-    {
+    private static function exchange(
+        string $bytes,
+        string $coding,
+        callable $handler,
+        Config $config = new Config('/test.sock'),
+    ): string {
         $length = \strlen($bytes);
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: {$coding}\r\n"
             . "Content-Length: {$length}\r\nConnection: close\r\n\r\n{$bytes}";
@@ -93,7 +95,7 @@ final class DecodeRequestTest
         $connection = new Connection(
             input: new StringReader($wire),
             output: $output,
-            config: new Config('/test.sock'),
+            config: $config,
         );
         $connection->run(serverContext(), $handler, decoders: new Codings([new Gzip(), new Deflate()]));
 

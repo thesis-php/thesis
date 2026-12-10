@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1;
 
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
@@ -23,7 +24,7 @@ use const Thesis\Http\Internal\TOKEN_CHARS;
  *
  * @internal
  */
-final class ChunkedReader extends StreamingBody
+final class ChunkedReader extends ExclusiveReader implements BodyReader
 {
     public ?int $size {
         get => null;
@@ -98,7 +99,7 @@ final class ChunkedReader extends StreamingBody
     /**
      * Invalid chunk framing or trailers cause MalformedMessage on this and every later read.
      */
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         if ($this->failure !== null) {
             throw $this->failure;

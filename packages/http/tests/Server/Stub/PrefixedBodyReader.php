@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Http\Body;
-use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Io\ExclusiveReader;
 
-final class PrefixedBody extends StreamingBody
+final class PrefixedBodyReader extends ExclusiveReader implements BodyReader
 {
     public ?int $size {
         get => null;
@@ -25,10 +25,10 @@ final class PrefixedBody extends StreamingBody
     private bool $hasPrefix = true;
 
     public function __construct(
-        private readonly Body $body,
+        private readonly BodyReader $body,
     ) {}
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         if ($this->hasPrefix) {
             $this->hasPrefix = false;

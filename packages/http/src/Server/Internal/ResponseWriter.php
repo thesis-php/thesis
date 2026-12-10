@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Http\Body;
-use Thesis\Http\Body\FileBody;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\File;
+use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Internal\Http1\Framing;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
@@ -48,12 +48,12 @@ final class ResponseWriter implements Writer, Closer
     /**
      * @return array{ResponseHead, string}
      */
-    public function encodeHead(Response $response, Body $body, RequestHead $request, bool $isPersistent): array
+    public function encodeHead(Response $response, BodyReader $body, RequestHead $request, bool $isPersistent): array
     {
         $now = $this->timestamp();
         $ordinary = $request->method !== Method::HEAD && $request->method !== Method::CONNECT;
 
-        if ($this->lastResponseHead !== null && $ordinary && $body instanceof StringBody) {
+        if ($this->lastResponseHead !== null && $ordinary && $body instanceof InMemory) {
             $cached = $this->lastResponseHead;
             $head = $cached[0];
 
@@ -102,7 +102,7 @@ final class ResponseWriter implements Writer, Closer
     }
 
     public function writeResponse(
-        Body $body,
+        BodyReader $body,
         ResponseHead $head,
         string $bytes,
         ?string $first = null,
@@ -167,11 +167,11 @@ final class ResponseWriter implements Writer, Closer
      * @param ?positive-int $remaining
      * @param ?positive-int $max
      */
-    public static function readBody(Body $body, ?int $remaining, ?int $max = null): string
+    public static function readBody(BodyReader $body, ?int $remaining, ?int $max = null): string
     {
         $max ??= match (true) {
             $body->isBuffered => 64 * 1024,
-            $body instanceof FileBody => 16 * 1024,
+            $body instanceof File => 16 * 1024,
             default => 8192,
         };
         $bytes = $body->read(min($max, $remaining ?? $max));

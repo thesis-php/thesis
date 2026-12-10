@@ -556,7 +556,7 @@ was +5.0% and -1.4% respectively. Timing varied across blocks. Keep the router's
 
 ### Static file responses
 
-At 32 keep-alive clients rotating through 20 Arena files, reading 16 KiB from a FileBody per write
+At 32 keep-alive clients rotating through 20 Arena files, reading 16 KiB from a File per write
 raised TLS throughput from 8272 to 11,236 responses/s at the medians of six comparisons on PHP 8.6
 with tracing JIT and one pinned server vCPU. Median server CPU fell from 121.05 to 89.15 µs per
 response, and p99 from 11.12 to 8.33 ms. Plain HTTP rose from 12,581 to 15,219 responses/s.
@@ -662,7 +662,7 @@ an unexplained client EOF. All 24 samples in the subsequent four-way TLS compari
 - At `21ff928`, three one-vCPU M1 Pro pairs gave Thesis/true-async medians of 58.1k/78.5k replies/s on the mix,
   58.8k/79.5k on GET, 58.9k/78.3k on Content-Length POST and 55.4k/76.1k on chunked POST. The same constant
   two-byte GET response through both APIs still gave 65.6k/87.2k. Include a GET control when measuring POST costs.
-- Rejected: passing a known response length of at most 8 KiB directly to `Body::read()` in `Connection::readBody()`
+- Rejected: passing a known response length of at most 8 KiB directly to `BodyReader::read()` in `Connection::readBody()`
   to skip the buffering check and block-size clamp. In eight alternating in-process rounds, writing a two-byte
   response took 4.3% less time at the median, but a 64 KiB response took 5.0% more. Across three TCP pairs at
   `21ff928`, two lost throughput on GET and two on the Arena mix. The throughput ranges overlapped on both.
@@ -774,7 +774,7 @@ an unexplained client EOF. All 24 samples in the subsequent four-way TLS compari
   list at the medians. Reusing the pair from `explode()` and checking for a percent sign before
   decoding also gave mixed results across five local JIT pairs. Neither reached the TCP trials.
 - Retesting only the write side of the earlier buffered-body experiment on the Xeon, a small
-  fixed-length `StringBody` took one direct read and one write. The normal path already writes
+  fixed-length `InMemory` took one direct read and one write. The normal path already writes
   once. Against the corrected router handler, three one-core mixed pairs changed throughput
   by −0.59%, −0.05% and +4.37%. All 4,390,342 requests received 2xx. Keep the normal write path.
 - Rejected for now: a new buffer operation to replace the contents and reset the cursor after
@@ -1151,7 +1151,7 @@ official HttpArena host.
 
 ## Gzip responses
 
-- A short read from a StringBody consumes its remaining bytes. Finish gzip on that read to send the
+- A short read from an InMemory body consumes its remaining bytes. Finish gzip on that read to send the
   footer with the payload. Other bodies can produce more data after a short read. Across the seven
   Arena JSON templates from `621e6cd`, mean HTTP/1 wire size fell from 988.7 to 977.0 bytes.
   Six pinned in-memory comparisons with tracing JIT reduced process CPU per request by 4.64% at

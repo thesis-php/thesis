@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Http\Body;
 
 use Thesis\Async\Cancelled;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use const Thesis\Http\EMPTY_HEADERS;
@@ -17,7 +19,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  *
  * @phpstan-type GeneratorChunks = \Generator<mixed, string, mixed, void|Headers>
  */
-final class IterableBody extends StreamingBody
+final class Chunks extends ExclusiveReader implements BodyReader
 {
     public ?int $size {
         get => null;
@@ -63,7 +65,7 @@ final class IterableBody extends StreamingBody
         yield from $chunks;
     }
 
-    protected function readPayload(int $max): ?string
+    protected function doRead(int $max): ?string
     {
         $chunks = $this->chunks ?? throw new StreamClosed('The iterable body is closed.');
 

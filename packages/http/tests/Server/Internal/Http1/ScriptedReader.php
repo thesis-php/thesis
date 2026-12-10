@@ -5,22 +5,19 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Io\Closer;
-use Thesis\Io\ConcurrentRead;
-use Thesis\Io\Reader;
+use Thesis\Io\ExclusiveReader;
 use Thesis\Io\ReadFailed;
 
 /**
  * The reader returns its bytes at most $chunkSize per read. Records the size every read asked for and the number of
  * closes.
  */
-final class ScriptedReader implements Reader, Closer
+final class ScriptedReader extends ExclusiveReader implements Closer
 {
     /**
      * @var list<positive-int>
      */
     public private(set) array $requests = [];
-
-    private bool $isReading = false;
 
     public private(set) int $closes = 0;
 
@@ -47,22 +44,12 @@ final class ScriptedReader implements Reader, Closer
         private readonly int $chunkSize = PHP_INT_MAX,
     ) {}
 
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
-        if ($this->isReading) {
-            throw new ConcurrentRead('A read is already in progress on the reader.');
-        }
-
         $this->requests[] = $max;
 
         if ($this->beforeRead !== null) {
-            $this->isReading = true;
-
-            try {
-                ($this->beforeRead)();
-            } finally {
-                $this->isReading = false;
-            }
+            ($this->beforeRead)();
         }
 
         if ($this->failure !== null) {

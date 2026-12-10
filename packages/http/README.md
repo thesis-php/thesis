@@ -30,27 +30,37 @@ Handlers receive a `Request` and return a `Response`. Each exchange has one requ
 For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
 Use `$request->uri->getRawQuery()` for the original query string.
 
-The streaming contract is `Thesis\Http\Body`. Import `StringBody`, `FileBody`, `IterableBody`, `StreamingBody`
-and `ReplayableBody` from the `Thesis\Http\Body` namespace.
+The streaming contract is `Thesis\Http\BodyReader`. Import `InMemory`, `File` and `Chunks` from the `Thesis\Http\Body` namespace.
 
-Message constructors, `withHeaders()` and `StringBody` trailers accept a `Headers` object or an array
+Message constructors, `withHeaders()` and `InMemory` trailers accept a `Headers` object or an array
 mapping each field name to a string or list of strings.
 
 Requests and responses default to `Thesis\Http\EMPTY_BODY`, a reusable empty body with empty trailers.
-Pass a string or an unread body to supply a payload. Give the message exclusive access until
-`takeBody()` transfers the reader to its caller. Dropping the last message copy closes an unclaimed body. A second call through any metadata copy raises
-`LogicException`. Use `$response->withBody()` to supply a replacement response body.
+The read-only `$request->body` exposes the final `Server\RequestBody` class. Read the decoded payload once with `$request->body->readBytes(limit: ...)`, a form or JSON helper,
+or iterate over `$request->body` for chunks of up to 8192 decoded bytes. Use `$request->body->getIterator(chunkSize: 4096)`
+to choose the maximum chunk size. Obtaining the iterator claims the body immediately. A second operation raises
+`LogicException`, even before the first chunk is read.
 
-Use `$body->discard()` to consume the remaining bytes and return the final trailer fields, even after a partial read.
-Read incrementally or call `readAll()` for the whole payload (8 MiB by default). Pass `limit:` to choose a byte limit.
-Overflow and read failures close the body. After any bytes have been consumed,
-collecting the whole body raises `LogicException`. Close the reader to release its resources.
-Supply ready trailer fields with `new StringBody($bytes, $trailers)`. A streaming body can determine
+```php
+foreach ($request->body as $bytes) {
+    $file->write($bytes);
+}
+$trailers = $request->body->trailers();
+```
+
+The server closes the connection when a handler leaves unread input. Use `$request->echo()` to stream the request
+directly into a response. On responses, `takeBody()` transfers the reader to its caller. Metadata copies share that
+handoff. Dropping the last response copy closes an unclaimed body.
+
+Read the transferred body with `$body->read(8192)` until it returns `null`, then call `$body->trailers()`.
+Close the reader to release its resources. To collect a request in memory, `$request->body->readBytes()`
+accepts a decoded byte limit (8 MiB by default). Overflow and read failures close the reader.
+Supply ready trailer fields with `new InMemory($bytes, $trailers)`. A streaming body can determine
 its fields while reading. Calling `trailers()` while fields are still pending raises `LogicException`.
 
 For server-sent events, pass an iterable of formatted SSE chunks or a closure returning a generator to
 `Response::eventStream()`. It sets `Content-Type: text/event-stream` and `Cache-Control: no-cache`
-and streams the chunks through `IterableBody`. The constructor calls
+and streams the chunks through `Chunks`. The constructor calls
 the closure. The first read starts iteration. A generator can return a `Headers` object with its final trailers. A generator that returns
 no value supplies empty trailers. For generators and factories, `trailers()` becomes available at EOF.
 Each non-empty chunk is available before the body asks for the next one.
@@ -65,31 +75,29 @@ return Response::eventStream(static function () use ($events) {
 
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
 Use `Response::html($body)` for a UTF-8 HTML string or stream.
-For a local file, use `Response::html(new FileBody($path))` with `Thesis\Http\Body\FileBody`.
+For a local file, use `Response::html(new File($path))` with `Thesis\Http\Body\File`.
 The body opens the file and gets its size from the same handle. Both constructors default to status 200.
 Use `withAddedHeaders()` to append field lines to the response, or `withHeader()` to replace its `Content-Type`.
 
 ```php
-$value = $request->takeJson(associative: false, limit: 64 * 1024);
+$value = $request->body->readJson(associative: false, limit: 64 * 1024);
 return Response::json($value);
 ```
 
-For an `application/x-www-form-urlencoded` request, call `$request->takeUrlEncodedForm()` after checking
+For an `application/x-www-form-urlencoded` request, call `$request->body->readUrlEncodedForm()` after checking
 the media type in your handler. It takes the body once and returns an array with the same field rules as
 `$request->query`. Pass `limit:` to change the byte limit (8 MiB by default).
 Exceeding the byte limit or PHP's input limits throws `OverflowException`. If the server locks `display_errors` on,
 form decoding throws `RuntimeException` because PHP silently drops fields over its nesting limit.
 
-Use `$request->takeMultipartForm()` to take a multipart/form-data body once and stream its `Thesis\Http\Server\MultipartPart` objects in
+Use `$request->body->readMultipartForm()` to take a multipart/form-data body once and stream its `Thesis\Http\Server\MultipartPart` objects in
 wire order. Names are literal and may repeat. Each part is a reader with a field name, an optional
 client-supplied filename and an optional content type. Finish using the part before advancing.
 The next iteration skips any unread bytes. Closing an unfinished part abandons the form.
 
 ```php
-foreach ($request->takeMultipartForm() as $part) {
-    if ($part->name === 'title') {
-        $title = $part->readAll(limit: 4096);
-    } elseif ($part->name === 'attachment') {
+foreach ($request->body->readMultipartForm() as $part) {
+    if ($part->name === 'attachment') {
         while (($bytes = $part->read(8192)) !== null) {
             $destination->write($bytes);
         }
@@ -107,15 +115,11 @@ After handling a POST, return `Response::seeOther('/result')` (303) to direct th
 Use `Response::temporaryRedirect('/new')` for a 307 redirect or `Response::permanentRedirect('/new')` for a 308.
 Both set the `Location` header and return an empty body. A client following either redirect preserves the request method.
 
-Use `$response->withJson($value)` to copy a message with a new JSON body
-and set its `Content-Type` to `application/json`. Pass encoding options as `flags:` and the maximum nesting level as `depth:` (default 512).
-Encoding failures throw `JsonException` unless `JSON_PARTIAL_OUTPUT_ON_ERROR` requests partial output.
-
-On requests and responses, `takeJson()` takes the body once, even when decoding fails.
-It uses the same default limit as `readAll()`.
-If you need trailers, use `takeBody()`, read the body to the end, then call `trailers()` on it.
+The request body is claimed as soon as `$request->body->readJson()` is called, even if decoding fails.
+The default collection limit is 8 MiB.
+Read `$request->body->trailers()` for the final fields. Accessing pending trailers raises `LogicException` without reading the body. For response trailers, read the response body to EOF.
 JSON objects decode to associative arrays by default. Pass `associative: false` for `stdClass`.
-`takeJson()` adds `JSON_THROW_ON_ERROR` to the supplied flags, so decoding failures throw `JsonException`.
+The decoder adds `JSON_THROW_ON_ERROR` to the supplied flags, so decoding failures throw `JsonException`.
 
 ## Cookies
 
@@ -156,7 +160,7 @@ $headers->get('cookie');          // null
 $headers = $headers
     ->with('accept', 'text/plain')           // replaces the lines of the field
     ->withAdded('set-cookie', 'a=1')         // adds a line
-    ->withAdded('set-cookie', 'b=2')
+    ->withAddedHeaders(['Set-Cookie' => 'b=2'])
     ->without('user-agent');
 
 foreach ($headers as $name => $lines) {
@@ -380,7 +384,7 @@ digests of the original bytes. The middleware adds `Accept-Encoding` to `Vary` o
 when the client receives the original body.
 
 Supply implementations of `Thesis\Http\ContentDecoder` and `Thesis\Http\ContentEncoder` independently.
-Each declares a non-empty list of lowercase HTTP tokens in `$names` and wraps a `Body` through `decode($body, $maxDecodedBytes)`
+Each declares a non-empty list of lowercase HTTP tokens in `$names` and wraps a `BodyReader` through `decode($body, $maxDecodedBytes)`
 or `encode($body)`. The first name is sent in response headers. All names are accepted case-insensitively.
 For example, `Gzip` declares `['gzip', 'x-gzip']` and sends `gzip`. Keep per-stream state on the returned body. Response negotiation uses the client’s weights
 and breaks ties between encoders in registration order. To also accept HTTP `deflate`, pass `[$gzip, new Thesis\Http\ContentCoding\Deflate()]` to
@@ -394,9 +398,8 @@ the middleware can call `$next()` again while its own `handle()` is running. Ove
 same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
 Each call starts at the same next layer with the original request and context.
-The server streams incoming bodies and the pipeline does not buffer them for replay. Once a layer calls
-`takeBody()`, another call on the same request throws a `LogicException`, even if the reader consumed
-no bytes. A `ReplayableBody` lets its owner open another reader, but the request still hands off its body only once.
+Retries share the original body consumption. If middleware has already claimed it, a retry can still inspect the
+request metadata.
 
 When a handler deserializes the body into a DTO, retry the operation that uses the DTO after deserialization.
 A retry runs downstream code again, so any side effects from an earlier attempt must be safe to repeat.
@@ -512,7 +515,7 @@ The server dispatches `RequestEnded` directly when processing leaves the exchang
 Read `$event->response?->headers` for application response headers. The writer has already taken the body.
 A failed write can leave `responseWritten` false with a response present. Cancellation before response selection leaves it null.
 Every request event carries the same request object for its exchange. Use the object as a key to correlate events.
-Calling `takeBody()` in a listener claims the reader for that listener.
+Obtaining the request body iterator or reading the request in a listener claims its body.
 
 ### Server logging
 
@@ -576,25 +579,17 @@ Sizes count bytes. Durations use `Time\Duration`, for example `Thesis\Time\sec(5
 | `maxBodyBytes` | 16 MiB | Payload after decoding HTTP/1 framing |
 | `headTimeout` | 10 s | Receipt of the complete head |
 | `idleTimeout` | 30 s | Waiting for the next request on a persistent connection |
+| `minBodyBytesPerSecond` | `null` (disabled) | Minimum incoming transport rate during body reads |
 | `bodyIdleTimeout` | 30 s | A transport read while receiving the request body |
 | `writeTimeout` | 30 s | A transport write |
 | `tlsHandshakeTimeout` | 10 s | Negotiation when a TLS configuration is supplied |
 | `shutdownTimeout` | 5 s | Finishing active exchanges after shutdown starts |
 
-Middleware can tighten either limit before handing the request downstream:
+The server enforces `maxBodyBytes` on incoming payloads and on each content decoder’s output.
+A handler can set a smaller collection limit on the request body with `readBytes(limit: ...)`, `readJson(limit: ...)`
+or `readUrlEncodedForm(limit: ...)`. Exceeding that limit raises `OverflowException`.
 
-```php
-$request->limitBodySize(256 * 1024);
-$request->requireBodyRate(1024);
-return $next();
-```
-
-The smallest byte limit and highest minimum rate apply, regardless of registration order.
-`takeBody()` and helpers that take the body freeze both limits immediately.
-Later changes and repeated attempts to take the body raise `LogicException`.
-`LimitRequestBody($maxBytes)` installs a byte limit on a route.
-
-Size counts decoded bytes, including discarded bytes. The rate counts transport bytes while waiting for input.
+The rate counts transport bytes while waiting for input.
 It starts with one second of allowance. Each received byte restores its share of a second at the configured rate,
 up to one second in total. Handler pauses use no allowance. Exhausting it produces 408.
 Once response headers have been sent, a read failure closes the connection.

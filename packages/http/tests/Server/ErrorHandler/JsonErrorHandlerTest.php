@@ -12,6 +12,7 @@ use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Status;
 use function Thesis\Http\getRequest;
+use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 #[Covers(JsonErrorHandler::class)]
@@ -24,7 +25,7 @@ final class JsonErrorHandlerTest
 
         Assert::same($response->status, Status::NOT_FOUND);
         Assert::same($response->headers->get('Content-Type'), 'application/problem+json');
-        Assert::same($response->takeJson(associative: true), ['status' => 404, 'title' => 'Not Found']);
+        Assert::same(json_decode(collectBody($response->takeBody()), associative: true, flags: JSON_THROW_ON_ERROR), ['status' => 404, 'title' => 'Not Found']);
     }
 
     public function omitsTheTitleForAnUnknownStatus(): void
@@ -32,6 +33,6 @@ final class JsonErrorHandlerTest
         $response = new JsonErrorHandler()->handleError(599, getRequest('/'));
 
         Assert::same($response->status, 599);
-        Assert::same($response->takeJson(associative: true), ['status' => 599]);
+        Assert::same(json_decode(collectBody($response->takeBody()), associative: true, flags: JSON_THROW_ON_ERROR), ['status' => 599]);
     }
 }

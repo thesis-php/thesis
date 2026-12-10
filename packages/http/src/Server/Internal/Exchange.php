@@ -6,7 +6,7 @@ namespace Thesis\Http\Server\Internal;
 
 use Thesis\Async\Cancelled;
 use Thesis\Dispatcher;
-use Thesis\Http\Body;
+use Thesis\Http\BodyReader;
 use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\ContentDecoder;
@@ -38,7 +38,7 @@ final class Exchange
 {
     private null|ChunkedReader|FixedLengthReader $decoder = null;
 
-    private ?BodyReader $bodyReader = null;
+    private ?TransportBodyReader $bodyReader = null;
 
     private ?ContinueResponse $continue = null;
 
@@ -141,7 +141,6 @@ final class Exchange
             remoteAddress: $this->socket?->remoteAddress,
             tls: $this->socket?->tls,
             clientIp: $this->head->clientIp,
-            limits: $this->input->limits,
         );
 
         try {
@@ -157,14 +156,18 @@ final class Exchange
 
             return $this->handle($handler, $request, $context);
         } finally {
-            if ($requestEnded !== null) {
-                $requestEnded->dispatch(new Event\RequestEnded(
-                    request: $request,
-                    status: $this->status,
-                    responseWritten: $this->responseWritten,
-                    duration: now()->sub($startedAt),
-                    response: $this->response,
-                ));
+            try {
+                $body->close();
+            } finally {
+                if ($requestEnded !== null) {
+                    $requestEnded->dispatch(new Event\RequestEnded(
+                        request: $request,
+                        status: $this->status,
+                        responseWritten: $this->responseWritten,
+                        duration: now()->sub($startedAt),
+                        response: $this->response,
+                    ));
+                }
             }
         }
     }
@@ -210,13 +213,17 @@ final class Exchange
         $this->decoder = $this->input->decode($this->head->length);
 
         if ($this->decoder instanceof ChunkedReader) {
-            $this->bodyReader = new BodyReader($this->decoder, $this->continue, remaining: $this->input->maxBodyBytes);
+            $this->bodyReader = new TransportBodyReader(
+                body: $this->decoder,
+                continue: $this->continue,
+                remaining: $this->input->maxBodyBytes,
+            );
         } elseif ($this->decoder !== null && ($this->continue !== null || !$this->decoder->isFullyBuffered)) {
-            $this->bodyReader = new BodyReader($this->decoder, $this->continue);
+            $this->bodyReader = new TransportBodyReader($this->decoder, $this->continue);
         }
     }
 
-    private function sendResponse(Response $response, Body $body): bool
+    private function sendResponse(Response $response, BodyReader $body): bool
     {
         if ($this->continue?->failure !== null) {
             throw $this->continue->failure;

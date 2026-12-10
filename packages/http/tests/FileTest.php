@@ -7,15 +7,15 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\FileBody;
+use Thesis\Http\Body\File;
 use Thesis\Io\ReadFailed;
 
 #[Test]
-final class FileBodyTest
+final class FileTest
 {
     public static function getsTheSizeFromTheFileItStreams(): void
     {
-        $body = new FileBody(__FILE__);
+        $body = new File(__FILE__);
 
         try {
             Assert::same($body->read(5), '<?php');
@@ -28,6 +28,6 @@ final class FileBodyTest
     public static function rejectsADirectory(): void
     {
         Expect::exception(ReadFailed::class);
-        new FileBody(__DIR__);
+        new File(__DIR__);
     }
 }

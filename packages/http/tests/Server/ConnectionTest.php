@@ -10,15 +10,15 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\StringBody;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
-use Thesis\Http\Server\Stub\PrefixedBody;
-use Thesis\Http\Server\Stub\ReaderBody;
+use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Server\Stub\RecordingWriter;
+use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
@@ -86,7 +86,7 @@ final class ConnectionTest
         $input = new TimedReader([[null, $head . 'ab'], [null, $head . 'cd' . $last . 'xyz']]);
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock'));
-        $connection->run(serverContext(), static fn(Request $request) => new Response(body: $request->takeBody()));
+        $connection->run(serverContext(), static fn(Request $request) => $request->echo());
 
         $short = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n";
         Assert::same(
@@ -101,7 +101,7 @@ final class ConnectionTest
             . "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\ntwo");
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock'));
-        $connection->run(serverContext(), static fn(Request $request) => new Response(body: $request->takeBody()));
+        $connection->run(serverContext(), static fn(Request $request) => $request->echo());
 
         $head = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n";
         Assert::same(withoutResponseDate($output->bytes), $head . 'one' . $head . 'two');
@@ -120,7 +120,7 @@ final class ConnectionTest
                 return new Response(body: 'a');
             }
 
-            return new Response(body: new StringBody('a', new Headers(['X-End' => 'yes'])));
+            return new Response(body: new InMemory('a', new Headers(['X-End' => 'yes'])));
         });
 
         Assert::same($output->writes, 3);
@@ -132,7 +132,7 @@ final class ConnectionTest
     {
         $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new Gzip()->encode(new StringBody('content'));
+        $body = new Gzip()->encode(new InMemory('content'));
         $body->close();
         Expect::exception(StreamClosed::class);
 
@@ -157,12 +157,12 @@ final class ConnectionTest
         $source->beforeRead = static function () use ($output) {
             Assert::true(str_contains($output->bytes, "Connection: close\r\n\r\n"));
         };
-        $body = new ReaderBody($source, $size);
+        $body = new StubBodyReader($source, $size);
         $clock = new class ($body) implements ClockInterface {
             private int $reads = 0;
 
             public function __construct(
-                private readonly ReaderBody $body,
+                private readonly StubBodyReader $body,
             ) {}
 
             public function now(): \DateTimeImmutable
@@ -218,7 +218,7 @@ final class ConnectionTest
         };
 
         $connection = new Connection($exchange, $exchange, new Config('/test.sock'));
-        $connection->run(serverContext(), static fn(Request $request) => new Response(body: $request->takeBody()));
+        $connection->run(serverContext(), static fn(Request $request) => $request->echo());
         Assert::true(str_ends_with($exchange->output, "1\r\na\r\n1\r\nb\r\n0\r\n\r\n"));
     }
 
@@ -267,11 +267,11 @@ final class ConnectionTest
         Assert::same(withoutResponseDate($output->bytes), "HTTP/1.1 200 OK\r\nContent-Length: 65540\r\n\r\n{$body}");
     }
 
-    public function partiallyReadStringBodyCommitsOnlyTheAvailableBytes(): void
+    public function partiallyReadInMemoryBodyCommitsOnlyTheAvailableBytes(): void
     {
         $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new StringBody('abc');
+        $body = new InMemory('abc');
         $body->read(1);
         Expect::exception(ReadFailed::class);
 
@@ -287,7 +287,7 @@ final class ConnectionTest
     {
         $input = new StringReader("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\nGET /next HTTP/1.0\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new PrefixedBody(new StringBody('hello'));
+        $body = new PrefixedBodyReader(new InMemory('hello'));
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => new Response(body: $body));
         Assert::same("HTTP/1.0 200 OK\r\n\r\n!hello", withoutResponseDate($output->bytes));

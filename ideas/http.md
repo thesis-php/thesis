@@ -52,8 +52,8 @@ A message is the same for HTTP/1.1 and HTTP/2, otherwise grpc rewrites it:
 - The HTTP/1 codec derives body framing from the body and trailers. Eligible `HEAD` and `304` responses may
   carry `Content-Length` in their headers as representation metadata. Status 1xx and 204 forbid sending the field.
 - The request URI supplies the authority for `Host` and, in a future HTTP/2 codec, `:authority`.
-- **trailers are in the model from the first version**, gRPC needs them. `Body::$mayHaveTrailers` lets the codec
-  choose framing before the body is read. `Body::discard()` returns the final fields.
+- **trailers are in the model from the first version**, gRPC needs them. `BodyReader::$mayHaveTrailers` lets the codec
+  choose framing before the body is read. `BodyReader::trailers()` returns the final fields after EOF.
 
 ### Choosing HTTP/1 framing when sending trailers
 

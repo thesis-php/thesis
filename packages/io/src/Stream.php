@@ -19,7 +19,7 @@ use function Thesis\Io\Internal\lastError;
  *
  * @api
  */
-final class Stream implements Reader, Writer, Closer
+final class Stream extends ExclusiveReader implements Writer, Closer
 {
     /**
      * Bytes passed to one fwrite() after a partial write: about what a pipe takes at once,
@@ -45,11 +45,6 @@ final class Stream implements Reader, Writer, Closer
     private readonly StreamWatcher $watcher;
 
     private readonly Pacer $pacer;
-
-    /**
-     * Held even while the pacer yields, so a later read cannot take bytes meant for the pending read.
-     */
-    private bool $reading = false;
 
     private bool $writing = false;
 
@@ -83,46 +78,36 @@ final class Stream implements Reader, Writer, Closer
         $this->pacer = new Pacer(perTick: 16);
     }
 
-    public function read(int $max): ?string
+    protected function doRead(int $max): ?string
     {
-        if ($this->reading) {
-            throw new ConcurrentRead('A read is already in progress on the stream.');
-        }
+        $this->pacer->pace();
 
-        $this->reading = true;
+        while (true) {
+            $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
 
-        try {
-            $this->pacer->pace();
+            // Read first, wait only if there is nothing: a regular file or php://memory never has to wait,
+            // and the event loop cannot even watch them.
+            // A failed fread() or fwrite() of a stream of the OS reports its own warning,
+            // which replaces the last error.
+            // @infection-ignore FunctionCallRemoval
+            error_clear_last();
+            $bytes = @fread($stream, min($max, self::MAX_READ));
 
-            while (true) {
-                $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
-
-                // Read first, wait only if there is nothing: a regular file or php://memory never has to wait,
-                // and the event loop cannot even watch them.
-                // A failed fread() or fwrite() of a stream of the OS reports its own warning,
-                // which replaces the last error.
-                // @infection-ignore FunctionCallRemoval
-                error_clear_last();
-                $bytes = @fread($stream, min($max, self::MAX_READ));
-
-                if ($bytes !== '' && $bytes !== false) {
-                    return $bytes;
-                }
-
-                if ($bytes === false) {
-                    throw new ReadFailed(lastError('Failed to read from the stream.'));
-                }
-
-                if (feof($stream)) {
-                    return null;
-                }
-
-                if (!$this->watcher->readable()) {
-                    throw new StreamClosed('The stream was closed while reading.');
-                }
+            if ($bytes !== '' && $bytes !== false) {
+                return $bytes;
             }
-        } finally {
-            $this->reading = false;
+
+            if ($bytes === false) {
+                throw new ReadFailed(lastError('Failed to read from the stream.'));
+            }
+
+            if (feof($stream)) {
+                return null;
+            }
+
+            if (!$this->watcher->readable()) {
+                throw new StreamClosed('The stream was closed while reading.');
+            }
         }
     }
 

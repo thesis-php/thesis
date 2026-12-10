@@ -114,6 +114,7 @@ final class Connection
                     input: $this->input,
                     idleTimeout: $this->config->bodyIdleTimeout,
                     maxBodyBytes: $this->config->maxBodyBytes,
+                    minBytesPerSecond: $this->config->minBodyBytesPerSecond,
                 );
                 $exchange = $this->exchange = new Exchange($head, $bodyInput, $this->output, $this, $socket);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.

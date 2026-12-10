@@ -12,10 +12,8 @@ use Thesis\Io\Reader;
  *
  * @api
  */
-interface Body extends Reader, Closer
+interface BodyReader extends Reader, Closer
 {
-    public const int DEFAULT_BUFFER_LIMIT = 8 * 1024 * 1024;
-
     /**
      * Length of the payload in bytes, excluding trailers, or null if unknown.
      * Reading the body does not change this value.
@@ -25,7 +23,8 @@ interface Body extends Reader, Closer
     public ?int $size { get; }
 
     /**
-     * The payload can be read from memory without waiting for input.
+     * True when the remaining payload can be read from memory without waiting for input.
+     * The server can then read the first chunk before sending the response headers.
      */
     public bool $isBuffered { get; }
 
@@ -45,22 +44,4 @@ interface Body extends Reader, Closer
      * @throws \LogicException if the fields are still pending
      */
     public function trailers(): Headers;
-
-    /**
-     * Consumes the remaining payload and returns the final trailer fields.
-     * After a successful discard, further calls on the open body return the same trailer fields.
-     * A read failure closes the body.
-     */
-    public function discard(): Headers;
-
-    /**
-     * Reads the entire payload into a string.
-     *
-     * A read failure or limit violation closes the body.
-     *
-     * @param non-negative-int $limit maximum payload bytes to collect
-     * @throws \OverflowException if the payload exceeds the limit
-     * @throws \LogicException if any bytes have already been consumed
-     */
-    public function readAll(int $limit = self::DEFAULT_BUFFER_LIMIT): string;
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Http\Body;
+use Thesis\Http\BodyReader;
 use Thesis\Http\ContentEncoder;
 
 final class PrefixCoding implements ContentEncoder
@@ -13,8 +13,8 @@ final class PrefixCoding implements ContentEncoder
         get => ['prefix', 'x-prefix'];
     }
 
-    public function encode(Body $body): Body
+    public function encode(BodyReader $body): BodyReader
     {
-        return new PrefixedBody($body);
+        return new PrefixedBodyReader($body);
     }
 }

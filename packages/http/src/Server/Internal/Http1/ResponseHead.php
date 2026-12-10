@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1;
 
-use Thesis\Http\Body;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Response;
@@ -25,7 +25,7 @@ final readonly class ResponseHead
      *
      * An eligible HEAD or 304 response can supply Content-Length as representation metadata.
      *
-     * @param Body $body the body taken from the message, used again to write the payload
+     * @param BodyReader $body the body taken from the message, used again to write the payload
      * @param bool $isPersistent false closes the connection after the response. The connection is also closed
      *     if the request asked for it, or if the body lasts until the connection is closed
      * @param list<non-empty-string> $upgrade the protocols a 101 response switches the connection to
@@ -36,7 +36,7 @@ final readonly class ResponseHead
     public static function of(
         Response $response,
         RequestHead $request,
-        Body $body,
+        BodyReader $body,
         bool $isPersistent = true,
         array $upgrade = [],
     ): self {

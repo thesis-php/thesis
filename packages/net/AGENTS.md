@@ -41,7 +41,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   It yields *before* the operation, so a cancelled read has taken nothing and a cancelled write has sent nothing.
 - A second `enableTls()` during a handshake is a `LogicException` (`$tlsStarted`): without it the second one
   waits for good and its records mix with those of the first.
-- The `reading` flag is held for the whole `read()`. An overlapping read throws `ConcurrentRead` even when bytes
+- The `isReading` flag is held for the whole `read()`. An overlapping read throws `ConcurrentRead` even when bytes
   have arrived for the pending read. Otherwise an overlapping read could take those bytes and leave the pending
   read waiting.
 - One `fread()` asks for at most 1 MiB (`MAX_READ`): PHP allocates the whole length before reading, so a length

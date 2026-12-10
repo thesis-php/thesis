@@ -9,10 +9,12 @@ use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\IterableBody;
+use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader;
+use Thesis\Http\ContentCoding\Internal\Codings;
+use Thesis\Http\ContentDecoder;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\ContinueReader;
-use Thesis\Http\Server\Stub\PrefixedBody;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
@@ -35,7 +37,7 @@ final class ExchangeTest
         $connection->run(serverContext(), static function (Request $request) use ($output) {
             Assert::same(actual: $output->bytes, expected: '');
 
-            return new Response(body: $request->takeBody());
+            return $request->echo();
         });
 
         Assert::same(
@@ -53,7 +55,10 @@ final class ExchangeTest
         $connection = new Connection($input, $output, new Config('/test.sock', maxRequestsPerConnection: 1));
         $connection->run(
             context: serverContext(),
-            handler: static fn(Request $request) => new Response(body: new PrefixedBody($request->takeBody())),
+            handler: static fn(Request $request) => new Response(body: new Chunks(static function () use ($request) {
+                yield '!';
+                yield from $request->body;
+            })),
         );
 
         Assert::same(
@@ -84,7 +89,7 @@ final class ExchangeTest
         $input = new StringReader("POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\nabc");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
-        $connection->run(serverContext(), static fn(Request $request) => new Response(body: $request->takeBody()));
+        $connection->run(serverContext(), static fn(Request $request) => $request->echo());
 
         Assert::same(
             actual: withoutResponseDate($output->bytes),
@@ -120,6 +125,25 @@ final class ExchangeTest
         );
     }
 
+    public function closesAfterAHandlerStopsReadingChunks(): void
+    {
+        $output = new RecordingWriter();
+        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
+            . "GET /next HTTP/1.1\r\nHost: local\r\n\r\n");
+        $connection = new Connection($input, $output, new Config('/test.sock'));
+        $connection->run(serverContext(), static function (Request $request) {
+            foreach ($request->body->getIterator(1) as $chunk) {
+                Assert::same($chunk, 'a');
+                break;
+            }
+            Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
+
+            return new Response();
+        });
+        Assert::same(substr_count($output->bytes, 'HTTP/1.1'), 1);
+        Assert::string($output->bytes)->contains("Connection: close\r\n");
+    }
+
     public function rejectsATruncatedBodyBeforeTheFinalHead(): void
     {
         $output = new RecordingWriter();
@@ -127,9 +151,7 @@ final class ExchangeTest
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static function (Request $request) {
-            $body = $request->takeBody();
-            $body->read(3);
-            $body->read(2);
+            $request->body->readBytes();
 
             return new Response();
         });
@@ -148,7 +170,7 @@ final class ExchangeTest
 
         try {
             $connection = new Connection($input, $output, new Config('/test.sock'));
-            $connection->run(serverContext(), static fn(Request $request) => new Response(body: $request->takeBody()));
+            $connection->run(serverContext(), static fn(Request $request) => $request->echo());
         } finally {
             Assert::same(
                 actual: withoutResponseDate($output->bytes),
@@ -216,7 +238,7 @@ final class ExchangeTest
         $errorHandler = new class implements ErrorHandler {
             public function handleError(int $status, Request $request): Response
             {
-                $body = new IterableBody(static function () {
+                $body = new Chunks(static function () {
                     try {
                         yield 'body';
                     } finally {
@@ -234,6 +256,53 @@ final class ExchangeTest
 
         Assert::string($output->bytes)->startsWith('HTTP/1.1 500 ');
         Assert::same($outcomes, [true]);
+    }
+
+    public function reportsACompletedWriteWhenRequestBodyCleanupFails(): void
+    {
+        $outcomes = [];
+        $onEnd = static function (Event\RequestEnded $event) use (&$outcomes) {
+            $outcomes[] = [$event->status, $event->responseWritten];
+        };
+        $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: custom\r\nContent-Length: 1\r\n\r\nx";
+        $connection = new Connection(
+            input: new StringReader($wire),
+            output: new RecordingWriter(),
+            config: new Config('/test.sock'),
+            requestEnded: new Dispatcher([$onEnd]),
+        );
+        $decoder = new class implements ContentDecoder {
+            public array $names {
+                get => ['custom'];
+            }
+
+            public function decode(BodyReader $body, int $maxDecodedBytes): BodyReader
+            {
+                $chunks = (static function () use ($body) {
+                    try {
+                        while (($bytes = $body->read(8192)) !== null) {
+                            yield $bytes;
+                        }
+                    } finally {
+                        $body->close();
+
+                        throw new \RuntimeException('Request body cleanup failed.');
+                    }
+                })();
+                $chunks->rewind();
+
+                return new Chunks($chunks);
+            }
+        };
+        $error = thrown(static fn() => $connection->run(
+            context: serverContext(),
+            handler: static fn() => new Response(Status::NO_CONTENT),
+            decoders: new Codings([$decoder]),
+        ));
+
+        Assert::instanceOf($error, \RuntimeException::class);
+        Assert::same($error->getMessage(), 'Request body cleanup failed.');
+        Assert::same($outcomes, [[Status::NO_CONTENT, true]]);
     }
 
     public function formatsThe500AndPropagatesTheHandlerError(): void
