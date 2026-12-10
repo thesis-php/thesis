@@ -287,6 +287,10 @@ final class ServerTest
                     return new Response(Status::NO_CONTENT);
                 })]),
                 dispatcher: new Dispatcher([$observe]),
+                requestIdGenerator: new RequestIdGenerator\FromHeader(
+                    name: 'X-Correlation-Id',
+                    fallback: new RequestIdGenerator\Sequential(),
+                ),
             );
             $server->start($group);
             $address = $server->address;
@@ -295,8 +299,9 @@ final class ServerTest
 
             try {
                 $client->write(
-                    "HEAD /42 HTTP/1.1\r\nHost: local\r\nX-Request-Id: upstream-42\r\n\r\n"
-                    . "GET /no/match HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
+                    "HEAD /42 HTTP/1.1\r\nHost: local\r\nX-Correlation-Id: upstream-42\r\n\r\n"
+                    . "GET /no/match HTTP/1.1\r\nHost: local\r\nX-Correlation-Id: first\r\n"
+                    . "x-correlation-id: second\r\nConnection: close\r\n\r\n",
                 );
 
                 while ($client->read(8192) !== null);
@@ -325,6 +330,7 @@ final class ServerTest
             \assert($started instanceof Event\RequestStarted);
             $ended = $events[4] ?? null;
             \assert($ended instanceof Event\RequestEnded);
+            Assert::same('upstream-42', $started->request->id);
             Assert::same($handled, $route->request);
             Assert::same($route->request, $started->request);
             Assert::same($ended->request, $started->request);
@@ -334,6 +340,8 @@ final class ServerTest
             Assert::true($ended->responseWritten);
             $missing = $events[6] ?? null;
             \assert($missing instanceof Event\RequestEnded);
+            Assert::same(['first', 'second'], $missing->request->headers->all('x-correlation-id'));
+            Assert::same('1', $missing->request->id);
             Assert::same($missing->status, Status::NOT_FOUND);
         }));
     }

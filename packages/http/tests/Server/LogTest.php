@@ -36,9 +36,11 @@ final class LogTest
         ));
 
         Assert::same($logger->records, [['debug', 'Received {method} {path}', [
+            'request_id' => $request->id,
             'method' => 'GET',
             'path' => '/users/42',
         ]], ['info', '{method} {path}', [
+            'request_id' => $request->id,
             'method' => 'GET',
             'path' => '/users/42',
             'status' => 200,

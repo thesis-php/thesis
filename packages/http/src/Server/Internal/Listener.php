@@ -15,6 +15,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TrustedProxy;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Net\Address;
 use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
@@ -81,6 +82,7 @@ final class Listener
         private readonly int $maxConnections,
         private readonly Context $context,
         private readonly ClockInterface $clock,
+        private readonly RequestIdGenerator $requestIdGenerator,
         private readonly ?TrustedProxy $trustedProxy = null,
     ) {
         $this->connections = new \SplObjectStorage();
@@ -284,6 +286,7 @@ final class Listener
                 scheme: $socket->tls === null ? 'http' : 'https',
                 fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
                 decoders: $this->decoders,
+                requestIdGenerator: $this->requestIdGenerator,
             );
         } catch (Cancelled $cancelled) {
             throw $cancelled;

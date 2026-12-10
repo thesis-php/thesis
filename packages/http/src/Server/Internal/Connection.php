@@ -14,6 +14,7 @@ use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
@@ -83,6 +84,7 @@ final class Connection
         string $scheme = 'http',
         bool $fromTrustedProxy = false,
         Codings $decoders = new Codings([]),
+        RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),
     ): void {
         $socket = $this->input instanceof Socket ? $this->input : null;
         $this->recheckOnNextRequest = $socket !== null && $this->task !== null;
@@ -129,6 +131,7 @@ final class Connection
                     context: $context,
                     config: $this->config,
                     decoders: $decoders,
+                    requestIdGenerator: $requestIdGenerator,
                     requestStarted: $this->requestStarted,
                     requestEnded: $this->requestEnded,
                 );

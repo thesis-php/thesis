@@ -41,6 +41,9 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
+- Accept a request ID string or a lazy generator on each request and include it in both access log records.
+  Add `AddRequestIdToResponse` to send the same ID in a configurable response header.
+
 - Append field lines from an array or another header collection with `Headers::withAddedHeaders()`.
 
 - Implement streaming bodies with `Thesis\Http\BodyReader`, or use `Body\InMemory`, `Body\File` and `Body\Chunks`.

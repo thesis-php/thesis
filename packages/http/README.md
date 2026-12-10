@@ -532,6 +532,45 @@ A failed write can leave `responseWritten` false with a response present. Cancel
 Every request event carries the same request object for its exchange. Use the object as a key to correlate events.
 Obtaining the request body iterator or reading the request in a listener claims its body.
 
+### Request IDs
+
+The first read of `$request->id` calls the server’s request ID generator with the request headers.
+Later reads return the same string. When constructing a request directly, pass a non-empty string to set its ID
+immediately, for example `new Request('GET', '/', id: 'local-42')`. Both access log records include it as `request_id`.
+To send that same ID to the client, wrap the handler with `AddRequestIdToResponse`:
+
+```php
+use Thesis\Http\Server\Middleware\AddRequestIdToResponse;
+use Thesis\Http\Server\Middleware\Pipeline;
+
+$handler = Pipeline::wrap($handler, [new AddRequestIdToResponse()]);
+```
+
+The middleware replaces every existing `X-Request-Id` value in the returned response.
+Pass a header name to its constructor to use another response header.
+For a custom ID, the middleware throws `ValueError` if the header would trim spaces or tabs or reject the value.
+
+By default the server accepts a single `X-Request-Id` of 1 to 128 ASCII letters, digits, dots, underscores or hyphens.
+For a missing, repeated or invalid field, its fallback is `new RandomPrefixed(new Sequential())`.
+`Sequential` returns `1`, `2` and so on. Pass `first` to select a non-negative starting value.
+Calling `next()` after `PHP_INT_MAX` raises `TypeError`.
+`RandomPrefixed` adds the same random prefix to each ID. The `separator` defaults to `'-'`.
+Pass `''` to join the prefix and ID directly.
+Its `bytes` parameter defaults to 16. Each byte contributes two hexadecimal digits.
+Pass a `Server\RequestIdGenerator` to the server constructor to choose how IDs are generated.
+Its `next(Headers $headers)` method must return a non-empty string without suspending.
+To read another header, configure `FromHeader`:
+
+```php
+use Thesis\Http\Server\RequestIdGenerator\FromHeader;
+
+$server = new Server(
+    config: $config,
+    handler: $handler,
+    requestIdGenerator: new FromHeader('X-Correlation-Id'),
+);
+```
+
 ### Server logging
 
 Pass a PSR-3 logger to `Server\Log`. It logs startup and shutdown at info, HTTP failures at error,

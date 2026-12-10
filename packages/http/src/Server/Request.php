@@ -24,6 +24,19 @@ use const Thesis\Http\EMPTY_HEADERS;
  */
 final class Request
 {
+    /**
+     * @var non-empty-string
+     * @phpstan-ignore property.uninitialized (A generator initializes the ID on first read.)
+     */
+    public private(set) string $id {
+        get => $this->id ??= $this->requestIdGenerator->next($this->headers);
+    }
+
+    /**
+     * @phpstan-ignore property.uninitializedReadonly (A supplied ID needs no generator.)
+     */
+    private readonly RequestIdGenerator $requestIdGenerator;
+
     public readonly ?string $clientIp;
 
     public readonly Headers $headers;
@@ -61,6 +74,7 @@ final class Request
     /**
      * @param non-empty-string $method
      * @param HeadersInput $headers
+     * @param non-empty-string|RequestIdGenerator $id a ready ID or the generator called on first read
      * @throws InvalidUriException if the URI string is invalid
      */
     public function __construct(
@@ -72,7 +86,14 @@ final class Request
         public readonly ?Address $remoteAddress = null,
         public readonly ?TlsInfo $tls = null,
         ?string $clientIp = null,
+        string|RequestIdGenerator $id = new RequestIdGenerator\FromHeader(),
     ) {
+        if (\is_string($id)) {
+            $this->id = $id;
+        } else {
+            $this->requestIdGenerator = $id;
+        }
+
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);

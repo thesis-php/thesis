@@ -23,6 +23,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 ## Invariants
 
+- Request initializes either its ID or its generator. The first read of a generated ID caches it for all observers.
+  RandomPrefixed generates its prefix on first use per instance. Only calls to Sequential advance its counter.
+  Reject an invalid incoming ID as a whole because removing bytes could merge unrelated IDs.
+
 - Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
 
 - The base Context shares the server’s error handler and dispatcher.

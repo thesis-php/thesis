@@ -22,6 +22,7 @@ use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
@@ -73,6 +74,7 @@ final class Exchange
         Context $context,
         Config $config,
         Codings $decoders,
+        RequestIdGenerator $requestIdGenerator,
         ?Dispatcher $requestStarted,
         ?Dispatcher $requestEnded,
     ): bool {
@@ -141,6 +143,7 @@ final class Exchange
             remoteAddress: $this->socket?->remoteAddress,
             tls: $this->socket?->tls,
             clientIp: $this->head->clientIp,
+            id: $requestIdGenerator,
         );
 
         try {

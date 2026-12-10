@@ -20,6 +20,7 @@ use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Listener;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
@@ -97,6 +98,7 @@ final class Server implements Service
         ErrorHandler $errorHandler = new HtmlErrorHandler(),
         private readonly ClockInterface $clock = new WallClock(),
         ?iterable $decoders = null,
+        private readonly RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),
     ) {
         if ($decoders === null) {
             $decoders = [];
@@ -219,6 +221,7 @@ final class Server implements Service
             maxConnections: $endpoint->maxConnections ?? $this->config->maxConnections,
             context: $this->context,
             clock: $this->clock,
+            requestIdGenerator: $this->requestIdGenerator,
             trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
         );
     }
