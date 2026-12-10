@@ -9,22 +9,18 @@ const choices = computed(() => {
   const tags = theme.value.versions[component.value];
   return tags ? [...tags, 'dev'] : [];
 });
-const version = computed(() => {
-  const segment = page.value.relativePath.split('/')[1];
-  return choices.value.includes(segment) ? segment : theme.value.defaultVersions[component.value];
-});
+const version = computed(() => page.value.relativePath.split('/')[1]);
 
 function switchVersion(event) {
   const target = '/' + component.value + '/' + event.target.value + '/';
-  const segments = page.value.relativePath.split('/').slice(1, -1);
-  if (choices.value.includes(segments[0])) segments.shift();
+  const segments = page.value.relativePath.split('/').slice(2, -1);
   const chapter = target + segments.join('/') + '/';
   router.go(withBase(theme.value.chapterPaths.includes(chapter) ? chapter : target));
 }
 </script>
 
 <template>
-  <div v-if="choices.length" class="version-picker">
+  <div v-if="choices.includes(version)" class="version-picker">
     <span>Version</span>
     <span v-if="choices.length === 1">{{ version }}</span>
     <span v-else class="version-control">

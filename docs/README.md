@@ -17,10 +17,10 @@ The site uses the default VitePress theme and builds its search index locally.
 GitHub Pages publishes the documentation at <https://thesis-php.dev/>.
 The workflow builds with `make docs` and publishes `docs/.vitepress/dist/`.
 
-Each component’s main URL shows its latest stable release, or the working tree until
-its first stable release. Use the Version selector above the page outline (above the article on smaller screens) to open
+Unversioned component and chapter URLs redirect to the latest stable release, or to `dev` until
+the first stable release. Use the Version selector above the page outline (above the article on smaller screens) to open
 a tagged version at `/<component>/vX.Y.Z/` or the working tree at `/<component>/dev/`.
-With `make docs-dev`, the main URL of each component shows the working tree.
+With `make docs-dev`, unversioned URLs redirect to the working tree under `/<component>/dev/`.
 
 The build reads the available monorepo tags from the local checkout. Fetch tags
 before previewing the release archive in a shallow clone. CI builds all versions

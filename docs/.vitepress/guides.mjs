@@ -57,24 +57,39 @@ async function componentPages({ dir, icon }, version, overview) {
   return item;
 }
 
-export async function prepareGuides(packages) {
+export async function prepareGuides(packages, base) {
   await rm(directory, { recursive: true, force: true });
   await writePage('/project/contributing/', '<!--@include: @/../../CONTRIBUTING.md-->\n');
   await writePage('/project/security/', '<!--@include: @/../../SECURITY.md-->\n');
   const versions = JSON.parse(await readFile('.releases/versions.json', 'utf8'));
   const sidebar = [];
   const routes = {};
+  const defaults = {};
   for (const pkg of packages) {
     const root = '/' + pkg.dir + '/';
     const tags = versions[pkg.dir];
     const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : tags.find(tag => !tag.includes('-')) ?? 'dev';
     const choices = [...tags, 'dev'];
-    for (const version of [null, ...choices]) {
-      const overview = version ? root + version + '/' : root;
-      const selected = version ?? defaultVersion;
-      const item = await componentPages(pkg, selected === 'dev' ? null : selected, overview);
-      if (!version) sidebar.push(item);
-      routes[overview] = { selected, item };
+    defaults[pkg.dir] = root + defaultVersion + '/';
+    for (const version of choices) {
+      const overview = root + version + '/';
+      const item = await componentPages(pkg, version === 'dev' ? null : version, overview);
+      routes[overview] = { selected: version, item };
+      if (version !== defaultVersion) continue;
+      sidebar.push(item);
+      for (const { link } of item.items ?? [item]) {
+        const alias = root + link.slice(overview.length);
+        await writePage(alias, [
+          '---', 'layout: page', 'search: false', 'sidebar: false',
+          'head:', '  - - noscript', '    - {}',
+          `    - '<meta http-equiv="refresh" content="0;url=${base}${link.slice(1)}">'`, '---',
+          '', '<script setup>',
+          "import { onMounted } from 'vue';",
+          "import { withBase } from 'vitepress';",
+          `onMounted(() => location.replace(withBase('${link}') + location.search + location.hash));`,
+          '</script>', '', `[Continue](${link})`, '',
+        ].join('\n'));
+      }
     }
   }
   const guides = [];
@@ -90,7 +105,7 @@ export async function prepareGuides(packages) {
   const sectionLinks = { guides: guides[0].link, components: '/components/' };
   await writePage(sectionLinks.components, [
     '# Components', '',
-    ...packages.map(({ dir, description }) => `- [${dir}](/${dir}/) — ${description}`),
+    ...packages.map(({ dir, description }) => `- [${dir}](${defaults[dir]}) — ${description}`),
     '',
   ].join('\n'));
   await writePage('/guides/', [
