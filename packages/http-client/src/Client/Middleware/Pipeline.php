@@ -23,23 +23,20 @@ final class Pipeline
     private readonly int $index = 1;
 
     /**
-     * @param HandlerClosure $handler
+     * @param callable(Request): Response $handler
      * @param iterable<Middleware> $middleware outermost first
-     * @return HandlerClosure the original handler when the iterable is empty
+     * @return HandlerClosure
      */
-    public static function wrap(\Closure $handler, iterable $middleware): \Closure
+    public static function wrap(callable $handler, iterable $middleware): \Closure
     {
+        $handler = $handler(...);
         $layers = iterator_to_array($middleware, preserve_keys: false);
 
         if ($layers === []) {
             return $handler;
         }
 
-        return static function (Request $request) use ($layers, $handler) {
-            $pipeline = new self($layers, $handler);
-
-            return $pipeline->handle($layers[0], $request);
-        };
+        return static fn(Request $request) => new self($layers, $handler)->handle($layers[0], $request);
     }
 
     /**
