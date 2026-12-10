@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\Headers;
+use Thesis\Http\Internal\Http1\Fields;
+use Thesis\Http\Internal\Http1\Framing;
+use Thesis\Http\Internal\Http1\MalformedMessage;
+use Thesis\Http\Internal\Http1\Version;
 use Thesis\Http\Method;
 use Thesis\Http\Status;
 use Uri\Rfc3986\Uri;

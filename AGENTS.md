@@ -109,7 +109,7 @@ the whole monorepo is for the final check.
 - `exceptionally`: Turns PHP errors into exceptions.
 - `formatter`: Formats PHP values and names for error messages. Requires: source-location.
 - `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async, exceptionally, io, process, time.
-- `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, net, time, io.
+- `http`: Asynchronous HTTP/1 client and server with pooling, routing and streamed bodies. Requires: async, dispatcher, exceptionally, net, time, io.
 - `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async, time.
 - `logger`: A simple, non-blocking PSR-3 logger with JSON output. Requires: async, io, time.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async, io, time.

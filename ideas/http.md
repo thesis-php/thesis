@@ -1,7 +1,6 @@
 # HTTP client and server design
 
-The HTTP server lives in [thesis/http](../packages/http/README.md). The client will start in the same
-package. Revisit the package boundary once both implementations have callers.
+The HTTP client and server live in [thesis/http](../packages/http/README.md). Revisit the package boundary once both implementations have callers.
 
 ## Server and client messages
 
@@ -125,8 +124,8 @@ flowchart TD
     drain -->|Failure or limit reached| close
 ```
 
-The server codec lives in `Thesis\Http\Server\Internal\Http1`. The planned client will format request heads and
-parse response heads. The server does the reverse. Both need the same framing rules. For example, a response
+The client formats request heads and parses response heads. The server does the reverse. Both use the fields,
+framing and body readers in `Thesis\Http\Internal\Http1`. For example, a response
 to HEAD ends after the fields even when Content-Length describes the size of the representation.
 
 The head parsers accept a complete head as a string. `FixedLengthReader` reads the declared number of bytes.
@@ -194,7 +193,7 @@ The options:
 2. Structured: `send(Request, callable(Response): T): T`, the client reclaims the connection after the callback. In the spirit
    of `async`, but awkward when the response is passed on (a proxy).
 
-The proposed client uses option 1 and releases the connection with the body. A future alternative ties the incoming body to the scope of the task that called `send()`.
+The client uses option 1 and releases the connection with the body. A future alternative ties the incoming body to the scope of the task that called `send()`.
 When the scope ends, the client returns a reusable connection to the pool or closes it. A proxy works, and a leak lasts
 no longer than the task. To check on `async`: whether such a binding works without cycles (the trap of
 fiber keys in `agents/fibers.md`).

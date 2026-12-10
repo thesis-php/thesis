@@ -10,6 +10,7 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Headers;
+use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Io\Buffer;
@@ -18,6 +19,8 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StringReader;
 use Thesis\Io\UnexpectedEof;
 use Uri\Rfc3986\Uri;
+use function Thesis\Http\Internal\Http1\encodeChunk;
+use function Thesis\Http\Internal\Http1\encodeLastChunk;
 use function Thesis\Http\Server\Internal\collectBody;
 use function Thesis\Http\thrown;
 

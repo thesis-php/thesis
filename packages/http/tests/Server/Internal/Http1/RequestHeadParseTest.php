@@ -8,6 +8,10 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Test;
+use Thesis\Http\Internal\Http1\Fields;
+use Thesis\Http\Internal\Http1\Framing;
+use Thesis\Http\Internal\Http1\MalformedMessage;
+use Thesis\Http\Internal\Http1\Version;
 
 #[Test]
 #[Covers(RequestHead::class)]

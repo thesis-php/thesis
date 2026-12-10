@@ -6,7 +6,7 @@ use Thesis\Monorepo\Manifest;
 use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
-    description: 'Asynchronous HTTP/1 server with routing and streamed bodies.',
+    description: 'Asynchronous HTTP/1 client and server with pooling, routing and streamed bodies.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis HTTP',
@@ -16,6 +16,7 @@ return new Manifest(
         'http',
         'http1',
         'http-server',
+        'http-client',
         'streaming',
         'tls',
         'http-message',

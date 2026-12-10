@@ -6,9 +6,9 @@ namespace Thesis\Http\Server\Internal;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
-use Thesis\Http\Server\Internal\Http1\ChunkedReader;
-use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
-use Thesis\Http\Server\Internal\Http1\MalformedMessage;
+use Thesis\Http\Internal\Http1\ChunkedReader;
+use Thesis\Http\Internal\Http1\FixedLengthReader;
+use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
 use Thesis\Io\ExclusiveReader;
 use Thesis\Io\IoException;

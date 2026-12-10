@@ -11,7 +11,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Removed
 
-- Remove the outgoing HTTP client, connection pool, client middleware and shared `Message` class.
+- Remove the shared `Message` class.
 
 ### Changed
 
@@ -51,6 +51,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Set the minimum incoming transport rate with `Config::$minBodyBytesPerSecond`.
 
 - Add `Headers::withVary()` to merge field names when composing middleware.
+
+- Send HTTP requests with `Client`, constructor middleware, pooled connections and streamed uploads and responses.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
   and a configurable preflight cache lifetime.

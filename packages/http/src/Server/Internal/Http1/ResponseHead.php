@@ -6,6 +6,9 @@ namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Http\Internal\Http1\Fields;
+use Thesis\Http\Internal\Http1\Framing;
+use Thesis\Http\Internal\Http1\Version;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;

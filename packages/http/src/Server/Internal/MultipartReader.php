@@ -6,8 +6,8 @@ namespace Thesis\Http\Server\Internal;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
-use Thesis\Http\Server\Internal\Http1\Fields;
-use Thesis\Http\Server\Internal\Http1\MalformedMessage;
+use Thesis\Http\Internal\Http1\Fields;
+use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;
 use Thesis\Io\StreamClosed;

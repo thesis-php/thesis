@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Internal;
+namespace Thesis\Http\Body\Internal;
 
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
@@ -29,10 +29,17 @@ final class PendingBody
         return \is_string($body) ? new InMemory($body) : $body;
     }
 
-    public function __destruct()
+    public function close(): void
     {
         if ($this->body instanceof BodyReader) {
-            $this->body->close();
+            $body = $this->body;
+            $this->body = null;
+            $body->close();
         }
+    }
+
+    public function __destruct()
+    {
+        $this->close();
     }
 }

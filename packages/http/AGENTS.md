@@ -7,10 +7,12 @@ Measure GET and POST over TCP with concurrent clients. Compare CPU per response,
 Use deep pipelines as a stress test. When changing scheduling, also measure the depth-one clients
 separately under mixed load: total throughput can rise while those clients wait longer.
 
-The server class lives in `Thesis\Http` and its messages live in `Thesis\Http\Server`. A server request carries peer information and
-an incoming body. A server response describes what the handler wants to send. The planned client has
-its own message types because it owns the opposite ends of these exchanges. Both components start
-in this package. Cookie field types, headers and the streaming body contract live in `Thesis\Http`.
+The concrete client and server classes live in `Thesis\Http`. Each component's messages and supporting
+types live in its own namespace, `Thesis\Http\Client` or `Thesis\Http\Server`. A server request
+carries peer information and an incoming body. A server response describes what the handler wants
+to send. The client owns the opposite ends of these exchanges and has its own message types.
+Cookie field types, headers and the streaming body contract live in `Thesis\Http`. If the packages
+split, keep these shared types in `thesis/http` and preserve the namespaces of both components.
 
 The shared body interface is `Thesis\Http\BodyReader`. Its implementations and specialized contracts live in
 `Thesis\Http\Body`.
@@ -22,6 +24,10 @@ Shared header syntax lives in `Thesis\Http\Internal`. File bodies and static res
 and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belong to `Server\StaticFiles\Internal`.
 
 ## Invariants
+
+- Client middleware delegates with an explicit request. Metadata copies share the streamed upload handoff.
+  A short circuit closes an unclaimed upload. A pool slot stays with the response body through completion or close.
+  A final response during an incomplete upload prevents socket reuse.
 
 - Request initializes either its ID or its generator. The first read of a generated ID caches it for all observers.
   RandomPrefixed generates its prefix on first use per instance. Only calls to Sequential advance its counter.
@@ -309,7 +315,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 ## HTTP/1 codec
 
-The server codec lives in `Server\Internal\Http1`. Content-Length and chunk sizes require 64-bit PHP.
+The server heads live in `Server\Internal\Http1`. Client and server share HTTP/1 fields, framing and body readers in `Internal\Http1`. Content-Length and chunk sizes require 64-bit PHP.
 
 ### Invariants that must not be broken
 

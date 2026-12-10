@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Http\Client;
+
+use Testo\Assert;
+use Testo\Codecov\Covers;
+use Testo\Test;
+use Thesis\Async\Group;
+use Thesis\Http\Body\Chunks;
+use Thesis\Http\Client;
+use Thesis\Http\Client\Stub\CallbackMiddleware;
+use Thesis\Io\Buffer;
+use Thesis\Io\StreamClosed;
+use Time\Duration;
+use Uri\Rfc3986\Uri;
+use function Thesis\Async\async;
+use function Thesis\Async\timeout;
+use function Thesis\Http\thrown;
+use function Thesis\Net\listen;
+use function Thesis\Net\socketPair;
+use const Thesis\Http\EMPTY_BODY;
+
+#[Test]
+#[Covers(Client::class)]
+final class ClientTest
+{
+    public function middlewareCanForwardModifiedRequestsAndShortCircuit(): void
+    {
+        $outer = new CallbackMiddleware(static function (Request $request, Next $next) {
+            $first = $next->proceed($request->withHeader('X-Attempt', 'first'));
+            Assert::same($first->headers->get('attempt'), 'first');
+
+            return $next->proceed($request->withHeader('X-Attempt', 'second'));
+        });
+        $saved = null;
+        $inner = new CallbackMiddleware(static function (Request $request, Next $next) use (&$saved) {
+            $saved = $next;
+
+            return new Response(202, ['attempt' => $request->headers->get('X-Attempt') ?? 'missing']);
+        });
+        $request = new Request('GET', 'http://example.test');
+        $response = new Client(middleware: [$outer, $inner])->send($request);
+        Assert::same($response->headers->get('attempt'), 'second');
+        Assert::null($request->headers->get('X-Attempt'));
+        \assert($saved instanceof Next);
+        Assert::same(thrown(static fn() => $saved->proceed($request))->getMessage(), 'The middleware invocation has ended.');
+    }
+
+    public function aShortCircuitClosesTheUploadAndConsumesItsHandoff(): void
+    {
+        $upload = new Chunks(['payload']);
+        $request = new Request('POST', 'http://example.test', body: $upload);
+        $copy = $request->withUri('https://example.test');
+        $client = new Client(middleware: [new CallbackMiddleware(static fn() => new Response(403))]);
+        Assert::same($client->send($copy)->status, 403);
+        Assert::true(thrown(static fn() => $upload->read(1)) instanceof StreamClosed);
+        Assert::true(thrown(static fn() => $client->send($request)) instanceof \LogicException);
+    }
+
+    public function closingAnUnreadResponseFreesTheOnlySlot(): void
+    {
+        [$first, $peer] = socketPair();
+        [$second, $other] = socketPair();
+        $peer->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\na");
+        $other->write("HTTP/1.1 204 No Content\r\n\r\n");
+        $sockets = [$first, $second];
+        $client = new Client(maxConnectionsPerOrigin: 1, connector: static function () use (&$sockets) {
+            return array_shift($sockets) ?? throw new \LogicException();
+        });
+        $request = new Request('GET', 'http://example.test');
+        $client->send($request)->body->close();
+        Assert::same($client->send($request)->status, 204);
+        Assert::same($sockets, []);
+    }
+
+    public function reusesTheConnectionAfterEachMessageBoundary(): void
+    {
+        timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
+            $listener = listen('127.0.0.1', 0);
+            $group->task(static function () use ($listener) {
+                $peer = $listener->accept() ?? throw new \LogicException();
+
+                foreach ([
+                    "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx",
+                    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\ny\r\n0\r\nX-End: yes\r\n\r\n",
+                    "HTTP/1.1 204 No Content\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n",
+                    "HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+                ] as $wire) {
+                    $buffer = new Buffer();
+                    $buffer->fillUntil($peer, "\r\n\r\n");
+                    Assert::string($buffer->drain())->notContains('Connection: close');
+                    $peer->write($wire);
+                }
+
+                Assert::null($peer->read(1));
+                $peer->close();
+
+                $next = $listener->accept() ?? throw new \LogicException();
+                new Buffer()->fillUntil($next, "\r\n\r\n");
+                $next->write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nlast");
+                $next->close();
+                $listener->close();
+            });
+
+            $client = new Client();
+            $uri = new Uri("http://{$listener->address}/");
+            $first = $client->send(new Request('GET', $uri))->body;
+            Assert::same($first->read(1), 'x');
+            $second = $client->send(new Request('GET', $uri))->body;
+            $first->close();
+            Assert::same($second->read(1), 'y');
+            Assert::null($second->read(1));
+            Assert::same($second->trailers()->get('x-end'), 'yes');
+            Assert::same($client->send(new Request('GET', $uri))->status, 204);
+            Assert::same($second->trailers()->get('x-end'), 'yes');
+            $head = $client->send(new Request('HEAD', $uri));
+            Assert::same($head->headers->get('content-length'), '7');
+            $headBody = $head->body;
+            Assert::same($headBody, EMPTY_BODY);
+            Assert::null($headBody->read(1));
+            $notModified = $client->send(new Request('GET', $uri));
+            Assert::same($notModified->status, 304);
+            Assert::same($notModified->headers->get('content-length'), '0');
+            Assert::null($notModified->body->read(1));
+            Assert::same($client->send(new Request('GET', $uri))->status, 200);
+            $last = $client->send(new Request('GET', $uri))->body;
+            Assert::false($last->mayHaveTrailers);
+            Assert::same($last->read(8192), 'last');
+            Assert::true($last->trailers()->isEmpty);
+            Assert::null($last->read(1));
+        }));
+    }
+
+    public function keepsAnUnreadBodyExclusiveAndReplacesAnIdleConnectionClosedByThePeer(): void
+    {
+        timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
+            $listener = listen('127.0.0.1', 0);
+            $group->task(static function () use ($listener) {
+                $first = $listener->accept() ?? throw new \LogicException();
+                new Buffer()->fillUntil($first, "\r\n\r\n");
+                $first->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab");
+
+                foreach ([201, 202] as $status) {
+                    $other = $listener->accept() ?? throw new \LogicException();
+                    new Buffer()->fillUntil($other, "\r\n\r\n");
+                    $other->write("HTTP/1.1 {$status}\r\nContent-Length: 0\r\n\r\n");
+                    $other->close();
+                }
+
+                $first->close();
+                $listener->close();
+            });
+
+            $client = new Client();
+            $uri = new Uri("http://{$listener->address}/");
+            $first = $client->send(new Request('GET', $uri))->body;
+            Assert::same($first->read(1), 'a');
+            Assert::same($client->send(new Request('GET', $uri))->status, 201);
+            Assert::same($client->send(new Request('GET', $uri))->status, 202);
+            Assert::same($first->read(1), 'b');
+        }));
+    }
+
+    public function earlyFinalResponseStopsUpload(): void
+    {
+        [$socket, $peer] = socketPair();
+        $upload = new Chunks(static function () {
+            yield 'first';
+            \Thesis\Async\delay(Duration::fromSeconds(30));
+            yield 'late';
+        });
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) use ($peer, $socket, $upload) {
+            $group->task(static function () use ($peer) {
+                $buffer = new Buffer();
+                $buffer->fillUntil($peer, 'first');
+                $peer->write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n");
+                Assert::null($peer->read(1));
+            });
+            $client = new Client(connector: static fn() => $socket);
+            Assert::same($client->send(new Request('POST', 'http://example.test', body: $upload))->status, 403);
+        }));
+    }
+}

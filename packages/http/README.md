@@ -21,6 +21,34 @@
 
 Install with `composer require thesis/http` on 64-bit PHP 8.6+.
 
+## Client
+
+Reuse a `Thesis\Http\Client` across requests to share its HTTP/1.1 connection pool.
+
+```php
+use Thesis\Http\Client;
+use Thesis\Http\Client\Request;
+
+$client = new Client(middleware: [$auth]);
+$response = $client->send(new Request('GET', 'https://example.org/feed'));
+try {
+    while (($bytes = $response->body->read(8192)) !== null) {
+        $consume($bytes);
+    }
+} finally {
+    $response->body->close();
+}
+```
+
+Each `Client\Middleware` receives the request and a `Client\Next`. The first layer is outermost.
+Call `$next->proceed($request->withHeader('Authorization', $value))` to forward a modified request,
+or return a response directly. Each sequential call starts at the same next layer.
+Strings can be sent again. A streamed upload is owned by the client for one send, including a cache hit.
+
+Final headers complete `send()`, including HTTP error statuses. The caller owns the response body.
+Read through the message boundary to allow reuse. Closing an unfinished body releases the pool slot
+and closes the socket. Reads may fail after `send()` returns. Chunked trailers are available at EOF.
+
 ## Messages
 
 Handlers receive a `Request` and return a `Response`. Each exchange has one request. Use `withHeaders()` and `withBody()` to derive a response.

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\Headers;
+use Thesis\Http\Internal\Http1\ChunkedReader;
+use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Response;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
