@@ -9,7 +9,7 @@ or changing the public API of a package that others use. How the generator works
 
 - Use `.yaml` for YAML files wherever the tool accepts it. GitHub issue forms and their `config.yml`
   use `.yml`.
-- Set `documentation` to a `Documentation` object with a Lucide icon name or a custom icon from the documentation theme
+- Set `documentation` to a `Documentation` object with its required `ComponentGroup` and a Lucide or custom theme icon
   to publish the package’s README on the documentation site. Omit it to keep the package off the site.
 
 - `packages/<name>/package.php` returns a `Thesis\Monorepo\Manifest` and is the only place to declare a package's

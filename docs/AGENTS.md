@@ -1,5 +1,13 @@
 # Documentation site
 
+Port 5174 belongs to the developer. Agents run documentation builds and preview servers in a separate
+worktree with a copy of the changes being checked. Both VitePress commands recreate `docs/.generated`,
+and release preparation recreates `docs/.releases`, so using another port in the same checkout still
+disrupts the running server.
+In the agent worktree, run `make docs` to prepare and check the site. For a live preview, run
+`docker compose run --rm -p 127.0.0.1:5175:5174 docs npm run dev` and open `http://localhost:5175`.
+If 5175 is occupied, choose another free host port. Stop only the preview you started.
+
 Use the monorepo tag of each package as the source of its versioned pages.
 Older tags can predate the README regions and still have a readable guide.
 Unversioned component and chapter URLs redirect to the same page under the highest stable version, or dev until one exists.

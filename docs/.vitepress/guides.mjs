@@ -75,15 +75,14 @@ async function componentPages({ dir, icon }, version, overview) {
   return item;
 }
 
-export async function prepareGuides(packages, base) {
+export async function prepareGuides(groups, base) {
   await rm(directory, { recursive: true, force: true });
   await writePage('/project/contributing/', '<!--@include: @/../../CONTRIBUTING.md-->\n');
   await writePage('/project/security/', '<!--@include: @/../../SECURITY.md-->\n');
   const versions = JSON.parse(await readFile('.releases/versions.json', 'utf8'));
-  const sidebar = [];
   const routes = {};
   const defaults = {};
-  for (const pkg of packages) {
+  for (const pkg of Object.values(groups).flat()) {
     const root = '/' + pkg.dir + '/';
     const tags = versions[pkg.dir];
     const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : tags.find(tag => !tag.includes('-')) ?? 'dev';
@@ -94,7 +93,6 @@ export async function prepareGuides(packages, base) {
       const item = await componentPages(pkg, version === 'dev' ? null : version, overview);
       routes[overview] = { selected: version, item };
       if (version !== defaultVersion) continue;
-      sidebar.push(item);
       for (const { link } of item.items ?? [item]) {
         const alias = root + link.slice(overview.length);
         await writePage(alias, [
@@ -124,8 +122,12 @@ export async function prepareGuides(packages, base) {
   await writePage(sectionLinks.components, [
     '---', 'layout: page', 'title: Components', '---', '',
     '<main class="component-list">', '', '# Components', '',
-    ...packages.map(({ dir, description, icon }) =>
-      `- [${componentIcon(icon).replaceAll('\n', '')} **${dir}** <span>${description}</span>](${defaults[dir]})`),
+    ...Object.entries(groups).flatMap(([group, members]) => [
+      `## ${group}`, '',
+      ...members.map(({ dir, description, icon }) =>
+        `- [${componentIcon(icon).replaceAll('\n', '')} **${dir}** <span>${description}</span>](${defaults[dir]})`),
+      '',
+    ]),
     '', '</main>',
     '',
   ].join('\n'));
@@ -135,5 +137,5 @@ export async function prepareGuides(packages, base) {
     '---', '', `[Continue](${sectionLinks.guides})`, '',
   ].join('\n'));
   await writePage('/', '---\nlayout: page\ntitle: Thesis — Structured concurrency for PHP\ntitleTemplate: false\n---\n\n<DocsHome />\n');
-  return { components: sidebar, guides, sectionLinks, versions, routes };
+  return { defaults, guides, sectionLinks, versions, routes };
 }

@@ -13,6 +13,7 @@ final readonly class Documentation
      * @param non-empty-string $icon Lucide icon name for the documentation site
      */
     public function __construct(
+        public ComponentGroup $group,
         public string $icon,
     ) {}
 }

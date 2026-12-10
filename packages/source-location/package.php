@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
@@ -21,5 +22,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     requireFullMsi: true,
-    documentation: new Documentation(icon: 'file-search'),
+    documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'file-search'),
 );

@@ -53,6 +53,12 @@ function switchVersion(event) {
   gap: 6px;
 }
 
+.version-picker:not(.inline-version) {
+  line-height: 32px;
+  padding-block: 2px 10px;
+  margin-bottom: 10px;
+}
+
 .version-control::after {
   content: "";
   width: 6px;

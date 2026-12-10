@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
@@ -26,5 +27,5 @@ return new Manifest(
     ],
     bin: ['bin/hot-reload'],
     requireFullMsi: true,
-    documentation: new Documentation(icon: 'refresh-cw'),
+    documentation: new Documentation(group: ComponentGroup::Tooling, icon: 'refresh-cw'),
 );

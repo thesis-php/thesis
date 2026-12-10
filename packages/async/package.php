@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
@@ -45,5 +46,5 @@ return new Manifest(
     ],
     dist: ['assets'],
     requireFullMsi: true,
-    documentation: new Documentation(icon: 'workflow'),
+    documentation: new Documentation(group: ComponentGroup::Core, icon: 'workflow'),
 );

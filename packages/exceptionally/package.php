@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
@@ -27,5 +28,5 @@ return new Manifest(
         ),
     ],
     requireFullMsi: true,
-    documentation: new Documentation(icon: 'shield-exclamation-point'),
+    documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'shield-exclamation-point'),
 );

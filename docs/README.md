@@ -6,7 +6,7 @@ The Python 3 watcher restarts the server when it needs to regenerate pages or na
 
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 
-Set `documentation: new Documentation(icon: 'timer')` (using the package’s Lucide icon) in a package manifest and run `make sync` to add the documentation link to its README.
+Set `documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'timer')` (using the package’s Lucide icon) in a package manifest and run `make sync` to add the documentation link to its README.
 Keep the installation and a working example in the README. VitePress includes its badges and quick start.
 For longer guides, add `docs/reference.md` inside the package. Its sections follow the quick start on the same page.
 For a multi-page component reference, put chapters in `docs/chapters/01-topic.md`, numbered in reading order.

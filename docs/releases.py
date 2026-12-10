@@ -15,7 +15,7 @@ archive = Path("docs/.releases")
 if archive.exists():
     shutil.rmtree(archive)
 archive.mkdir()
-packages = {pkg["dir"] for pkg in json.loads(Path("docs/catalog.json").read_text())}
+packages = {pkg["dir"] for group in json.loads(Path("docs/catalog.json").read_text()).values() for pkg in group}
 versions = {name: [] for name in packages}
 for tag in git("tag", "--sort=-version:refname", "--list", "*/v*").decode().splitlines():
     name, version = tag.split("/", 1)

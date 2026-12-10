@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'vitepress';
 import { prepareGuides } from './guides.mjs';
 
-const packages = JSON.parse(await readFile('catalog.json', 'utf8'));
+const groups = JSON.parse(await readFile('catalog.json', 'utf8'));
+const packages = Object.values(groups).flat();
 const base = process.env.THESIS_DOCS_BASE || '/';
-const { components, guides, sectionLinks, versions, routes } = await prepareGuides(packages, base);
+const { defaults, guides, sectionLinks, versions, routes } = await prepareGuides(groups, base);
 
 export default defineConfig({
   base,
@@ -43,9 +44,10 @@ export default defineConfig({
     sidebar: {
       ...Object.fromEntries(Object.entries(routes).map(([path, { item }]) => {
         const dir = path.split('/')[1];
-        return [path, [
-          { text: 'Components', items: components.map((entry, i) => packages[i].dir === dir ? item : entry) },
-        ]];
+        return [path, Object.entries(groups).map(([text, members]) => ({
+          text,
+          items: members.map(pkg => pkg.dir === dir ? item : routes[defaults[pkg.dir]].item),
+        }))];
       })),
       '/guides/': [{ text: 'Guides', items: guides }],
     },

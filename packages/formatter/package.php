@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Php81\Rector\Array_\ArrayToFirstClassCallableRector;
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
@@ -31,5 +32,5 @@ return new Manifest(
         ),
     ],
     requireFullMsi: true,
-    documentation: new Documentation(icon: 'quote'),
+    documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'quote'),
 );

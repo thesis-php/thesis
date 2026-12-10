@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
+use Thesis\Monorepo\ComponentGroup;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
@@ -27,7 +28,7 @@ return new Manifest(
             reason: 'A class of a package is recognized by its name: the extension does not require the packages it knows.',
         ),
     ],
-    documentation: new Documentation(icon: 'phpstan'),
+    documentation: new Documentation(group: ComponentGroup::Tooling, icon: 'phpstan'),
     dist: ['extension.neon'],
     type: 'phpstan-extension',
     // phpstan/extension-installer includes the configs of an installed package of type phpstan-extension
