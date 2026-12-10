@@ -129,6 +129,94 @@ final class ClientTest
         }));
     }
 
+    public function takingABodyReservesTheAttemptBeforeCallingItsFactory(): void
+    {
+        $calls = 0;
+        $request = new Request('POST', 'https://example.test', body: static function () use (&$calls) {
+            if (++$calls === 1) {
+                \Fiber::suspend();
+            }
+
+            return new InMemory('abc');
+        });
+        $copy = $request->withHeader('x-copy', 'yes');
+        $take = new \Fiber($request->takeBody(...));
+        $take->start();
+        Assert::instanceOf(self::thrown($copy->takeBody(...)), \LogicException::class);
+        $replay = $copy->tryReplay();
+        \assert($replay !== null);
+        Assert::same($calls, 1);
+        Assert::same($replay->headers->get('x-copy'), 'yes');
+        $copy->closeBody();
+        Assert::same($replay->takeBody()->read(3), 'abc');
+        $take->resume();
+        $first = $take->getReturn();
+        \assert($first instanceof InMemory);
+        Assert::same($first->read(3), 'abc');
+        Assert::same($calls, 2);
+    }
+
+    public function redirectsOpenAFreshUploadOnlyWhenPreservingTheBody(): void
+    {
+        $opened = 0;
+        $bodyFactory = static function () use (&$opened) {
+            ++$opened;
+
+            return new InMemory('payload');
+        };
+        $endpoint = new CallbackMiddleware(static function (Request $request) use (&$opened) {
+            $body = $request->takeBody();
+
+            try {
+                if ($request->method === 'GET') {
+                    Assert::null($body->read(1));
+                    Assert::same($opened, 3);
+
+                    return new Response(204);
+                }
+
+                Assert::same($request->method, 'PUT');
+                Assert::same($body->read(7), 'payload');
+
+                return match ($opened) {
+                    1 => new Response(307, ['Location' => '/second']),
+                    2 => new Response(308, ['Location' => '/third']),
+                    default => new Response(303, ['Location' => '/done']),
+                };
+            } finally {
+                $body->close();
+            }
+        });
+        $client = new Client(middleware: [new FollowRedirects(), $endpoint]);
+        $request = new Request('PUT', 'https://example.test', body: $bodyFactory);
+        Assert::same($opened, 0);
+        Assert::same($client->send($request)->status, 204);
+        Assert::null($request->withBody(new InMemory('different'))->tryReplay());
+    }
+
+    public function aBodyFactoryFailureReleasesTheIntermediateResponse(): void
+    {
+        $redirectBody = new Chunks(['redirect']);
+        $endpoint = new CallbackMiddleware(static function (Request $request) use ($redirectBody) {
+            $request->takeBody()->close();
+
+            return new Response(307, ['Location' => '/next'], $redirectBody);
+        });
+        $error = new \RuntimeException('Cannot reopen upload.');
+        $opened = 0;
+        $request = new Request('POST', 'https://example.test', body: static function () use (&$opened, $error) {
+            if (++$opened === 1) {
+                return new InMemory('payload');
+            }
+
+            throw $error;
+        });
+        $client = new Client(middleware: [new FollowRedirects(), $endpoint]);
+
+        Assert::same(self::thrown(static fn() => $client->send($request)), $error);
+        Assert::instanceOf(self::thrown(static fn() => $redirectBody->read(1)), StreamClosed::class);
+    }
+
     public function redirectDropsHeadersAcrossOriginsAndKeepsAStreamed307Readable(): void
     {
         $exchange = new CallbackMiddleware(static function (Request $request) {

@@ -51,7 +51,11 @@ try {
 Each `Client\Middleware` receives the request and a `Client\Middleware\Pipeline`. The first layer is outermost.
 Call `$pipeline->proceed($request->withHeader('Authorization', $value))` to forward a modified request,
 or return a response directly. Each sequential call starts at the same next layer.
-Strings can be sent again. A streamed upload is owned by the client for one send, including a cache hit.
+A request constructed with a string can be sent again. A streamed upload is owned by the client for one send,
+including a cache hit. Middleware can call `tryReplay()` for a fresh attempt with the same metadata and payload.
+It returns null for a single-use stream. A factory runs only when `takeBody()` claims the attempt.
+Use `withBody()` to forward a copy with a different payload. Metadata copies share the original stream.
+Each attempt allows one `takeBody()`, shared by its metadata copies. `closeBody()` discards an unclaimed body.
 
 Derive a client for a service with `$client->withAppendedMiddleware($auth)` or
 `$client->withPrependedMiddleware($tracing)`. Appended layers run after existing layers on the way to the transport.
@@ -102,7 +106,17 @@ $client = new Client(middleware: [new FollowRedirects(limit: 5)]);
 
 A 303 changes the method to GET except for HEAD. A 301 or 302 changes POST to GET.
 Switching to GET discards the upload and its content headers. Other transitions, including 307 and 308,
-preserve the method and string payload. When a transition would resend a stream, the client returns the redirect.
+preserve the method and body. Pass a factory as `body` to open a fresh reader whenever an attempt needs the upload,
+including the first one. A string supplies this factory automatically. Passing a reader directly makes the upload
+single-use. If a redirect requires resending it, the middleware returns the response with its body readable.
+
+```php
+use Thesis\Http\Body\Chunks;
+
+$open = static fn() => new Chunks(['part one', 'part two']);
+$request = new Request('PUT', $uri, body: $open);
+```
+
 The next request drops application headers when the origin changes. Middleware inside `FollowRedirects`
 runs again for each destination, so credential middleware must check the destination before adding credentials.
 HTTPS-to-HTTP redirects, invalid locations and destinations containing user info return the redirect response.

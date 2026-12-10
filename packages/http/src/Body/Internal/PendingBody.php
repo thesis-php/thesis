@@ -13,14 +13,27 @@ use const Thesis\Http\EMPTY_BODY;
  */
 final class PendingBody
 {
-    public function __construct(
-        private null|string|BodyReader $body,
-    ) {}
+    /**
+     * @var null|string|BodyReader|(\Closure(): BodyReader)
+     */
+    private null|string|BodyReader|\Closure $body;
+
+    /**
+     * @param string|BodyReader|(\Closure(): BodyReader) $body
+     */
+    public function __construct(string|BodyReader|\Closure $body)
+    {
+        $this->body = $body;
+    }
 
     public function take(): BodyReader
     {
         $body = $this->body ?? throw new \LogicException('The message body has already been taken.');
         $this->body = null;
+
+        if ($body instanceof \Closure) {
+            return $body();
+        }
 
         if ($body === '') {
             return EMPTY_BODY;
@@ -31,9 +44,10 @@ final class PendingBody
 
     public function close(): void
     {
-        if ($this->body instanceof BodyReader) {
-            $body = $this->body;
-            $this->body = null;
+        $body = $this->body;
+        $this->body = null;
+
+        if ($body instanceof BodyReader) {
             $body->close();
         }
     }

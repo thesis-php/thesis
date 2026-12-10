@@ -10,7 +10,9 @@ Keep server classes out of this package.
 - Derived clients share the transport and pool. Middleware order belongs to each client.
 - Decode only a representation the client negotiated. Preserve user-selected encodings, HEAD metadata and ranges.
 - Follow redirects within the caller's deadline. Release each intermediate body before acquiring the next slot.
-  Drop application headers across origins. Return the redirect when it would require replaying a stream.
+  Drop application headers across origins. Claim an attempt before calling its factory, even when the factory throws or suspends.
+  Replaying a string or factory creates an independent handoff that opens a reader on demand.
+  A supplied reader is single-use. Return a redirect that would resend it with its response body readable.
 - Install the cookie jar inside redirects. Store cookies when the response headers arrive and select them
   again for each destination. A domain cookie can only cover hosts in the same registrable domain.
   When the response arrives, discard expired cookies before evicting live ones to make room.

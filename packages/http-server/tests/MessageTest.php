@@ -110,6 +110,18 @@ final class MessageTest
         Assert::same($json->headers, Response::json(1)->headers);
     }
 
+    public function keepingResponseMetadataReleasesTheTransferredString(): void
+    {
+        $size = 8 * 1024 * 1024;
+        $response = new Response(body: str_repeat('x', $size));
+        $body = $response->takeBody();
+        $before = memory_get_usage();
+        unset($body);
+
+        Assert::true($before - memory_get_usage() >= $size);
+        Assert::same($response->status, 200);
+    }
+
     public function outgoingCopiesShareTheBodyAndReplaceTrailersWithIt(): void
     {
         $trailers = new Headers(['x-count' => '1']);

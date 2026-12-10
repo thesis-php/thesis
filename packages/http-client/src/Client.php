@@ -56,7 +56,7 @@ final readonly class Client
      */
     public function send(Request $request): Response
     {
-        $request = $request->forSend();
+        $request = $request->tryReplay() ?? $request->withBody($request->takeBody());
 
         try {
             return ($this->dispatch)($request);

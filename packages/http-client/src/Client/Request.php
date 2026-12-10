@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Client;
 
-use Thesis\Http\Body\InMemory;
 use Thesis\Http\Body\Internal\PendingBody;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
@@ -18,7 +17,12 @@ use const Thesis\Http\EMPTY_HEADERS;
  */
 final readonly class Request
 {
-    private string|PendingBody $payload;
+    private PendingBody $pendingBody;
+
+    /**
+     * @var null|string|(\Closure(): BodyReader)
+     */
+    private null|string|\Closure $replayBody;
 
     public Uri $uri;
 
@@ -28,16 +32,17 @@ final readonly class Request
      * @param non-empty-string $method
      * @param string|Uri $uri absolute destination URI
      * @param HeadersInput $headers
-     * @param string|BodyReader $body payload bytes or an unread stream for one send
+     * @param string|BodyReader|(\Closure(): BodyReader) $body bytes, a single-use reader or a factory of fresh readers
      * @throws InvalidUriException if the URI string is invalid
      */
     public function __construct(
         public string $method,
         string|Uri $uri,
         array|Headers $headers = EMPTY_HEADERS,
-        string|BodyReader $body = '',
+        string|BodyReader|\Closure $body = '',
     ) {
-        $this->payload = \is_string($body) ? $body : new PendingBody($body);
+        $this->pendingBody = new PendingBody($body);
+        $this->replayBody = $body instanceof BodyReader ? null : $body;
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);
     }
@@ -64,34 +69,41 @@ final readonly class Request
     }
 
     /**
-     * @internal
+     * @param string|BodyReader|(\Closure(): BodyReader) $body
      */
-    public function forSend(): self
+    public function withBody(string|BodyReader|\Closure $body): self
     {
-        if (\is_string($this->payload)) {
-            return $this;
-        }
-
-        return clone($this, ['payload' => new PendingBody($this->payload->take())]);
-    }
-
-    public function canReplayBody(): bool
-    {
-        return \is_string($this->payload);
-    }
-
-    public function takeBody(): BodyReader
-    {
-        return \is_string($this->payload) ? new InMemory($this->payload) : $this->payload->take();
+        return clone($this, [
+            'pendingBody' => new PendingBody($body),
+            'replayBody' => $body instanceof BodyReader ? null : $body,
+        ]);
     }
 
     /**
-     * @internal
+     * Creates an independent attempt without opening a reader. A single-use stream returns null.
+     */
+    public function tryReplay(): ?self
+    {
+        return $this->replayBody === null ? null : $this->withBody($this->replayBody);
+    }
+
+    /**
+     * Transfers this attempt's body to the caller before any factory can suspend.
+     *
+     * @throws \LogicException if this request or a metadata copy already claimed or closed the body
+     * @throws \Throwable if the body factory throws
+     */
+    public function takeBody(): BodyReader
+    {
+        return $this->pendingBody->take();
+    }
+
+    /**
+     * Closes an unclaimed stream shared by all metadata copies. Safe to call repeatedly.
+     * Factories remain available for later attempts.
      */
     public function closeBody(): void
     {
-        if ($this->payload instanceof PendingBody) {
-            $this->payload->close();
-        }
+        $this->pendingBody->close();
     }
 }

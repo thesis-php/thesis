@@ -5,6 +5,8 @@
 The client and server depend on the shared headers, cookies, body readers and HTTP/1 framing in this package.
 
 - Trailer fields may be pending until the reader finishes.
+- Only client requests retain a replay source. Once a server response hands off its body, keeping response metadata
+  must not keep the payload alive.
 - Chunks advances its producer only after the reader asks for more bytes. An SSE producer may wait
   indefinitely for the next event, so advancing early would also delay the current event.
 - Chunks declares possible trailers for generators and factories before the first read. The constructor gets

@@ -70,10 +70,14 @@ final readonly class FollowRedirects implements Middleware
                     'expect',
                     'trailer',
                 ));
-            } elseif ($request->canReplayBody()) {
-                $request = $request->withUri($uri)->withHeaders($headers);
             } else {
-                return $response;
+                $replay = $request->tryReplay();
+
+                if ($replay === null) {
+                    return $response;
+                }
+
+                $request = $replay->withUri($uri)->withHeaders($headers);
             }
 
             $response->body->close();
