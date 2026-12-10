@@ -115,6 +115,10 @@ import DefaultTheme from 'vitepress/theme';
   }
 }
 
+:global(.vp-doc h2) {
+  margin-top: 24px;
+}
+
 :global(.vp-doc :not(pre) > code) {
   padding: 1px 4px;
   line-height: 1.35;
