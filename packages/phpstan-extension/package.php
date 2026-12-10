@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.',
+    description: 'PHPStan support for Thesis.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis PHPStan Extension',
@@ -26,6 +27,7 @@ return new Manifest(
             reason: 'A class of a package is recognized by its name: the extension does not require the packages it knows.',
         ),
     ],
+    documentation: new Documentation(icon: 'scan-search'),
     dist: ['extension.neon'],
     type: 'phpstan-extension',
     // phpstan/extension-installer includes the configs of an installed package of type phpstan-extension

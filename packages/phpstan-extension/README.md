@@ -10,6 +10,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/phpstan-extension/)
+
 > This read-only repository mirrors
 > [`packages/phpstan-extension`](https://github.com/thesis-php/thesis/tree/main/packages/phpstan-extension).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -18,8 +20,7 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-This [PHPStan](https://phpstan.org) extension supplies types that PHPDoc generics cannot express.
-The same extension works with any combination of Thesis packages.
+PHPStan support for Thesis.
 
 ## Installation
 
@@ -27,54 +28,74 @@ The same extension works with any combination of Thesis packages.
 composer require --dev thesis/phpstan-extension
 ```
 
-With [phpstan/extension-installer](https://github.com/phpstan/extension-installer) that is all.
-Otherwise include the config:
+[phpstan/extension-installer](https://github.com/phpstan/extension-installer) loads the extension automatically.
+If you configure PHPStan manually, add this to your `phpstan.neon`:
 
 ```neon
 includes:
     - vendor/thesis/phpstan-extension/extension.neon
 ```
 
-Requires PHPStan 2.3+.
+The extension applies these types only to packages installed in your project. Installing it does not install
+[`thesis/async`](https://thesis-php.github.io/thesis/async/) or
+[`thesis/time`](https://thesis-php.github.io/thesis/time/).
 
-## thesis/async
+## `all()`
 
-`all()` and `allSettled()` of an array shape of callables return the shape of their results, a type per key:
+PHPStan infers each key's type from its own callback. It also preserves list and non-empty array types.
 
 ```php
-use function PHPStan\Testing\assertType;
 use function Thesis\Async\all;
-use function Thesis\Async\allSettled;
 
-$report = all([
-    'sales' => loadSales(...),
-    'costs' => loadCosts(...),
-]);
-assertType('array{sales: Sales, costs: Costs}', $report);
-// without the extension: array<'sales'|'costs', Sales|Costs>
-
-[$results, $errors] = allSettled(['sales' => loadSales(...), 'costs' => loadCosts(...)]);
-assertType('array{sales?: Sales, costs?: Costs}', $results);
-assertType('array{sales?: Throwable, costs?: Throwable}', $errors);
+\PHPStan\dumpType(all([
+    'article' => $articles->get($id, ...),
+    'comments' => $comments->forArticle($id, ...),
+]));
+// array{article: Article, comments: list<Comment>}
 ```
 
-`all()` and `map()` keep what is known of the keys of their input: a shape gives a shape, a list gives a list,
-a non-empty array a non-empty one.
+## `allSettled()`
+
+```php
+use function Thesis\Async\allSettled;
+
+\PHPStan\dumpType(allSettled([
+    'article' => $articles->get($id, ...),
+    'comments' => $comments->forArticle($id, ...),
+]));
+// array{
+//     array{article?: Article, comments?: list<Comment>},
+//     array{article?: Throwable, comments?: Throwable}
+// }
+```
+
+## `map()`
+
+For an array, PHPStan keeps the input keys and gives each value the callback's return type.
+List and non-empty array types carry over. For a generator, PHPStan uses the return type from the package's PHPDoc.
 
 ```php
 use function Thesis\Async\map;
 
-/** @var non-empty-list<string> $urls */
-assertType('non-empty-list<Response>', map($urls, 10, fetch(...)));
-// without the extension: array<int<0, max>, Response>
-
-assertType('array{sales: Report, costs: Report}', map(['sales' => $sales, 'costs' => $costs], 2, report(...)));
-// without the extension: array<'sales'|'costs', Report>
+\PHPStan\dumpType(map(
+    items: [
+        'morning' => $leadId,
+        'evening' => $followUpId,
+    ],
+    concurrency: 2,
+    fn: $articles->get(...),
+));
+// array{morning: Article, evening: Article}
 ```
 
-Without such a key or for a generator, the type of the PHPDoc stays. `race()`, `timeout()`, `async()` and the others
-need no extension: their generics are precise.
+## `ZERO_DURATION`
 
-## thesis/time
+[`ZERO_DURATION`](/time/#creating-durations) is created at runtime by passing
+`Duration::fromSeconds(0)` to [`define()`](https://www.php.net/define). PHPStan infers `mixed` for this declaration.
+The extension supplies its type:
 
-PHPStan infers `Time\Duration` for `Thesis\Time\ZERO_DURATION`, including when imported with `use const`.
+```php
+use const Thesis\Time\ZERO_DURATION;
+
+\PHPStan\dumpType(ZERO_DURATION); // Time\Duration
+```

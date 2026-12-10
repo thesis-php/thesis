@@ -115,7 +115,7 @@ the whole monorepo is for the final check.
 - `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async, time.
 - `logger`: A simple, non-blocking PSR-3 logger with JSON output. Requires: async, io, time.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async, io, time.
-- `phpstan-extension`: PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.
+- `phpstan-extension`: PHPStan support for Thesis.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Locates call sites and declarations.
 - `testo-plugin`: Testo plugins for the async event loop, virtual time and PHP errors as test failures. Requires: async.

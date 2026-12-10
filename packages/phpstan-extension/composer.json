@@ -1,6 +1,6 @@
 {
     "name": "thesis/phpstan-extension",
-    "description": "PHPStan extension for thesis packages: precise types where PHPDoc generics cannot express them.",
+    "description": "PHPStan support for Thesis.",
     "keywords": [
         "php",
         "phpstan",
