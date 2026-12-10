@@ -60,6 +60,14 @@ export default defineConfig({
   },
   markdown: {
     config(md) {
+      const renderCode = md.renderer.rules.code_inline;
+      md.renderer.rules.code_inline = (tokens, index, options, env, renderer) => {
+        if (tokens[index].content.length <= 24) {
+          tokens[index].attrSet('class', 'short-code');
+        }
+        return renderCode(tokens, index, options, env, renderer);
+      };
+
       const renderLink = md.renderer.rules.link_open;
       md.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
         const token = tokens[index];

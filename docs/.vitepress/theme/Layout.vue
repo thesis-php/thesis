@@ -125,6 +125,10 @@ import DefaultTheme from 'vitepress/theme';
   overflow-wrap: anywhere;
 }
 
+:global(.vp-doc code.short-code) {
+  white-space: nowrap;
+}
+
 :global(.vp-doc a > code) {
   text-decoration: underline;
   text-underline-offset: 0.15em;
