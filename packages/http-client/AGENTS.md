@@ -11,3 +11,9 @@ Keep server classes out of this package.
 - Decode only a representation the client negotiated. Preserve user-selected encodings, HEAD metadata and ranges.
 - Follow redirects within the caller's deadline. Release each intermediate body before acquiring the next slot.
   Drop application headers across origins. Return the redirect when it would require replaying a stream.
+- Install the cookie jar inside redirects. Store cookies when the response headers arrive and select them
+  again for each destination. A domain cookie can only cover hosts in the same registrable domain.
+  When the response arrives, discard expired cookies before evicting live ones to make room.
+  Pool ownership and cookie sessions are independent.
+- Refresh `resources/public_suffix_list.dat` from https://publicsuffix.org/list/public_suffix_list.dat.
+  Keep the license, version, ICANN and PRIVATE rules, wildcard and exception markers. Encode Unicode labels as A-labels.

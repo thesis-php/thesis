@@ -107,6 +107,27 @@ The next request drops application headers when the origin changes. Middleware i
 runs again for each destination, so credential middleware must check the destination before adding credentials.
 HTTPS-to-HTTP redirects, invalid locations and destinations containing user info return the redirect response.
 
+## Cookie sessions
+
+Install a `CookieJar` per login session. Put it after `FollowRedirects` so each redirect can set cookies
+and the next request receives the cookies for its destination.
+
+```php
+use Thesis\Http\Client\Middleware\CookieJar;
+use Thesis\Http\Client\Middleware\FollowRedirects;
+
+$session = $client->withAppendedMiddleware(
+    new FollowRedirects(),
+    new CookieJar(),
+);
+```
+
+The jar keeps cookies in memory and checks their domain, path, expiry and Secure flag. Domain cookies
+are checked against the bundled [Public Suffix List](https://publicsuffix.org/).
+An explicit `Cookie` header supplies all cookies for that request. The jar still accepts its response cookies.
+A jar keeps up to 3000 cookies by default, evicting the oldest first. Pass `capacity` to change the limit.
+The jar has no browser navigation context and does not apply SameSite rules.
+
 ## Deadlines
 
 Wrap the entire exchange in a task deadline to cover waiting for a pool slot, connecting, uploading,

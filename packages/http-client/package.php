@@ -9,8 +9,9 @@ return new Manifest(
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis HTTP Client',
-    keywords: ['php', 'async', 'http', 'http1', 'http-client', 'streaming', 'tls', 'redirects', 'gzip'],
+    keywords: ['php', 'async', 'http', 'http1', 'http-client', 'streaming', 'tls', 'redirects', 'gzip', 'cookies'],
     require: [
+        'ext-filter' => '*',
         'thesis/async' => '*',
         'thesis/http' => '*',
         'thesis/io' => '*',
@@ -26,5 +27,6 @@ return new Manifest(
     ],
     rootEntry: true,
     suggest: ['ext-zlib' => 'To decode gzip and deflate responses'],
+    dist: ['resources'],
     nestedNamespace: true,
 );

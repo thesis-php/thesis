@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Keep an in-memory cookie session with `Client\Middleware\CookieJar`.
 - Send HTTP requests with `Client`, constructor middleware, pooled connections and streamed uploads and responses, including early responses during uploads.
 - Derive clients sharing a pool with `withAppendedMiddleware()` and `withPrependedMiddleware()`.
 - Collect responses with `Response::readBytes()` and `readJson()` under a decoded byte limit.

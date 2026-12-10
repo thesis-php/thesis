@@ -10,7 +10,8 @@
         "streaming",
         "tls",
         "redirects",
-        "gzip"
+        "gzip",
+        "cookies"
     ],
     "license": "MIT",
     "type": "library",
@@ -35,6 +36,7 @@
     },
     "require": {
         "php": "^8.6",
+        "ext-filter": "*",
         "thesis/async": "^0.1",
         "thesis/http": "^0.1",
         "thesis/io": "^0.1",
