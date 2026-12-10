@@ -7,12 +7,12 @@ namespace Example;
 /** @api */
 const LIMIT = 16;
 
-function limit(): int
+function exceedsLimit(int $value): bool
 {
     /** @var positive-int $limit */
     $limit = LIMIT;
 
-    return $limit;
+    return $value > $limit;
 }
 -----
 <?php
@@ -26,10 +26,10 @@ namespace Example;
  */
 const LIMIT = 16;
 
-function limit(): int
+function exceedsLimit(int $value): bool
 {
     /** @var positive-int */
     $limit = LIMIT;
 
-    return $limit;
+    return $value > $limit;
 }
