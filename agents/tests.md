@@ -50,7 +50,7 @@ For tests that depend on callback order, read `fibers.md`.
   The coverage job runs the remaining packages.
   `make coverage` starts RabbitMQ only for the AMQP integration tests so a broker startup failure cannot
   block coverage of the other packages.
-  The report of one suite lists the `src/` of every package, so the component `<name>` of `.github/codecov.yml`
+  The report of one suite lists the `src/` of every package, so the component `<name>` of `.github/codecov.yaml`
   takes the flag and `packages/<name>/src/**` together: a package is covered by its own tests, not by those
   of the packages that use it. Trap: one run of every suite with coverage exhausts 2 GB in Xdebug,
   a run per package takes at most a minute. On ARM like `infect`: the suites were checked under coverage

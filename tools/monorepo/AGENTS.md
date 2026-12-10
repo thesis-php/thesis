@@ -71,7 +71,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   The site includes the named Markdown region `badges`. Published guides have a link in the README header.
   The badges are generated so that every package has the same set: the PHP of Packagist, the release
   of the split, the license, the level read from `phpstan.neon`, the coverage of the component of the package
-  in Codecov, which `sync` writes to `.github/codecov.yml`, and the mutation score of the module of the package
+  in Codecov, which `sync` writes to `.github/codecov.yaml`, and the mutation score of the module of the package
   in the Stryker Dashboard (both in `agents/tests.md`). A package without `tests/` has no coverage badge
   and no component: 0 % of code that another tool checks (`phpstan-extension`). A package out of the job `infect`
   (`requireFullMsi`) has no mutation badge: nothing sends its score, the badge would say `unknown`.

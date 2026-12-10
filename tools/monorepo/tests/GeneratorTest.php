@@ -337,7 +337,7 @@ final readonly class GeneratorTest
         $files = Generator::generate($fixture->load());
 
         Assert
-            ::string($files['.github/codecov.yml'] ?? '')
+            ::string($files['.github/codecov.yaml'] ?? '')
             ->endsWith(<<<'YAML'
                 component_management:
                   individual_components:

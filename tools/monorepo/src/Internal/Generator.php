@@ -87,7 +87,7 @@ final class Generator
             'LICENSE' => $generator->license($monorepo->config->licenseSince),
             '.github/ISSUE_TEMPLATE/bug.yml' => $generator->bugForm(),
             '.github/ISSUE_TEMPLATE/feature.yml' => $generator->featureForm(),
-            '.github/codecov.yml' => $generator->codecov(),
+            '.github/codecov.yaml' => $generator->codecov(),
             Matrices::CI => Matrices::write($monorepo),
         ];
 

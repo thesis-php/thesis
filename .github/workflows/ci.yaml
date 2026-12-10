@@ -168,7 +168,7 @@ jobs:
             --data "{\"mutationScore\": $score}" "https://dashboard.stryker-mutator.io/api/reports/$REPORT"
 
   # The coverage of each remaining package by its own tests, uploaded to Codecov with the flag of the package for the badge
-  # of its README.md (the components of .github/codecov.yml). On ARM like infect (agents/tests.md).
+  # of its README.md (the components of .github/codecov.yaml). On ARM like infect (agents/tests.md).
   # Out of `needs` of the release: a badge does not hold back a release.
   coverage:
     name: Code coverage (${{ matrix.package }})

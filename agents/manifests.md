@@ -7,6 +7,8 @@ or changing the public API of a package that others use. How the generator works
 
 ### Manifests and generated files
 
+- Use `.yaml` for YAML files wherever the tool accepts it. GitHub issue forms and their `config.yml`
+  use `.yml`.
 - Set `documentation` to a `Documentation` object with the package’s Lucide icon name to publish its README
   on the documentation site. Omit it to keep the package off the site.
 
@@ -21,7 +23,7 @@ or changing the public API of a package that others use. How the generator works
   - `packages/<name>/.split`: what the split repository, and so every install, has (`repositories.md`),
   - `skills.json` (`sources`),
   - the forms of issues in `.github/ISSUE_TEMPLATE/` (the dropdown of the split repositories),
-  - `.github/codecov.yml`: a component of Codecov per package with `tests/` (`tests.md`),
+  - `.github/codecov.yaml`: a component of Codecov per package with `tests/` (`tests.md`),
   - the matrices of the jobs of `ci.yaml` that run per package, each under its marker
     (`Matrices`): `test-alone` (every PHP below the monorepo that `php` of the manifest allows),
     `test-32-bit` (`bit32Testing`), `coverage` (`tests/` without `requireFullMsi`), `infect` (on PR and push for `requireFullMsi`),
