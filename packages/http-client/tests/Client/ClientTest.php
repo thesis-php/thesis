@@ -16,6 +16,7 @@ use Thesis\Http\Client\Middleware\FollowRedirects;
 use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Stub\CallbackMiddleware;
 use Thesis\Http\ContentCoding\DecodingFailed;
+use Thesis\Http\Headers;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Certificate;
@@ -76,6 +77,58 @@ final class ClientTest
         }));
     }
 
+    public function aRedirectToGetDropsPartialUploadMetadata(): void
+    {
+        $endpoint = new CallbackMiddleware(static function (Request $request) {
+            if ($request->method === 'PUT') {
+                return new Response(303, ['Location' => '/result']);
+            }
+
+            Assert::same($request->method, 'GET');
+            Assert::null($request->headers->get('content-range'));
+            Assert::null($request->headers->get('content-disposition'));
+            Assert::same($request->headers->get('x-trace'), '1');
+
+            return new Response(204);
+        });
+        $client = new Client(middleware: [new FollowRedirects(), $endpoint]);
+        $response = $client->send(new Request(
+            method: 'PUT',
+            uri: 'https://example.test/upload',
+            headers: ['Content-Range' => 'bytes 0-1/10', 'Content-Disposition' => 'attachment', 'X-Trace' => '1'],
+            body: 'ab',
+        ));
+        Assert::same($response->status, 204);
+    }
+
+    public function equivalentHostsShareTheConnectorAndRedirectOrigin(): void
+    {
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $group->task(static function () use ($peer) {
+                $buffer = new Buffer();
+                $buffer->fillUntil($peer, "\r\n\r\n");
+                Assert::string($buffer->drain())->contains("Host: localhost\r\n");
+                $peer->write("HTTP/1.1 307 Redirect\r\nLocation: http://localhost/end\r\nContent-Length: 0\r\n\r\n");
+                $buffer->fillUntil($peer, "\r\n\r\n");
+                Assert::string($buffer->drain())->contains("X-Token: value\r\n");
+                $peer->write("HTTP/1.1 204 No Content\r\n\r\n");
+            });
+            $hosts = [];
+            $client = new Client(
+                middleware: [new FollowRedirects()],
+                connector: static function (string $host) use ($socket, &$hosts) {
+                    $hosts[] = $host;
+
+                    return $socket;
+                },
+            );
+            $response = $client->send(new Request('GET', 'http://%6cocalhost/start', ['X-Token' => 'value']));
+            Assert::same($response->status, 204);
+            Assert::same($hosts, ['localhost']);
+        }));
+    }
+
     public function redirectDropsHeadersAcrossOriginsAndKeepsAStreamed307Readable(): void
     {
         $exchange = new CallbackMiddleware(static function (Request $request) {
@@ -121,6 +174,7 @@ final class ClientTest
             Assert::instanceOf(self::thrown($response->readBytes(...)), DecodingFailed::class);
             $raw = $client->send($request->withHeader('Accept-Encoding', 'deflate'));
             Assert::same($raw->headers->get('content-encoding'), 'deflate');
+            Assert::same($raw->headers->get('content-length'), (string) \strlen($compressed));
             Assert::same($raw->readBytes(), $compressed);
         }));
     }
@@ -368,6 +422,31 @@ final class ClientTest
             });
             $client = new Client(connector: static fn() => $socket);
             Assert::same($client->send(new Request('POST', 'http://example.test', body: $upload))->status, 403);
+        }));
+    }
+
+    public function earlyFinalResponseDuringAPartialWriteKeepsTheBodyReadable(): void
+    {
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $head = "HTTP/1.1 413 Content Too Large\r\nContent-Length: 4\r\n\r\n";
+            $group->task(static function () use ($peer, $head) {
+                $buffer = new Buffer();
+                $buffer->fillUntil($peer, 'X-End: ');
+                $peer->write($head . 'oops');
+            });
+            $upload = new Chunks(static function () {
+                yield 'data';
+
+                return new Headers(['X-End' => str_repeat('x', 2_000_000)]);
+            });
+            $client = new Client(
+                config: new Config(maxResponseHeadBytes: \strlen($head)),
+                connector: static fn() => $socket,
+            );
+            $response = $client->send(new Request('POST', 'http://example.test', body: $upload));
+            Assert::same($response->status, 413);
+            Assert::same($response->readBytes(), 'oops');
         }));
     }
 

@@ -32,7 +32,7 @@ final readonly class RequestHead
             throw new \ValueError(\sprintf('A method must be a token, got %s.', quote($request->method)));
         }
 
-        if (\in_array($request->uri->getRawHost(), [null, ''], strict: true)) {
+        if (\in_array($request->uri->getHost(), [null, ''], strict: true)) {
             throw new \ValueError(\sprintf(
                 'The URI of a request must have a host, got %s.',
                 quote($request->uri->toRawString()),
@@ -122,7 +122,7 @@ final readonly class RequestHead
      */
     private static function authorityOf(Uri $uri): ?string
     {
-        $host = $uri->getRawHost();
+        $host = $uri->getHost();
         $port = $uri->getPort();
 
         return $host === null || $port === null ? $host : "{$host}:{$port}";

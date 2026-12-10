@@ -99,7 +99,7 @@ final readonly class ResponseHead
         $fields = Fields::parse($lines, $version, $maxFields);
         $headers = $fields->toHeaders();
 
-        if ($fields->contentLength !== null && self::allowsRepresentationLength($method, $status)) {
+        if ($fields->contentLength !== null && $status >= 200 && $status !== Status::NO_CONTENT) {
             $headers = $headers->with('content-length', (string) $fields->contentLength);
         }
 
@@ -129,7 +129,7 @@ final readonly class ResponseHead
 
     /**
      * @param int<100, 999> $status
-     * @param Headers $headers message fields, including the optional Content-Length for an eligible HEAD or 304
+     * @param Headers $headers message fields, including the declared representation length when present
      * @param ?non-negative-int $length the number of bytes in the body, null if the body is chunked
      *     or lasts until the connection is closed
      * @param bool $isPersistent whether the connection stays open for the next request
@@ -141,12 +141,6 @@ final readonly class ResponseHead
         public ?int $length,
         public bool $isPersistent,
     ) {}
-
-    private static function allowsRepresentationLength(string $method, int $status): bool
-    {
-        return $status === Status::NOT_MODIFIED
-            || ($method === Method::HEAD && $status >= 200 && $status !== Status::NO_CONTENT);
-    }
 
     private static function hasBody(string $method, int $status): bool
     {

@@ -86,8 +86,12 @@ and Nagle would hold back the last packet of every request.
 - `tryRead(int $max)` returns `null` when no bytes are ready and throws `UnexpectedEof` at EOF.
 - `write(string $bytes)` returns once every byte is handed to the OS. Any number of fibers may write: writes go
   one after another, never interleaved, so a frame written by one call stays whole.
-  A write cancelled before it has sent anything leaves the socket as it was; a write cancelled or failed half-way
-  **closes the socket**, because the peer has got half a message and nothing after it would make sense.
+  A write cancelled or failed after the OS accepts part of its bytes
+  **closes the socket**, because the peer may have only part of a message. A pending TLS record counts as committed.
+- `writeSome(string $bytes)` waits until the socket accepts part of a non-empty string and returns the number of bytes
+  accepted. Use it when one fiber owns the upload and cancellation must leave the socket open for reading.
+  If cancellation leaves a TLS record pending during `writeSome()`, further non-empty writes through `write()` or
+  `writeSome()` throw `WriteFailed`. You can still read the response.
 - `tryWrite(string $bytes)` returns how many bytes a plaintext socket accepted immediately. Pass the remainder
   to `write()` before yielding to another writer. During and after a TLS handshake it returns zero.
 - Different fibers may take turns reading from the socket. An overlapping read throws `Thesis\Io\ConcurrentRead`.
@@ -227,7 +231,7 @@ in the same event loop, without a network.
 | `listen(string $host, int $port, int $backlog = 511, bool $reusePort = false, bool $noDelay = true): Server` | TCP server on an IP address |
 | `listenUnix(string $path, int $backlog = 511): Server` | Unix server |
 | `socketPair(): array{Socket, Socket}` | two connected sockets |
-| `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `onReadHangUp()`, `write()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
+| `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `onReadHangUp()`, `write()`, `writeSome()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
 | `Server`: `accept(): ?Socket`, `awaitClose()`, `close()`, `$address`, `$isClosed` | a listening socket |
 | `ClientTls`, `ServerTls`, `Certificate`, `TlsVersion`, `TlsInfo` | TLS |
 | `Resolver`, `DnsResolver`: `system()`, `fromFiles()` | DNS |

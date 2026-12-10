@@ -46,7 +46,7 @@ final readonly class FollowRedirects implements Middleware
             }
 
             if (!\in_array($uri->getScheme(), ['http', 'https'], strict: true)
-                || \in_array($uri->getRawHost(), [null, ''], strict: true)
+                || \in_array($uri->getHost(), [null, ''], strict: true)
                 || $uri->getRawUserInfo() !== null || $uri->getPort() > 65535
                 || ($request->uri->getScheme() === 'https' && $uri->getScheme() === 'http')
             ) {
@@ -59,6 +59,8 @@ final readonly class FollowRedirects implements Middleware
 
             if ($get) {
                 $request = new Request(Method::GET, $uri, $headers->without(
+                    'content-range',
+                    'content-disposition',
                     'content-type',
                     'content-encoding',
                     'content-language',
@@ -82,6 +84,6 @@ final readonly class FollowRedirects implements Middleware
     {
         $port = $uri->getPort() ?? ($uri->getScheme() === 'https' ? 443 : 80);
 
-        return $uri->getScheme() . '://' . strtolower($uri->getRawHost() ?? '') . ':' . $port;
+        return $uri->getScheme() . '://' . strtolower($uri->getHost() ?? '') . ':' . $port;
     }
 }

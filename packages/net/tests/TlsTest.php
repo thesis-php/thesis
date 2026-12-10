@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Deferred;
@@ -280,6 +281,56 @@ final class TlsTest
         Assert::true(timeoutOr(sec(1), $ready->await(...), default: false));
         Assert::true(timeoutOr(sec(1), $server->awaitReadHangUp(...), default: false));
         Assert::same($server->read(1), 'y');
+    }
+
+    public function aShortTlsWriteAcknowledgesOnlyTheReturnedPrefix(): void
+    {
+        [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
+        timeout(sec(3), static function () use ($client, $server) {
+            $bytes = str_repeat('ab', 4 * 1024 * 1024);
+            $sent = $client->writeSome($bytes);
+            Assert::true(readExactly($server, $sent) === substr($bytes, 0, $sent));
+
+            $next = str_repeat('b', 16 * 1024);
+            $sent = $client->writeSome($next);
+            Assert::true(readExactly($server, $sent) === substr($next, 0, $sent));
+        });
+    }
+
+    public function cancellingAFullWriteWithAPendingTlsRecordClosesTheSocket(): void
+    {
+        [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
+        $block = str_repeat('a', 16 * 1024);
+
+        do {
+            $expired = timeoutOr(ms(50), static fn() => $client->write($block), default: true);
+        } while ($expired === null);
+
+        Assert::true($client->isClosed);
+        $server->close();
+    }
+
+    #[DataSet([true])]
+    #[DataSet([false])]
+    public function cancellingAPendingTlsRecordLeavesOnlyReadsAvailable(bool $partial): void
+    {
+        [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
+        $block = str_repeat('a', 16 * 1024);
+        $written = $client->writeSome($block);
+
+        while (($sent = timeoutOr(ms(50), static fn() => $client->writeSome($block))) !== null) {
+            $written += $sent;
+        }
+
+        timeout(sec(2), static function () use ($client, $server, $written) {
+            readExactly($server, $written);
+            $server->write('reply');
+            Assert::same(readExactly($client, 5), 'reply');
+        });
+
+        Expect::exception(WriteFailed::class)->withMessageContaining('interrupted TLS write');
+        $write = $partial ? $client->writeSome(...) : $client->write(...);
+        $write(str_repeat('b', 16 * 1024));
     }
 
     public function localCloseAfterReadinessEndsTheHandshake(): void

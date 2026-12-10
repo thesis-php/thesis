@@ -34,6 +34,11 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     private const int WRITE_CHUNK = 1024 * 1024;
 
     /**
+     * Maximum plaintext offered by one partial TLS write.
+     */
+    private const int TLS_WRITE_CHUNK = 16 * 1024;
+
+    /**
      * fread() allocates its whole length up front, so one read is bounded whatever the caller asks for:
      * a length from a header must not cost its size in memory before a byte has arrived.
      */
@@ -83,6 +88,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     private readonly Pacer $pacer;
 
     private bool $writing = false;
+
+    private bool $tlsWriteInterrupted = false;
 
     /**
      * Only allocated on contention. A rendezvous hands ownership directly to the first waiting writer.
@@ -185,55 +192,37 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
     /**
      * Returns once every byte is handed to the OS.
-     * Concurrent writes go one after another, in the order they came.
+     * Concurrent writes go one after another, in the order they came. Cancellation is checked when a write suspends.
+     * Cancellation after a partial write or with a pending TLS record closes the socket.
+     *
+     * @throws SocketClosed if the socket is closed before or during a non-empty write
+     * @throws WriteFailed on a transport error or after an interrupted partial TLS write
      */
     public function write(string $bytes): void
     {
-        if ($bytes === '') {
-            return;
-        }
-
-        if ($this->stream === null) {
-            throw new SocketClosed('The socket is closed.');
-        }
-
-        $this->beginWrite();
-        $chunk = $bytes;
-        $length = \strlen($bytes);
-        $written = 0;
-
-        try {
-            $this->pacer->pace();
-
-            while (true) {
-                $stream = $this->stream ?? throw new SocketClosed('The socket was closed while writing.');
-                $sent = self::send($stream, $chunk);
-                $written += $sent;
-
-                if ($written === $length) {
-                    return;
-                }
-
-                if ($sent === 0) {
-                    $this->watcher->writable();
-                }
-
-                $chunk = substr($bytes, $written, self::WRITE_CHUNK);
-            }
-        } catch (\Throwable $error) {
-            if ($written > 0) {
-                $this->close();
-            }
-
-            throw $error;
-        } finally {
-            $this->endWrite();
+        if ($bytes !== '') {
+            $this->writeBytes($bytes, partial: false);
         }
     }
 
     /**
+     * Waits until the socket accepts some bytes and returns their count. The fast path can send without suspending
+     * or checking cancellation. If cancelled with a pending TLS record, some bytes may already be committed.
+     * The socket remains readable and rejects further non-empty writes.
+     *
+     * @param non-empty-string $bytes
+     * @return positive-int
+     * @throws SocketClosed if the socket is closed before or during the write
+     * @throws WriteFailed on a transport error or after an interrupted partial TLS write
+     */
+    public function writeSome(string $bytes): int
+    {
+        return $this->writeBytes($bytes, partial: true);
+    }
+
+    /**
      * Tries one plaintext write. Returns the bytes sent, or zero when a writer owns the socket, the pacer
-     * would yield, or the peer has no room. During or after a TLS handshake it returns zero: only write()
+     * would yield, or the peer has no room. During or after a TLS handshake it returns zero: write() and writeSome()
      * can keep ownership of the pending OpenSSL record until the retry.
      *
      * @return non-negative-int
@@ -253,6 +242,66 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         }
 
         return self::send($stream, $bytes);
+    }
+
+    /**
+     * @return positive-int
+     */
+    private function writeBytes(string $bytes, bool $partial): int
+    {
+        if ($this->isClosed) {
+            throw new SocketClosed('The socket is closed.');
+        }
+
+        $this->beginWrite();
+        $written = 0;
+        $tlsPending = false;
+
+        try {
+            if ($this->tlsWriteInterrupted && !$this->isClosed) {
+                throw new WriteFailed('Cannot send more bytes after an interrupted TLS write.');
+            }
+
+            $this->pacer->pace();
+            $stream = $this->stream ?? throw new SocketClosed('The socket was closed while writing.');
+
+            // A short positive fwrite() can leave the next TLS record pending inside PHP's stream.
+            // Finish the whole offered TLS slice before handing the socket to another writer.
+            if ($partial && $this->tls !== null) {
+                $bytes = substr($bytes, 0, self::TLS_WRITE_CHUNK);
+            }
+
+            $chunk = $bytes;
+            $length = \strlen($bytes);
+
+            while (true) {
+                $sent = self::send($stream, $chunk);
+                $written += $sent;
+
+                if ($written > 0 && ($written === $length || ($partial && $this->tls === null))) {
+                    return $written;
+                }
+
+                $tlsPending = $this->tls !== null;
+
+                if ($sent === 0) {
+                    $this->watcher->writable();
+                    $stream = $this->stream ?? throw new SocketClosed('The socket was closed while writing.');
+                } else {
+                    $chunk = substr($bytes, $written, self::WRITE_CHUNK);
+                }
+            }
+        } catch (\Throwable $error) {
+            if (!$partial && ($written > 0 || $tlsPending)) {
+                $this->close();
+            } elseif ($tlsPending) {
+                $this->tlsWriteInterrupted = true;
+            }
+
+            throw $error;
+        } finally {
+            $this->endWrite();
+        }
     }
 
     /**

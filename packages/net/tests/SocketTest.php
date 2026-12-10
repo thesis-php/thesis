@@ -84,6 +84,7 @@ final class SocketTest
 
         @trigger_error('unrelated', E_USER_WARNING);
         Assert::same($socket->tryWrite('x'), 0);
+        Assert::null(timeoutOr(ms(10), static fn() => $socket->writeSome('x')));
         $peer = Socket::create($pair[1], unix: true);
         timeout(sec(1), static function (Group $group) use ($socket, $peer) {
             $write = $group->task(static fn() => $socket->write('!'));
@@ -125,6 +126,15 @@ final class SocketTest
         checkpoint();
         Assert::same($socket->tryWrite('z'), 1);
         Assert::same(readExactly($peer, 17), str_repeat('x', 16) . 'z');
+    }
+
+    public function writeSomeReturnsThePrefixAcceptedByThePlaintextSocket(): void
+    {
+        [$socket, $peer] = socketPair();
+        $bytes = str_repeat('ab', 4 * 1024 * 1024);
+        $written = timeout(sec(1), static fn() => $socket->writeSome($bytes));
+        Assert::true($written < \strlen($bytes));
+        Assert::true(readExactly($peer, $written) === substr($bytes, 0, $written));
     }
 
     public function readsWhatThePeerWrites(): void

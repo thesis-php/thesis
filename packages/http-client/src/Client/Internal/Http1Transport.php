@@ -73,7 +73,7 @@ final readonly class Http1Transport
                 }
 
                 $head = RequestHead::of($request, body: $body);
-                $host = $request->uri->getRawHost();
+                $host = $request->uri->getHost();
                 \assert($host !== null && $host !== '');
                 $port = $request->uri->getPort() ?? ($scheme === 'https' ? 443 : 80);
                 \assert($port >= 0 && $port <= 65535);
@@ -129,7 +129,7 @@ final readonly class Http1Transport
                 break;
             }
 
-            $socket->write($head->framing === Framing::Chunked ? encodeChunk($bytes) : $bytes);
+            self::writeUpload($socket, $head->framing === Framing::Chunked ? encodeChunk($bytes) : $bytes);
 
             if ($remaining !== null) {
                 $remaining -= \strlen($bytes);
@@ -137,7 +137,18 @@ final readonly class Http1Transport
         }
 
         if ($head->framing === Framing::Chunked) {
-            $socket->write(encodeLastChunk($body->trailers()));
+            self::writeUpload($socket, encodeLastChunk($body->trailers()));
+        }
+    }
+
+    private static function writeUpload(Socket $socket, string $bytes): void
+    {
+        $chunk = $bytes;
+        $offset = 0;
+
+        while ($chunk !== '') {
+            $offset += $socket->writeSome($chunk);
+            $chunk = substr($bytes, $offset, 8192);
         }
     }
 

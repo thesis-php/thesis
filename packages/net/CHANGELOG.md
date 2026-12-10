@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Socket::writeSome()` reports partial progress on plaintext and TLS connections. Cancelling it during a pending TLS record
+  preserves reads. Cancelling a full `write()` with a pending record closes the socket.
+
 - Socket waits, connection attempts, DNS lookups and cancellation use `thesis/async`.
 
 - Register a callback for possible peer shutdown with `Socket::onReadHangUp()`.

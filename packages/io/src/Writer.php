@@ -14,7 +14,8 @@ interface Writer
      * is a no-op.
      * A write that throws before sending any bytes leaves the writer as it was. A write that throws after sending
      * some bytes leaves the writer unusable because the receiver may have only part of a message.
-     * A stream closes itself in that case.
+     * A stream closes itself in that case. Bytes committed to a transport count as sent even if the peer has yet
+     * to receive them, for example when TLS holds a record that can only be retried with the original bytes.
      * Only writers without message boundaries may continue after a partial write. Such writers document
      * that behavior, as `stdout()` does.
      *

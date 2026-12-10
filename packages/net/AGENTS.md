@@ -24,7 +24,10 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   requires one (`clientCaFile`), and `TlsInfo::fromStream()` reads it right after the handshake, before any suspension.
   Otherwise the certificate in the shared context may be another connection's.
 - A write that has sent a part of its bytes and then fails or is cancelled closes the socket. A write that has sent
-  nothing leaves it intact. A failed or cancelled handshake closes the socket.
+  nothing leaves it intact. A pending TLS record is already committed even if PHP reports zero bytes.
+  Cancelling `write()` then closes the socket. Cancelling `writeSome()` keeps reads available and rejects later writes.
+  A short positive TLS write may already have started the next record. Finish the bounded slice offered to PHP
+  before returning from `writeSome()` or handing the socket to another writer. A failed or cancelled handshake closes the socket.
 - Writes and half-closes take their turn before pacing or touching the socket. The current writer hands its
   turn to the next waiting fiber so a new caller cannot overtake either one. After an `fwrite()` that sent
   nothing, the retry begins with the same bytes: OpenSSL has made a record of them and sends it first.
@@ -34,7 +37,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   and waiting for writability then would spin forever.
 - `tryWrite()` returns zero when a writer holds the socket or the pacer would yield. A positive result
   counts only the bytes accepted by that call. A caller sending the rest owns the partial-write cleanup.
-  During or after a TLS handshake, use `write()` so it owns the OpenSSL record until the retry.
+  During or after a TLS handshake, use `write()` or `writeSome()` so it owns the OpenSSL record until the retry.
 - `read()`, `write()` and `accept()` call `Pacer::pace()` (one `Pacer(16)` per socket or server) before they touch
   the stream: it yields for a tick after 16 calls in one tick, so a peer that never pauses, one that reads faster
   than we write (another process on the same host), or a flood of connections does not starve the event loop.
