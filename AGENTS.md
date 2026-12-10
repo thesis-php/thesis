@@ -5,6 +5,9 @@ The packages rework ideas from amphp and older Thesis packages from scratch. The
 implementations and have no dependencies on those packages. Thesis runs on Unix. Packages that need
 64-bit PHP declare that requirement (`platform.md`).
 
+Write packages, tools and project scripts in PHP. Use JavaScript only for frontend code and its
+build and development tools. Do not introduce Python code or require Python to run project commands.
+
 Until `thesis/async` 1.0, feel free to break compatibility in any package. Update callers directly, without shims.
 An unreleased package keeps its version. A breaking change to a released 0.x package goes in the next minor.
 From `thesis/async` 1.0 onward, breaking its API requires a major release.

@@ -202,6 +202,13 @@ Decisions:
 - The check that every parent is split before its children is unreachable while `--topo-order` holds,
   no test can trigger it: it turns a broken order into an error instead of a split with a new root.
 
+## release-docs
+
+`bin/monorepo release-docs COMPONENT [vX.Y.Z]` uses local tags for a preview. With `--push`,
+read tags from the push URL of origin so a local preview can be published under the same name.
+Keep the preview commit if HEAD has the same README, docs and assets. Use the maintainer’s Git
+transport settings for publication. Only that tag is pushed. Older source commits need a Pages dispatch from the publisher (see `docs/AGENTS.md`).
+
 ## release
 
 `make release` (`Internal\Release`, `ReleaseCommand`) releases the changelog headings at `COMMIT` (default `HEAD`)

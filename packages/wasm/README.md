@@ -23,7 +23,7 @@ and cross-compiles the PHP CLI from the official PHP 8.6 image. Browser support 
 
 ```sh
 docker build --build-context checkout=../.. --output type=local,dest=../../var/wasm .
-python3 -m http.server 8080 --bind 127.0.0.1 --directory ../../var/wasm
+php -S 127.0.0.1:8080 -t ../../var/wasm
 ```
 
 Open http://127.0.0.1:8080, edit the PHP script and click **Run PHP** or press Ctrl/⌘ + Enter.

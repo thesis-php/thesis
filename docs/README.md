@@ -2,7 +2,7 @@
 
 From the monorepo root, run `make docs-dev` and open <http://localhost:5174>.
 VitePress updates the open page when you edit the text of a README, reference, chapter or guide.
-The Python 3 watcher restarts the server when it needs to regenerate pages or navigation, for example when you move the README's repository end marker to another line, rename a chapter or guide heading, or add or remove a source file. Changes to package manifests, catalog tooling and dependency files also restart the server.
+The watcher uses Node.js 22.13 or later on the host and restarts the server when it needs to regenerate pages or navigation, for example when you move the README's repository end marker to another line, rename a chapter or guide heading, or add or remove a source file. Changes to package manifests, catalog tooling and dependency files also restart the server.
 
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 
@@ -28,6 +28,7 @@ highest numbered documentation revision, or the release itself until the first r
 For example, `dispatcher/v0.4.0-docs-10` follows `dispatcher/v0.4.0-docs-9`. Once
 `dispatcher/v0.4.1` exists it supplies the 0.4.x pages even if another 0.4.0 revision appears.
 
+Run `bin/monorepo release-docs dispatcher` to preview a revision using local tags.
 Run `$release-docs dispatcher` to publish the committed README, docs and assets for the latest
 stable release of that component. The skill takes an optional release and source commit.
 It pushes one immutable monorepo tag when the documentation differs. Pages rebuilds on main.
