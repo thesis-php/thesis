@@ -15,7 +15,7 @@ in this package. Cookie field types, headers and the streaming body contract liv
 The shared body interface is `Thesis\Http\BodyReader`. Its implementations and specialized contracts live in
 `Thesis\Http\Body`.
 
-The router entry point is `Server\Router`. Its route definitions, match results and lookup functions live in the
+The router entry point is `Server\Router`. Its route definitions, match results and public context key live in the
 `Server\Router` namespace, and its routing tree is internal to that namespace.
 
 Shared header syntax lives in `Thesis\Http\Internal`. File bodies and static responses share the open file
@@ -25,9 +25,14 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 - Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
 
-- One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
+- The base Context shares the server’s error handler and dispatcher.
+  Context::with() binds a value by key identity in a derived context. The caller keeps the key alive
+  while any context holds its binding. Context::get() returns the key’s default when absent.
+  Context::has() reports explicit bindings, including null. ContextKey<T> is invariant because with()
+  accepts values of T and get() returns them.
+  The request carries the socket addresses, TLS and resolved client IP.
 - Server middleware delegates with `$next()`. It can call again after the previous call returns or throws.
-  Each call passes the original request and context. Reject overlapping
+  Each call passes the original request and defaults to the context received by that layer. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
   wraps any handler and keeps delegation state local to each middleware invocation. Rejected: passing one mutable
   cursor to every layer. If an inner layer returns early, a second call from the outer layer could skip it.
@@ -177,7 +182,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   `Router::$list` contains each registered Route once in input order.
 - Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
-- routeMatch($request) exposes the active match. Restore the previous match in finally.
+- $context->get(ROUTE_MATCH) reads the match bound by the router for its handler.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
 - Special targets have no route match. Dispatch answers
   `OPTIONS *` with 204 and rejects authority-form `CONNECT` with 501 because the server does not implement tunnels.
@@ -188,7 +193,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   RequestStarted, RouteMatched and RequestEnded carry the same request object.
 - Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
   request because the proxy can reuse a connection across clients.
-- Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.
+- Configure the error handler on the server. Middleware and the router share the configured ErrorHandler through Context::$errorHandler.
   HTML is the default. The JSON handler uses RFC 9457 with the implicit about:blank type and omits the title
   when the status has no known reason phrase. Both formats expose only the status and its reason phrase.
   The router owns Allow. Error handlers format responses before the final head. If formatting a 500 fails,

@@ -9,6 +9,7 @@ use Thesis\Http\Method;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Request;
@@ -24,8 +25,8 @@ use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\exceptionally;
-use function Thesis\Http\Server\Router\routeParam;
 use function Thesis\Time\ms;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 
@@ -69,8 +70,8 @@ $router = new Router([
             body: (string) $sum,
         );
     }),
-    Route::get('/delay/{ms}', static function (Request $request) {
-        $ms = filter_var(routeParam($request, 'ms'), FILTER_VALIDATE_INT);
+    Route::get('/delay/{ms}', static function (Request $request, Context $context) {
+        $ms = filter_var($context->get(ROUTE_MATCH)?->param('ms'), FILTER_VALIDATE_INT);
 
         if ($ms === false || $ms < 0) {
             return new Response(status: Status::BAD_REQUEST);
@@ -88,8 +89,8 @@ $router = new Router([
         body: 'ok',
     )),
     Route::get('/json/{count}', Pipeline::wrap(
-        handler: static function (Request $request) use ($dataset) {
-            $count = filter_var(routeParam($request, 'count'), FILTER_VALIDATE_INT);
+        handler: static function (Request $request, Context $context) use ($dataset) {
+            $count = filter_var($context->get(ROUTE_MATCH)?->param('count'), FILTER_VALIDATE_INT);
             $multiplier = filter_var($request->query['m'] ?? null, FILTER_VALIDATE_INT);
 
             if ($count === false || $count < 1 || $count > count($dataset) || $multiplier === false) {

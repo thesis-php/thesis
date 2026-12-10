@@ -64,6 +64,50 @@ final readonly class PipelineTest
         Assert::same([[$request, $context], $context, [$request, $context], [$denied, $context], $context], $calls);
     }
 
+    public function distinguishesBindingsFromTheKeyDefault(): void
+    {
+        /** @var ContextKey<string|null> */
+        $key = new ContextKey('guest');
+        Assert::false($this->context->has($key));
+        Assert::same($this->context->get($key), 'guest');
+
+        $guest = $this->context->with($key, 'guest');
+        Assert::true($guest->has($key));
+        Assert::same($guest->get($key), 'guest');
+
+        $anonymous = $guest->with($key, null);
+        Assert::true($anonymous->has($key));
+        Assert::null($anonymous->get($key));
+        Assert::same($guest->get($key), 'guest');
+    }
+
+    public function passesBindingsOnlyToTheSelectedInvocation(): void
+    {
+        /** @var ContextKey<string|null> */
+        $user = new ContextKey(null);
+        $seen = [];
+        $outer = new CallbackMiddleware(static function ($request, $context, $next) use ($user) {
+            $next($context->with($user, 'alice'));
+
+            return $next();
+        });
+        $inner = new CallbackMiddleware(static function ($request, $context, $next) use ($user, &$seen) {
+            $seen[] = $context->get($user);
+
+            return $next($context->with($user, 'bob'));
+        });
+        $endpoint = static function (Request $request, Context $context) use ($user, &$seen) {
+            $seen[] = $context->get($user);
+
+            return new Response();
+        };
+        $handler = Pipeline::wrap($endpoint, [$outer, $inner]);
+
+        $handler(getRequest('/'), $this->context);
+        Assert::same($seen, ['alice', 'bob', null, 'bob']);
+        Assert::null($this->context->get($user));
+    }
+
     public function rejectsReentryWhileTheInnerLayerIsRunning(): void
     {
         $endpoint = static fn() => new Response();

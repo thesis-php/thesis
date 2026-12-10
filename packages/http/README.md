@@ -181,7 +181,7 @@ foreach ($headers as $name => $lines) {
 
 Serve HTTP/1 requests on one or more TCP or Unix listeners. Each connection runs in its own task.
 Requests on the same connection run in order. The handler receives a `Thesis\Http\Server\Request`
-and a `Thesis\Http\Server\Context` shared by all requests to the server. The request exposes the accepted socket’s
+and a `Thesis\Http\Server\Context` with the server’s error handler and dispatcher. The request exposes the accepted socket’s
 `localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Server\Response`.
 `Thesis\Http\Server` defines two PHPStan types for this signature. The server constructor accepts
 `Handler` and stores the resulting closure as `HandlerClosure`. Import the latter with
@@ -191,9 +191,9 @@ and a `Thesis\Http\Server\Context` shared by all requests to the server. The req
 
 Build a `Router` once and pass it directly to `Server`. The constructor accepts an iterable of routes. Pass one method, a non-empty list of methods, or `null` to each `Route`. Named constructors such as `Route::get()` and `Route::post()` cover every method in `Method`.
 Use `Route::any()` for the fallback. Each route handler receives the request
-and the server context. Inside the route handler and its middleware, `routeMatch($request)` returns the active match.
-Use `routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
-A nested router restores the outer match when its handler returns or throws. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
+and a context with the selected `RouteMatch` bound to the public `ROUTE_MATCH` key.
+Use `$context->get(ROUTE_MATCH)?->param($name)` to read one decoded parameter. It returns null when the parameter is absent or the context has no match.
+Each nested router passes its own match to its handler. The outer handler keeps its match. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
 
 ```php
@@ -202,11 +202,13 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Server;
-use function Thesis\Http\Server\Router\routeParam;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 $router = new Router([
     Route::get('/users/me', static fn() => new Response(body: 'Current user')),
-    Route::get('/users/{id}', static fn($request) => new Response(body: routeParam($request, 'id') ?? '')),
+    Route::get('/users/{id}', static fn($request, $context) => new Response(
+        body: $context->get(ROUTE_MATCH)?->param('id') ?? '',
+    )),
 ]);
 
 $server = new Server(new Config(8080), $router);
@@ -397,7 +399,20 @@ Server middleware can return a response directly or call `$next()`. After that c
 the middleware can call `$next()` again while its own `handle()` is running. Overlapping calls to the
 same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
-Each call starts at the same next layer with the original request and context.
+Each call starts at the same next layer with the original request. Calling `$next()` passes the context
+received by this middleware. Share one key instance between the middleware and handler. Keep it alive as long as
+any context containing its binding, since PHP may reuse the object ID after the key is destroyed. A constant does this:
+
+```php
+/** @var \Thesis\Http\Server\ContextKey<User|null> */
+const CURRENT_USER = new \Thesis\Http\Server\ContextKey(null);
+```
+
+Authentication middleware can call `$next($context->with(CURRENT_USER, $user))`. The handler reads
+`$context->get(CURRENT_USER)`, which returns the bound user or the key’s default (`null` here).
+Use `$context->has(CURRENT_USER)` to check for an explicit binding, including one set to `null`. Each binding produces a new context,
+so a later call to `$next()` still uses the original bindings.
+
 Retries share the original body consumption. If middleware has already claimed it, a retry can still inspect the
 request metadata.
 

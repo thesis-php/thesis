@@ -8,6 +8,7 @@ use Thesis\Http\Server;
 use Thesis\Http\Server\AccessLog;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
+use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Log;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
@@ -25,9 +26,9 @@ use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
 use function Thesis\Async\Trace\startTracing;
-use function Thesis\Http\Server\Router\routeParam;
 use function Thesis\Io\stderr;
 use function Thesis\Time\parseDuration;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 if ((@include __DIR__ . '/vendor/autoload.php') === false) {
     require dirname(__DIR__, 2) . '/vendor/autoload.php';
@@ -50,8 +51,8 @@ $server = new Server(
     ]),
     handler: new Router([
         new StaticFiles(__DIR__ . '/public')->mount('/'),
-        Route::get('/wait/{duration?}', static function (Request $request) {
-            $duration = routeParam($request, 'duration') ?? '0s';
+        Route::get('/wait/{duration?}', static function (Request $request, Context $context) {
+            $duration = $context->get(ROUTE_MATCH)?->param('duration') ?? '0s';
 
             delay(parseDuration($duration));
 

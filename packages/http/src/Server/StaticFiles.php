@@ -16,7 +16,7 @@ use Thesis\Http\Server\StaticFiles\Internal\StaticFileCache;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use function Thesis\Http\Server\Internal\decodeRequestPath;
-use function Thesis\Http\Server\Router\routeParam;
+use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 /**
  * Streams files from a directory in response to GET and HEAD requests.
@@ -82,7 +82,7 @@ final readonly class StaticFiles
             methods: [Method::GET, Method::HEAD, Method::OPTIONS],
             pattern: rtrim($prefix, '/') . '/{path*}',
             handler: fn(Request $request, Context $context) => $this->serve(
-                name: routeParam($request, 'path') ?? '',
+                name: $context->get(ROUTE_MATCH)?->param('path') ?? '',
                 request: $request,
                 context: $context,
             ),

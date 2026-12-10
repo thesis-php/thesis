@@ -17,11 +17,11 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
-- Import route definitions, match results and the route match lookup functions from `Thesis\Http\Server\Router`.
+- Import route definitions, match results and the ROUTE_MATCH context key from `Thesis\Http\Server\Router`.
 
 - Import the server request, response and multipart form types from `Thesis\Http\Server`.
 
-- Move socket addresses, TLS and client IP from the server context to the request. Share one context across all listeners.
+- Move socket addresses, TLS and client IP from the server context to the request. Share the server services across all listeners.
 
 - Name the server, listener, accept, connection and socket deadline tasks in async traces.
 
@@ -103,7 +103,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
   or select `Server\ErrorHandler\JsonErrorHandler` for RFC 9457 Problem Details.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.
-- Read the active route in handlers and middleware with `$request->attribute(ROUTE_MATCH)` or a single parameter with `routeParam($request, $name)`.
+- Define typed defaults with `ContextKey`, check explicit bindings with `Context::has()` and pass a derived context to downstream middleware with `$next($context)`.
+- Read the active route in handlers and middleware with `$context->get(ROUTE_MATCH)` or a single parameter with `$context->get(ROUTE_MATCH)?->param($name)`.
 - Serve HEAD with a GET handler. The server suppresses the response body and preserves representation headers.
 - Create routes with named constructors for each standard HTTP method and `Route::any()` for a fallback.
   Use `pattern:` for the path template and read it from `Route::$pattern`.

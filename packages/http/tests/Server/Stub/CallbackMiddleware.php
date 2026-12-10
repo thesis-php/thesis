@@ -12,7 +12,7 @@ use Thesis\Http\Server\Response;
 final readonly class CallbackMiddleware implements Middleware
 {
     /**
-     * @param \Closure(Request, Context, callable(): Response): Response $callback
+     * @param \Closure(Request, Context, callable(Context=): Response): Response $callback
      */
     public function __construct(
         private \Closure $callback,
