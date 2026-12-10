@@ -40,8 +40,13 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 
 - Match the scope of the edit. A heading change alters the heading. A link request adds markup to existing words.
   Keep examples intact and avoid adding a sentence just to link a symbol that occurs only in code.
-- Omit the domain from all internal documentation links. Use the unversioned path for each component and link to the
-  relevant section whenever possible, for example `/phpstan-extension/#zero-duration`.
+- In a package README, link to another component's documentation with its full, unversioned URL.
+  Link directly to the relevant section, for example `https://thesis-php.dev/phpstan-extension/#zero-duration`.
+  GitHub and Packagist display the README on their own domains, where a path starting with `/` would lead elsewhere.
+  VitePress removes `https://thesis-php.dev` when it renders the link. With `make docs-dev`, following that link
+  opens the section on localhost, so you can test both pages from your working tree.
+- Within the same README, use a heading anchor such as `#installation`. In pages written only for the docs site,
+  use a site path such as `/phpstan-extension/#zero-duration`.
 - Link named standards and external APIs to their official documentation. Repeat a link when it points readers to
   a specific rule for the task at hand. Leave familiar terms such as JSON, UTF-8 and UTC as plain text.
 - Link PHP functions and constants mentioned in prose directly to the PHP Manual. Use language-neutral URLs and inline

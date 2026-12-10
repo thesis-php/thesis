@@ -90,7 +90,7 @@ use function Thesis\Async\map;
 
 ## `ZERO_DURATION`
 
-[`ZERO_DURATION`](/time/#creating-durations) is created at runtime by passing
+[`ZERO_DURATION`](https://thesis-php.dev/time/#creating-durations) is created at runtime by passing
 `Duration::fromSeconds(0)` to [`define()`](https://www.php.net/define). PHPStan infers `mixed` for this declaration.
 The extension supplies its type:
 
