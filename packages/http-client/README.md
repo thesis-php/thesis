@@ -48,10 +48,14 @@ try {
 }
 ```
 
-Each `Client\Middleware` receives the request and a `Client\Next`. The first layer is outermost.
-Call `$next->proceed($request->withHeader('Authorization', $value))` to forward a modified request,
+Each `Client\Middleware` receives the request and a `Client\Middleware\Pipeline`. The first layer is outermost.
+Call `$pipeline->proceed($request->withHeader('Authorization', $value))` to forward a modified request,
 or return a response directly. Each sequential call starts at the same next layer.
 Strings can be sent again. A streamed upload is owned by the client for one send, including a cache hit.
+
+Derive a client for a service with `$client->withAppendedMiddleware($auth)` or
+`$client->withPrependedMiddleware($tracing)`. Appended layers run after existing layers on the way to the transport.
+Prepended layers run first. Both methods preserve argument order and share the original connection pool.
 
 Final headers complete `send()`, including HTTP error statuses. The caller owns the response body.
 Read through the message boundary to allow reuse. Closing an unfinished body releases the pool slot

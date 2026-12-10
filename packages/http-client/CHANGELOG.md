@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Send HTTP requests with `Client`, constructor middleware, pooled connections and streamed uploads and responses.
+- Derive clients sharing a pool with `withAppendedMiddleware()` and `withPrependedMiddleware()`.

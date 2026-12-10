@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Client;
+namespace Thesis\Http\Client\Middleware;
+
+use Thesis\Http\Client\Middleware;
+use Thesis\Http\Client\Request;
+use Thesis\Http\Client\Response;
 
 /**
  * Wraps a request handler with ordered client middleware.
@@ -10,7 +14,7 @@ namespace Thesis\Http\Client;
  * @api
  * @phpstan-type HandlerClosure \Closure(Request): Response
  */
-final class Next
+final class Pipeline
 {
     private bool $expired = false;
 

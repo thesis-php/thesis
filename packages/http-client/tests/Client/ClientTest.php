@@ -10,6 +10,7 @@ use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Http\Body\Chunks;
 use Thesis\Http\Client;
+use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Stub\CallbackMiddleware;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
@@ -30,15 +31,15 @@ final class ClientTest
 {
     public function middlewareCanForwardModifiedRequestsAndShortCircuit(): void
     {
-        $outer = new CallbackMiddleware(static function (Request $request, Next $next) {
-            $first = $next->proceed($request->withHeader('X-Attempt', 'first'));
+        $outer = new CallbackMiddleware(static function (Request $request, Pipeline $pipeline) {
+            $first = $pipeline->proceed($request->withHeader('X-Attempt', 'first'));
             Assert::same($first->headers->get('attempt'), 'first');
 
-            return $next->proceed($request->withHeader('X-Attempt', 'second'));
+            return $pipeline->proceed($request->withHeader('X-Attempt', 'second'));
         });
         $saved = null;
-        $inner = new CallbackMiddleware(static function (Request $request, Next $next) use (&$saved) {
-            $saved = $next;
+        $inner = new CallbackMiddleware(static function (Request $request, Pipeline $pipeline) use (&$saved) {
+            $saved = $pipeline;
 
             return new Response(202, ['attempt' => $request->headers->get('X-Attempt') ?? 'missing']);
         });
@@ -46,8 +47,43 @@ final class ClientTest
         $response = new Client(middleware: [$outer, $inner])->send($request);
         Assert::same($response->headers->get('attempt'), 'second');
         Assert::null($request->headers->get('X-Attempt'));
-        \assert($saved instanceof Next);
+        \assert($saved instanceof Pipeline);
         Assert::same(self::thrown(static fn() => $saved->proceed($request))->getMessage(), 'The middleware invocation has ended.');
+    }
+
+    public function derivedClientsShareTheSocketAndKeepTheirMiddlewareOrder(): void
+    {
+        timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $group->task(static function () use ($peer) {
+                foreach (['abcde', 'cde', 'c'] as $order) {
+                    $buffer = new Buffer();
+                    $buffer->fillUntil($peer, "\r\n\r\n");
+                    Assert::string($buffer->drain())->contains("X-Order: {$order}\r\n");
+                    $peer->write("HTTP/1.1 204 No Content\r\n\r\n");
+                }
+            });
+            $layer = static fn(string $id) => new CallbackMiddleware(static function (Request $request, Pipeline $pipeline) use ($id) {
+                $order = ($request->headers->get('X-Order') ?? '') . $id;
+
+                return $pipeline->proceed($request->withHeader('X-Order', $order));
+            });
+            $connections = 0;
+            $base = new Client(middleware: [$layer('c')], connector: static function () use ($socket, &$connections) {
+                ++$connections;
+
+                return $socket;
+            });
+            $appended = $base->withAppendedMiddleware($layer('d'), $layer('e'));
+            $derived = $appended->withPrependedMiddleware($layer('a'), $layer('b'));
+            $request = new Request('GET', 'http://example.test');
+
+            foreach ([$derived, $appended, $base] as $client) {
+                Assert::same($client->send($request)->status, 204);
+            }
+
+            Assert::same($connections, 1);
+        }));
     }
 
     public function aShortCircuitClosesTheUploadAndConsumesItsHandoff(): void

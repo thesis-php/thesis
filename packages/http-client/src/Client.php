@@ -6,7 +6,7 @@ namespace Thesis\Http;
 
 use Thesis\Http\Client\Internal\Http1Transport;
 use Thesis\Http\Client\Middleware;
-use Thesis\Http\Client\Next;
+use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Request;
 use Thesis\Http\Client\Response;
 use Thesis\Net\ClientTls;
@@ -17,6 +17,13 @@ use Thesis\Net\Socket;
  */
 final readonly class Client
 {
+    private Http1Transport $transport;
+
+    /**
+     * @var list<Middleware>
+     */
+    private array $middleware;
+
     /**
      * @var \Closure(Request): Response
      */
@@ -37,14 +44,15 @@ final readonly class Client
         ?callable $connector = null,
         int $maxResponseHeadBytes = 64 * 1024,
     ) {
-        $transport = new Http1Transport(
+        $this->transport = new Http1Transport(
             tls: $tls,
             maxConnectionsPerOrigin: $maxConnectionsPerOrigin,
             maxIdleConnections: $maxIdleConnections,
             connector: $connector,
             maxResponseHeadBytes: $maxResponseHeadBytes,
         );
-        $this->dispatch = Next::wrap($transport->send(...), $middleware);
+        $this->middleware = iterator_to_array($middleware, preserve_keys: false);
+        $this->dispatch = Pipeline::wrap($this->transport->send(...), $this->middleware);
     }
 
     /**
@@ -61,5 +69,31 @@ final readonly class Client
         } finally {
             $request->closeBody();
         }
+    }
+
+    /**
+     * @no-named-arguments
+     */
+    public function withAppendedMiddleware(Middleware ...$middleware): self
+    {
+        $middleware = [...$this->middleware, ...$middleware];
+
+        return clone($this, [
+            'middleware' => $middleware,
+            'dispatch' => Pipeline::wrap($this->transport->send(...), $middleware),
+        ]);
+    }
+
+    /**
+     * @no-named-arguments
+     */
+    public function withPrependedMiddleware(Middleware ...$middleware): self
+    {
+        $middleware = [...$middleware, ...$this->middleware];
+
+        return clone($this, [
+            'middleware' => $middleware,
+            'dispatch' => Pipeline::wrap($this->transport->send(...), $middleware),
+        ]);
     }
 }
