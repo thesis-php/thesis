@@ -1,6 +1,6 @@
 {
     "name": "thesis/hot-reload",
-    "description": "Restart a development server on file changes or SIGHUP, including after a failed launch.",
+    "description": "Restarts a command on file changes, preserving its TTY.",
     "keywords": [
         "php",
         "hot-reload",

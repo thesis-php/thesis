@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/hot-reload/)
+
 > This read-only repository mirrors
 > [`packages/hot-reload`](https://github.com/thesis-php/thesis/tree/main/packages/hot-reload).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -20,32 +22,37 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Run a development server under `hot-reload`. Use `--watch` to restart the server when files change,
-even after it crashes.
-Requires PHP 8.6 on Unix with ext-pcntl.
+Restarts a command on file changes, preserving its TTY.
 
-```sh
-composer require --dev thesis/hot-reload:^0.5
+```shell
 vendor/bin/hot-reload --watch server.php --watch src -- php server.php
 ```
 
-Pass `--watch` once per file or directory to monitor. The paths must exist when the command starts. The watcher
-checks file names and contents every 200 ms. Directories are scanned recursively and symlinks inside them are
-skipped. Watch the source and configuration paths you edit to keep the scans small.
+## Installation
 
-Use `--debounce 350ms` or `--debounce=1.5s` to set how long the watcher waits after the last detected edit.
-The default is `200ms`. Before requesting a restart the watcher checks for new edits again. Use `--debounce 0`
-to request a restart as soon as a poll detects a change. `SIGHUP` always requests a restart immediately.
+```shell
+composer require --dev thesis/hot-reload:^0.5
+```
 
-For an immediate restart request, send `kill -HUP <pid>` to the supervisor PID printed at startup. You can omit
-`--watch` to use manual restarts only. The server inherits stdio, so startup errors and application logs appear
-in the same terminal. If the server exits, the supervisor reports its exit status and waits for a file change or `SIGHUP`.
+## Usage
 
-The server shares the supervisor's terminal and process group, so interactive commands can open `/dev/tty`.
-Ctrl+C sends `SIGINT` to both processes. The supervisor waits for the server to finish. Ctrl+\ works
-the same way with `SIGQUIT`. Use `kill -TERM <pid>` to stop the supervisor from a script: it forwards
-`SIGTERM` to the server. With a controlling terminal, sending `SIGINT` only to the supervisor starts the wait
-without signalling the server. Without a controlling terminal, the supervisor forwards `SIGINT` and `SIGQUIT`.
+```text
+hot-reload [--watch PATH]... [--debounce DURATION] [--] COMMAND [ARG...]
+```
 
-A restart sends `SIGTERM`. On restart or shutdown, a server still running after three seconds receives `SIGKILL`.
-The replacement starts after the old server exits. Saves during shutdown go into that same replacement.
+- `--watch PATH` watches an existing file or directory. Repeat it for each path. The watcher scans directories
+  recursively and checks for changes every 200 ms. Omit this option to restart only on `SIGHUP`.
+- `--debounce DURATION` sets how long to wait after the last detected edit before restarting. The default is `200ms`.
+  Use `0` to restart as soon as a scan detects a change. Both options accept a space or `=` before the value.
+- `--` marks the end of the supervisor's options. You can omit it when the command name is unambiguous.
+- `COMMAND` is the executable to run at startup and on each restart.
+- `ARG...` are optional arguments passed to the executable in order.
+
+## Terminal and signals
+
+The command shares the supervisor's terminal and process group. Interactive commands can open `/dev/tty` even when
+standard input or output is redirected. In the foreground, Ctrl+C sends `SIGINT` to both processes and Ctrl+\ sends
+`SIGQUIT` to both. The supervisor waits for the command to exit.
+
+From a script, send `SIGTERM` to the supervisor to stop both processes. To restart the command, send `SIGHUP` to the
+supervisor PID printed at startup.

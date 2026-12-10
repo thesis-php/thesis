@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Restart a development server on file changes or SIGHUP, including after a failed launch.',
+    description: 'Restarts a command on file changes, preserving its TTY.',
     licenseSince: 2026,
     version: '0.5',
     keywords: ['php', 'hot-reload', 'file-watcher', 'process', 'development', 'unix'],
@@ -25,4 +26,5 @@ return new Manifest(
     ],
     bin: ['bin/hot-reload'],
     requireFullMsi: true,
+    documentation: new Documentation(icon: 'refresh-cw'),
 );

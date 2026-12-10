@@ -108,7 +108,7 @@ the whole monorepo is for the final check.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions.
 - `formatter`: Formats PHP values and names for error messages. Requires: source-location.
-- `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async, exceptionally, io, process, time.
+- `hot-reload`: Restarts a command on file changes, preserving its TTY. Requires: async, exceptionally, io, process, time.
 - `http`: Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing. Requires: async, exceptionally, time, io.
 - `http-client`: Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies. Requires: async, http, io, net.
 - `http-server`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, http, net, time, io.
