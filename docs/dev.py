@@ -2,13 +2,14 @@
 
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
 import time
 
 
-def inputs(extra=()):
+def inputs(extra=(), *, failed=False):
     files = {}
     for pattern in (
         "Makefile", "compose.yaml", "composer.json", "composer.lock", "monorepo.php",
@@ -19,8 +20,17 @@ def inputs(extra=()):
     ):
         for path in Path(".").glob(pattern):
             try:
-                # VitePress watches reference contents. The generator checks existence.
-                files[path] = None if path.name == "reference.md" else path.stat().st_mtime_ns
+                if failed or path.suffix != ".md":
+                    files[path] = path.stat().st_mtime_ns
+                elif pattern == "packages/*/README.md":
+                    header, _, guide = path.read_text().partition("<!-- #endregion repository -->")
+                    files[path] = header.count("\n") if guide.strip() else None
+                elif pattern == "packages/*/docs/reference.md":
+                    # VitePress watches the contents of reference.md.
+                    files[path] = None
+                else:
+                    title = re.search(r"^# (.+)$", path.read_text(), re.MULTILINE)
+                    files[path] = title[1] if title else None
             except FileNotFoundError:
                 pass
     return files
@@ -37,8 +47,8 @@ def serve(make):
                     # When startup fails, VitePress cannot watch its own inputs.
                     native = ("docs/.vitepress/*.mjs", "docs/.vitepress/theme/**/*",
                               "docs/public/**/*", "CONTRIBUTING.md", "SECURITY.md")
-                    failed = inputs(native)
-                    while inputs() == previous and inputs(native) == failed:
+                    stopped = inputs(native, failed=True)
+                    while inputs() == previous and inputs(native, failed=True) == stopped:
                         time.sleep(0.5)
                     break
                 time.sleep(0.5)
