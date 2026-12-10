@@ -575,6 +575,8 @@ final class ServerTest
             };
             $observe = static function (Event\ConnectionHandlingFailed $event) use ($failure) {
                 $failure->complete($event->error);
+
+                throw new \RuntimeException('Error logger failed.');
             };
             $server = new Server(
                 config: new Config(new InetAddress('127.0.0.1', 0)),
@@ -593,6 +595,11 @@ final class ServerTest
             $failed = connect('127.0.0.1', $address->port);
             $client = connect('127.0.0.1', $address->port);
 
+            $log = tempnam(sys_get_temp_dir(), 'thesis-http-');
+            \assert($log !== false);
+            $previousLog = ini_set('error_log', $log);
+            \assert($previousLog !== false);
+
             try {
                 $failed->write("GET /fail HTTP/1.1\r\nHost: local\r\n\r\n");
                 Assert::same($error, $failure->await());
@@ -609,7 +616,15 @@ final class ServerTest
 
                 $server->stop();
                 Assert::null($client->read(1));
+
+                $record = file_get_contents($log);
+                \assert($record !== false);
+                Assert::true(str_contains($record, Event\ConnectionHandlingFailed::class));
+                Assert::true(str_contains($record, 'RuntimeException "Error logger failed."'));
+                Assert::true(str_contains($record, 'RuntimeException "Handler failed."'));
             } finally {
+                ini_set('error_log', $previousLog);
+                @unlink($log);
                 $failed->close();
                 $server->stop();
                 $client->close();

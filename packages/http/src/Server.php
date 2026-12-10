@@ -167,7 +167,7 @@ final class Server implements Service
     /**
      * Stops accepting connections and waits for the server and its active exchanges to finish.
      * Returns immediately before startup.
-     * Call from outside request handlers.
+     * Call from outside all server-owned tasks, including request handlers and server event subscribers.
      *
      * @throws \Throwable if the serving task fails or was cancelled
      */

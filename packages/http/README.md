@@ -487,7 +487,9 @@ opened by that start. Read the bound addresses from `$server->addresses` in conf
 `$server->address` gives the first listener's address. Each listener emits its own lifecycle events.
 Stopping the server closes all listeners before waiting for active exchanges under one shutdown deadline.
 
-Call `$server->stop()` outside request handlers to stop accepting clients and wait for shutdown.
+Call `$server->stop()` from a task outside the server to stop accepting clients and wait for shutdown.
+Request handlers and server event subscribers run in tasks that shutdown must wait for.
+To initiate shutdown from either one, signal the task that owns the server and let it call `stop()`.
 The server closes idle sockets and lets active handlers
 and response writers finish until the shutdown deadline. Cancelling the owning async group also cancels its active handlers and closes their sockets.
 The example uses ext-pcntl and handles SIGINT and SIGTERM by closing the listener.
@@ -522,6 +524,11 @@ Subscribe by the event class in `Thesis\Http\Server\Event`. Listeners run synchr
 | `RouteMatched` | The router is about to invoke a matched handler. Carries the request and the match, including the selected route method. |
 | `RequestEnded` | Processing of a parsed request ended, including cancellation and failed writes. Carries the response selected for writing and the intended final status when available, whether the whole response was written, and elapsed time since the parsed head. |
 | `TlsHandshakeFailed`, `ConnectionHandlingFailed` | An exception escaped TLS negotiation or HTTP processing. A listener can accept both with the union type `TlsHandshakeFailed\|ConnectionHandlingFailed`. Each carries the original exception and the connection addresses. |
+
+A failure in a `ConnectionAccepted` subscriber closes that connection and emits `ConnectionHandlingFailed`.
+If a subscriber throws while reporting a connection failure, TLS failure or connection close, other connections
+continue serving. The server calls PHP’s `error_log()` once with the event name and subscriber error.
+For a failure event it includes the original error too. Cancellation still propagates.
 
 Request events begin once the server has parsed the head. A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.

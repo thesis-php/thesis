@@ -27,6 +27,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\now;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
+use function Thesis\Http\Internal\quote;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -227,7 +228,24 @@ final class Listener
                 return;
             }
 
-            $this->handleRequests($socket, $connection);
+            $connection->run(
+                context: $this->context,
+                handler: $this->handler,
+                scheme: $socket->tls === null ? 'http' : 'https',
+                fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
+                decoders: $this->decoders,
+                requestIdGenerator: $this->requestIdGenerator,
+            );
+        } catch (Cancelled $cancelled) {
+            throw $cancelled;
+        } catch (\Throwable $error) {
+            if (!($error instanceof SocketClosed && $this->socketListener->isClosed)) {
+                $this->notifyConnectionEnd(new Event\ConnectionHandlingFailed(
+                    localAddress: $socket->localAddress,
+                    remoteAddress: $socket->remoteAddress,
+                    error: $error,
+                ));
+            }
         } finally {
             $connection->close();
             unset($this->connections[$connection]);
@@ -239,10 +257,13 @@ final class Listener
             if ($this->connections->count() === 0) {
                 $this->drained?->complete(null);
             }
-            $this->connectionClosed?->dispatch(new Event\ConnectionClosed(
-                localAddress: $socket->localAddress,
-                remoteAddress: $socket->remoteAddress,
-            ));
+
+            if ($this->connectionClosed !== null) {
+                $this->notifyConnectionEnd(new Event\ConnectionClosed(
+                    localAddress: $socket->localAddress,
+                    remoteAddress: $socket->remoteAddress,
+                ));
+            }
         }
     }
 
@@ -265,7 +286,7 @@ final class Listener
                 return false;
             }
 
-            $this->context->dispatcher->dispatch(new Event\TlsHandshakeFailed(
+            $this->notifyConnectionEnd(new Event\TlsHandshakeFailed(
                 localAddress: $socket->localAddress,
                 remoteAddress: $socket->remoteAddress,
                 error: $error,
@@ -277,26 +298,32 @@ final class Listener
         return true;
     }
 
-    private function handleRequests(Socket $socket, Connection $connection): void
-    {
+    private function notifyConnectionEnd(
+        Event\ConnectionClosed|Event\ConnectionHandlingFailed|Event\TlsHandshakeFailed $event,
+    ): void {
         try {
-            $connection->run(
-                context: $this->context,
-                handler: $this->handler,
-                scheme: $socket->tls === null ? 'http' : 'https',
-                fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
-                decoders: $this->decoders,
-                requestIdGenerator: $this->requestIdGenerator,
-            );
-        } catch (Cancelled $cancelled) {
-            throw $cancelled;
+            $this->context->dispatcher->dispatch($event);
+        } catch (Cancelled $error) {
+            throw $error;
         } catch (\Throwable $error) {
-            if (!($error instanceof SocketClosed && $this->socketListener->isClosed)) {
-                $this->context->dispatcher->dispatch(new Event\ConnectionHandlingFailed(
-                    localAddress: $socket->localAddress,
-                    remoteAddress: $socket->remoteAddress,
-                    error: $error,
-                ));
+            $message = \sprintf(
+                '%s subscriber failed: %s %s',
+                $event::class,
+                get_debug_type($error),
+                quote($error->getMessage()),
+            );
+
+            if (!$event instanceof Event\ConnectionClosed) {
+                $cause = $event->error;
+                $message .= \sprintf('; original error: %s %s', get_debug_type($cause), quote($cause->getMessage()));
+            }
+
+            try {
+                error_log($message);
+            } catch (Cancelled $cancelled) {
+                throw $cancelled;
+            } catch (\Throwable) {
+                // A failing log destination exhausts the fallback for this connection.
             }
         }
     }

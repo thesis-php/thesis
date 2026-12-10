@@ -252,7 +252,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 - The listener registers each connection before spawning its task so shutdown sees it even before TLS negotiation.
   It drains active exchanges on shutdown.
-  Each connection closes its own transport.
+  Each connection closes its own transport. Report a connection subscriber failure within that connection.
+  A failing subscriber to a close or failure event ends dispatch there. Report both errors through PHP's
+  error log once because dispatching another event could call the same subscriber. Cancellation still propagates.
   The head reader and body decoders share the connection buffer so bytes after a body survive for the next request.
   Each accepted request runs in a fresh exchange. The connection is active until that exchange returns or throws.
   When shutdown starts, the listener calls `stop()` on each

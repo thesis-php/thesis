@@ -98,6 +98,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Subscribe to server events with `Server\Log` and request events with `Server\AccessLog`. The access log records arrival at debug and completion at info.
 - Observe server, connection, request and routing events through a dispatcher in place of the server error callback.
+  A failing connection subscriber leaves other connections serving. A failure while reporting it goes to PHP’s error log.
   RequestStarted, RouteMatched and RequestEnded carry the request object. The server emits RequestEnded with the selected response when available, duration, status and response write outcome.
   Handlers and middleware can publish application events through `Context::$dispatcher`.
 
