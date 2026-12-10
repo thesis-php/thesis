@@ -32,8 +32,11 @@ return new Config(
         'hot-reload',
     ],
     authors: [
-        ['name' => 'Vadim Zanfir', 'email' => 'vadimzanfir@gmail.com'],
         ['name' => 'Valentin Udaltsov', 'email' => 'udaltsov.valentin@gmail.com'],
+        ['name' => 'Vadim Zanfir', 'email' => 'vadimzanfir@gmail.com'],
+        ['name' => 'Andrey Klimenko', 'homepage' => 'https://github.com/klimick'],
+        ['name' => 'Anton Rastrygin', 'homepage' => 'https://github.com/the-toster'],
+        ['name' => 'Pavel Ivanov', 'homepage' => 'https://github.com/etherlord'],
         ['name' => 'Contributors', 'homepage' => 'https://github.com/thesis-php/thesis/graphs/contributors'],
     ],
     requireDev: [

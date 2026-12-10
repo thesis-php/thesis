@@ -15,6 +15,7 @@ or changing the public API of a package that others use. How the generator works
 - `packages/<name>/package.php` returns a `Thesis\Monorepo\Manifest` and is the only place to declare a package's
   description and dependencies. `monorepo.php` is the root config: PHP constraint, authors, tools
   and composer plugins of the root.
+- List authors in order of their contribution to the project and keep `Contributors` last.
 - Generated from the manifests and `monorepo.php` by `make sync`, never edited by hand:
   - `packages/<name>/composer.json` and the root `composer.json`,
   - `LICENSE` of the root and of every package, from the year in the manifest,
