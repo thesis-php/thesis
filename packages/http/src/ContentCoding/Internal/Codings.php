@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Middleware\Internal;
+namespace Thesis\Http\ContentCoding\Internal;
 
 use Thesis\Http\ContentDecoder;
 use Thesis\Http\ContentEncoder;
@@ -10,12 +10,12 @@ use function Thesis\Http\Internal\isToken;
 
 /**
  * @internal
- * @template T of ContentDecoder|ContentEncoder
+ * @template-covariant T of ContentDecoder|ContentEncoder
  */
 final readonly class Codings
 {
     /**
-     * @var array<array-key, T>
+     * @var array<non-empty-lowercase-string, T>
      */
     public array $byName;
 
@@ -34,8 +34,7 @@ final readonly class Codings
 
         foreach ($codings as $coding) {
             $names = $coding->names;
-            // @phpstan-ignore nullCoalesce.offset (user codecs can violate the non-empty list contract)
-            $first = $names[0] ?? throw new \InvalidArgumentException('A content coding needs a canonical name.');
+            $first = $names[0];
 
             foreach ($names as $name) {
                 if (!isToken($name) || $name === '*' || $name === 'identity' || isset($canonical[$name])) {

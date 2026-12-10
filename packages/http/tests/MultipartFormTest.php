@@ -107,6 +107,6 @@ final class MultipartFormTest
 
     private static function request(string|Body $body): Request
     {
-        return new Request('test', 'POST', '/', ['Content-Type' => 'multipart/form-data; boundary="a:b"'], $body);
+        return new Request('POST', '/', ['Content-Type' => 'multipart/form-data; boundary="a:b"'], $body);
     }
 }

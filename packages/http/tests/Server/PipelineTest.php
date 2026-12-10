@@ -64,44 +64,6 @@ final readonly class PipelineTest
         Assert::same([[$request, $context], $context, [$request, $context], [$denied, $context], $context], $calls);
     }
 
-    public function forwardsTheTransformedRequestThroughTheNextLayer(): void
-    {
-        $request = new Request('test', 'POST', '/', ['Cookie' => 'name=before'], 'original');
-        Assert::same($request->cookies->get('name'), 'before');
-
-        $outer = new CallbackMiddleware(static fn(Request $incoming, Context $_, callable $next) => $next(
-            $incoming->withBody('changed')->withHeaders(['Cookie' => 'name=after']),
-        ));
-        $inner = new CallbackMiddleware(static fn(Request $_, Context $context, callable $next) => $next());
-        $handler = Pipeline::wrap(static function (Request $incoming) {
-            Assert::same($incoming->cookies->get('name'), 'after');
-
-            return $incoming->echo();
-        }, [$outer, $inner]);
-
-        Assert::same($handler($request, $this->context)->takeBody()->readAll(), 'changed');
-        Assert::same($request->cookies->get('name'), 'before');
-        Assert::same($request->takeBody()->readAll(), 'original');
-    }
-
-    public function rejectsARequestFromAnotherExchange(): void
-    {
-        $middleware = new CallbackMiddleware(static fn(Request $_, Context $context, callable $next) => $next(getRequest('/')));
-        $handler = Pipeline::wrap(static fn() => new Response(), [$middleware]);
-
-        Expect::exception(\LogicException::class);
-        $handler(getRequest('/'), $this->context);
-    }
-
-    public function headerCopiesShareOneBody(): void
-    {
-        $request = new Request('test', 'POST', '/', body: 'original');
-        $request->withHeaders([])->takeBody()->close();
-
-        Expect::exception(\LogicException::class);
-        $request->takeBody();
-    }
-
     public function rejectsReentryWhileTheInnerLayerIsRunning(): void
     {
         $endpoint = static fn() => new Response();

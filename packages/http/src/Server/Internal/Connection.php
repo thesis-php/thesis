@@ -7,12 +7,13 @@ namespace Thesis\Http\Server\Internal;
 use Psr\Clock\ClockInterface;
 use Thesis\Async\Task;
 use Thesis\Dispatcher;
+use Thesis\Http\ContentCoding\Internal\Codings;
+use Thesis\Http\ContentDecoder;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
-use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
@@ -48,8 +49,6 @@ final class Connection
 
     private readonly ResponseWriter $output;
 
-    private readonly BodyInput $bodyInput;
-
     public bool $canAcceptNextRequest {
         get => $this->requestsRemaining !== 0;
     }
@@ -68,7 +67,6 @@ final class Connection
         $this->buffer = new Buffer();
         $this->requestsRemaining = $config->maxRequestsPerConnection;
         $this->output = new ResponseWriter($output, $config->writeTimeout, $writes, $clock);
-        $this->bodyInput = new BodyInput($this->buffer, $input, $config->bodyIdleTimeout, $config->maxBodyBytes);
     }
 
     /**
@@ -77,13 +75,14 @@ final class Connection
      *
      * @param Handler $handler
      * @param 'http'|'https' $scheme
+     * @param Codings<ContentDecoder> $decoders
      */
     public function run(
         Context $context,
         callable $handler,
         string $scheme = 'http',
         bool $fromTrustedProxy = false,
-        RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),
+        Codings $decoders = new Codings([]),
     ): void {
         $socket = $this->input instanceof Socket ? $this->input : null;
         $this->recheckOnNextRequest = $socket !== null && $this->task !== null;
@@ -110,7 +109,13 @@ final class Connection
             }
 
             try {
-                $exchange = $this->exchange = new Exchange($head, $this->bodyInput, $this->output, $this, $socket);
+                $bodyInput = new BodyInput(
+                    buffer: $this->buffer,
+                    input: $this->input,
+                    idleTimeout: $this->config->bodyIdleTimeout,
+                    maxBodyBytes: $this->config->maxBodyBytes,
+                );
+                $exchange = $this->exchange = new Exchange($head, $bodyInput, $this->output, $this, $socket);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.
                 unset($head);
 
@@ -121,7 +126,8 @@ final class Connection
                 $canReuse = $exchange->run(
                     handler: $handler,
                     context: $context,
-                    requestIdGenerator: $requestIdGenerator,
+                    config: $this->config,
+                    decoders: $decoders,
                     requestStarted: $this->requestStarted,
                     requestEnded: $this->requestEnded,
                 );

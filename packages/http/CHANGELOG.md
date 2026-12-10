@@ -15,13 +15,11 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
-- Middleware can forward a request copy with new headers, body or typed attributes. Correlate request events by `$request->id`.
-
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
 - Import the shared body implementations and `ReplayableBody` from `Thesis\Http\Body`.
 
-- Import route definitions, match results and the route match attribute from `Thesis\Http\Server\Router`.
+- Import route definitions, match results and the route match lookup functions from `Thesis\Http\Server\Router`.
 
 - Import the server request, response and multipart form types from `Thesis\Http\Server`.
 
@@ -45,9 +43,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Added
 
-- Give each request a string ID from a configurable `RequestIdGenerator` and include it in access logs. Direct construction requires a string ID. By default, FromHeader accepts a valid X-Request-Id and generates a local ID otherwise. Use `Server\Middleware\AddRequestIdToResponse` to return the assigned ID in a response header.
-
-- Limit request bytes per route with `Server\Middleware\LimitRequestBody`.
+- Tighten decoded size and minimum transport rate before taking the request body.
 
 - Add `Headers::withVary()` to merge field names when composing middleware.
 
@@ -81,7 +77,7 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 - Add `ContentCoding\Deflate` for streaming zlib-wrapped HTTP deflate requests and responses.
 
-- Decode uploads with `Server\Middleware\DecodeRequest` and cap the decoded bytes per request.
+- Accept gzip and deflate uploads by default when ext-zlib is available. Pass `decoders` to `Server` to override the list.
 
 - Negotiate streaming gzip compression with the server middleware `Server\Middleware\EncodeResponse`.
 

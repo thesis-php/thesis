@@ -9,6 +9,9 @@ use Thesis\Async\Group;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
 use Thesis\Dispatcher;
+use Thesis\Http\ContentCoding\Deflate;
+use Thesis\Http\ContentCoding\Gzip;
+use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\UnixEndpoint;
@@ -17,7 +20,6 @@ use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Listener;
 use Thesis\Http\Server\Request;
-use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
@@ -77,10 +79,16 @@ final class Server implements Service
      */
     private readonly \Closure $handler;
 
+    /**
+     * @var Codings<ContentDecoder>
+     */
+    private readonly Codings $decoders;
+
     private readonly Context $context;
 
     /**
      * @param Handler $handler
+     * @param ?iterable<ContentDecoder> $decoders null enables all supported built-in decoders, an empty list disables them
      */
     public function __construct(
         public readonly Config $config,
@@ -88,8 +96,21 @@ final class Server implements Service
         Dispatcher $dispatcher = new Dispatcher(),
         ErrorHandler $errorHandler = new HtmlErrorHandler(),
         private readonly ClockInterface $clock = new WallClock(),
-        private readonly ?RequestIdGenerator $requestIdGenerator = null,
+        ?iterable $decoders = null,
     ) {
+        if ($decoders === null) {
+            $decoders = [];
+
+            if (Gzip::isSupported()) {
+                $decoders[] = new Gzip();
+            }
+
+            if (Deflate::isSupported()) {
+                $decoders[] = new Deflate();
+            }
+        }
+
+        $this->decoders = new Codings($decoders);
         $this->context = new Context($errorHandler, $dispatcher);
         $this->handler = $handler(...);
     }
@@ -106,12 +127,11 @@ final class Server implements Service
             throw new \LogicException('The server has already started.');
         }
 
-        $requestIdGenerator = $this->requestIdGenerator ?? new RequestIdGenerator\FromHeader();
-
         try {
             foreach ($this->config->endpoints as $endpoint) {
-                $this->listeners[] = $this->bind($endpoint, $requestIdGenerator);
+                $this->listeners[] = $this->bind($endpoint);
             }
+
             $this->task = $group->daemon($this->run(...), label: 'HTTP server');
 
             foreach ($this->listeners as $listener) {
@@ -177,7 +197,7 @@ final class Server implements Service
         }
     }
 
-    private function bind(TcpEndpoint|UnixEndpoint $endpoint, RequestIdGenerator $requestIdGenerator): Listener
+    private function bind(TcpEndpoint|UnixEndpoint $endpoint): Listener
     {
         $socketListener = match (true) {
             $endpoint instanceof TcpEndpoint => listen(
@@ -194,10 +214,10 @@ final class Server implements Service
             socketListener: $socketListener,
             handler: $this->handler,
             config: $this->config,
+            decoders: $this->decoders,
             tls: $endpoint->tls ?? $this->config->tls,
             maxConnections: $endpoint->maxConnections ?? $this->config->maxConnections,
             context: $this->context,
-            requestIdGenerator: $requestIdGenerator,
             clock: $this->clock,
             trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
         );

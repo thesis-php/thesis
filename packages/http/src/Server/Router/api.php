@@ -4,21 +4,25 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Router;
 
-use Thesis\Http\Server\Attribute;
 use Thesis\Http\Server\Request;
+use const Thesis\Http\Server\Router\Internal\ROUTE_MATCHES;
 
 /**
+ * The active route for this request, or null outside its handler.
+ *
  * @api
- * @var Attribute<RouteMatch>
  */
-const ROUTE_MATCH = new Attribute();
+function routeMatch(Request $request): ?RouteMatch
+{
+    return ROUTE_MATCHES[$request] ?? null;
+}
 
 /**
- * Returns the decoded parameter, or null if the request has no match or the parameter is absent.
+ * Returns the named parameter, or null if the request has no active match or the parameter is absent.
  *
  * @api
  */
 function routeParam(Request $request, string $name): ?string
 {
-    return $request->attribute(ROUTE_MATCH)?->param($name);
+    return routeMatch($request)?->param($name);
 }

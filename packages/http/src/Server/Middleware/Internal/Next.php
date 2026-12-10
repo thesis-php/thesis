@@ -46,7 +46,7 @@ final class Next
     /**
      * @throws \LogicException if the middleware invocation has ended or a previous call is still running
      */
-    public function __invoke(?Request $request = null): Response
+    public function __invoke(): Response
     {
         if ($this->expired) {
             throw new \LogicException('The middleware invocation has ended.');
@@ -56,22 +56,16 @@ final class Next
             throw new \LogicException('The next handler is already running.');
         }
 
-        $request ??= $this->request;
-
-        if ($request->id !== $this->request->id) {
-            throw new \LogicException('The next handler requires a request from this exchange.');
-        }
-
         $this->running = true;
 
         try {
             $middleware = $this->middleware[$this->index] ?? null;
 
             if ($middleware === null) {
-                return ($this->handler)($request, $this->context);
+                return ($this->handler)($this->request, $this->context);
             }
 
-            $next = clone($this, ['request' => $request, 'index' => $this->index + 1, 'running' => false]);
+            $next = clone($this, ['index' => $this->index + 1, 'running' => false]);
 
             return $next->handle($middleware);
         } finally {

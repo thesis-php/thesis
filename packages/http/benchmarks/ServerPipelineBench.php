@@ -35,7 +35,7 @@ final class ServerPipelineBench
     public function __construct()
     {
         $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
-        $this->request = new Request('bench', 'GET', new Uri('/'));
+        $this->request = new Request('GET', new Uri('/'));
     }
 
     /**

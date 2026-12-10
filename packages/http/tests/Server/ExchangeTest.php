@@ -10,7 +10,6 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Body\IterableBody;
-use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\ContinueReader;
 use Thesis\Http\Server\Stub\PrefixedBody;
@@ -19,13 +18,9 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StringReader;
-use Thesis\TestoPlugin\VirtualTime;
-use function Thesis\Async\delay;
 use function Thesis\Http\serverContext;
 use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
-use function Thesis\Time\ms;
-use function Thesis\Time\toMsFloat;
 
 #[Test]
 #[Covers(Connection::class)]
@@ -203,32 +198,6 @@ final class ExchangeTest
                     . self::defaultErrorResponse(),
             );
         }
-    }
-
-    #[VirtualTime]
-    public function durationIncludesRequestIdGeneration(): void
-    {
-        $durations = [];
-        $onEnd = static function (Event\RequestEnded $event) use (&$durations) {
-            $durations[] = toMsFloat($event->duration);
-        };
-        $connection = new Connection(
-            input: new StringReader("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n"),
-            output: new RecordingWriter(),
-            config: new Config('/test.sock'),
-            requestEnded: new Dispatcher([$onEnd]),
-        );
-        $generator = new class implements RequestIdGenerator {
-            public function next(Headers $headers): string
-            {
-                delay(ms(50));
-
-                return 'test';
-            }
-        };
-        $connection->run(serverContext(), static fn() => new Response(), requestIdGenerator: $generator);
-
-        Assert::same($durations, [50.0]);
     }
 
     public function reportsACompletedErrorWriteWhenBodyCleanupFails(): void

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Middleware\Internal;
+namespace Thesis\Http\Server\Internal;
 
 use Thesis\Http\Body;
 use Thesis\Http\Body\StreamingBody;
+use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Headers;
+use Thesis\Http\Status;
 use Thesis\Io\StreamClosed;
 
 /**
@@ -57,7 +59,7 @@ final class LimitedBody extends StreamingBody
             if ($remaining < 0) {
                 $this->close();
 
-                throw new RequestBodyTooLarge('The request body exceeds its route limit.');
+                throw new DecodingFailed('The request body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
             }
 
             $this->remaining = $remaining;

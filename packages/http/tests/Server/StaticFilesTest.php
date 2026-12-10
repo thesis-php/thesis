@@ -27,13 +27,13 @@ final class StaticFilesTest
         $uri = '/' . basename($path);
 
         try {
-            $empty = $files(new Request('test', Method::GET, $uri, ['Range' => 'bytes=-3']), $context);
+            $empty = $files(new Request(Method::GET, $uri, ['Range' => 'bytes=-3']), $context);
             Assert::same($empty->status, Status::OK);
             Assert::same($empty->takeBody()->readAll(), '');
 
             file_put_contents($path, 'abcdef');
             touch($path, 784111777);
-            $head = $files(new Request('test', Method::HEAD, $uri, ['Range' => 'bytes=1-2']), $context);
+            $head = $files(new Request(Method::HEAD, $uri, ['Range' => 'bytes=1-2']), $context);
             Assert::same($head->status, Status::OK);
             $etag = $head->headers->get('etag');
             $date = $head->headers->get('last-modified');
@@ -47,7 +47,7 @@ final class StaticFilesTest
                     ['If-Modified-Since' => 'Sun Nov 06 08:49:37 1994'],
                     ['If-Modified-Since' => 'Sat, 31 Dec 2016 23:59:60 GMT'],
                 ] as $headers) {
-                    $response = $files(new Request('test', $method, $uri, $headers), $context);
+                    $response = $files(new Request($method, $uri, $headers), $context);
                     Assert::same($response->status, Status::NOT_MODIFIED);
                     Assert::same($response->headers->get('etag'), $etag);
                     Assert::same($response->takeBody()->readAll(), '');
@@ -61,14 +61,14 @@ final class StaticFilesTest
                 ['Range' => 'unknown=1-2'],
                 ['If-Modified-Since' => 'tomorrow'],
             ] as $headers) {
-                $response = $files(new Request('test', Method::GET, $uri, $headers), $context);
+                $response = $files(new Request(Method::GET, $uri, $headers), $context);
                 Assert::same($response->status, Status::OK);
                 Assert::same($response->takeBody()->readAll(), 'abcdef');
             }
 
             $gzip = new EncodeResponse([new Gzip()]);
             $headers = ['Accept-Encoding' => 'gzip', 'If-None-Match' => 'W/' . $etag];
-            $request = new Request('test', Method::GET, $uri, $headers);
+            $request = new Request(Method::GET, $uri, $headers);
             $cached = $gzip->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($cached->status, Status::NOT_MODIFIED);
             Assert::same($cached->headers->get('etag'), 'W/' . $etag);
@@ -77,7 +77,7 @@ final class StaticFilesTest
 
             foreach (['3-4' => 'de', '3-' => 'def', '-3' => 'def', '3-999' => 'def'] as $range => $expected) {
                 $headers = ['Range' => 'bytes=' . $range, 'If-Range' => $etag, 'Accept-Encoding' => 'gzip'];
-                $request = new Request('test', Method::GET, $uri, $headers);
+                $request = new Request(Method::GET, $uri, $headers);
                 $part = $gzip->handle($request, $context, static fn() => $files($request, $context));
                 Assert::same($part->status, Status::PARTIAL_CONTENT);
                 Assert::null($part->headers->get('content-encoding'));
@@ -91,7 +91,7 @@ final class StaticFilesTest
                 Assert::null($body->read(8));
             }
 
-            $miss = $files(new Request('test', Method::GET, $uri, ['Range' => 'bytes=6-']), $context);
+            $miss = $files(new Request(Method::GET, $uri, ['Range' => 'bytes=6-']), $context);
             Assert::same($miss->status, Status::RANGE_NOT_SATISFIABLE);
             Assert::same($miss->headers->get('content-range'), 'bytes */6');
         } finally {
@@ -118,7 +118,7 @@ final class StaticFilesTest
                 $conditions = ['If-Modified-Since' => $ifModified, 'If-Unmodified-Since' => $ifUnmodified];
 
                 foreach ($conditions as $field => $status) {
-                    $request = new Request('test', Method::GET, $uri, [$field => $date]);
+                    $request = new Request(Method::GET, $uri, [$field => $date]);
                     Assert::same($files($request, $context)->status, $status);
                 }
             }
@@ -136,7 +136,7 @@ final class StaticFilesTest
         $headers = ['Range' => 'bytes=0-0', 'Accept-Encoding' => 'gzip, identity;q=0'];
 
         foreach ([[], ['If-Match' => '"stale"'], ['If-None-Match' => '*']] as $conditions) {
-            $request = new Request('test', Method::GET, $uri, $headers + $conditions);
+            $request = new Request(Method::GET, $uri, $headers + $conditions);
             $response = $gzip->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($response->status, Status::NOT_ACCEPTABLE);
             Assert::same($response->takeBody()->readAll(), '');
@@ -160,25 +160,25 @@ final class StaticFilesTest
             $router = new Router([$files->mount('/docs'), $files->mountFile('/home', 'home.page')]);
 
             foreach (['/docs/', '/home'] as $uri) {
-                $response = $router(new Request('test', Method::GET, $uri), $context);
+                $response = $router(new Request(Method::GET, $uri), $context);
                 Assert::same($response->headers->get('content-type'), 'text/html; charset=utf-8');
                 $body = $response->takeBody();
                 Assert::true($body->isBuffered);
                 Assert::same($body->readAll(), 'first');
-                $options = $router(new Request('test', Method::OPTIONS, $uri), $context);
+                $options = $router(new Request(Method::OPTIONS, $uri), $context);
                 Assert::same($options->status, Status::NO_CONTENT);
                 Assert::same($options->headers->get('allow'), 'GET, HEAD, OPTIONS');
             }
 
-            $missing = $router(new Request('test', Method::GET, '/docs/no-file'), $context);
+            $missing = $router(new Request(Method::GET, '/docs/no-file'), $context);
             Assert::same($missing->status, Status::NOT_FOUND);
 
-            $previous = $router(new Request('test', Method::HEAD, '/home'), $context)->headers->get('etag');
+            $previous = $router(new Request(Method::HEAD, '/home'), $context)->headers->get('etag');
             $date = filemtime($directory . '/home.page');
             \assert($date !== false);
             file_put_contents($directory . '/home.page', 'other');
             touch($directory . '/home.page', $date);
-            $changed = $router(new Request('test', Method::GET, '/home'), $context);
+            $changed = $router(new Request(Method::GET, '/home'), $context);
             Assert::same($changed->takeBody()->readAll(), 'other');
             Assert::notSame($changed->headers->get('etag'), $previous);
         } finally {
@@ -193,7 +193,7 @@ final class StaticFilesTest
         $files = new StaticFiles(__DIR__);
         $context = new Context(new HtmlErrorHandler(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
-        $head = $files(new Request('test', Method::HEAD, $uri), $context);
+        $head = $files(new Request(Method::HEAD, $uri), $context);
         $etag = $head->headers->get('etag');
         \assert($etag !== null);
         $past = 'Sun, 06 Nov 1994 08:49:37 GMT';
@@ -204,18 +204,18 @@ final class StaticFilesTest
             [['If-Match' => '"other", ' . $etag, 'If-Unmodified-Since' => $past], Status::OK],
             [['If-Match' => '*', 'If-None-Match' => $etag], Status::NOT_MODIFIED],
         ] as [$headers, $status]) {
-            Assert::same($files(new Request('test', Method::GET, $uri, $headers), $context)->status, $status);
+            Assert::same($files(new Request(Method::GET, $uri, $headers), $context)->status, $status);
         }
 
         $headers = ['Range' => 'bytes=0-0', 'If-Match' => $etag, 'If-None-Match' => '*', 'Accept-Encoding' => 'gzip'];
-        $request = new Request('test', Method::GET, $uri, $headers);
+        $request = new Request(Method::GET, $uri, $headers);
         $middleware = new EncodeResponse([new Gzip()]);
         $cached = $middleware->handle($request, $context, static fn() => $files($request, $context));
         Assert::same($cached->status, Status::NOT_MODIFIED);
         Assert::same($cached->headers->get('etag'), $etag);
 
         $headers = ['If-Match' => $etag, 'Accept-Encoding' => 'gzip, identity;q=0'];
-        $request = new Request('test', Method::GET, $uri, $headers);
+        $request = new Request(Method::GET, $uri, $headers);
         $middleware = new EncodeResponse([new Gzip()]);
         $encoded = $middleware->handle($request, $context, static fn() => $files($request, $context));
         Assert::same($encoded->status, Status::PRECONDITION_FAILED);
@@ -234,7 +234,7 @@ final class StaticFilesTest
         try {
             file_put_contents($path, '0123456789');
             $headers = ['Range' => 'bytes=1-2,,2-3,7-8,20-', 'Accept-Encoding' => 'gzip'];
-            $request = new Request('test', Method::GET, $uri, $headers);
+            $request = new Request(Method::GET, $uri, $headers);
             $middleware = new EncodeResponse([new Gzip()]);
             $response = $middleware->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($response->status, Status::PARTIAL_CONTENT);
@@ -258,16 +258,16 @@ final class StaticFilesTest
                     . "--{$boundary}--\r\n",
             );
 
-            $single = $files(new Request('test', Method::GET, $uri, ['Range' => 'bytes=0-1,2-3']), $context);
+            $single = $files(new Request(Method::GET, $uri, ['Range' => 'bytes=0-1,2-3']), $context);
             Assert::same($single->headers->get('content-range'), 'bytes 0-3/10');
             Assert::same($single->takeBody()->readAll(), 'abcd');
             $headers = ['Range' => 'bytes=0-1', 'Accept-Encoding' => 'gzip, identity;q=0'];
-            $request = new Request('test', Method::GET, $uri, $headers);
+            $request = new Request(Method::GET, $uri, $headers);
             $middleware = new EncodeResponse([new Gzip()]);
             $refused = $middleware->handle($request, $context, static fn() => $files($request, $context));
             Assert::same($refused->status, Status::NOT_ACCEPTABLE);
             $tooMany = 'bytes=' . implode(',', array_fill(0, 17, '0-0'));
-            $request = new Request('test', Method::GET, $uri, ['Range' => $tooMany]);
+            $request = new Request(Method::GET, $uri, ['Range' => $tooMany]);
             Assert::same($files($request, $context)->status, Status::OK);
         } finally {
             @unlink($path . '.next');
@@ -286,10 +286,10 @@ final class StaticFilesTest
         try {
             file_put_contents($path, str_repeat('0123456789', 8192));
             $worker = new StaticFiles($directory, assetBuildId: 'first');
-            $tag = $worker(new Request('test', Method::HEAD, $uri), $context)->headers->get('etag');
+            $tag = $worker(new Request(Method::HEAD, $uri), $context)->headers->get('etag');
             \assert($tag !== null);
             $headers = ['Range' => 'bytes=-3', 'If-Range' => $tag];
-            $request = new Request('test', Method::GET, $uri, $headers);
+            $request = new Request(Method::GET, $uri, $headers);
             $other = new StaticFiles($directory, assetBuildId: 'first');
             $partial = $other($request, $context);
             Assert::same($partial->status, Status::PARTIAL_CONTENT);
@@ -320,12 +320,12 @@ final class StaticFilesTest
             file_put_contents($directory . '/second/message', 'new release');
             symlink('first', $directory . '/current');
             $root = new StaticFiles($directory . '/current');
-            $get = new Request('test', Method::GET, '/message');
+            $get = new Request(Method::GET, '/message');
             Assert::same($root($get, $context)->takeBody()->readAll(), 'old');
 
             symlink('second', $directory . '/next');
             rename($directory . '/next', $directory . '/current');
-            $head = $root(new Request('test', Method::HEAD, '/message'), $context);
+            $head = $root(new Request(Method::HEAD, '/message'), $context);
             Assert::same($head->headers->get('Content-Length'), '11');
             Assert::same($root($get, $context)->takeBody()->readAll(), 'new release');
         } finally {
@@ -360,7 +360,7 @@ final class StaticFilesTest
                 $name = "public/example.{$extension}";
                 file_put_contents($directory . '/' . $name, 'first');
                 $uri = '/public/%65xample.' . $extension . '?version=1';
-                $get = $root(new Request('test', Method::GET, $uri), $context);
+                $get = $root(new Request(Method::GET, $uri), $context);
                 Assert::same($get->headers->get('Content-Type'), $type);
                 $body = $get->takeBody();
                 Assert::false($body->isBuffered);
@@ -372,30 +372,30 @@ final class StaticFilesTest
                 Assert::same($body->read(8), 'rst');
                 Assert::null($body->read(8));
                 $body->close();
-                $head = $root(new Request('test', Method::HEAD, $uri), $context);
+                $head = $root(new Request(Method::HEAD, $uri), $context);
                 Assert::same($head->headers->get('Content-Length'), '6');
                 Assert::same($head->headers->get('Content-Type'), $type);
                 Assert::same($head->takeBody()->readAll(), '');
-                Assert::same($root(new Request('test', Method::GET, $uri), $context)->takeBody()->readAll(), 'second');
+                Assert::same($root(new Request(Method::GET, $uri), $context)->takeBody()->readAll(), 'second');
                 unlink($directory . '/' . $name);
             }
 
             $router = new Router([$root->mount('/static')]);
             symlink(__FILE__, $directory . '/outside');
             file_put_contents($directory . '/replacement', 'mounted');
-            $get = $router(new Request('test', Method::GET, '/static/replacement'), $context);
+            $get = $router(new Request(Method::GET, '/static/replacement'), $context);
             Assert::same($get->takeBody()->readAll(), 'mounted');
-            $head = $router(new Request('test', Method::HEAD, '/static/%72eplacement'), $context);
+            $head = $router(new Request(Method::HEAD, '/static/%72eplacement'), $context);
             Assert::same($head->headers->get('Content-Length'), '7');
-            $miss = $router(new Request('test', Method::GET, '/replacement'), $context);
+            $miss = $router(new Request(Method::GET, '/replacement'), $context);
             Assert::same($miss->status, Status::NOT_FOUND);
 
-            $post = $root(new Request('test', Method::POST, '/static/file'), $context);
+            $post = $root(new Request(Method::POST, '/static/file'), $context);
             Assert::same($post->status, Status::METHOD_NOT_ALLOWED);
             Assert::same($post->headers->get('Allow'), 'GET, HEAD, OPTIONS');
 
             foreach (['outside', 'public', 'missing'] as $path) {
-                Assert::same($root(new Request('test', Method::GET, '/' . $path), $context)->status, Status::NOT_FOUND);
+                Assert::same($root(new Request(Method::GET, '/' . $path), $context)->status, Status::NOT_FOUND);
             }
         } finally {
             @unlink($directory . '/outside');

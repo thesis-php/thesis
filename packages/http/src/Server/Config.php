@@ -56,6 +56,7 @@ final readonly class Config
      * @param ?Duration $tlsHandshakeTimeout time to complete a TLS handshake, defaults to 10 seconds
      * @param ?Duration $shutdownTimeout time for active exchanges to finish after shutdown, defaults to 5 seconds
      * @param list<TcpEndpoint|UnixEndpoint> $endpoints listening endpoints in bind order, used instead of $endpoint
+     * @param non-negative-int $maxCodingLayers
      * @throws \ValueError if neither or both endpoint options are supplied
      * @throws \ValueError if a timeout is negative
      * @throws \ValueError if an endpoint string is neither an absolute Unix path nor a valid TCP address
@@ -74,6 +75,7 @@ final readonly class Config
         ?Duration $tlsHandshakeTimeout = null,
         ?Duration $shutdownTimeout = null,
         array $endpoints = [],
+        public int $maxCodingLayers = 4,
     ) {
         if ($endpoint === null && $endpoints === []) {
             throw new \ValueError('Supply at least one listening endpoint.');

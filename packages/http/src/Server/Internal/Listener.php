@@ -9,11 +9,12 @@ use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
+use Thesis\Http\ContentCoding\Internal\Codings;
+use Thesis\Http\ContentDecoder;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TrustedProxy;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
-use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Net\Address;
 use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
@@ -68,16 +69,17 @@ final class Listener
 
     /**
      * @param HandlerClosure $handler
+     * @param Codings<ContentDecoder> $decoders
      * @param positive-int $maxConnections
      */
     public function __construct(
         private readonly Server $socketListener,
         private readonly \Closure $handler,
         private readonly Config $config,
+        private readonly Codings $decoders,
         private readonly ?ServerTls $tls,
         private readonly int $maxConnections,
         private readonly Context $context,
-        private readonly RequestIdGenerator $requestIdGenerator,
         private readonly ClockInterface $clock,
         private readonly ?TrustedProxy $trustedProxy = null,
     ) {
@@ -281,7 +283,7 @@ final class Listener
                 handler: $this->handler,
                 scheme: $socket->tls === null ? 'http' : 'https',
                 fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
-                requestIdGenerator: $this->requestIdGenerator,
+                decoders: $this->decoders,
             );
         } catch (Cancelled $cancelled) {
             throw $cancelled;

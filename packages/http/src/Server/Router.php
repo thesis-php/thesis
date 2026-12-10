@@ -14,7 +14,7 @@ use Thesis\Http\Server\Router\RouteMatch;
 use Thesis\Http\Status;
 use function Thesis\Http\Internal\isToken;
 use function Thesis\Http\Server\Internal\decodeRequestPath;
-use const Thesis\Http\Server\Router\ROUTE_MATCH;
+use const Thesis\Http\Server\Router\Internal\ROUTE_MATCHES;
 
 /**
  * @api
@@ -163,17 +163,26 @@ final class Router
         if ($match === RouteFailure::BadPath) {
             return $context->errorHandler->handleError($match->value, $request);
         }
+        $matches = ROUTE_MATCHES;
+        $previous = $matches[$request] ?? null;
+        $matches[$request] = $match;
 
-        $request = $request->withAttribute(ROUTE_MATCH, $match);
+        try {
+            if ($context->dispatcher->listens(Event\RouteMatched::class)) {
+                $context->dispatcher->dispatch(new Event\RouteMatched(
+                    request: $request,
+                    match: $match,
+                ));
+            }
 
-        if ($context->dispatcher->listens(Event\RouteMatched::class)) {
-            $context->dispatcher->dispatch(new Event\RouteMatched(
-                request: $request,
-                match: $match,
-            ));
+            return ($match->route->handler)($request, $context);
+        } finally {
+            if ($previous === null) {
+                unset($matches[$request]);
+            } else {
+                $matches[$request] = $previous;
+            }
         }
-
-        return ($match->route->handler)($request, $context);
     }
 
     private function register(Route $route): void

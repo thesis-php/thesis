@@ -24,7 +24,7 @@ Install with `composer require thesis/http` on 64-bit PHP 8.6+.
 
 ## Messages
 
-Handlers receive a `Request` and return a `Response`. Use `withHeaders()` and `withBody()` to derive a copy of either message.
+Handlers receive a `Request` and return a `Response`. Each exchange has one request. Use `withHeaders()` and `withBody()` to derive a response.
 
 `$request->query` is a PHP array parsed on first access with `parse_str()`.
 For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
@@ -39,7 +39,7 @@ mapping each field name to a string or list of strings.
 Requests and responses default to `Thesis\Http\EMPTY_BODY`, a reusable empty body with empty trailers.
 Pass a string or an unread body to supply a payload. Give the message exclusive access until
 `takeBody()` transfers the reader to its caller. Dropping the last message copy closes an unclaimed body. A second call through any metadata copy raises
-`LogicException`. Use `withBody()` to supply a replacement.
+`LogicException`. Use `$response->withBody()` to supply a replacement response body.
 
 Use `$body->discard()` to consume the remaining bytes and return the final trailer fields, even after a partial read.
 Read incrementally or call `readAll()` for the whole payload (8 MiB by default). Pass `limit:` to choose a byte limit.
@@ -187,9 +187,9 @@ and a `Thesis\Http\Server\Context` shared by all requests to the server. The req
 
 Build a `Router` once and pass it directly to `Server`. The constructor accepts an iterable of routes. Pass one method, a non-empty list of methods, or `null` to each `Route`. Named constructors such as `Route::get()` and `Route::post()` cover every method in `Method`.
 Use `Route::any()` for the fallback. Each route handler receives the request
-and the server context. Inside the route handler and its middleware, `$request->attribute(ROUTE_MATCH)` returns the active match.
+and the server context. Inside the route handler and its middleware, `routeMatch($request)` returns the active match.
 Use `routeParam($request, $name)` to read one decoded parameter. It returns null when the parameter is absent or the request has no active match.
-The router passes a copy with the match attached. Later copies inherit it. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
+A nested router restores the outer match when its handler returns or throws. Read the selected method from `$match->method` and the registered pattern from `$match->route->pattern`.
 `param($name)` returns a decoded parameter or null, and `$match->params` contains all parameters.
 
 ```php
@@ -357,46 +357,34 @@ $pipeline = Pipeline::wrap($handler, [$accessLog, $authorization]);
 $server = new Server($config, $pipeline);
 ```
 
-Install ext-zlib to use the Gzip and Deflate codecs. Enable request decoding on the routes that accept compressed uploads.
-The following pipeline negotiates response compression for the whole router, including errors returned by the upload route.
+By default the server accepts gzip and deflate when ext-zlib is available.
+Pass a list to select the accepted codings, or pass `decoders: []` to disable request decoding.
 
 ```php
 use Thesis\Http\ContentCoding\Gzip;
-use Thesis\Http\Server\Middleware\DecodeRequest;
-use Thesis\Http\Server\Middleware\EncodeResponse;
-use Thesis\Http\Server\Middleware\Pipeline;
-use Thesis\Http\Server\Router;
-use Thesis\Http\Server\Router\Route;
+use Thesis\Http\Server;
 
-$gzip = new Gzip();
-$router = new Router([
-    Route::post('/import', Pipeline::wrap($import, [new DecodeRequest([$gzip], maxDecodedBytes: 8 * 1024 * 1024)])),
-]);
-$handler = Pipeline::wrap($router, [new EncodeResponse([$gzip])]);
+$server = new Server($config, $handler, decoders: [new Gzip()]);
 ```
 
-`DecodeRequest` streams a request with `Content-Encoding: gzip` to the handler as it reads.
-The handler can use `takeJson()` as usual. Its request keeps the content type and drops the coding,
-compressed length and digests of the encoded bytes. The decoder forwards other trailers after the stream ends.
-Plain requests pass through. The middleware validates the whole coding list before taking the body, then decodes in
-reverse order. An unknown coding or a chain longer than `maxLayers` (4 by default) returns 415 with the configured
-names in `Accept-Encoding`. Each decoder enforces the byte limit on its own output.
-Invalid or incomplete gzip encountered by the handler returns 400. Decoded bytes above `maxDecodedBytes`
-(8 MiB by default) return 413, including during incremental reads. A handler that needs to validate an upload
-before reporting success must read to the end. A read failure while streaming an already committed response closes the connection.
+The server checks the whole Content-Encoding list and applies decoders in reverse order.
+Unsupported codings and chains longer than `maxCodingLayers` (default 4) receive 415 with the supported names
+in Accept-Encoding. Request headers describe the incoming representation.
+A supplied Content-Length measures the encoded payload. Each decoder limits its output to `maxBodyBytes`.
+Malformed streams raise a read error. Before the final response starts, the server returns 400 for malformed input
+and 413 for excess size. Read to EOF to validate the whole upload before reporting success.
 
 `EncodeResponse` uses the request’s `Accept-Encoding` to select a response encoding. It streams the compressed
 body, sets `Content-Encoding` to the selected coding and removes the original length. Compression weakens strong ETags and removes
 digests of the original bytes. The middleware adds `Accept-Encoding` to `Vary` on eligible responses, including
-when the client receives the original body. To enable both directions on every route, wrap the handler with
-`[new EncodeResponse([$gzip]), new DecodeRequest([$gzip])]`.
+when the client receives the original body.
 
 Supply implementations of `Thesis\Http\ContentDecoder` and `Thesis\Http\ContentEncoder` independently.
 Each declares a non-empty list of lowercase HTTP tokens in `$names` and wraps a `Body` through `decode($body, $maxDecodedBytes)`
 or `encode($body)`. The first name is sent in response headers. All names are accepted case-insensitively.
 For example, `Gzip` declares `['gzip', 'x-gzip']` and sends `gzip`. Keep per-stream state on the returned body. Response negotiation uses the client’s weights
 and breaks ties between encoders in registration order. To also accept HTTP `deflate`, pass `[$gzip, new Thesis\Http\ContentCoding\Deflate()]` to
-`DecodeRequest` or `EncodeResponse`. Deflate uses a single zlib-wrapped stream, including its checksum.
+the server constructor’s `decoders` argument or `EncodeResponse`. Deflate uses a single zlib-wrapped stream, including its checksum.
 
 The first middleware receives the request first and the response last.
 Each layer receives `handle(Request $request, Context $context, callable $next)`. It can use
@@ -405,11 +393,7 @@ Server middleware can return a response directly or call `$next()`. After that c
 the middleware can call `$next()` again while its own `handle()` is running. Overlapping calls to the
 same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
-Each call starts at the same next layer. Pass a copy to `$next($request)` to change the message downstream.
-`$next()` forwards the request received by this layer. Copies made with `withHeaders()` or `withAttribute()`
-share the original body handoff. `withBody()` gives the copy its own handoff. When wrapping a stream,
-take the source body once and update any headers that describe the transformed bytes.
-Use the same `Server\Attribute<T>` object to write a typed value with `withAttribute()` and read it with `attribute()`.
+Each call starts at the same next layer with the original request and context.
 The server streams incoming bodies and the pipeline does not buffer them for replay. Once a layer calls
 `takeBody()`, another call on the same request throws a `LogicException`, even if the reader consumed
 no bytes. A `ReplayableBody` lets its owner open another reader, but the request still hands off its body only once.
@@ -522,39 +506,13 @@ Subscribe by the event class in `Thesis\Http\Server\Event`. Listeners run synchr
 | `RequestEnded` | Processing of a parsed request ended, including cancellation and failed writes. Carries the response selected for writing and the intended final status when available, whether the whole response was written, and elapsed time since the parsed head. |
 | `TlsHandshakeFailed`, `ConnectionHandlingFailed` | An exception escaped TLS negotiation or HTTP processing. A listener can accept both with the union type `TlsHandshakeFailed\|ConnectionHandlingFailed`. Each carries the original exception and the connection addresses. |
 
-Request events begin once the server has parsed the head and assigned the request ID. If a custom ID generator throws,
-the connection closes before either request event. A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
+Request events begin once the server has parsed the head. A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.
 The server dispatches `RequestEnded` directly when processing leaves the exchange, including on cancellation.
 Read `$event->response?->headers` for application response headers. The writer has already taken the body.
 A failed write can leave `responseWritten` false with a response present. Cancellation before response selection leaves it null.
-The three request events expose the request as `$event->request`. Use the identity of `$event->request->id` to correlate events,
-including concurrent requests to the same URI. Cast the ID to a string for logs or a response header.
-By default, the server uses `FromHeader` to accept a single `X-Request-Id` of 1 to 128 ASCII letters, digits or
-characters from `._:/-`. A missing, repeated or invalid value uses the fallback generator. It draws 8 random bytes
-at server startup and appends a decimal counter starting at 1 to the 16-digit hexadecimal prefix.
-A client can repeat an accepted ID across requests. To rely on IDs assigned by a proxy, configure it to overwrite the header.
-
-Import `FromHeader` and `Sequential` from `Thesis\Http\Server\RequestIdGenerator` to configure `Server`.
-Pass `requestIdGenerator: new FromHeader(name: 'X-Correlation-Id', fallback: new Sequential('worker-'))`
-to choose the header and fallback. To always generate IDs locally, pass `requestIdGenerator: Sequential::withRandomPrefix()`.
-Use `prefixBytes:` to change the random prefix length.
-When constructing a request directly, pass its string ID, for example `new Request('test-42', 'GET', '/')`.
-Each new request owns a distinct ID object even when the strings match. Calling `takeBody()` in a listener
-claims the body for that listener. For an early 413 or 417 the server exposes the parsed headers and an empty body.
-
-To return the assigned ID to clients, place this middleware first in the pipeline:
-
-```php
-use Thesis\Http\Server\Middleware\Pipeline;
-use Thesis\Http\Server\Middleware\AddRequestIdToResponse;
-
-$handler = Pipeline::wrap($handler, [new AddRequestIdToResponse()]);
-```
-
-It replaces X-Request-Id on responses returned by the handler or inner middleware, including routing errors.
-Custom generators used with this middleware must produce valid header values without leading or trailing spaces or tabs.
-Pass a name to choose another response header. Protocol rejections and the server-generated 500 bypass the pipeline.
+Every request event carries the same request object for its exchange. Use the object as a key to correlate events.
+Calling `takeBody()` in a listener claims the reader for that listener.
 
 ### Server logging
 
@@ -563,7 +521,7 @@ and TLS failures and rejected request heads at debug. The TCP startup message in
 Wildcard listeners use a loopback URL and keep the bound address in the log context.
 
 Register `Server\AccessLog` to log requests. Each `RequestStarted` produces a debug record with its
-`request_id`, method and path.
+method and path.
 The info record at completion adds the status, write outcome and duration in milliseconds. Both records omit the query string.
 
 ```php
@@ -623,27 +581,23 @@ Sizes count bytes. Durations use `Time\Duration`, for example `Thesis\Time\sec(5
 | `tlsHandshakeTimeout` | 10 s | Negotiation when a TLS configuration is supplied |
 | `shutdownTimeout` | 5 s | Finishing active exchanges after shutdown starts |
 
-Use `LimitRequestBody` on an individual route to limit the bytes available to its handler.
-For example, this route accepts up to 256 KiB of plain or gzip-decoded JSON:
+Middleware can tighten either limit before handing the request downstream:
 
 ```php
-use Thesis\Http\ContentCoding\Gzip;
-use Thesis\Http\Server\Middleware\DecodeRequest;
-use Thesis\Http\Server\Middleware\LimitRequestBody;
-use Thesis\Http\Server\Middleware\Pipeline;
-use Thesis\Http\Server\Router\Route;
-
-$route = Route::post('/events', Pipeline::wrap($events, [
-    new DecodeRequest([new Gzip()]),
-    new LimitRequestBody(maxBytes: 256 * 1024),
-]));
+$request->limitBodySize(256 * 1024);
+$request->requireBodyRate(1024);
+return $next();
 ```
 
-If the body size is known and exceeds the limit, the middleware returns 413 before calling the handler.
-For an unknown size it checks bytes as the handler reads or discards them. Read to EOF before reporting
-success when the whole upload must fit. If a streaming response reads the request after its headers have been
-sent, exceeding the limit closes the connection. Place the limit after `DecodeRequest` to count decoded bytes.
-The server-wide `maxBodyBytes` still applies to the incoming payload.
+The smallest byte limit and highest minimum rate apply, regardless of registration order.
+`takeBody()` and helpers that take the body freeze both limits immediately.
+Later changes and repeated attempts to take the body raise `LogicException`.
+`LimitRequestBody($maxBytes)` installs a byte limit on a route.
+
+Size counts decoded bytes, including discarded bytes. The rate counts transport bytes while waiting for input.
+It starts with one second of allowance. Each received byte restores its share of a second at the configured rate,
+up to one second in total. Handler pauses use no allowance. Exhausting it produces 408.
+Once response headers have been sent, a read failure closes the connection.
 
 ### TLS and request expectations
 

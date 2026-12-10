@@ -24,9 +24,14 @@ final class Gzip implements ContentDecoder, ContentEncoder
      */
     public function __construct()
     {
-        if (!\extension_loaded('zlib')) {
+        if (!self::isSupported()) {
             throw new \LogicException('Gzip content coding requires ext-zlib.');
         }
+    }
+
+    public static function isSupported(): bool
+    {
+        return \extension_loaded('zlib');
     }
 
     public function decode(Body $body, int $maxDecodedBytes): Body

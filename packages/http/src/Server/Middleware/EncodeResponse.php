@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Middleware;
 
+use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\ContentCoding\Internal\HeadersForCoding;
 use Thesis\Http\ContentEncoder;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Middleware;
-use Thesis\Http\Server\Middleware\Internal\Codings;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;

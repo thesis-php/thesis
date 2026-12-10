@@ -8,12 +8,12 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Body\IterableBody;
-use Thesis\Http\ContentCoding\Gzip;
+use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
-use Thesis\Http\Server\Middleware\DecodeRequest;
 use Thesis\Http\Server\Middleware\LimitRequestBody;
 use Thesis\Http\Server\Middleware\Pipeline;
+use function Thesis\Http\thrown;
 
 #[Test]
 final readonly class LimitRequestBodyTest
@@ -23,13 +23,6 @@ final readonly class LimitRequestBodyTest
     public function __construct()
     {
         $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
-    }
-
-    public function refusesKnownOversizeBeforeCallingTheHandler(): void
-    {
-        $handler = Pipeline::wrap(static fn() => new Response(204), [new LimitRequestBody(3)]);
-        Assert::same($handler(new Request('test', 'POST', '/', body: 'abcd'), $this->context)->status, 413);
-        Assert::same($handler(new Request('test', 'POST', '/', body: 'abc'), $this->context)->status, 204);
     }
 
     public function countsBothReadAndDiscardAndPreservesTrailersAtTheLimit(): void
@@ -46,26 +39,26 @@ final readonly class LimitRequestBodyTest
 
             return new Headers(['x-end' => 'yes']);
         });
-        $response = $handler(new Request('test', 'POST', '/', body: $exact), $this->context);
+        $response = $handler(new Request('POST', '/', body: $exact), $this->context);
         Assert::same($response->headers->get('x-end'), 'yes');
 
         $large = new IterableBody(['ab', 'cd']);
-        Assert::same($handler(new Request('test', 'POST', '/', body: $large), $this->context)->status, 413);
+        $error = thrown(fn() => $handler(new Request('POST', '/', body: $large), $this->context));
+        Assert::instanceOf($error, DecodingFailed::class);
+        Assert::same($error->status, 413);
     }
 
-    public function limitsTheDecodedJsonPayload(): void
+    public function freezesTheStrictestLimitWhenHandingOffTheBody(): void
     {
-        $handler = Pipeline::wrap(static function (Request $request) {
-            $request->takeJson();
-
-            return new Response(204);
-        }, [new DecodeRequest([new Gzip()]), new LimitRequestBody(3)]);
-
-        foreach (['[1]' => 204, '[12]' => 413] as $json => $status) {
-            $bytes = gzencode($json);
-            \assert($bytes !== false);
-            $request = new Request('test', 'POST', '/', ['content-encoding' => 'gzip'], $bytes);
-            Assert::same($handler($request, $this->context)->status, $status);
+        foreach ([[3, 5], [5, 3]] as [$first, $second]) {
+            $request = new Request('POST', '/', body: new IterableBody(['abcd']));
+            $request->limitBodySize($first);
+            $request->limitBodySize($second);
+            $body = $request->takeBody();
+            Assert::instanceOf(thrown(static fn() => $request->takeBody()), \LogicException::class);
+            Assert::instanceOf(thrown(static fn() => $request->limitBodySize(1)), \LogicException::class);
+            Assert::instanceOf(thrown(static fn() => $request->requireBodyRate(100)), \LogicException::class);
+            Assert::instanceOf(thrown($body->discard(...)), DecodingFailed::class);
         }
     }
 }

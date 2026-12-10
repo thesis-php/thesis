@@ -14,7 +14,7 @@ interface Middleware
      * While handle() is running, it can call $next again after a previous call returns or throws.
      * Calling $next concurrently or after this invocation of handle() ends throws a \LogicException.
      *
-     * @param callable(Request=): Response $next
+     * @param callable(): Response $next
      */
     public function handle(Request $request, Context $context, callable $next): Response;
 }

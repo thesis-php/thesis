@@ -14,7 +14,10 @@ use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
 use Time\Duration;
+use function Thesis\Async\now;
 use function Thesis\Async\throwIfCancelled;
+use function Thesis\Time\sec;
+use function Thesis\Time\toSecFloat;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -24,6 +27,8 @@ use const Thesis\Time\ZERO_DURATION;
  */
 final class BodyInput implements Reader
 {
+    private float $credit = 1.0;
+
     private ?Pacer $pacer = null;
 
     /**
@@ -34,6 +39,7 @@ final class BodyInput implements Reader
         private readonly Reader $input,
         private readonly Duration $idleTimeout,
         public readonly int $maxBodyBytes,
+        public readonly BodyReadLimits $limits = new BodyReadLimits(),
     ) {}
 
     /**
@@ -50,6 +56,29 @@ final class BodyInput implements Reader
 
     public function read(int $max): ?string
     {
+        $rate = $this->limits->minBytesPerSecond;
+
+        if ($rate !== null) {
+            $start = now();
+            $timeout = min(sec(max(0.0, $this->credit)), $this->idleTimeout);
+
+            try {
+                $bytes = ioTimeoutOr($timeout, fn() => $this->input->read($max), default: false);
+            } finally {
+                $this->credit -= toSecFloat(now()->sub($start));
+            }
+
+            if ($bytes === false || $this->credit <= 0) {
+                throw new MalformedMessage('The request body did not arrive in time.', Status::REQUEST_TIMEOUT);
+            }
+
+            if ($bytes !== null) {
+                $this->credit = min(1.0, $this->credit + \strlen($bytes) / $rate);
+            }
+
+            return $bytes;
+        }
+
         if ($this->input instanceof Socket && $this->idleTimeout > ZERO_DURATION) {
             throwIfCancelled();
             $pacer = $this->pacer ??= new Pacer(perTick: 2);

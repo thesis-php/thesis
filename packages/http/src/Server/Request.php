@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Thesis\Http\Body;
+use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Cookies;
 use Thesis\Http\Headers;
+use Thesis\Http\Server\Internal\BodyReadLimits;
+use Thesis\Http\Server\Internal\LimitedBody;
 use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\Internal\PendingBody;
+use Thesis\Http\Status;
 use Thesis\Net\Address;
 use Thesis\Net\InetAddress;
 use Thesis\Net\TlsInfo;
@@ -27,13 +31,6 @@ use const Thesis\Http\EMPTY_HEADERS;
  */
 final class Request
 {
-    public readonly RequestId $id;
-
-    /**
-     * @var array<int, array{Attribute<*>, mixed}>
-     */
-    private array $attributes = [];
-
     public readonly ?string $clientIp;
 
     public readonly Headers $headers;
@@ -69,13 +66,11 @@ final class Request
     }
 
     /**
-     * @param non-empty-string $id
      * @param non-empty-string $method
      * @param HeadersInput $headers
      * @throws InvalidUriException if the URI string is invalid
      */
     public function __construct(
-        string $id,
         public readonly string $method,
         string|Uri $uri,
         array|Headers $headers = EMPTY_HEADERS,
@@ -84,8 +79,8 @@ final class Request
         public readonly ?Address $remoteAddress = null,
         public readonly ?TlsInfo $tls = null,
         ?string $clientIp = null,
+        private readonly BodyReadLimits $limits = new BodyReadLimits(),
     ) {
-        $this->id = new RequestId($id);
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);
@@ -93,42 +88,21 @@ final class Request
     }
 
     /**
-     * @param HeadersInput $headers
+     * @throws \ValueError if the maximum size is negative
+     * @throws \LogicException if the reader has already been taken
      */
-    public function withHeaders(array|Headers $headers): self
+    public function limitBodySize(int $maxBytes): void
     {
-        return clone($this, ['headers' => Headers::normalize($headers), 'parsedCookies' => null]);
-    }
-
-    public function withBody(string|Body $body): self
-    {
-        return clone($this, ['pendingBody' => new PendingBody($body)]);
+        $this->limits->limitBodySize($maxBytes);
     }
 
     /**
-     * @template T
-     * @param Attribute<T> $key
-     * @param T $value
+     * @throws \ValueError if the minimum rate is not positive
+     * @throws \LogicException if the reader has already been taken
      */
-    public function withAttribute(Attribute $key, mixed $value): self
+    public function requireBodyRate(int $minBytesPerSecond): void
     {
-        $attributes = $this->attributes;
-        $attributes[spl_object_id($key)] = [$key, $value];
-
-        return clone($this, ['attributes' => $attributes]);
-    }
-
-    /**
-     * @template T
-     * @param Attribute<T> $key
-     * @return T|null
-     */
-    public function attribute(Attribute $key): mixed
-    {
-        /** @var T|null */
-        $value = $this->attributes[spl_object_id($key)][1] ?? null;
-
-        return $value;
+        $this->limits->requireBodyRate($minBytesPerSecond);
     }
 
     /**
@@ -138,7 +112,28 @@ final class Request
      */
     public function takeBody(): Body
     {
-        return $this->pendingBody->take();
+        $body = $this->pendingBody->take();
+        $this->limits->freeze();
+
+        try {
+            if ($this->limits->maxBytes !== null) {
+                $size = $body->size;
+
+                if ($size === null) {
+                    return new LimitedBody($body, $this->limits->maxBytes);
+                }
+
+                if ($size > $this->limits->maxBytes) {
+                    throw new DecodingFailed('The request body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
+                }
+            }
+
+            return $body;
+        } catch (\Throwable $error) {
+            $body->close();
+
+            throw $error;
+        }
     }
 
     /**
@@ -157,7 +152,16 @@ final class Request
         int $flags = 0,
         int $limit = Body::DEFAULT_BUFFER_LIMIT,
     ): mixed {
-        return $this->pendingBody->takeJson($associative, $depth, $flags, $limit);
+        $body = $this->takeBody();
+        $bytes = $body->readAll($limit);
+        $body->close();
+
+        return json_decode(
+            json: $bytes,
+            associative: $associative,
+            depth: $depth,
+            flags: $flags | JSON_THROW_ON_ERROR,
+        );
     }
 
     /**

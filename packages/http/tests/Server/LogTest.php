@@ -26,7 +26,7 @@ final class LogTest
         $dispatcher = new Dispatcher([new AccessLog($logger)]);
         Assert::false($dispatcher->listens(Event\ServerStarted::class));
         Assert::false($dispatcher->listens(Event\ConnectionHandlingFailed::class));
-        $request = new Request('test-42', 'GET', '/users/42?token=secret');
+        $request = new Request('GET', '/users/42?token=secret');
         $dispatcher->dispatch(new RequestStarted($request));
         $dispatcher->dispatch(new RequestEnded(
             request: $request,
@@ -36,11 +36,9 @@ final class LogTest
         ));
 
         Assert::same($logger->records, [['debug', 'Received {method} {path}', [
-            'request_id' => 'test-42',
             'method' => 'GET',
             'path' => '/users/42',
         ]], ['info', '{method} {path}', [
-            'request_id' => 'test-42',
             'method' => 'GET',
             'path' => '/users/42',
             'status' => 200,

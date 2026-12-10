@@ -25,9 +25,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 - Cors wraps any handler. For a route-specific policy, register OPTIONS on the same path so preflights reach it.
 
-- One Context per server holds its error handler and dispatcher. Server startup creates the default request ID generator once for all listeners and connections. The request carries the socket addresses, TLS and resolved client IP.
-- Server middleware delegates with `$next()` or `$next($copy)`. It can call again after the previous call returns or throws.
-  Each call passes the layer’s request or an explicit copy and the original context. Reject overlapping
+- One Context per server holds its error handler and dispatcher. The request carries the socket addresses, TLS and resolved client IP.
+- Server middleware delegates with `$next()`. It can call again after the previous call returns or throws.
+  Each call passes the original request and context. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
   wraps any handler and keeps delegation state local to each middleware invocation. Rejected: passing one mutable
   cursor to every layer. If an inner layer returns early, a second call from the outer layer could skip it.
@@ -47,7 +47,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - Trailer fields may be pending until the reader finishes.
-- Each new request wraps its required string ID in a fresh RequestId. Only copies share that object. Header and attribute copies share the body handoff. A replacement body has its own handoff.
+- A request has one identity and one body handoff.
   A handler can copy an outgoing response to change its status, headers or body.
   All metadata copies of a response share one body handoff. A replacement body has its own handoff.
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
@@ -140,10 +140,12 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
 - Encoded and decoded readers own a single source and zlib context. Keep them non-cloneable.
-- A route limit counts the body at its position in the pipeline. Check a known size before calling the handler.
+- Freeze both limits when the reader is taken. Count decoded payload for size and transport waits for rate.
+  Each exchange owns its limits and rate allowance. Its transport reader never retains the request.
   For a stream at the limit, read once more to distinguish EOF and trailers from an extra byte.
 - Codecs declare the canonical name first and any aliases after it. Match all names case-insensitively and advertise only canonical names.
 - Skip identity and empty list elements when counting request coding layers.
+- Resolve supported built-in decoders once in the server constructor. An explicit list replaces the defaults.
 - Validate every request coding before taking the body. Apply decoders in reverse order and limit each layer. Negotiate one response encoder, breaking ties in registration order.
 - HTTP deflate uses a single zlib-wrapped stream. Reject trailing data. Only gzip accepts consecutive members.
 - Gzip limits the sum of decoded bytes across gzip members and reads. Validate through the end of the HTTP body so truncation and trailing garbage surface. Decoding is lazy, including checksum validation.
@@ -158,8 +160,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - For HEAD, the server writer frames an ordinary handler response with an empty wire body. The exchange
   still closes the original body. An empty handler body may stand in for an unknown representation length.
 - Server\Log and Server\AccessLog subscribe independently to server events and request events respectively.
-- AddRequestIdToResponse writes the assigned request ID even if the incoming header or the handler supplied a different value.
-- RequestEnded includes time spent assigning the ID. It exposes the response selected for writing even if the write fails.
+- RequestEnded exposes the response selected for writing even if the write fails.
   Cancellation before selection leaves it null. A later body cleanup failure preserves a completed write.
 - The writer takes the response body once, uses it for framing and writing, and closes it even on failure.
   Keep the incoming decoder to check for a direct echo and to decide whether the connection can be reused.
@@ -179,7 +180,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   `Router::$list` contains each registered Route once in input order.
 - Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
-- Route handlers receive the request and the server context. $request->attribute(ROUTE_MATCH) reads the typed attribute attached to the routed copy.
+- routeMatch($request) exposes the active match. Restore the previous match in finally.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
 - Special targets have no route match. Dispatch answers
   `OPTIONS *` with 204 and rejects authority-form `CONNECT` with 501 because the server does not implement tunnels.
@@ -187,7 +188,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Resolve RequestStarted, RequestEnded, ConnectionAccepted and ConnectionClosed once per listener with Dispatcher::for().
   Dispatch error events directly when the error occurs.
   The router checks for listeners before creating RouteMatched.
-  RequestStarted, RouteMatched and RequestEnded carry their own version of the request. Generate one ID before RequestStarted. Copies retain the same RequestId. The default FromHeader reads X-Request-Id and uses Sequential with a per-instance random prefix as its fallback. Sequential appends the counter directly to the prefix. FromHeader preserves a valid single ID and delegates with the original headers otherwise. A cached request head and URI can serve several keep-alive requests.
+  RequestStarted, RouteMatched and RequestEnded carry the same request object.
 - Match the trusted proxy against the TCP peer once per connection. Read the client IP and scheme from each
   request because the proxy can reuse a connection across clients.
 - Configure the error handler on the server. Middleware and the router receive the same Context, which exposes the configured ErrorHandler as $errorHandler.
@@ -350,8 +351,8 @@ The server codec lives in `Server\Internal\Http1`. Content-Length and chunk size
 - The number of fields is limited before the fields get into an array: PHP arrays do not randomize their hash,
   so thousands of colliding names would make the parsing quadratic.
 - The head formatter rejects `Fields::OF_CONNECTION` in message headers, with the representation-length
-  exception above. The request parser extracts framing
-  before handing headers to the application, so forwarding a message leaves each hop in charge of its framing.
+  exception above. The parser extracts framing before dispatch. The server exposes an explicit Content-Length
+  as the size of the incoming encoded payload, even when the application reads decoded bytes.
 
 ### Decisions
 

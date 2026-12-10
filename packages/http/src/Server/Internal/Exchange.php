@@ -7,7 +7,11 @@ namespace Thesis\Http\Server\Internal;
 use Thesis\Async\Cancelled;
 use Thesis\Dispatcher;
 use Thesis\Http\Body;
+use Thesis\Http\ContentCoding\DecodingFailed;
+use Thesis\Http\ContentCoding\Internal\Codings;
+use Thesis\Http\ContentDecoder;
 use Thesis\Http\Method;
+use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
@@ -18,7 +22,6 @@ use Thesis\Http\Server\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\Version;
 use Thesis\Http\Server\Request;
-use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
@@ -63,11 +66,13 @@ final class Exchange
 
     /**
      * @param Handler $handler
+     * @param Codings<ContentDecoder> $decoders
      */
     public function run(
         callable $handler,
         Context $context,
-        RequestIdGenerator $requestIdGenerator,
+        Config $config,
+        Codings $decoders,
         ?Dispatcher $requestStarted,
         ?Dispatcher $requestEnded,
     ): bool {
@@ -82,27 +87,70 @@ final class Exchange
             default => null,
         };
 
+        $layers = [];
+        $encoding = $this->head->headers->get('content-encoding');
+
+        if ($rejection === null && $encoding !== null) {
+            foreach (explode(',', $encoding) as $token) {
+                $token = trim($token);
+
+                if ($token === '' || strcasecmp($token, 'identity') === 0) {
+                    continue;
+                }
+
+                $decoder = $decoders->byName[$decoders->canonical($token) ?? ''] ?? null;
+
+                if ($decoder === null || \count($layers) >= $config->maxCodingLayers) {
+                    $rejection = Status::UNSUPPORTED_MEDIA_TYPE;
+                    $layers = [];
+                    break;
+                }
+
+                $layers[] = $decoder;
+            }
+        }
+
         if ($rejection === null) {
             $this->prepareBody($expect);
         }
 
+        $body = $this->bodyReader ?? $this->decoder ?? EMPTY_BODY;
+
+        try {
+            foreach (array_reverse($layers) as $decoder) {
+                $body = $decoder->decode($body, $config->maxBodyBytes);
+            }
+        } catch (DecodingFailed $error) {
+            $body->close();
+            $body = EMPTY_BODY;
+            $rejection = $error->status;
+        } catch (\Throwable $error) {
+            $body->close();
+
+            throw $error;
+        }
+
         $request = new Request(
-            id: $requestIdGenerator->next($this->head->headers),
             method: $this->head->method,
             uri: $this->head->uri,
-            headers: $this->head->headers,
-            body: $this->bodyReader ?? $this->decoder ?? EMPTY_BODY,
+            headers: $this->head->framing === Framing::Length
+                ? $this->head->headers->with('content-length', (string) $this->head->length)
+                : $this->head->headers,
+            body: $body,
             localAddress: $this->socket?->localAddress,
             remoteAddress: $this->socket?->remoteAddress,
             tls: $this->socket?->tls,
             clientIp: $this->head->clientIp,
+            limits: $this->input->limits,
         );
 
         try {
             $requestStarted?->dispatch(new Event\RequestStarted($request));
 
             if ($rejection !== null) {
-                $this->writeError($rejection);
+                $this->writeError($rejection, $rejection === Status::UNSUPPORTED_MEDIA_TYPE
+                    ? ['accept-encoding' => implode(', ', array_keys($decoders->byName))]
+                    : []);
 
                 return false;
             }
@@ -243,6 +291,12 @@ final class Exchange
 
         $failure = $this->bodyReader?->failure;
 
+        if ($error instanceof DecodingFailed || $error instanceof MalformedMessage) {
+            $this->writeError($error->status);
+
+            return;
+        }
+
         if ($failure instanceof MalformedMessage) {
             $this->writeError($failure->status);
 
@@ -301,11 +355,12 @@ final class Exchange
 
     /**
      * @param int<400, 599> $status
+     * @param array<non-empty-string, string> $headers
      */
-    private function writeError(int $status): void
+    private function writeError(int $status, array $headers = []): void
     {
         $this->status = $status;
-        $this->response = new Response($status);
+        $this->response = new Response($status, headers: $headers);
         [, $bytes] = $this->output->encodeHead(
             response: $this->response,
             body: $this->response->takeBody(),

@@ -26,7 +26,6 @@ final readonly class AccessLog implements Subscriber
     private function started(Event\RequestStarted $event): void
     {
         $this->logger->debug('Received {method} {path}', [
-            'request_id' => (string) $event->request->id,
             'method' => $event->request->method,
             'path' => $event->request->uri->getRawPath(),
         ]);
@@ -35,7 +34,6 @@ final readonly class AccessLog implements Subscriber
     private function ended(Event\RequestEnded $event): void
     {
         $this->logger->info('{method} {path}', [
-            'request_id' => (string) $event->request->id,
             'method' => $event->request->method,
             'path' => $event->request->uri->getRawPath(),
             'status' => $event->status,

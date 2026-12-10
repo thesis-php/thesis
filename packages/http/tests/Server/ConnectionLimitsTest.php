@@ -15,10 +15,12 @@ use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Io\StringReader;
 use Thesis\Io\WriteFailed;
 use Thesis\TestoPlugin\VirtualTime;
+use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Http\serverContext;
 use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
+use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -54,6 +56,32 @@ final class ConnectionLimitsTest
             Assert::same($ended->status, $status);
             Assert::same($ended->response?->status, $status);
             Assert::true($ended->responseWritten);
+            Assert::string($output->bytes)->startsWith("HTTP/1.1 {$status} ");
+        }
+    }
+
+    #[VirtualTime]
+    public function appliesTheStrictestRateOnlyWhileWaitingForInput(): void
+    {
+        foreach ([[2, 10, 408], [10, 2, 408], [2, 2, 200]] as [$first, $second, $status]) {
+            $input = new TimedReader([
+                [null, "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\nConnection: close\r\n\r\n"],
+                [ms(500), 'a'],
+                [ms(500), 'b'],
+                [ms(500), 'c'],
+            ]);
+            $output = new RecordingWriter();
+            $connection = new Connection($input, $output, new Config('/test.sock'));
+            $connection->run(serverContext(), static function (Request $request) use ($first, $second) {
+                $request->requireBodyRate($first);
+                $request->requireBodyRate($second);
+                $body = $request->takeBody();
+                $body->read(1);
+                delay(sec(10));
+                $body->discard();
+
+                return new Response();
+            });
             Assert::string($output->bytes)->startsWith("HTTP/1.1 {$status} ");
         }
     }
