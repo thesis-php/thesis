@@ -76,6 +76,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   and no component: 0 % of code that another tool checks (`phpstan-extension`). A package out of the job `infect`
   (`requireFullMsi`) has no mutation badge: nothing sends its score, the badge would say `unknown`.
   Rejected: the badge of the CI of the monorepo: it is one for all the packages and says nothing of this one.
+  The license badge shows MIT even before the first release and links to the split repository’s LICENSE.
   Shields.io serves the coverage image so readers can see it when direct requests to Codecov return 403.
   The downloads of Packagist: a new package shows a number near zero.
   The table of packages in the root `README.md` has the release badge of each library. Composer projects are linked separately.

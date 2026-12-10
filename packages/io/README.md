@@ -5,7 +5,7 @@
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/io/php)](https://packagist.org/packages/thesis/io)
 [![Release](https://img.shields.io/github/v/release/thesis-php/io)](https://github.com/thesis-php/io/releases)
-[![License](https://img.shields.io/packagist/l/thesis/io)](https://github.com/thesis-php/io/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/io/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
 [![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=io)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/io/src)
 [![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dio)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=io)

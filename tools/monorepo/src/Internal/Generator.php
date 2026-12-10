@@ -530,7 +530,7 @@ final class Generator
             <!-- #region badges -->
             [![PHP](https://img.shields.io/packagist/dependency-v/{$package->name}/php)]({$packagist})
             [![Release](https://img.shields.io/github/v/release/{$split})](https://github.com/{$split}/releases)
-            [![License](https://img.shields.io/packagist/l/{$package->name})]({$license})
+            [![License](https://img.shields.io/badge/license-MIT-blue)]({$license})
             [![PHPStan](https://img.shields.io/badge/PHPStan-level%20{$level}-brightgreen)](https://github.com/{$monorepo}/blob/{$branch}/phpstan.neon){$coverage}{$mutation}
             <!-- #endregion badges -->
 

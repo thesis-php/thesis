@@ -5,7 +5,7 @@
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/demo/php)](https://packagist.org/packages/thesis/demo)
 [![Release](https://img.shields.io/github/v/release/thesis-php/demo)](https://github.com/thesis-php/demo/releases)
-[![License](https://img.shields.io/packagist/l/thesis/demo)](https://github.com/thesis-php/demo/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/demo/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
 <!-- #endregion badges -->
 

@@ -5,7 +5,7 @@
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/wasm/php)](https://packagist.org/packages/thesis/wasm)
 [![Release](https://img.shields.io/github/v/release/thesis-php/wasm)](https://github.com/thesis-php/wasm/releases)
-[![License](https://img.shields.io/packagist/l/thesis/wasm)](https://github.com/thesis-php/wasm/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/wasm/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
 <!-- #endregion badges -->
 

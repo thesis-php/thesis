@@ -276,7 +276,7 @@ final readonly class GeneratorTest
             <!-- #region badges -->
             [![PHP](https://img.shields.io/packagist/dependency-v/thesis/bytes/php)](https://packagist.org/packages/thesis/bytes)
             [![Release](https://img.shields.io/github/v/release/thesis-php/bytes)](https://github.com/thesis-php/bytes/releases)
-            [![License](https://img.shields.io/packagist/l/thesis/bytes)](https://github.com/thesis-php/bytes/blob/main/LICENSE)
+            [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/bytes/blob/main/LICENSE)
             [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
             <!-- #endregion badges -->
 
