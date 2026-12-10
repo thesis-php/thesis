@@ -85,7 +85,7 @@ export async function prepareGuides(groups, base) {
   for (const pkg of Object.values(groups).flat()) {
     const root = '/' + pkg.dir + '/';
     const releases = Object.keys(versions[pkg.dir]);
-    const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : releases.find(version => version.endsWith('.x')) ?? 'dev';
+    const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : releases[0] ?? 'dev';
     const choices = [...releases, 'dev'];
     defaults[pkg.dir] = root + defaultVersion + '/';
     for (const version of choices) {

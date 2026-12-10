@@ -1,4 +1,4 @@
-"""Export package documentation for exact releases and maintained minor series."""
+"""Export package documentation for each released minor series."""
 
 import json
 from pathlib import Path
@@ -37,17 +37,13 @@ packages = {pkg["dir"] for group in json.loads(Path("docs/catalog.json").read_te
 versions = {name: {} for name in packages}
 for tag in git("tag", "--sort=-version:refname", "--list", "*/v*").decode().splitlines():
     name, version = tag.split("/", 1)
-    match = re.fullmatch(r"v(\d+\.\d+)\.\d+(-(alpha|beta|RC)\d+)?", version)
+    match = re.fullmatch(r"v(\d+\.\d+)\.\d+", version)
     if name not in packages or not match:
         continue
-    export(name, version, tag)
     series = match[1] + ".x"
-    if not match[2] and series not in versions[name]:
-        ref = series_source(tag)
-        versions[name][series] = ref
-        if ref == tag:
-            (archive / name / series).symlink_to(version, target_is_directory=True)
-        else:
-            export(name, series, ref)
-    versions[name][version] = tag
+    if series in versions[name]:
+        continue
+    ref = series_source(tag)
+    export(name, series, ref)
+    versions[name][series] = ref
 (archive / "versions.json").write_text(json.dumps(versions))

@@ -8,8 +8,7 @@ const component = computed(() => page.value.relativePath.split('/')[0]);
 const version = computed(() => page.value.relativePath.split('/')[1]);
 const choices = computed(() => {
   const releases = theme.value.versions[component.value];
-  if (!releases) return [];
-  return [...releases.filter(release => release.endsWith('.x') || release === version.value), 'dev'];
+  return releases ? [...releases, 'dev'] : [];
 });
 
 function switchVersion(event) {

@@ -20,7 +20,7 @@ The workflow builds with `make docs` and publishes `docs/.vitepress/dist/`.
 
 Unversioned component and chapter URLs open the highest stable minor series, for example
 `/time/0.4.x/`. Before the first stable release they open `/time/dev/`.
-The version selector offers minor series and `dev`. A direct link to `/<component>/vX.Y.Z/` opens the original pages of that tag and shows it as the current version.
+The version selector offers minor series and `dev`.
 With `make docs-dev`, unversioned URLs open the working tree under `/<component>/dev/`.
 
 Each minor series uses its highest stable package tag. For that release the site reads the
@@ -31,6 +31,6 @@ For example, `dispatcher/v0.4.0-docs-10` follows `dispatcher/v0.4.0-docs-9`. Onc
 Run `$release-docs dispatcher` to publish the committed README, docs and assets for the latest
 stable release of that component. The skill takes an optional release and source commit.
 It pushes one immutable monorepo tag when the documentation differs. Pages rebuilds on main.
-The exact release URL continues to show the original package README and chapters.
+The original README and chapters of each release are available at its tag on GitHub.
 
 Fetch tags before a local build to include documentation revisions published by others.

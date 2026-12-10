@@ -17,7 +17,7 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   the maintenance workflow and release tooling before pushing. Put the fix and its documentation in
   the package and prepare the next stable patch heading as on main. After checks, CI releases only that
   component and mirrors its tag in the monorepo. The split branch stays on main. CI then dispatches
-  the Pages build on main, which includes the new tag alongside all the other versions.
+  the Pages build on main, which refreshes the minor series from the new tag.
 - **The tag decides.** A heading whose tag `vX.Y.Z` exists is released: only what is missing of it is made,
   the split repository's GitHub Release at the tagged commit and the matching monorepo release,
   with the notes of the changelog as it is now. A tag of the version without `v` is of an older package
@@ -60,7 +60,7 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
     the archives that GitHub attaches are of the whole monorepo. `prerelease` and `make_latest` are those
     of the split repository, so the latest release of the monorepo is the last stable one of any package.
   - The split tags determine release versions. Maintenance builds check the base commit and dependency versions
-    against split tags too. Exact-version documentation comes from those monorepo tags. Minor series pages can use a later
+    against split tags too. Minor series pages use the newest stable monorepo tag in the series or a later
     documentation tag for that release. The `release-docs` skill publishes those tags in the monorepo
     only. Their form is `<package>/vX.Y.Z-docs-N`, with N starting at 1 (see `docs/README.md`).
   - Trap: GitHub refuses a tag at a commit whose `.github/workflows/` differ from the workflows on `main`
