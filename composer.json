@@ -96,6 +96,7 @@
         "thesis/formatter": "0.2.x-dev",
         "thesis/hot-reload": "0.5.x-dev",
         "thesis/http": "0.1.x-dev",
+        "thesis/http-client": "0.1.x-dev",
         "thesis/io": "0.1.x-dev",
         "thesis/logger": "0.1.x-dev",
         "thesis/net": "0.1.x-dev",
@@ -120,7 +121,10 @@
             "Thesis\\Cache\\": "packages/cache/src/",
             "Thesis\\Formatter\\": "packages/formatter/src/",
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
-            "Thesis\\Http\\": "packages/http/src/",
+            "Thesis\\Http\\": [
+                "packages/http/src/",
+                "packages/http-client/src/"
+            ],
             "Thesis\\Io\\": "packages/io/src/",
             "Thesis\\Net\\": "packages/net/src/",
             "Thesis\\PhpstanExtension\\": "packages/phpstan-extension/src/",
@@ -164,7 +168,10 @@
             "Thesis\\Cache\\": "packages/cache/tests/",
             "Thesis\\Formatter\\": "packages/formatter/tests/",
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",
-            "Thesis\\Http\\": "packages/http/tests/",
+            "Thesis\\Http\\": [
+                "packages/http/tests/",
+                "packages/http-client/tests/"
+            ],
             "Thesis\\Http\\Benchmarks\\": "packages/http/benchmarks/",
             "Thesis\\Io\\": "packages/io/tests/",
             "Thesis\\Monorepo\\": "tools/monorepo/src/",

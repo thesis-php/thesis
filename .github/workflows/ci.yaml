@@ -181,6 +181,7 @@ jobs:
           - amqp
           - async-trace
           - http
+          - http-client
           - process
           - testo-plugin
     steps:

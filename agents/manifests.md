@@ -52,7 +52,8 @@ or changing the public API of a package that others use. How the generator works
   (`benchmarks.md`). Without `tests/` (`phpstan-extension`, checked by `make phpstan`) the package gets
   no Testo suite and no `autoload-dev`.
 - `nestedNamespace: true` uses each hyphen in the package name as a namespace separator.
-- `rootEntry: true` sets the PSR-4 prefix of `src/` and `tests/` to `Thesis\`. The root `composer.json`
+- `rootEntry: true` maps `src/` and `tests/` to the parent of the package namespace.
+  For example, `http-client` with `nestedNamespace: true` maps `src/Client.php` to `Thesis\Http\Client`. The root `composer.json`
   lists both directories under that prefix. See [php-api.md](php-api.md) for which symbols belong there.
   A root class lives in `src/Dispatcher.php`, for example, and its test in `tests/DispatcherTest.php`.
   Root functions share `src/api.php`. Other declarations live under `src/<Name>/` and `tests/<Name>/`,

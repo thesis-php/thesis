@@ -28,9 +28,9 @@ final readonly class Manifest
      *     php defaults to the constraint of monorepo.php
      * @param array<non-empty-string, non-empty-string> $requireDev package and platform requirements for development and tests.
      *     Use the same constraint format as $require.
-     * @param bool $rootEntry the entry point of the package is named after it and lives in the root namespace:
+     * @param bool $rootEntry the entry point lives in the parent of the package namespace:
      *     the class Thesis\<PascalCaseDir> in src/<PascalCaseDir>.php or the function Thesis\<camelCaseDir>()
-     *     in src/api.php. The psr-4 prefix of src/ and tests/ is then Thesis\, the rest of them is
+     *     in src/api.php. For a single segment the prefix is Thesis\; nested packages use its parent. Other types live
      *     in src/<PascalCaseDir>/ and tests/<PascalCaseDir>/, the test of the entry is tests/<PascalCaseDir>Test.php
      * @param list<non-empty-string> $files additional autoload files, relative to the package. PHP files in
      *     src/ without a class, an interface, a trait or an enum are discovered automatically.

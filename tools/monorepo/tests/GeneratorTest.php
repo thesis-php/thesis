@@ -189,6 +189,7 @@ final readonly class GeneratorTest
             ->file('packages/event-bus/tests/EventBusTest.php', "<?php\n\nfinal class EventBusTest {}\n")
             ->file('packages/retry/tests/RetryTest.php', "<?php\n\nfinal class RetryTest {}\n")
             ->package('event-bus', 'rootEntry: true')
+            ->package('http-client', 'rootEntry: true, nestedNamespace: true')
             ->package('retry', 'rootEntry: true')
             ->package('time')
         ;
@@ -201,6 +202,7 @@ final readonly class GeneratorTest
         Assert::same($root['autoload'] ?? null, [
             'psr-4' => [
                 'Thesis\\' => ['packages/event-bus/src/', 'packages/retry/src/'],
+                'Thesis\Http\\' => 'packages/http-client/src/',
                 'Thesis\Time\\' => 'packages/time/src/',
             ],
         ]);

@@ -10,7 +10,6 @@ use Testo\Test;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
-use Thesis\Http\Client;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config\TcpEndpoint;
@@ -738,7 +737,6 @@ final class ServerTest
                     ]),
                     handler: static function (Request $request) use ($received) {
                         if ($request->tls !== null) {
-                            Assert::same($request->body->readBytes(), 'payload');
                             $received->complete([$request->uri->getScheme(), $request->tls->alpnProtocol]);
                         }
 
@@ -758,18 +756,18 @@ final class ServerTest
                 Assert::same($buffer->readUntil("\r\n"), 'HTTP/1.1 204 No Content');
                 $plain->close();
                 \assert($address instanceof InetAddress);
-                $client = new Client(
+                $client = connect(
+                    host: '127.0.0.1',
+                    port: $address->port,
                     tls: new ClientTls(
                         peerName: 'localhost',
                         caFile: $certificate->certFile,
                         alpnProtocols: ['http/1.1'],
                     ),
-                    maxIdleConnections: 0,
                 );
 
                 try {
-                    $request = new Client\Request('POST', "https://{$address}/", body: 'payload');
-                    Assert::same($client->send($request)->status, Status::NO_CONTENT);
+                    $client->write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
                     Assert::same(['https', 'http/1.1'], $received->await());
 
                     $unsupported = connect(
@@ -789,6 +787,7 @@ final class ServerTest
                     }
                 } finally {
                     $server->stop();
+                    $client->close();
                 }
 
             }));

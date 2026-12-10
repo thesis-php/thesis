@@ -36,7 +36,16 @@ final class Package
      * @var non-empty-string the psr-4 prefix of src/ and tests/
      */
     public string $namespace {
-        get => $this->manifest->rootEntry ? Monorepo::ROOT_NAMESPACE : $this->packageNamespace;
+        get {
+            if (!$this->manifest->rootEntry) {
+                return $this->packageNamespace;
+            }
+
+            $separator = strrpos($this->packageNamespace, '\\', offset: -2);
+            \assert($separator !== false);
+
+            return substr($this->packageNamespace, 0, $separator) . '\\';
+        }
     }
 
     /**

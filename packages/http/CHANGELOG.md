@@ -15,6 +15,8 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 
 ### Changed
 
+- Install `thesis/http-client` to use `Thesis\Http\Client`.
+
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
 - Import route definitions, match results and the ROUTE_MATCH context key from `Thesis\Http\Server\Router`.
@@ -51,8 +53,6 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
 - Set the minimum incoming transport rate with `Config::$minBodyBytesPerSecond`.
 
 - Add `Headers::withVary()` to merge field names when composing middleware.
-
-- Send HTTP requests with `Client`, constructor middleware, pooled connections and streamed uploads and responses.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
   and a configurable preflight cache lifetime.

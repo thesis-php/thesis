@@ -13,11 +13,13 @@ use Thesis\Http\Client;
 use Thesis\Http\Client\Stub\CallbackMiddleware;
 use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
+use Thesis\Net\Certificate;
+use Thesis\Net\ClientTls;
+use Thesis\Net\ServerTls;
 use Time\Duration;
 use Uri\Rfc3986\Uri;
 use function Thesis\Async\async;
 use function Thesis\Async\timeout;
-use function Thesis\Http\thrown;
 use function Thesis\Net\listen;
 use function Thesis\Net\socketPair;
 use const Thesis\Http\EMPTY_BODY;
@@ -45,7 +47,7 @@ final class ClientTest
         Assert::same($response->headers->get('attempt'), 'second');
         Assert::null($request->headers->get('X-Attempt'));
         \assert($saved instanceof Next);
-        Assert::same(thrown(static fn() => $saved->proceed($request))->getMessage(), 'The middleware invocation has ended.');
+        Assert::same(self::thrown(static fn() => $saved->proceed($request))->getMessage(), 'The middleware invocation has ended.');
     }
 
     public function aShortCircuitClosesTheUploadAndConsumesItsHandoff(): void
@@ -55,8 +57,8 @@ final class ClientTest
         $copy = $request->withUri('https://example.test');
         $client = new Client(middleware: [new CallbackMiddleware(static fn() => new Response(403))]);
         Assert::same($client->send($copy)->status, 403);
-        Assert::true(thrown(static fn() => $upload->read(1)) instanceof StreamClosed);
-        Assert::true(thrown(static fn() => $client->send($request)) instanceof \LogicException);
+        Assert::true(self::thrown(static fn() => $upload->read(1)) instanceof StreamClosed);
+        Assert::true(self::thrown(static fn() => $client->send($request)) instanceof \LogicException);
     }
 
     public function closingAnUnreadResponseFreesTheOnlySlot(): void
@@ -183,5 +185,66 @@ final class ClientTest
             $client = new Client(connector: static fn() => $socket);
             Assert::same($client->send(new Request('POST', 'http://example.test', body: $upload))->status, 403);
         }));
+    }
+
+    public function sendsAnHttpsPost(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'thesis-client-');
+        \assert($file !== false);
+
+        try {
+            self::writeCertificate($file);
+            timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) use ($file) {
+                $listener = listen('127.0.0.1', 0);
+                $group->task(static function () use ($listener, $file) {
+                    $socket = $listener->accept() ?? throw new \LogicException();
+                    $socket->enableTls(new ServerTls(certificate: new Certificate($file)));
+                    $buffer = new Buffer();
+                    $buffer->fillUntil($socket, "\r\n\r\n");
+                    $buffer->readUntil("\r\n\r\n");
+                    $buffer->fill($socket, 7);
+                    Assert::same($buffer->read(7), 'payload');
+                    $socket->write("HTTP/1.1 204 No Content\r\n\r\n");
+                });
+                $client = new Client(tls: new ClientTls(peerName: 'localhost', caFile: $file));
+                $request = new Request('POST', "https://{$listener->address}/", body: 'payload');
+                Assert::same($client->send($request)->status, 204);
+            }));
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    /**
+     * @param callable(): mixed $fn
+     */
+    private static function thrown(callable $fn): \Throwable
+    {
+        try {
+            $fn();
+        } catch (\Throwable $exception) {
+            return $exception;
+        }
+
+        Assert::fail('Nothing was thrown.');
+    }
+
+    /**
+     * @param non-empty-string $file
+     */
+    private static function writeCertificate(string $file): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        \assert($key instanceof \OpenSSLAsymmetricKey);
+        $request = openssl_csr_new(['commonName' => 'localhost'], $key);
+        \assert($key instanceof \OpenSSLAsymmetricKey);
+        \assert($request instanceof \OpenSSLCertificateSigningRequest);
+        $certificate = openssl_csr_sign($request, null, $key, days: 1, serial: 1);
+        \assert($certificate instanceof \OpenSSLCertificate);
+        $certificateExported = openssl_x509_export($certificate, $certificatePem);
+        $keyExported = openssl_pkey_export($key, $keyPem);
+        \assert($certificateExported && $keyExported && \is_string($certificatePem) && \is_string($keyPem));
+        $written = file_put_contents($file, $certificatePem . $keyPem);
+        \assert($written !== false);
     }
 }

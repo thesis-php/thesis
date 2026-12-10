@@ -356,7 +356,7 @@ final class Generator
     }
 
     /**
-     * Thesis\ is the prefix of every package with a root entry, so a prefix may have several directories.
+     * Packages with a root entry can share a prefix, so one prefix may have several directories.
      *
      * @param array<non-empty-string, non-empty-list<non-empty-string>> $directories
      * @return array<non-empty-string, non-empty-string|non-empty-list<non-empty-string>>

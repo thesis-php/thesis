@@ -1,6 +1,7 @@
 # HTTP client and server design
 
-The HTTP client and server live in [thesis/http](../packages/http/README.md). Revisit the package boundary once both implementations have callers.
+The [HTTP client](../packages/http-client/README.md) depends on the shared messages and HTTP/1 codec in
+[thesis/http](../packages/http/README.md), which also contains the server.
 
 ## Server and client messages
 
