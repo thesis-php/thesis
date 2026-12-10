@@ -14,6 +14,7 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
   Preserve the generated header. Write the guide in English and wrap its Markdown source at 120 characters.
 - Keep lines in fenced code blocks within 72 characters, including indentation and comments.
 - Format PHP examples in READMEs using the same rules as package code (`agents/php.md` and `.php-cs-fixer.php`).
+- Documentation examples should use all PHP 8.6 features, including partial function application (PFA).
 - Leave PHP version and extension requirements to the badges. Omit them from README prose, including statements
   that a package needs no extensions.
 - Always put the introduction immediately after the generated header, followed by `## Installation`.
