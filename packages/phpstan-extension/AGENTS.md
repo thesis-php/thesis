@@ -54,7 +54,7 @@ How to use it is in `README.md`.
   with the extension and reports every type that differs. The package has no `tests/`, so no Testo suite:
   Testo fails one without tests. Rejected: `PHPStan\Testing\TypeInferenceTestCase` (PHPUnit), a Testo test
   that runs PHPStan on the fixtures (a second run of what `make phpstan` checks).
-- No mutation testing (`infect` of `check.yaml`): the code runs only inside PHPStan, and Infection loads a mutant
+- No mutation testing (`infect` of `ci.yaml`): the code runs only inside PHPStan, and Infection loads a mutant
   only into the process of a test. Rejected: a Testo test that analyses the fixtures in its process. It builds
   the analysis from classes outside the API of PHPStan (`ContainerFactory`, `Analyser`, `PathRoutingParser`),
   repeats the CLI by hand (`Analyser::analyse()` does not tell `pathRoutingParser` which files are analysed,

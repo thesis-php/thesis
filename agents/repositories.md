@@ -74,7 +74,7 @@ a change made there would be lost on the next split or would diverge from the mo
   not a state derived from the manifests, and a ruleset to drop is deleted by hand anyway.
 - Rejected for now: a required pull request and required checks on `main`. Everyone who pushes commits to `main`
   directly and would bypass them, and the release waits for the checks itself. With contributors: one job
-  of `check.yaml` that needs the others, since a matrix job is named by its package and changes with the manifests.
+  of `ci.yaml` that needs the others, since a matrix job is named by its package and changes with the manifests.
   Required signatures: the commits are not signed.
 
 - Rejected: the split as an exact copy of the directory, with `.gitattributes` leaving the rest out of the archive

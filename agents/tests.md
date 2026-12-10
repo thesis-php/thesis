@@ -10,8 +10,7 @@ For tests that depend on callback order, read `fibers.md`.
 ## Rules
 
 - Write the failing test first, then the fix.
-- `make infect P=<name>` kills every mutant of a package with `mutationTesting` (on by default) in its manifest:
-  `sync` writes them to the matrix of the job `infect` of `infection.yaml`, which runs nightly and on manual dispatch.
+- `make infect P=<name>` kills every mutant of a package with `mutationTesting` (on by default) in its manifest.
   A surviving mutant gets a test. A mutant that shows code to be redundant gets the code simplified. Only one
   that no input tells from the code (most often it only makes the code slower) is skipped by a comment
   above the statement it mutates: the reason, then `// @infection-ignore <Mutator>, ...`. An annotation covers
@@ -29,15 +28,14 @@ For tests that depend on callback order, read `fibers.md`.
   crashes, the same without `--coverage-xml` passes, on any `--coverage-level`. aarch64 passes (a Mac),
   so the job `infect` runs on `ubuntu-24.04-arm`; reproduce with `docker run --platform linux/amd64`.
   Move it back to `ubuntu-latest` once a release of Xdebug passes there.
-- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The Check workflow runs Infection
-  for these packages on pull requests and pushes to main. The release waits for them. Nightly and manual runs
-  test all mutation-tested packages and require the same packages to pass.
+- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The CI workflow runs Infection
+  for these packages on pull requests and pushes to main. The release waits for them.
 - The mutation score is also the badge of a package (`tools/monorepo/AGENTS.md`). `make infect P=<name>` writes
   the summary of the run to `var/infection/<name>.json`, and on a run of `main` the job `infect` puts its `msi`
   to the module `<name>` of the project `github.com/thesis-php/thesis` in the Stryker Dashboard, also when
   Infection has failed on a surviving mutant: the badge shows the score there is. It needs
   `secrets.STRYKER_DASHBOARD_API_KEY` of the monorepo, the key of the repository enabled
-  at dashboard.stryker-mutator.io, and fails without it. Only the score is sent: the report with the mutants
+  at dashboard.stryker-mutator.io, to update the badge. A failed upload does not block release. Only the score is sent: the report with the mutants
   is built by Infection only inside its own upload.
 - Open: Infection generates no mutants in a file of plain functions (`src/api.php`, `src/Internal/internal.php`),
   only in classes: all 73 mutants of time are in `IsoInterval`, all 19 of exceptionally in `ErrorHandler`

@@ -1,4 +1,4 @@
-name: Check
+name: CI
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 # Only a pull request cancels its older runs. A run of main is in a group of its own: a pending run of a shared group
 # would be replaced by a newer one, its release with it.
 concurrency:
-  group: check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -16,42 +16,53 @@ permissions:
 
 jobs:
   check:
+    name: Static checks and generated files
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - name: Check out the repository
+        uses: actions/checkout@v6
       # Generated files and the lock are checked by regenerating them: sync is the only source of truth.
-      - run: make sync
-      - run: git diff --exit-code
+      - name: Regenerate project files
+        run: make sync
+      - name: Verify generated files match the repository
+        run: git diff --exit-code
       # The checks of `make check` except the tests: they run in the test job.
-      - run: make fixer-check rector-check phpstan deps-analyze
+      - name: Check formatting, Rector rules, types and dependencies
+        run: make fixer-check rector-check phpstan deps-analyze
 
   test:
+    name: Monorepo tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - run: make test
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Run the full test suite
+        run: make test
 
-  # A package that runs on an older PHP than the monorepo (thesis/time on 8.2 with the polyfill of Time\Duration)
-  # is installed alone and tested on every older PHP it allows: the matrices are of the manifests.
   trace-studio:
+    name: Trace Studio
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - name: Check out the repository
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check Trace Studio
+      - name: Test Trace Studio and verify the bundled HTML
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- \
-            packages/async-trace/studio packages/async-trace/resources/trace.html .github/workflows/check.yaml; then
+            packages/async-trace/studio packages/async-trace/resources/trace.html .github/workflows/ci.yaml; then
             exit 0
           fi
           make -C packages/async-trace/studio test
           git diff --exit-code -- packages/async-trace/resources/trace.html
 
+  # A package that runs on an older PHP than the monorepo (thesis/time on 8.2 with the polyfill of Time\Duration)
+  # is installed alone and tested on every older PHP it allows: the matrices are of the manifests.
   test-alone:
+    name: Package tests (${{ matrix.package }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -75,13 +86,16 @@ jobs:
     env:
       PHP_VERSION: ${{ matrix.php }}
     steps:
-      - uses: actions/checkout@v6
-      - run: make test-alone P=${{ matrix.package }}
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Install and test the package in isolation
+        run: make test-alone P=${{ matrix.package }}
 
   # A package with bit32Testing in its manifest on 32-bit PHP, on its lowest PHP and on that of the monorepo
   # (thesis/time: the polyfill and the functions against the class of PHP 8.6).
   # The official images, ours have no i386 build.
   test-32-bit:
+    name: 32-bit tests (${{ matrix.package }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -93,11 +107,13 @@ jobs:
     env:
       PHP_VERSION: ${{ matrix.php }}
     steps:
-      - uses: actions/checkout@v6
-      - run: make test-alone P=${{ matrix.package }} ARCH=386
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Install and test the package on 32-bit PHP
+        run: make test-alone P=${{ matrix.package }} ARCH=386
 
   infect:
-    name: Required MSI (${{ matrix.package }})
+    name: Mutation tests (${{ matrix.package }})
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
@@ -116,16 +132,20 @@ jobs:
           - source-location
           - time
     steps:
-      - uses: actions/checkout@v6
-      - id: baseline
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Collect coverage for mutation testing
+        id: baseline
         run: >-
           make coverage P=${{ matrix.package }}
           ARGS="--coverage-xml=var/coverage/${{ matrix.package }}/coverage-xml
           --log-junit=var/coverage/${{ matrix.package }}/junit.xml"
-      - run: >-
+      - name: Check for surviving mutants
+        run: >-
           make infect P=${{ matrix.package }}
           ARGS="--coverage=var/coverage/${{ matrix.package }} --skip-initial-tests"
-      - if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
         continue-on-error: true
         uses: codecov/codecov-action@v5
         with: &codecov-options
@@ -135,10 +155,23 @@ jobs:
           fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
 
+      - name: Publish the mutation score to Stryker Dashboard
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          STRYKER_DASHBOARD_API_KEY: ${{ secrets.STRYKER_DASHBOARD_API_KEY }}
+          REPORT: github.com/${{ github.repository }}/${{ github.ref_name }}?module=${{ matrix.package }}
+        run: |
+          score=$(jq --exit-status .stats.msi var/infection/${{ matrix.package }}.json)
+          curl --fail-with-body --silent --show-error --request PUT \
+            --header 'Content-Type: application/json' --header "X-Api-Key: $STRYKER_DASHBOARD_API_KEY" \
+            --data "{\"mutationScore\": $score}" "https://dashboard.stryker-mutator.io/api/reports/$REPORT"
+
   # The coverage of each remaining package by its own tests, uploaded to Codecov with the flag of the package for the badge
   # of its README.md (the components of .github/codecov.yml). On ARM like infect (agents/tests.md).
   # Out of `needs` of the release: a badge does not hold back a release.
   coverage:
+    name: Code coverage (${{ matrix.package }})
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
@@ -151,9 +184,12 @@ jobs:
           - process
           - testo-plugin
     steps:
-      - uses: actions/checkout@v6
-      - run: make coverage P=${{ matrix.package }}
-      - uses: codecov/codecov-action@v5
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Measure test coverage
+        run: make coverage P=${{ matrix.package }}
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
         with: *codecov-options
 
   # Counts under Valgrind on one PHP and one driver (agents/benchmarks.md). The results are an artifact
@@ -161,23 +197,71 @@ jobs:
   # Allowed to fail and out of `needs` of the release until the numbers of the event loop of thesis/async
   # are accepted from a run of this job (agents/benchmarks.md).
   bench:
+    name: Benchmarks
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-      - run: make bench
-      - if: ${{ always() }}
+      - name: Check out the repository
+        uses: actions/checkout@v6
+      - name: Run Tally benchmarks
+        run: make bench
+      - name: Add benchmark results to the run summary
+        if: ${{ always() }}
         run: cat var/tally-summary.md >> "$GITHUB_STEP_SUMMARY" || true
-      - if: ${{ always() }}
+      - name: Upload benchmark results
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: tally-results
           path: var/tally
           if-no-files-found: ignore
 
+  split:
+    name: Package repositories
+    if: github.event_name == 'push'
+    concurrency: split
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The app creates thesis-php/<name>, bypasses the rulesets that make it read-only
+      # and adds the webhook of Packagist.
+      - name: Create a repository management token
+        id: token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: thesis-php
+          permission-administration: write
+          permission-contents: write
+          permission-repository-hooks: write
+      # Before the split: a package needs its repository before the first push. It is registered on Packagist
+      # by the run after it, once main exists. The main API token: Packagist creates no package with the safe one.
+      - name: Configure package repositories and Packagist
+        id: github
+        run: make github
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          PACKAGIST_USERNAME: ${{ vars.PACKAGIST_USERNAME }}
+          PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+      # Even when github failed for some repositories: the others get their splits, the job fails anyway.
+      # A repository without the rulesets of the split gets no push: an older package of the same name lacks main,
+      # so a push would create it. A push is never forced.
+      - name: Push package branches
+        if: ${{ !cancelled() && steps.token.outcome == 'success' }}
+        run: make split
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
+
   # A push of main whose checks passed releases every changelog heading that has no tag yet (agents/releases.md):
   # a release that failed is released by the next push, or by a re-run of the failed jobs.
   release:
+    name: Package releases
     needs: [check, test, test-alone, test-32-bit, infect]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
@@ -185,14 +269,16 @@ jobs:
       contents: read
     steps:
       # The whole history: the release splits the commit and compares it with the tags of the split repositories.
-      - uses: actions/checkout@v6
+      - name: Check out the repository
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
       # The app pushes the tags and makes the releases in the split repositories, bypassing their rulesets,
       # and repeats the releases in the monorepo. Workflows: GitHub refuses a tag of the monorepo at a commit
       # whose workflows differ from those of main to a token that may not write them (agents/releases.md).
-      - id: token
+      - name: Create a release token
+        id: token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.BOT_CLIENT_ID }}
@@ -201,8 +287,18 @@ jobs:
           permission-administration: read
           permission-contents: write
           permission-workflows: write
-      - run: make release
+      - name: Publish package tags and GitHub releases
+        run: make release
         env:
           COMMIT: ${{ github.sha }}
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
+
+  docs:
+    name: Documentation
+    needs: release
+    uses: ./.github/workflows/docs.yaml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

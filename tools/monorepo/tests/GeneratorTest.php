@@ -294,7 +294,7 @@ final readonly class GeneratorTest
 
     public static function writesCoverageAndMutationBadgesOfPackageWithTests(): void
     {
-        $fixture = self::fixture()->file('packages/bytes/README.md', "Usage.\n");
+        $fixture = self::fixture()->package('bytes', 'requireFullMsi: true')->file('packages/bytes/README.md', "Usage.\n");
 
         $files = Generator::generate($fixture->load());
 
@@ -309,12 +309,12 @@ final readonly class GeneratorTest
             MD);
     }
 
-    public static function writesNoMutationBadgeOfPackageWithoutMutationTesting(): void
+    public static function writesNoMutationBadgeUntilFullMsiIsRequired(): void
     {
         $fixture = new Fixture()
             ->file('packages/bytes/tests/BytesTest.php', "<?php\n\nfinal class BytesTest {}\n")
             ->file('packages/bytes/README.md', "Usage.\n")
-            ->package('bytes', 'mutationTesting: false')
+            ->package('bytes')
         ;
 
         $files = Generator::generate($fixture->load());

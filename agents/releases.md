@@ -1,6 +1,6 @@
 # Releases
 
-Read before touching the release (`bin/monorepo release`, `make release`, the job `release` of `check.yaml`),
+Read before touching the release (`bin/monorepo release`, `make release`, the job `release` of `ci.yaml`),
 split repository tags, their GitHub Releases or the matching monorepo releases.
 The versions are in `versions.md`, the changelogs in `changelogs.md`, the code in `tools/monorepo/AGENTS.md`.
 

@@ -56,7 +56,7 @@ final readonly class Manifest
      *     including transitive dependencies
      * @param array<non-empty-string, mixed> $extra composer extra, the config of such a plugin. A file it names
      *     outside src/ goes to $dist too
-     * @param bool $mutationTesting the job infect of infection.yaml runs make infect on the tests/ of the package.
+     * @param bool $mutationTesting the package supports mutation testing.
      *     Turned off with a comment on why
      * @param bool $requireFullMsi CI requires a mutation score of 100% on pull requests and main
      * @param bool $bit32Testing CI tests the package on 32-bit PHP, which the package then guarantees.

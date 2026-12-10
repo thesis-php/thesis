@@ -1,10 +1,7 @@
 name: Component documentation
 
 on:
-  workflow_run:
-    workflows: [Check]
-    types: [completed]
-    branches: [main]
+  workflow_call:
   pull_request:
     paths:
       - CONTRIBUTING.md
@@ -30,7 +27,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

@@ -1,6 +1,6 @@
 # Thesis
 
-[![Check](https://github.com/thesis-php/thesis/actions/workflows/check.yaml/badge.svg)](https://github.com/thesis-php/thesis/actions/workflows/check.yaml)
+[![CI](https://github.com/thesis-php/thesis/actions/workflows/ci.yaml/badge.svg)](https://github.com/thesis-php/thesis/actions/workflows/ci.yaml)
 [![PHP](https://img.shields.io/badge/php-8.6%2B-777bb4)](https://www.php.net/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 

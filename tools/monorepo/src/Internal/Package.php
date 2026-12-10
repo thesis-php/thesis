@@ -51,7 +51,7 @@ final class Package
     }
 
     /**
-     * The job infect of infection.yaml runs on the package and sends its mutation score for the badge of README.md.
+     * The package has tests and supports mutation testing.
      */
     public bool $isMutationTested {
         get => $this->hasTests && $this->manifest->mutationTesting;

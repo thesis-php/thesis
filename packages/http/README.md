@@ -8,7 +8,6 @@
 [![License](https://img.shields.io/packagist/l/thesis/http)](https://github.com/thesis-php/http/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
 [![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=http)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/http/src)
-[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dhttp)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=http)
 <!-- #endregion badges -->
 
 <!-- #region repository -->

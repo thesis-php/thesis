@@ -13,7 +13,7 @@ Read before writing or changing a benchmark, or a change justified by one. How t
   the dependency analyser knows the code only through the autoloader, and Tally would be an unused dependency.
 - `make bench P=<name>` counts and writes the results to `var/tally`, `make bench-accept P=<name>` makes them
   the expected numbers.
-- The job `bench` of `check.yaml` runs `make bench` on one PHP. Its results are the artifact `tally-results`:
+- The job `bench` of `ci.yaml` runs `make bench` on one PHP. Its results are the artifact `tally-results`:
   `gh run download <run> -p 'tally-*' -D var/tally`, then `make bench-accept`. For now it has
   `continue-on-error: true` and is out of `needs` of the release: the expected numbers of async are the baseline
   counted on Revolt, before the event loop of its own. Accept the numbers of a run of the job, then make it

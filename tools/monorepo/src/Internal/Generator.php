@@ -88,8 +88,7 @@ final class Generator
             '.github/ISSUE_TEMPLATE/bug.yml' => $generator->bugForm(),
             '.github/ISSUE_TEMPLATE/feature.yml' => $generator->featureForm(),
             '.github/codecov.yml' => $generator->codecov(),
-            Matrices::CHECK => Matrices::write($monorepo, Matrices::CHECK),
-            Matrices::INFECTION => Matrices::write($monorepo, Matrices::INFECTION),
+            Matrices::CI => Matrices::write($monorepo),
         ];
 
         foreach ($monorepo->packages as $package) {
@@ -519,7 +518,7 @@ final class Generator
         $license = "https://github.com/{$split}/blob/{$branch}/LICENSE";
         $level = $this->phpstanLevel();
         $coverage = $package->hasTests ? "\n" . self::coverageBadge($package) : '';
-        $mutation = $package->isMutationTested ? "\n" . self::mutationBadge($package) : '';
+        $mutation = $package->manifest->requireFullMsi ? "\n" . self::mutationBadge($package) : '';
         $documentation = $package->manifest->documentation !== null
             ? "\n[Documentation](https://thesis-php.github.io/thesis/{$package->dir}/)\n"
             : '';
@@ -670,7 +669,7 @@ final class Generator
 
     /**
      * The module of the package in the project of the monorepo in the Stryker Dashboard: the job infect
-     * of infection.yaml sends the score of the package on the default branch there.
+     * of ci.yaml sends the score of the package on the default branch there.
      */
     private static function mutationBadge(Package $package): string
     {
@@ -683,7 +682,7 @@ final class Generator
     }
 
     /**
-     * The coverage job in check.yaml uploads a report for each package with tests. It flags each report
+     * The coverage job in ci.yaml uploads a report for each package with tests. It flags each report
      * with the package directory. Each report lists every package's src/ paths under /workspace.
      * A Codecov component combines the package flag and its src/ paths to show coverage from its own tests.
      * Codecov displays coverage without posting pull request statuses or comments.

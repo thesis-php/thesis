@@ -1,6 +1,7 @@
 node_modules/
 .generated/
 .vitepress/cache/
+.vitepress/config.mjs.timestamp-*.mjs
 .vitepress/dist/
 catalog.json
 catalog.json.tmp
