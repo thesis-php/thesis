@@ -7,9 +7,10 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
 ## Rules
 
 - **A release is a commit** that turns `[Unreleased]` into version headings (`changelogs.md`), of several packages
-  at once. Every push of `main` whose checks passed releases, as the package is at the head, the heading right under
-  `[Unreleased]` of every package whose version has no tag in the split repository. A failed release (a flaky test,
-  GitHub down) is released by the next push that passes or by a re-run of the failed jobs.
+  at once. A push that changes a package changelog on `main` releases, after checks, the heading right under
+  `[Unreleased]` of every package whose version has no tag in the split repository, as the package is at the head.
+  CI also checks for releases when the previous tip is unavailable, including the first push of a maintenance branch.
+  Re-run failed jobs to retry a release, or let the next push that changes a package changelog retry it.
 - **Maintenance branches.** Start `<package>/X.Y.x` at the last stable monorepo tag `<package>/vX.Y.Z`.
   A push runs the CI workflow at its own commit. When the tag predates maintenance support, backport
   the maintenance workflow and release tooling before pushing. Put the fix and its documentation in
@@ -39,7 +40,7 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   with `target_commitish` set to that commit (GitHub tags the default branch if the target is omitted).
   A step that exists counts as made, a tag compared by its commit. If concurrent runs collide on a write, rerun the failed job. It reads
   the tags and releases again and completes any missing steps. The run stops at the first failed step,
-  since a dependent would require a version that is not there, and a re-run or the next push continues it. The monorepo repeats the releases
+  since a dependent would require a version that is not there, and the next release run continues it. The monorepo repeats the releases
   after the steps of every package, so it holds back none.
 - **GitHub Releases are in the split repository**: the source of the package on Packagist, which users watch
   (`releases.atom`) and Dependabot and Renovate take notes from. The name is the tag, the body is the section
@@ -64,7 +65,8 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
     the permission Workflows and the job asks for it (`permission-workflows`). `GITHUB_TOKEN` cannot get it.
 - **The workflow.** The release is a job of the workflow of the checks and `needs` them. A run of `main` has
   a concurrency group of its own (per `run_id`): in a shared group a newer run would replace a pending one,
-  its release with it. Only a pull request cancels its older runs. The release needs `fetch-depth: 0`:
+  its release with it. Only a pull request cancels its older runs. A successful release on either branch dispatches the Pages build on main to pick up new tags.
+  The release needs `fetch-depth: 0`:
   it splits the commit.
 - **What the release does not check** is left to the author and the review of the release commit. A check
   is added when the mistake has happened, not in advance: each one multiplies the states of the others.

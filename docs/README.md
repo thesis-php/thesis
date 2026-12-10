@@ -24,5 +24,5 @@ a tagged version at `/<component>/vX.Y.Z/` or the working tree at `/<component>/
 With `make docs-dev`, unversioned URLs redirect to the working tree under `/<component>/dev/`.
 
 The build reads the available monorepo tags from the local checkout. Fetch tags
-before previewing the release archive in a shallow clone. CI builds all versions
-together from main after a release job succeeds on main or a maintenance branch.
+before previewing the release archive in a shallow clone. When site inputs change on main, Pages builds and publishes all versions without waiting for CI checks.
+A successful release on main or a maintenance branch triggers a fresh build from main with the new tags.

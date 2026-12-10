@@ -18,9 +18,25 @@ jobs:
   check:
     name: Static checks and generated files
     runs-on: ubuntu-latest
+    outputs:
+      changelog: ${{ steps.changes.outputs.changelog }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+      - name: Check for package changelog changes
+        id: changes
+        if: github.event_name == 'push' && !github.event.deleted
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          # A new branch has no previous tip. Let the release job inspect its headings.
+          if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- ':(glob)packages/*/CHANGELOG.md'; then
+            echo 'changelog=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changelog=true' >> "$GITHUB_OUTPUT"
+          fi
       # Generated files and the lock are checked by regenerating them: sync is the only source of truth.
       - name: Regenerate project files
         run: make sync
@@ -260,12 +276,11 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
 
-  # A push of main whose checks passed releases every changelog heading that has no tag yet (agents/releases.md):
-  # a release that failed is released by the next push, or by a re-run of the failed jobs.
+  # A changelog change triggers reconciliation of all eligible headings (agents/releases.md).
   release:
     name: Package releases
     needs: [check, test, test-alone, test-32-bit]
-    if: github.event_name == 'push' && !github.event.deleted
+    if: needs.check.outputs.changelog == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -297,20 +312,9 @@ jobs:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
 
-  docs:
-    name: Documentation
-    needs: release
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/docs.yaml
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-
-  maintenance-docs:
+  release-docs:
     name: Rebuild documentation on main
     needs: release
-    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       actions: write

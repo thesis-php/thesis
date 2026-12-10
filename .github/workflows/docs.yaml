@@ -1,9 +1,9 @@
 name: Component documentation
 
 on:
-  workflow_call:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &docs-paths
       - CONTRIBUTING.md
       - SECURITY.md
       - docs/**
@@ -17,6 +17,8 @@ on:
       - Makefile
       - compose.yaml
       - .github/workflows/docs.yaml
+  pull_request:
+    paths: *docs-paths
   workflow_dispatch:
 
 permissions:
