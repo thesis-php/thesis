@@ -27,23 +27,23 @@ final class Pipeline
     /**
      * @param Handler $handler
      * @param iterable<Middleware> $middleware outermost first
-     * @return Handler the original handler when the iterable is empty
+     * @return HandlerClosure the original handler when the iterable is empty
      */
-    public static function wrap(callable $handler, iterable $middleware): callable
+    public static function wrap(callable $handler, iterable $middleware): \Closure
     {
+        $handler = $handler(...);
         $layers = iterator_to_array($middleware, preserve_keys: false);
 
         if ($layers === []) {
             return $handler;
         }
 
-        $endpoint = $handler(...);
-
-        return static function (Request $request, Context $context) use ($layers, $endpoint) {
-            $pipeline = new self($layers, $endpoint, $request, $context);
-
-            return $pipeline->handle($layers[0]);
-        };
+        return static fn(Request $request, Context $context) => new self(
+            middleware: $layers,
+            handler: $handler,
+            request: $request,
+            context: $context,
+        )->handle($layers[0]);
     }
 
     /**
