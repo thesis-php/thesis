@@ -140,6 +140,59 @@ import DefaultTheme from 'vitepress/theme';
   vertical-align: -0.15em;
 }
 
+:global(.component-list) {
+  max-width: 1108px;
+  margin: 0 auto;
+  padding: clamp(24px, 3vw, 36px) clamp(20px, 4vw, 32px) clamp(32px, 6vw, 72px);
+}
+
+:global(.component-list h1) {
+  margin-bottom: 20px;
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+:global(.component-list ul) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  column-gap: 32px;
+  list-style: none;
+}
+
+:global(.component-list li) {
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+:global(.component-list li > a) {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 4px 12px;
+  align-content: start;
+  height: 100%;
+  padding: 20px 4px;
+}
+
+:global(.component-list .component-icon) {
+  grid-row: span 2;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  color: var(--vp-c-brand-1);
+}
+
+:global(.component-list a span) {
+  grid-column: 2;
+  color: var(--vp-c-text-2);
+  line-height: 1.5;
+}
+
+:global(.component-list a:is(:hover, :focus-visible) strong) {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+}
+
 .project-links {
   display: flex;
   flex-wrap: wrap;

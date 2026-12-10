@@ -7,7 +7,6 @@ import { prepareGuides } from './guides.mjs';
 const packages = JSON.parse(await readFile('catalog.json', 'utf8'));
 const base = process.env.THESIS_DOCS_BASE || '/';
 const { components, guides, sectionLinks, versions, routes } = await prepareGuides(packages, base);
-const componentSidebar = [{ text: 'Components', items: components }];
 
 export default defineConfig({
   base,
@@ -42,7 +41,6 @@ export default defineConfig({
       { text: 'Security', link: '/project/security/' },
     ],
     sidebar: {
-      '/components/': componentSidebar,
       ...Object.fromEntries(Object.entries(routes).map(([path, { item }]) => {
         const dir = path.split('/')[1];
         return [path, [

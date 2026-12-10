@@ -114,8 +114,11 @@ export async function prepareGuides(packages, base) {
   }
   const sectionLinks = { guides: guides[0].link, components: '/components/' };
   await writePage(sectionLinks.components, [
-    '# Components', '',
-    ...packages.map(({ dir, description }) => `- [${dir}](${defaults[dir]}) — ${description}`),
+    '---', 'layout: page', 'title: Components', '---', '',
+    '<main class="component-list">', '', '# Components', '',
+    ...packages.map(({ dir, description, icon }) =>
+      `- [${componentIcon(icon).replaceAll('\n', '')} **${dir}** <span>${description}</span>](${defaults[dir]})`),
+    '', '</main>',
     '',
   ].join('\n'));
   await writePage('/guides/', [
