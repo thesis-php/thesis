@@ -20,7 +20,9 @@ final class CombinatorsTest
         \assert($error instanceof Cancelled);
         $tasks = [static fn() => throw $error, static fn() => 42];
 
-        Assert::same(allSettled($tasks), [[1 => 42], [0 => $error]]);
+        $outcomes = allSettled($tasks);
+        Assert::same($outcomes[0]->error, $error);
+        Assert::same($outcomes[1]->get(), 42);
         Assert::same(race($tasks), 42);
     }
 
@@ -35,7 +37,9 @@ final class CombinatorsTest
         $tasks = ['failed' => $branch, 'ok' => static fn() => 2];
 
         Assert::same(thrown(static fn() => all($tasks)), $error);
-        Assert::same(allSettled($tasks), [['ok' => 2], ['failed' => $error]]);
+        $outcomes = allSettled($tasks);
+        Assert::same($outcomes['failed']->error, $error);
+        Assert::same($outcomes['ok']->get(), 2);
         Assert::same(thrown(static fn() => race([$branch])), $error);
         Assert::same(some(1, $tasks), ['ok' => 2]);
     }
@@ -81,7 +85,14 @@ final class CombinatorsTest
 
         Assert::same(all($tasks), [7 => $error, 'null' => null]);
         $tasks['failed'] = static fn() => throw $error;
-        Assert::same(allSettled($tasks), [[7 => $error, 'null' => null], ['failed' => $error]]);
+        $outcomes = allSettled($tasks);
+        Assert::same(array_keys($outcomes), [7, 'null', 'failed']);
+        Assert::same($outcomes[7]->value, $error);
+        Assert::same($outcomes[7]->get(), $error);
+        Assert::same($outcomes['null']->error, null);
+        Assert::same($outcomes['null']->get(), null);
+        Assert::same($outcomes['failed']->value, null);
+        Assert::same(thrown($outcomes['failed']->get(...)), $error);
     }
 
     public function joinsLosersBeforeReturningOrThrowing(): void
@@ -137,7 +148,9 @@ final class CombinatorsTest
             $value = $group->task(static fn() => 42);
             $inputs = ['task' => $value->await(...), 'call' => static fn() => null];
             Assert::same(all($inputs), ['task' => 42, 'call' => null]);
-            Assert::same(allSettled($inputs), [['task' => 42, 'call' => null], []]);
+            $outcomes = allSettled($inputs);
+            Assert::same($outcomes['task']->get(), 42);
+            Assert::same($outcomes['call']->get(), null);
             Assert::same(race([$value->await(...)]), 42);
             Assert::same(all([static fn() => $value]), [$value]);
         });
@@ -339,7 +352,7 @@ final class CombinatorsTest
         /** @var list<callable(): int> */
         $tasks = [];
         Assert::same(all($tasks), []);
-        Assert::same(allSettled($tasks), [[], []]);
+        Assert::same(allSettled($tasks), []);
         Expect::exception(\ValueError::class);
         race($tasks);
     }

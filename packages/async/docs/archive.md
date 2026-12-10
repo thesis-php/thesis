@@ -156,7 +156,8 @@ Wrap built-in functions that take no arguments, for example `static fn() => getm
 For an existing task, pass `$task->await(...)`.
 The combinator waits in its own worker. If you own the existing task, its failure can still cancel you.
 `all()` returns their values with the original keys and order. On the first failure it cancels the other tasks and joins their cleanup before throwing.
-`allSettled()` waits for every task and returns `[$results, $errors]`, each with its original keys and order.
+`allSettled()` waits for every task and returns a `Settled` for each input key in order. Its `get()` returns the value or throws the task’s error.
+On success, `$value` holds the returned value and `$error` is null. On failure, `$value` is null and `$error` holds the exception.
 Caller cancellation interrupts the operation.
 
 `race()` returns the first successful value after cancelling and joining the remaining tasks. If every task fails,

@@ -38,7 +38,7 @@
   Treat ERROR_INTERRUPTED from a poll wait as an interruption. A native signal handler can throw the same
   exception, and the loop handles it the same way.
 
-- The public API consists of the functions in `src/api.php` and the event types in `Event`, `Group`, `Awaitable`, `Task`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
+- The public API consists of the functions in `src/api.php` and the event types in `Event`, `Group`, `Awaitable`, `Task`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
   Skip the caller lookup when the bindings map is empty. On PHP 8.6 aarch64 this cut the time to start
   and join 1024 short tasks without bindings by 5.8% across ten paired runs.

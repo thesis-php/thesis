@@ -96,35 +96,34 @@ function all(array $tasks): array
 }
 
 /**
- * Returns the successes and failures separately, each in input order.
+ * Returns one outcome per task, preserving the input keys and order.
  *
  * @api
  * @template K of array-key
  * @template T
  * @param array<K, callable(Group): T> $tasks
- * @return array{array<K, T>, array<K, \Throwable>}
+ * @return array<K, Settled<T>>
  */
 function allSettled(array $tasks): array
 {
-    /** @var array{array<K, T>, array<K, \Throwable>} */
+    /** @var array<K, Settled<T>> */
     return async(static function (Group $group) use ($tasks) {
         $handles = [];
 
         foreach ($tasks as $key => $task) {
             $handles[$key] = $group->task(static function () use ($task, $key) {
                 try {
-                    return [0, async($task, label: $key === '' ? null : (string) $key)];
+                    return Settled::success(async($task, label: $key === '' ? null : (string) $key));
                 } catch (\Throwable $error) {
-                    return [1, $error];
+                    return Settled::failure($error);
                 }
             });
         }
 
-        $outcomes = [[], []];
+        $outcomes = [];
 
         foreach ($handles as $key => $handle) {
-            [$type, $outcome] = $handle->await();
-            $outcomes[$type][$key] = $outcome;
+            $outcomes[$key] = $handle->await();
         }
 
         return $outcomes;

@@ -11,6 +11,7 @@ use PHPStan\Reflection\ParametersAcceptorSelector;
 use PHPStan\Type\Constant\ConstantArrayType;
 use PHPStan\Type\Constant\ConstantArrayTypeBuilder;
 use PHPStan\Type\DynamicFunctionReturnTypeExtension;
+use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\Type;
 use PHPStan\Type\TypeCombinator;
 
@@ -24,7 +25,7 @@ final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
 {
     public function isFunctionSupported(FunctionReflection $functionReflection): bool
     {
-        return $functionReflection->getName() === 'Thesis\Async\all';
+        return \in_array($functionReflection->getName(), ['Thesis\Async\all', 'Thesis\Async\allSettled'], true);
     }
 
     public function getTypeFromFunctionCall(
@@ -58,7 +59,7 @@ final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
         $types = [];
 
         foreach ($shapes as $shape) {
-            $type = self::resultsOf($shape, $scope);
+            $type = self::resultsOf($shape, $scope, settled: $functionReflection->getName() === 'Thesis\Async\allSettled');
 
             if ($type === null) {
                 return null;
@@ -70,7 +71,7 @@ final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
         return TypeCombinator::union(...$types);
     }
 
-    private static function resultsOf(ConstantArrayType $tasks, Scope $scope): ?Type
+    private static function resultsOf(ConstantArrayType $tasks, Scope $scope, bool $settled): ?Type
     {
         $results = ConstantArrayTypeBuilder::createEmpty();
 
@@ -79,6 +80,10 @@ final readonly class AllReturnType implements DynamicFunctionReturnTypeExtension
 
             if ($result === null) {
                 return null;
+            }
+
+            if ($settled) {
+                $result = new GenericObjectType('Thesis\Async\Settled', [$result]);
             }
 
             $results->setOffsetValueType($key, $result, optional: $tasks->isOptionalKey($i));

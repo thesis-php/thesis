@@ -13,9 +13,7 @@ How to use it is in `README.md`.
   and a type the extension cannot prove is never narrower than the PHPDoc promises.
 - A shape describes the keys in their order, and so does a list. An extension carries the shape, `list` or
   `non-empty-` of the input to the result only for a function that returns a value for every key of its input,
-  in its order: `all()` and `map()` do. `some()` returns the results in the order they succeeded.
-- `allSettled()`: every key is optional in both arrays, which of them a key goes to is known only at runtime.
-  For the same reason it says nothing of an input that is not a shape: a failure leaves a hole in a list.
+  in its order: `all()`, `allSettled()` and `map()` do. `some()` returns the results in the order they succeeded.
 - `map()` of a generator keeps the PHPDoc type: a generator may repeat a key.
 - There are no rules now, only types. A rule, when one is needed, checks only what the package cannot check itself
   or checks only at runtime, and reports an error at the line of what is wrong (an attribute, not its method),

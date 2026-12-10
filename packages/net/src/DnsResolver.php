@@ -138,7 +138,7 @@ final class DnsResolver implements Resolver
         $errors = [];
 
         foreach ($this->candidates($name, $absolute) as $candidate) {
-            [$responses, $failures] = allSettled([
+            $outcomes = allSettled([
                 fn() => $this->query($candidate, Message::AAAA),
                 fn() => $this->query($candidate, Message::A),
             ]);
@@ -146,7 +146,17 @@ final class DnsResolver implements Resolver
             $addresses = [];
             $expiresAt = null;
 
-            foreach ($responses as [$response, $expiry]) {
+            $failures = [];
+
+            foreach ($outcomes as $outcome) {
+                if ($outcome->error !== null) {
+                    $failures[] = $outcome->error;
+
+                    continue;
+                }
+
+                [$response, $expiry] = $outcome->get();
+
                 if ($response->addresses !== []) {
                     $addresses = [...$addresses, ...$response->addresses];
                     $expiresAt = $expiresAt === null ? $expiry : min($expiresAt, $expiry);

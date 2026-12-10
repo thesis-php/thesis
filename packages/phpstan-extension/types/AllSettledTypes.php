@@ -15,15 +15,13 @@ use function Thesis\Async\allSettled;
  * @param non-empty-array<string, callable(): int> $nonEmpty
  * @param callable(): \DateTimeImmutable $date
  */
-function allSettledReturnsShapesOfResultsAndErrors(array $tasks, array $list, array $nonEmpty, callable $date): void
+function allSettledReturnsShapeOfOutcomes(array $tasks, array $list, array $nonEmpty, callable $date): void
 {
-    assertType(
-        "array{array{user?: 'alice', date?: DateTimeImmutable}, array{user?: Throwable, date?: Throwable}}",
-        allSettled(['user' => static fn() => 'alice', 'date' => $date]),
-    );
+    $outcomes = allSettled(['user' => static fn() => 'alice', 'date' => $date]);
+    assertType("'alice'", $outcomes['user']->get());
+    assertType('DateTimeImmutable', $outcomes['date']->get());
 
-    assertType('array{array<string, int>, array<string, Throwable>}', allSettled($tasks));
-    // Failures leave holes in the results, and either array may be empty.
-    assertType('array{array<int<0, max>, int>, array<int<0, max>, Throwable>}', allSettled($list));
-    assertType('array{array<string, int>, array<string, Throwable>}', allSettled($nonEmpty));
+    assertType('array<string, Thesis\Async\Settled<int>>', allSettled($tasks));
+    assertType('list<Thesis\Async\Settled<int>>', allSettled($list));
+    assertType('non-empty-array<string, Thesis\Async\Settled<int>>', allSettled($nonEmpty));
 }

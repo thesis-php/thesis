@@ -42,7 +42,8 @@ The extension applies these types only to packages installed in your project. In
 
 ## `all()`
 
-PHPStan infers each key's type from its own callback. It also preserves list and non-empty array types.
+If a callback returns `T`, PHPStan infers `T` at the same key in the result.
+Lists stay lists, and non-empty arrays stay non-empty.
 
 ```php
 use function Thesis\Async\all;
@@ -56,6 +57,9 @@ use function Thesis\Async\all;
 
 ## `allSettled()`
 
+If a callback returns `T`, PHPStan infers `Settled<T>` at the same key in the result.
+Lists stay lists, and non-empty arrays stay non-empty.
+
 ```php
 use function Thesis\Async\allSettled;
 
@@ -64,8 +68,8 @@ use function Thesis\Async\allSettled;
     'comments' => $comments->forArticle($id, ...),
 ]));
 // array{
-//     array{article?: Article, comments?: list<Comment>},
-//     array{article?: Throwable, comments?: Throwable}
+//     article: Thesis\Async\Settled<Article>,
+//     comments: Thesis\Async\Settled<list<Comment>>
 // }
 ```
 
