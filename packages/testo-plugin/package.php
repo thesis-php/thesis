@@ -16,9 +16,11 @@ return new Manifest(
         'thesis/async' => '*',
     ],
     requireDev: [
+        'internal/path' => '^1.3',
         'testo/assert' => '^0.1.17',
         'testo/test' => '^0.1.8',
         'thesis/time' => '*',
     ],
+    requireFullMsi: true,
     documentation: new Documentation(icon: 'testo'),
 );

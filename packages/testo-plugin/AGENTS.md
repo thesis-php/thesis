@@ -4,6 +4,8 @@ These Testo plugins support tests for Thesis packages and applications that use 
 
 ## Invariants that must not be broken
 
+- Testo collects per-test coverage inside the test pipeline. Exercise the interceptors from a test body as well:
+  Infection otherwise misses setup and teardown around the test, including seed selection and failure reporting.
 - Virtual time wraps the test and its hooks inside Testo's per-test guards, once per data set.
   Keep virtual time in the caller. Wrapping it in an extra task changes root task IDs and adds parent waits
   to the traces observed by a top-level test.

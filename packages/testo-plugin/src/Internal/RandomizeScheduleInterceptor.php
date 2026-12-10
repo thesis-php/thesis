@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\TestoPlugin\Internal;
 
+use Random\Randomizer;
 use Testo\Common\Messenger;
 use Testo\Core\Context\TestInfo;
 use Testo\Core\Context\TestResult;
@@ -47,7 +48,7 @@ final readonly class RandomizeScheduleInterceptor implements TestRunInterceptor
         $seed = getenv(self::SEED);
 
         if ($seed === false || $seed === '') {
-            return random_int(0, PHP_INT_MAX);
+            return new Randomizer()->nextInt();
         }
 
         $value = filter_var($seed, FILTER_VALIDATE_INT);

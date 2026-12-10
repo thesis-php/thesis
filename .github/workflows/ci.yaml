@@ -130,6 +130,7 @@ jobs:
           - logger
           - net
           - source-location
+          - testo-plugin
           - time
     steps:
       - name: Check out the repository
@@ -184,7 +185,6 @@ jobs:
           - http-client
           - http-server
           - process
-          - testo-plugin
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
