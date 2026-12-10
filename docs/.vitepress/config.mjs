@@ -30,7 +30,7 @@ export default defineConfig({
   },
   themeConfig: {
     sectionLinks,
-    versions,
+    versions: Object.fromEntries(Object.entries(versions).map(([dir, refs]) => [dir, Object.keys(refs)])),
     chapterPaths: Object.values(routes).flatMap(({ item }) => item.items?.slice(1).map(chapter => chapter.link) ?? []),
     logo: { light: '/thesis.svg', dark: '/thesis-dark.svg', alt: 'Thesis' },
     siteTitle: false,
@@ -78,8 +78,7 @@ export default defineConfig({
         } else if (packages.some(pkg => pkg.dir === dir) && href && !/^(?:[a-z][a-z0-9+.-]*:|[\/#])/i.test(href)) {
           const [, segment] = env.relativePath.split('/');
           const root = '/' + dir + '/';
-          const version = routes[root + segment + '/'].selected;
-          const ref = version === 'dev' ? 'main' : dir + '/' + version;
+          const ref = routes[root + segment + '/'].ref;
           token.attrSet('href', new URL(href, 'https://github.com/thesis-php/thesis/blob/' + ref + '/packages/' + dir + '/').href);
         }
         return renderLink ? renderLink(tokens, index, options, env, renderer) : renderer.renderToken(tokens, index, options);

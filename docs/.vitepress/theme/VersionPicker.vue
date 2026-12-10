@@ -5,11 +5,12 @@ import { useData, useRouter, withBase } from 'vitepress';
 const { page, theme } = useData();
 const router = useRouter();
 const component = computed(() => page.value.relativePath.split('/')[0]);
-const choices = computed(() => {
-  const tags = theme.value.versions[component.value];
-  return tags ? [...tags, 'dev'] : [];
-});
 const version = computed(() => page.value.relativePath.split('/')[1]);
+const choices = computed(() => {
+  const releases = theme.value.versions[component.value];
+  if (!releases) return [];
+  return [...releases.filter(release => release.endsWith('.x') || release === version.value), 'dev'];
+});
 
 function switchVersion(event) {
   const target = '/' + component.value + '/' + event.target.value + '/';

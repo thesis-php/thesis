@@ -36,12 +36,15 @@ a change made there would be lost on the next split or would diverge from the mo
   and the topics, from `description` and `keywords` of `monorepo.php`: the rest of it is set by hand (below).
   GitHub itself is the state, the command is idempotent and deletes nothing.
   CI runs it before the split, so a new package gets its repository with its first push.
-- **The monorepo is set by hand.** It has three rulesets:
+- **The monorepo is set by hand.** It has four rulesets:
   - `linear history`: every branch requires linear history. Nobody can bypass this rule.
   - `main`: only `@vudaltsov` can bypass the restrictions on creating, deleting or force-pushing `main`. The splits copy its history
     and are never force-pushed, so a rewritten `main` could not be pushed to any package.
-  - `tags of the release only`: tags are made, moved and deleted by the app alone: they repeat the releases
-    (`releases.md`). A release that the monorepo lacks cannot be added by hand.
+  - `tags of the release only`: only the app can create, update or delete tags outside
+    `refs/tags/*/v*.*.*-docs-*`.
+  - `immutable documentation tags`: users with write access can create tags matching that pattern.
+    Updates, deletions and force pushes are blocked for everyone. These tags stay in the monorepo.
+    Packagist reads package versions from the split repositories.
 
   They are named unlike the rulesets of a split: a split is told by the names of its rulesets.
   The settings: private vulnerability reporting (`SECURITY.md` of every package sends a report there),

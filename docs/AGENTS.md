@@ -9,10 +9,16 @@ In the agent worktree, run `make docs` to prepare and check the site. For a live
 If 5175 is occupied, choose another free host port. Stop only the preview you started.
 
 Use the monorepo tag of each package as the source of its versioned pages.
+The version selector offers minor series and dev. An exact tag appears only on its own pages.
 Older tags can predate the README regions and still have a readable guide.
-Unversioned component and chapter URLs redirect to the same page under the highest stable version, or dev until one exists.
+Unversioned component and chapter URLs redirect to the highest stable minor series, or dev until one exists.
+A minor series uses its newest stable release and the greatest positive docs revision of that
+release (`<package>/vX.Y.Z-docs-N`), falling back to the release itself.
+Compare revision numbers numerically. Relative links use the selected source tag.
 The dev server redirects them to dev.
 VitePress watches included Markdown for content edits. The dev server watcher tracks only what page generation uses from those files: their presence, the README guide's starting line and the chapter and guide titles.
-Build the workflow revision with all tags. Changed site inputs on main trigger Pages directly. A successful release on main or a maintenance branch dispatches Pages on main to pick up the new tags.
+Build the workflow revision with all tags. Changed site inputs on main trigger Pages directly. A documentation tag push or a successful release dispatches Pages on main.
+GitHub reads the tag-push workflow from the tagged commit. For commits that predate that workflow,
+the release-docs skill dispatches Pages on main after pushing the tag.
 Keep short inline code and its following punctuation together. Longer snippets can wrap in narrow columns.
 Keep the code element inline. An inline block lets the browser strand the following comma or period on its own line.

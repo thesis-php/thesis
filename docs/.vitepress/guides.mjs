@@ -84,14 +84,14 @@ export async function prepareGuides(groups, base) {
   const defaults = {};
   for (const pkg of Object.values(groups).flat()) {
     const root = '/' + pkg.dir + '/';
-    const tags = versions[pkg.dir];
-    const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : tags.find(tag => !tag.includes('-')) ?? 'dev';
-    const choices = [...tags, 'dev'];
+    const releases = Object.keys(versions[pkg.dir]);
+    const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : releases.find(version => version.endsWith('.x')) ?? 'dev';
+    const choices = [...releases, 'dev'];
     defaults[pkg.dir] = root + defaultVersion + '/';
     for (const version of choices) {
       const overview = root + version + '/';
       const item = await componentPages(pkg, version === 'dev' ? null : version, overview);
-      routes[overview] = { selected: version, item };
+      routes[overview] = { ref: versions[pkg.dir][version] ?? 'main', item };
       if (version !== defaultVersion) continue;
       for (const { link } of item.items ?? [item]) {
         const alias = root + link.slice(overview.length);

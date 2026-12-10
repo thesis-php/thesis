@@ -90,8 +90,9 @@ the whole monorepo is for the final check.
   with a short imperative subject like the existing history.
 - Sync with local `main` only when asked. Follow [sync-worktree](skills/sync-worktree/SKILL.md).
 - Keep every branch linear. Integrate changes with fast-forward, rebase or squash. Never create merge commits.
-- The user handles all pushes and pushes only `main` and maintenance branches named `<package>/X.Y.x`
-  (see [releases.md](agents/releases.md)).
+- The user pushes branches: `main` and maintenance branches named `<package>/X.Y.x`.
+  When the user asks to publish component documentation, use [release-docs](skills/release-docs/SKILL.md)
+  to push its documentation tag to the monorepo. CI publishes package releases ([releases.md](agents/releases.md)).
 - Undo a pushed commit with `git revert`, never by rewriting history.
 - No trailers in commit messages or PR descriptions.
 - An empty directory is kept by an empty `.gitignore`, never by `.gitkeep`. Delete it once the directory has files.

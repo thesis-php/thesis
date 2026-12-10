@@ -18,11 +18,19 @@ The site uses the default VitePress theme and builds its search index locally.
 GitHub Pages publishes the documentation at <https://thesis-php.dev/>.
 The workflow builds with `make docs` and publishes `docs/.vitepress/dist/`.
 
-Unversioned component and chapter URLs redirect to the latest stable release, or to `dev` until
-the first stable release. Use the Version selector above the page outline (above the article on smaller screens) to open
-a tagged version at `/<component>/vX.Y.Z/` or the working tree at `/<component>/dev/`.
-With `make docs-dev`, unversioned URLs redirect to the working tree under `/<component>/dev/`.
+Unversioned component and chapter URLs open the highest stable minor series, for example
+`/time/0.4.x/`. Before the first stable release they open `/time/dev/`.
+The version selector offers minor series and `dev`. A direct link to `/<component>/vX.Y.Z/` opens the original pages of that tag and shows it as the current version.
+With `make docs-dev`, unversioned URLs open the working tree under `/<component>/dev/`.
 
-The build reads the available monorepo tags from the local checkout. Fetch tags
-before previewing the release archive in a shallow clone. When site inputs change on main, Pages builds and publishes all versions without waiting for CI checks.
-A successful release on main or a maintenance branch triggers a fresh build from main with the new tags.
+Each minor series uses its highest stable package tag. For that release the site reads the
+highest numbered documentation revision, or the release itself until the first revision exists.
+For example, `dispatcher/v0.4.0-docs-10` follows `dispatcher/v0.4.0-docs-9`. Once
+`dispatcher/v0.4.1` exists it supplies the 0.4.x pages even if another 0.4.0 revision appears.
+
+Run `$release-docs dispatcher` to publish the committed README, docs and assets for the latest
+stable release of that component. The skill takes an optional release and source commit.
+It pushes one immutable monorepo tag when the documentation differs. Pages rebuilds on main.
+The exact release URL continues to show the original package README and chapters.
+
+Fetch tags before a local build to include documentation revisions published by others.

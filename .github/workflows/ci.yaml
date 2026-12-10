@@ -15,28 +15,48 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Static checks and generated files
+  changes:
+    name: Check for code changes
     runs-on: ubuntu-latest
     outputs:
-      changelog: ${{ steps.changes.outputs.changelog }}
+      test: ${{ steps.diff.outputs.test }}
+      studio: ${{ steps.diff.outputs.studio }}
+      changelog: ${{ steps.diff.outputs.changelog }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A new branch or a missing base gets every check.
+          if ! git cat-file -e "$BASE^{commit}"; then
+            printf '%s=true\n' test studio changelog >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed() {
+            output=$1
+            shift
+            if ! git diff --quiet "$BASE" HEAD -- "$@"; then
+              echo "$output=true" >> "$GITHUB_OUTPUT"
+            fi
+          }
+          changed test . ':(exclude)docs' ':(exclude,glob)packages/*/README.md' \
+            ':(exclude,glob)packages/*/docs/**/*.md' ':(exclude,glob)packages/*/assets/**/*.gif' \
+            ':(exclude,glob)packages/*/assets/**/*.png' ':(exclude,glob)packages/*/assets/**/*.svg'
+          changed studio packages/async-trace/studio packages/async-trace/resources/trace.html .github/workflows/ci.yaml
+          changed changelog ':(glob)packages/*/CHANGELOG.md'
+
+  check:
+    needs: changes
+    name: Static checks and generated files
+    runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
-        with:
-          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
-      - name: Check for package changelog changes
-        id: changes
-        if: github.event_name == 'push' && !github.event.deleted
-        env:
-          BASE: ${{ github.event.before }}
-        run: |
-          # A new branch has no previous tip. Let the release job inspect its headings.
-          if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- ':(glob)packages/*/CHANGELOG.md'; then
-            echo 'changelog=false' >> "$GITHUB_OUTPUT"
-          else
-            echo 'changelog=true' >> "$GITHUB_OUTPUT"
-          fi
       # Generated files and the lock are checked by regenerating them: sync is the only source of truth.
       - name: Regenerate project files
         run: make sync
@@ -44,9 +64,12 @@ jobs:
         run: git diff --exit-code
       # The checks of `make check` except the tests: they run in the test job.
       - name: Check formatting, Rector rules, types and dependencies
+        if: needs.changes.outputs.test == 'true'
         run: make fixer-check rector-check phpstan deps-analyze
 
   test:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: Monorepo tests
     runs-on: ubuntu-latest
     steps:
@@ -56,28 +79,25 @@ jobs:
         run: make test
 
   trace-studio:
+    needs: changes
+    if: needs.changes.outputs.studio == 'true'
     name: Trace Studio
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Test Trace Studio and verify the bundled HTML
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if git cat-file -e "$BASE^{commit}" && git diff --quiet "$BASE" HEAD -- \
-            packages/async-trace/studio packages/async-trace/resources/trace.html .github/workflows/ci.yaml; then
-            exit 0
-          fi
           make -C packages/async-trace/studio test
           git diff --exit-code -- packages/async-trace/resources/trace.html
 
   # A package that runs on an older PHP than the monorepo (thesis/time on 8.2 with the polyfill of Time\Duration)
   # is installed alone and tested on every older PHP it allows: the matrices are of the manifests.
   test-alone:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: Package tests (${{ matrix.package }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
@@ -111,6 +131,8 @@ jobs:
   # (thesis/time: the polyfill and the functions against the class of PHP 8.6).
   # The official images, ours have no i386 build.
   test-32-bit:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: 32-bit tests (${{ matrix.package }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     strategy:
@@ -129,6 +151,8 @@ jobs:
         run: make test-alone P=${{ matrix.package }} ARCH=386
 
   infect:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: Mutation tests (${{ matrix.package }})
     runs-on: ubuntu-24.04-arm
     strategy:
@@ -188,6 +212,8 @@ jobs:
   # of its README.md (the components of .github/codecov.yaml). On ARM like infect (agents/tests.md).
   # Out of `needs` of the release: a badge does not hold back a release.
   coverage:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: Code coverage (${{ matrix.package }})
     runs-on: ubuntu-24.04-arm
     strategy:
@@ -215,6 +241,8 @@ jobs:
   # Allowed to fail and out of `needs` of the release until the numbers of the event loop of thesis/async
   # are accepted from a run of this job (agents/benchmarks.md).
   bench:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     name: Benchmarks
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -279,8 +307,8 @@ jobs:
   # A changelog change triggers reconciliation of all eligible headings (agents/releases.md).
   release:
     name: Package releases
-    needs: [check, test, test-alone, test-32-bit]
-    if: needs.check.outputs.changelog == 'true'
+    needs: [changes, check, test, test-alone, test-32-bit]
+    if: github.event_name == 'push' && !github.event.deleted && needs.changes.outputs.changelog == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -12,7 +12,8 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   CI also checks for releases when the previous tip is unavailable, including the first push of a maintenance branch.
   Re-run failed jobs to retry a release, or let the next push that changes a package changelog retry it.
 - **Maintenance branches.** Start `<package>/X.Y.x` at the last stable monorepo tag `<package>/vX.Y.Z`.
-  A push runs the CI workflow at its own commit. When the tag predates maintenance support, backport
+  A push runs the CI workflow at its own commit. For a documentation correction between releases, follow `docs/README.md`.
+  When releasing code from a tag that predates maintenance support, backport
   the maintenance workflow and release tooling before pushing. Put the fix and its documentation in
   the package and prepare the next stable patch heading as on main. After checks, CI releases only that
   component and mirrors its tag in the monorepo. The split branch stays on main. CI then dispatches
@@ -59,7 +60,9 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
     the archives that GitHub attaches are of the whole monorepo. `prerelease` and `make_latest` are those
     of the split repository, so the latest release of the monorepo is the last stable one of any package.
   - The split tags determine release versions. Maintenance builds check the base commit and dependency versions
-    against split tags too. The documentation site reads versioned pages from the corresponding monorepo tags.
+    against split tags too. Exact-version documentation comes from those monorepo tags. Minor series pages can use a later
+    documentation tag for that release. The `release-docs` skill publishes those tags in the monorepo
+    only. Their form is `<package>/vX.Y.Z-docs-N`, with N starting at 1 (see `docs/README.md`).
   - Trap: GitHub refuses a tag at a commit whose `.github/workflows/` differ from the workflows on `main`
     (403 `Resource not accessible by integration`) to a token that may not write workflows. So the app has
     the permission Workflows and the job asks for it (`permission-workflows`). `GITHUB_TOKEN` cannot get it.
@@ -98,11 +101,11 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   their headings are a fixed set (`exceptionally` 0.3.0, `formatter` 0.1.0) and all parse.
 - Rejected: any version higher than the last tag instead of the next one: a typo would be published for good.
 - Rejected: releasing by a tag of the monorepo (`<name>/vX.Y.Z` split into `vX.Y.Z`), and pushing maintenance branches
-  to the split repositories: a patch only needs its tag. The tags of the monorepo only repeat
+  to the split repositories: a patch only needs its tag. The package release tags of the monorepo repeat
   the tags that the release pushed.
 - Rejected: releasing the commit that added the heading (`git blame`): a fix on the same day does not change
   the line, and a later edit of the line moves it away from the tag.
-- Rejected: tags pushed by hand: the version is written twice, the tag is public before anything checks it,
+- Rejected: package release tags pushed by hand: the version is written twice, the tag is public before anything checks it,
   and GitHub starts no workflow for a push of more than three tags.
 - Rejected: releases in the monorepo only: Packagist, Dependabot, Renovate and the users of a package look
   at its repository.
@@ -110,5 +113,5 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   would find, so a run that failed halfway would make two of them or none.
 - Rejected: the tag of the monorepo at the head of the run: two runs would tag different commits, and a head
   that changed the package after its tag would be tagged as the version.
-- Rejected: a tag of the monorepo without a GitHub Release (no feed for the same step), a release that only
+- Rejected: a package release tag of the monorepo without a GitHub Release (no feed for the same step), a release that only
   links the split repository (a feed that says nothing).

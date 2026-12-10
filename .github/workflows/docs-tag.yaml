@@ -1,0 +1,16 @@
+name: Update series documentation
+
+on:
+  push:
+    tags: ['*/v[0-9]+.[0-9]+.[0-9]+-docs-[0-9]+']
+
+permissions:
+  actions: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run docs.yaml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

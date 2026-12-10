@@ -9,6 +9,7 @@ on:
       - docs/**
       - packages/*/README.md
       - packages/*/docs/**
+      - packages/*/assets/**
       - packages/*/package.php
       - tools/monorepo/**
       - monorepo.php
@@ -37,6 +38,7 @@ jobs:
           persist-credentials: false
       - run: make docs
       - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
         with:
           path: docs/.vitepress/dist
 
