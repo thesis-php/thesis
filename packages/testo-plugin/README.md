@@ -31,7 +31,8 @@ composer require --dev thesis/testo-plugin
 
 ## Virtual time
 
-Use `#[VirtualTime]` to advance timers without sleeping. This test waits a minute on the loop's clock and returns
+`#[VirtualTime]` wraps the test and its hooks in `Thesis\Async\virtualTime()` so timers advance without sleeping.
+This test waits a minute on the loop's clock and returns
 as soon as the timer fires. Testo loads the attribute automatically. Put it on a class to apply it to every test
 in that class.
 
@@ -60,8 +61,8 @@ test or its teardown hook so callbacks cannot reach the next test.
 
 ## Randomized scheduling
 
-By default the loop runs ready work in queue order. Use `#[RandomizeSchedule]` to shuffle the tasks, callbacks and
-fiber resumptions ready at the start of each batch.
+By default the loop runs ready work in queue order. `#[RandomizeSchedule]` wraps the test and its hooks in
+`Thesis\Async\randomizeSchedule()` to shuffle the tasks, callbacks and fiber resumptions ready at the start of each batch.
 
 Suppose two tasks report upload progress. The displayed percentage should stay at 80 even if the 20% update arrives last.
 
