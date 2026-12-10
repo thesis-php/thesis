@@ -218,6 +218,8 @@ Invariants:
   `Publisher::hasGitHubRelease()`). Nothing else decides: no other commit of the monorepo, no object
   of a split repository, no branch of it, no tag of the monorepo.
   A new check must fit into that, or it is not added (`agents/releases.md`, "What the release does not check").
+- For a maintenance patch, the previous stable split tag must be an ancestor of the package's split commit.
+  Its direct dependencies must have their changelog versions tagged in their split repositories.
 - A test that the commit of a tag is not read needs a tag at a split the clone cannot compute: the clone is made
   first, the tag is of a later commit (`continuesReleaseAtCommitOfItsTagThatIsNotLocal`). A tag at a split
   of an ancestor is written into the clone by the split of the release itself, and such a test passes

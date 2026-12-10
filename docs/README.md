@@ -24,4 +24,4 @@ With `make docs-dev`, the main URL of each component shows the working tree.
 
 The build reads the available monorepo tags from the local checkout. Fetch tags
 before previewing the release archive in a shallow clone. CI builds all versions
-together after the checks and release job on main have finished.
+together from main after a release job succeeds on main or a maintenance branch.

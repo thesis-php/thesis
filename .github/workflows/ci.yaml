@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, '*/[0-9]+.[0-9]+.x']
   pull_request: ~
 
 # Only a pull request cancels its older runs. A run of main is in a group of its own: a pending run of a shared group
@@ -218,7 +218,7 @@ jobs:
 
   split:
     name: Package repositories
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.event.ref == 'refs/heads/main' && !github.event.deleted
     concurrency: split
     runs-on: ubuntu-latest
     steps:
@@ -263,7 +263,7 @@ jobs:
   release:
     name: Package releases
     needs: [check, test, test-alone, test-32-bit]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: github.event_name == 'push' && !github.event.deleted
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -290,6 +290,7 @@ jobs:
       - name: Publish package tags and GitHub releases
         run: make release
         env:
+          RELEASE_BRANCH: ${{ github.ref_name }}
           COMMIT: ${{ github.sha }}
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
@@ -297,8 +298,21 @@ jobs:
   docs:
     name: Documentation
     needs: release
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/docs.yaml
     permissions:
       contents: read
       pages: write
       id-token: write
+
+  maintenance-docs:
+    name: Rebuild documentation on main
+    needs: release
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run docs.yaml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

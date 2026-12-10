@@ -7,7 +7,6 @@ namespace Thesis\Monorepo\Tests\Release;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Monorepo\Internal\GitHub\Api;
 use Thesis\Monorepo\Internal\MonorepoException;
 use Thesis\Monorepo\Internal\Release\Publisher;
 use Thesis\Monorepo\Internal\Release\Release;
@@ -35,26 +34,6 @@ final readonly class PublisherTest
         Assert::same($remotes->head('a', 'refs/tags/v0.1.0'), $commit);
     }
 
-    /**
-     * The push of a run fails because the other run pushed the same tag first: the tag is listed at the commit.
-     */
-    public static function takesTagWhosePushFailedButWhichIsAtSameCommit(): void
-    {
-        [$repository, $remotes, $commit] = self::setUp();
-        $repository->git->run(['push', '--quiet', self::url($remotes), $commit . ':refs/tags/v0.1.0']);
-        // Every push goes to a repository that does not exist, ls-remote still reads the real one.
-        $git = $repository->git->with([
-            'GIT_CONFIG_COUNT' => '1',
-            'GIT_CONFIG_KEY_0' => 'url.file:///nonexistent/.pushInsteadOf',
-            'GIT_CONFIG_VALUE_0' => 'file://' . $remotes->dir . '/',
-        ]);
-        $publisher = new Publisher($git, Remote::parse('file://' . $remotes->dir), new FakeApi());
-
-        $steps = $publisher->publish(self::release($commit));
-
-        Assert::same($steps[0], \sprintf('the tag v0.1.0 exists at %s', $commit));
-    }
-
     public static function failsOnTagThatAnotherRunPushedAtAnotherCommit(): void
     {
         [$repository, $remotes, $commit] = self::setUp();
@@ -68,30 +47,6 @@ final readonly class PublisherTest
         } finally {
             Assert::same($remotes->head('a', 'refs/tags/v0.1.0'), $other);
         }
-    }
-
-    public static function takesGitHubReleaseThatAnotherRunMadeMeanwhile(): void
-    {
-        [$repository, $remotes, $commit] = self::setUp();
-        $api = new class implements Api {
-            private bool $created = false;
-
-            public function get(string $path): ?array
-            {
-                return $this->created ? ['id' => 1] : null;
-            }
-
-            public function send(string $method, string $path, array $body): array
-            {
-                $this->created = true;
-
-                throw new MonorepoException('GitHub: 422 already_exists');
-            }
-        };
-
-        $steps = self::publisher($repository, $remotes, $api)->publish(self::release($commit));
-
-        Assert::same($steps[1], 'the GitHub Release exists');
     }
 
     public static function failsWhenGitHubReleaseCannotBeMade(): void
@@ -128,7 +83,7 @@ final readonly class PublisherTest
         return [$repository, $remotes, $commit];
     }
 
-    private static function publisher(Repository $repository, Remotes $remotes, Api $api): Publisher
+    private static function publisher(Repository $repository, Remotes $remotes, FakeApi $api): Publisher
     {
         return new Publisher($repository->git, Remote::parse('file://' . $remotes->dir), $api);
     }

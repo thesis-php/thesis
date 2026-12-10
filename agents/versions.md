@@ -28,9 +28,8 @@ the minor of all.
   needs a release when its own published types change.
 - **Development projects.** A manifest with `type: 'project'` can set `devMain: true` to pin its monorepo dependencies to
   `dev-main`. The project pins the runtime tree in `require` and additional development dependencies in `require-dev`.
-- **One branch.** Only `main` of the monorepo is split, to `main` of every package, the default branch:
-  a series lives on `main` until the next one starts. There are no maintenance branches yet: a fix goes
-  to the current series, and the branches of older series are designed with the first backport that someone needs.
+- **Branches.** Only `main` of the monorepo is split to `main` of every package. Backport fixes for
+  an older series on `<name>/X.Y.x` in the monorepo and release tags from there (`releases.md`).
   A series started by mistake is undone by a commit while it is unreleased: it changes only the alias of `main`.
 - **A new series is above every older version and branch of its name**: new packages start at 0.1,
   `amqp` at 2.0, `dispatcher` at 0.3, `exceptionally` at 0.4, `formatter` at 0.2, `nats` at 0.6, `time` at 0.3.
@@ -60,10 +59,5 @@ Open:
   from the history at every change of the series, the ranges of a dependent had to be checked against that branch
   by the split, a series undone by hand came back, and the default branch switched with every series.
   With `main` a series is one line of an alias until it is released.
-- Rejected: maintenance branches now (`<name>/X.Y.x` split to `X.Y.x`): the most fragile part of every review.
-  A pushed branch runs the workflow and the tooling of its own old commit, the alias of `main` collides
-  with a branch of its series, the commit to start from is ambiguous (a split commit is shared by every commit
-  that leaves the package as it is), and a backport across packages is copied once per branch. Below 1.0
-  nobody has asked for one yet.
 - Rejected: starting at 2.0 for every package (with old tags pushed by hand into the new repository):
   a package written a week ago would claim a maturity it does not have.

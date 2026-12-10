@@ -10,6 +10,12 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   at once. Every push of `main` whose checks passed releases, as the package is at the head, the heading right under
   `[Unreleased]` of every package whose version has no tag in the split repository. A failed release (a flaky test,
   GitHub down) is released by the next push that passes or by a re-run of the failed jobs.
+- **Maintenance branches.** Start `<package>/X.Y.x` at the last stable monorepo tag `<package>/vX.Y.Z`.
+  A push runs the CI workflow at its own commit. When the tag predates maintenance support, backport
+  the maintenance workflow and release tooling before pushing. Put the fix and its documentation in
+  the package and prepare the next stable patch heading as on main. After checks, CI releases only that
+  component and mirrors its tag in the monorepo. The split branch stays on main. CI then dispatches
+  the Pages build on main, which includes the new tag alongside all the other versions.
 - **The tag decides.** A heading whose tag `vX.Y.Z` exists is released: only what is missing of it is made,
   the split repository's GitHub Release at the tagged commit and the matching monorepo release,
   with the notes of the changelog as it is now. A tag of the version without `v` is of an older package
@@ -31,8 +37,8 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
 - **The steps, per package, dependencies first**: the lightweight tag `vX.Y.Z` at the split of the head, pushed
   to the split repository (it carries the commits, `main` there is left to the split job), then the GitHub Release
   with `target_commitish` set to that commit (GitHub tags the default branch if the target is omitted).
-  A step that exists counts as made, a tag compared by its commit. Of two runs releasing one heading at once,
-  the second fails on the tag and the next one finds it released. The run stops at the first failed step,
+  A step that exists counts as made, a tag compared by its commit. If concurrent runs collide on a write, rerun the failed job. It reads
+  the tags and releases again and completes any missing steps. The run stops at the first failed step,
   since a dependent would require a version that is not there, and a re-run or the next push continues it. The monorepo repeats the releases
   after the steps of every package, so it holds back none.
 - **GitHub Releases are in the split repository**: the source of the package on Packagist, which users watch
@@ -51,7 +57,8 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   - The body is the section of the changelog under a line that links the release of the split repository:
     the archives that GitHub attaches are of the whole monorepo. `prerelease` and `make_latest` are those
     of the split repository, so the latest release of the monorepo is the last stable one of any package.
-  - The split repository stays the source: nothing reads the tags or the releases of the monorepo.
+  - The split tags determine release versions. Maintenance builds check the base commit and dependency versions
+    against split tags too. The documentation site reads versioned pages from the corresponding monorepo tags.
   - Trap: GitHub refuses a tag at a commit whose `.github/workflows/` differ from the workflows on `main`
     (403 `Resource not accessible by integration`) to a token that may not write workflows. So the app has
     the permission Workflows and the job asks for it (`permission-workflows`). `GITHUB_TOKEN` cannot get it.
@@ -88,8 +95,8 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
 - Rejected: reading a top heading that is not a version the release writes (`0.5.0-rc.1`) as an older package's:
   their headings are a fixed set (`exceptionally` 0.3.0, `formatter` 0.1.0) and all parse.
 - Rejected: any version higher than the last tag instead of the next one: a typo would be published for good.
-- Rejected: releasing by a tag of the monorepo (`<name>/vX.Y.Z` split into `vX.Y.Z`), and splitting branches
-  other than `main`: nothing needs them without maintenance branches. The tags of the monorepo only repeat
+- Rejected: releasing by a tag of the monorepo (`<name>/vX.Y.Z` split into `vX.Y.Z`), and pushing maintenance branches
+  to the split repositories: a patch only needs its tag. The tags of the monorepo only repeat
   the tags that the release pushed.
 - Rejected: releasing the commit that added the heading (`git blame`): a fix on the same day does not change
   the line, and a later edit of the line moves it away from the tag.

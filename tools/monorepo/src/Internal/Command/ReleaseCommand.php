@@ -15,12 +15,11 @@ use Thesis\Monorepo\Internal\MonorepoException;
 use Thesis\Monorepo\Internal\Release\Plan;
 use Thesis\Monorepo\Internal\Release\Publisher;
 use Thesis\Monorepo\Internal\Split\Remote;
-use Thesis\Monorepo\Internal\Split\Split;
 
 /**
  * @internal
  */
-#[AsCommand('release', 'Release the changelog headings of main that have no tag yet')]
+#[AsCommand('release', 'Release the changelog headings that have no tag yet')]
 final readonly class ReleaseCommand
 {
     /**
@@ -37,8 +36,10 @@ final readonly class ReleaseCommand
 
     public function __invoke(
         SymfonyStyle $io,
-        #[Argument('A commit of main whose checks passed')]
+        #[Argument('A commit whose checks passed')]
         string $commit,
+        #[Argument('main or the maintenance branch <package>/X.Y.x')]
+        string $branch = 'main',
     ): int {
         $git = new Git($this->root);
 
@@ -47,23 +48,21 @@ final readonly class ReleaseCommand
             $api = $this->api ?? throw new MonorepoException('Set GITHUB_TOKEN: it reads the split repositories.');
             $commit = self::commit($git, $commit);
 
-            if (!$git->succeeds(['merge-base', '--is-ancestor', $commit, Split::REF])) {
-                throw new MonorepoException(\sprintf('%s is not reachable from %s.', $commit, Split::REF));
+            $ref = 'refs/heads/' . $branch;
+
+            if (!$git->succeeds(['merge-base', '--is-ancestor', $commit, $ref])) {
+                throw new MonorepoException(\sprintf('%s is not reachable from %s.', $commit, $ref));
             }
 
-            $plan = Plan::of($git, $api, $remote, $commit);
+            $plan = Plan::of($git, $api, $remote, $commit, $branch);
+
+            if ($plan->errors !== []) {
+                throw new MonorepoException(implode("\n", $plan->errors));
+            }
         } catch (MonorepoException $exception) {
             // Raw and unwrapped: one reason per line, with paths and versions that must stay whole.
             $io->writeln($exception->getMessage(), OutputInterface::OUTPUT_RAW);
             $io->error('Nothing is released.');
-
-            return Command::FAILURE;
-        }
-
-        if ($plan->errors !== []) {
-            // Raw and unwrapped: one reason per line, with paths and versions that must stay whole.
-            $io->writeln(implode("\n", $plan->errors), OutputInterface::OUTPUT_RAW);
-            $io->error('Nothing is released. The next push of main that passes the checks releases what it fixes.');
 
             return Command::FAILURE;
         }
@@ -104,7 +103,7 @@ final readonly class ReleaseCommand
                     $error = \sprintf('%s: %s', $release->package, $exception->getMessage());
                     $io->writeln($error, OutputInterface::OUTPUT_RAW);
                     $io->error(\sprintf(
-                        'The release stopped at %s %s. Re-run the job, or the next push of main continues it.',
+                        'The release stopped at %s %s. Re-run the job, or the next push of the branch continues it.',
                         $release->package,
                         $release->tag,
                     ));

@@ -55,7 +55,7 @@ split: vendor ## Split packages/* of main into main of thesis-php/<name>, pushes
 # is not an option)
 export COMMIT ?= HEAD
 release: vendor ## Release the changelog headings at COMMIT without a tag; pushes only with SPLIT_REMOTE [COMMIT=]
-	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e SPLIT_REMOTE -e GITHUB_TOKEN php) bin/monorepo release -- "$$COMMIT"
+	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e SPLIT_REMOTE -e GITHUB_TOKEN php) bin/monorepo release -- "$$COMMIT" "$${RELEASE_BRANCH:-main}"
 .PHONY: release
 
 github: vendor ## Bring thesis-php/<name> to the state of the manifests, needs GITHUB_TOKEN [ARGS=--dry-run]

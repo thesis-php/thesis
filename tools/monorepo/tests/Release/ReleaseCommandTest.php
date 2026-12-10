@@ -32,6 +32,70 @@ final readonly class ReleaseCommandTest
         'repos/thesis-php/c/rulesets' => [['id' => 1, 'name' => 'read-only branches']],
     ];
 
+    public static function releasesOnlyTheMaintenancePackage(): void
+    {
+        $repository = new Repository();
+        $base = $repository->commit('Release a and b', [
+            ...self::package('a', released: ['0.1.0']),
+            ...self::package('b', released: ['0.1.0']),
+        ]);
+        $remotes = self::remotes();
+        self::tag($repository, $remotes, $base, 'a', 'v0.1.0');
+        self::tag($repository, $remotes, $base, 'b', 'v0.1.0');
+        $repository->git->run(['switch', '-c', 'a/0.1.x']);
+        $head = $repository->commit('Backport a', [
+            ...self::package('a', require: ['thesis/b' => '^0.1'], released: ['0.1.1']),
+            ...self::package('c', released: ['0.1.0']),
+            'packages/d/CHANGELOG.md' => 'unfinished changelog',
+        ]);
+        $api = new FakeApi(self::SPLITS);
+
+        [$code, $output] = self::run($repository, $remotes, $api, commit: $head, branch: 'a/0.1.x');
+
+        Assert::same($code, Command::SUCCESS, $output);
+        Assert::same($api->writes, ['POST repos/thesis-php/a/releases', 'POST repos/thesis-php/thesis/releases']);
+        Assert::same($api->bodies['POST repos/thesis-php/thesis/releases']['target_commitish'] ?? null, $head);
+        Assert::same($remotes->head('c', 'refs/tags/v0.1.0'), null);
+    }
+
+    public static function refusesMaintenanceReleaseWithAnUnpublishedDependency(): void
+    {
+        $repository = new Repository();
+        $base = $repository->commit('Release a', self::package('a', released: ['0.1.0']));
+        $remotes = self::remotes();
+        self::tag($repository, $remotes, $base, 'a', 'v0.1.0');
+        $repository->git->run(['switch', '-c', 'a/0.1.x']);
+        $head = $repository->commit('Backport a with b', [
+            ...self::package('a', require: ['thesis/b' => '^0.1'], released: ['0.1.1']),
+            ...self::package('b', released: ['0.1.0']),
+        ]);
+        $api = new FakeApi(self::SPLITS);
+
+        [$code, $output] = self::run($repository, $remotes, $api, commit: $head, branch: 'a/0.1.x');
+
+        Assert::same($code, Command::FAILURE);
+        Assert::string($output)->contains('b/v0.1.0');
+        Assert::same($api->writes, []);
+        Assert::same($remotes->head('a', 'refs/tags/v0.1.1'), null);
+    }
+
+    public static function reportsInvalidMaintenanceHeading(): void
+    {
+        $repository = new Repository();
+        $repository->git->run(['switch', '-c', 'a/0.1.x']);
+        $head = $repository->commit('Mistype the date', [
+            ...self::package('a'),
+            'packages/a/CHANGELOG.md' => "## [Unreleased]\n\n## [0.1.1] - yesterday\n\n- Fix a.",
+        ]);
+        $api = new FakeApi(self::SPLITS);
+
+        [$code, $output] = self::run($repository, self::remotes(), $api, commit: $head, branch: 'a/0.1.x');
+
+        Assert::same($code, Command::FAILURE);
+        Assert::string($output)->contains('packages/a/CHANGELOG.md: [0.1.1] is not a heading of a release');
+        Assert::same($api->writes, []);
+    }
+
     public static function releasesHeadingWithoutTag(): void
     {
         $repository = new Repository();
@@ -635,6 +699,7 @@ final readonly class ReleaseCommandTest
         FakeApi $api,
         string $commit = 'refs/heads/main',
         bool $push = true,
+        string $branch = 'main',
     ): array {
         $application = new Application();
         $application->addCommand(new ReleaseCommand(
@@ -644,7 +709,7 @@ final readonly class ReleaseCommandTest
             api: $api,
         ));
         $tester = new CommandTester($application->find('release'));
-        $code = $tester->execute(['commit' => $commit], ['decorated' => false]);
+        $code = $tester->execute(['commit' => $commit, 'branch' => $branch], ['decorated' => false]);
 
         return [$code, $tester->getDisplay()];
     }

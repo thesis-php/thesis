@@ -30,11 +30,18 @@ final class Plan
     private const string COMPOSER = 'composer.json';
 
     /**
-     * @param non-empty-string $commit the resolved ID of a commit on main
+     * @param non-empty-string $commit the resolved ID of a commit on the release branch
      */
-    public static function of(Git $git, Api $api, Remote $remote, string $commit): self
+    public static function of(Git $git, Api $api, Remote $remote, string $commit, string $branch): self
     {
         $plan = new self($git, $git->catFile(), $api, $remote, $commit);
+
+        if ($branch !== 'main') {
+            $plan->maintenance($branch);
+
+            return $plan;
+        }
+
         $headings = $plan->headings();
 
         if ($headings === []) {
@@ -56,6 +63,7 @@ final class Plan
             try {
                 $split = $splits->commits[$package] ?? throw new MonorepoException('no split.');
                 $composer = $plan->composer($package);
+
                 $release = $plan->release($package, $version, $notes, $tags[$package], $split, $composer);
             } catch (MonorepoException $exception) {
                 $plan->refuse($package, $version, $exception->getMessage());
@@ -107,15 +115,84 @@ final class Plan
         private readonly string $commit,
     ) {}
 
+    private function maintenance(string $branch): void
+    {
+        if (preg_match('~^([a-z][a-z0-9-]*)/([0-9]+\.[0-9]+)\.x$~D', $branch, $match) !== 1
+            || ($series = Series::parse($match[2])) === null
+        ) {
+            throw new MonorepoException('Expected main or a maintenance branch <package>/X.Y.x.');
+        }
+
+        $package = $match[1];
+        $composer = $this->composer($package);
+        $dependencies = self::dependencies($composer);
+        $headings = $this->headings([$package, ...$dependencies]);
+
+        if ($this->errors !== []) {
+            return;
+        }
+
+        ['version' => $version, 'notes' => $notes] = $headings[$package]
+            ?? throw new MonorepoException("No release heading for {$package}.");
+
+        if (!$version->isOf($series) || $version->preRelease) {
+            throw new MonorepoException("Expected a stable release of {$package} in series {$series->toString()}.");
+        }
+
+        $tags = $this->tags([$package]);
+
+        if (!isset($tags[$package])) {
+            return;
+        }
+
+        $splits = Splitter::split($this->git, $this->commit);
+        $this->origins = $splits->origins;
+        $split = $splits->commits[$package] ?? throw new MonorepoException("No split for {$package}.");
+        $published = $tags[$package];
+
+        if ($published->tagsOf($version) === []) {
+            $base = $published->highest($series->toString() . '.*', stable: true);
+
+            if ($base === null || !$this->git->succeeds(['merge-base', '--is-ancestor', $base['commit'], $split])) {
+                throw new MonorepoException('The branch must descend from the last stable tag in its series.');
+            }
+
+            $dependencyTags = $this->tags($dependencies);
+
+            foreach ($dependencies as $dependency) {
+                if (!isset($dependencyTags[$dependency])) {
+                    return;
+                }
+
+                $required = $headings[$dependency]['version'] ?? throw new MonorepoException(
+                    "No release heading for dependency {$dependency}.",
+                );
+
+                if ($dependencyTags[$dependency]->tagsOf($required) === []) {
+                    throw new MonorepoException("Publish dependency {$dependency}/{$required->tag} before the backport.");
+                }
+            }
+        }
+
+        $release = $this->release($package, $version, $notes, $published, $split, $composer);
+
+        if ($release !== null) {
+            $this->releases = [$release];
+        }
+    }
+
     /**
+     * @param ?list<non-empty-string> $packages
      * @return array<non-empty-string, array{version: Version, notes: non-empty-string}> package => the version
      *     right under [Unreleased] of its changelog at the commit, of those that have one
      */
-    private function headings(): array
+    private function headings(?array $packages = null): array
     {
         $headings = [];
 
-        foreach (array_keys($this->catFile->subtrees($this->commit . ':' . Monorepo::PACKAGES_DIR)) as $package) {
+        $packages ??= array_keys($this->catFile->subtrees($this->commit . ':' . Monorepo::PACKAGES_DIR));
+
+        foreach ($packages as $package) {
             $path = self::path($package) . '/' . self::CHANGELOG;
             $content = $this->catFile->read($this->commit . ':' . $path, 'blob');
 
@@ -163,37 +240,35 @@ final class Plan
                 $this->refuse($package, $version, $reason);
             }
 
-            return $reasons !== [] ? null : new Release(
-                package: $package,
-                version: $version,
-                tag: $version->tag,
-                commit: $split,
-                origin: $this->origins[$split] ?? null,
-                notes: $notes,
-                tagged: false,
-                latest: self::isLatest($version, $tags),
-            );
+            if ($reasons !== []) {
+                return null;
+            }
+        } else {
+            // An unprefixed tag belongs to an older package of the same name.
+            $tag = array_find($tagged, static fn(array $tag) => $tag['name'] === $version->tag);
+
+            if ($tag === null) {
+                return null;
+            }
+
+            $split = $tag['commit'];
         }
 
-        // The release writes vX.Y.Z: a tag of the version without v is of an older package of the same name.
-        $tag = array_find($tagged, static fn(array $tag) => $tag['name'] === $version->tag);
-
-        if ($tag === null) {
-            return null;
-        }
-
-        // An earlier run pushed the tag and failed before one of the GitHub Releases, or the monorepo
-        // did not repeat the releases then.
         $release = new Release(
             package: $package,
             version: $version,
-            tag: $tag['name'],
-            commit: $tag['commit'],
-            origin: $this->origins[$tag['commit']] ?? null,
+            tag: $version->tag,
+            commit: $split,
+            origin: $this->origins[$split] ?? null,
             notes: $notes,
-            tagged: true,
+            tagged: $tagged !== [],
             latest: self::isLatest($version, $tags),
         );
+
+        if (!$release->tagged) {
+            return $release;
+        }
+
         $repository = Repositories::ORGANIZATION . '/' . $package;
         $finished = Publisher::hasGitHubRelease($this->api, $repository, $release->tag)
             // Without the commit to tag the monorepo is left to the run of the commit of the tag.

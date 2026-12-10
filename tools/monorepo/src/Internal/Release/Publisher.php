@@ -107,18 +107,11 @@ final readonly class Publisher
         // Never forced: a tag of another commit fails the release instead of moving a published version.
         $push = $git->result(['push', '--quiet', $url, $release->commit . ':' . $ref]);
 
-        if ($push->code === 0) {
-            return \sprintf('tagged %s at %s', $release->tag, $release->commit);
+        if ($push->code !== 0) {
+            throw new MonorepoException(\sprintf('The push of %s failed: %s', $release->tag, trim($push->stderr)));
         }
 
-        // Another run may have pushed the same tag meanwhile.
-        $listed = $git->result(['ls-remote', $url, $ref]);
-
-        if ($listed->code === 0 && str_starts_with($listed->stdout, $release->commit . "\t")) {
-            return \sprintf('the tag %s exists at %s', $release->tag, $release->commit);
-        }
-
-        throw new MonorepoException(\sprintf('The push of %s failed: %s', $release->tag, trim($push->stderr)));
+        return \sprintf('tagged %s at %s', $release->tag, $release->commit);
     }
 
     /**
@@ -161,25 +154,17 @@ final readonly class Publisher
             return false;
         }
 
-        try {
-            $this->api->send('POST', \sprintf('repos/%s/releases', $repository), [
-                'tag_name' => $tag,
-                // GitHub would tag the default branch otherwise.
-                'target_commitish' => $commit,
-                'name' => $name,
-                'body' => $notes,
-                'draft' => false,
-                'prerelease' => $release->version->preRelease,
-                // GitHub takes true when it is not sent.
-                'make_latest' => $release->latest ? 'true' : 'false',
-            ]);
-        } catch (MonorepoException $exception) {
-            if (self::hasGitHubRelease($this->api, $repository, $tag)) {
-                return false;
-            }
-
-            throw $exception;
-        }
+        $this->api->send('POST', \sprintf('repos/%s/releases', $repository), [
+            'tag_name' => $tag,
+            // GitHub would tag the default branch otherwise.
+            'target_commitish' => $commit,
+            'name' => $name,
+            'body' => $notes,
+            'draft' => false,
+            'prerelease' => $release->version->preRelease,
+            // GitHub takes true when it is not sent.
+            'make_latest' => $release->latest ? 'true' : 'false',
+        ]);
 
         return true;
     }
