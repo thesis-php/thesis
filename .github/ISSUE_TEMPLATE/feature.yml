@@ -18,6 +18,7 @@ body:
         - thesis/hot-reload
         - thesis/http
         - thesis/http-client
+        - thesis/http-server
         - thesis/io
         - thesis/logger
         - thesis/net

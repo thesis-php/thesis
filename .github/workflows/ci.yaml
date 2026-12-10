@@ -182,6 +182,7 @@ jobs:
           - async-trace
           - http
           - http-client
+          - http-server
           - process
           - testo-plugin
     steps:

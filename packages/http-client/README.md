@@ -27,6 +27,8 @@ Asynchronous HTTP/1.1 client with connection pooling and streamed request and re
 composer require thesis/http-client
 ```
 
+See the shared [headers](https://github.com/thesis-php/http#headers) and [body readers](https://github.com/thesis-php/http#bodies).
+
 ## Client
 
 Reuse a `Thesis\Http\Client` across requests to share its HTTP/1.1 connection pool.

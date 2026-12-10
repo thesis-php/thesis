@@ -14,7 +14,7 @@ return new Manifest(
         'thesis/async' => '*',
         'thesis/dispatcher' => '*',
         'thesis/exceptionally' => '*',
-        'thesis/http' => '*',
+        'thesis/http-server' => '*',
         'thesis/io' => '*',
         'thesis/logger' => '*',
         'thesis/net' => '*',

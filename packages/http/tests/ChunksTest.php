@@ -9,7 +9,6 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Body\Chunks;
 use Thesis\Io\StreamClosed;
-use function Thesis\Http\Server\Internal\collectBody;
 
 #[Test]
 final class ChunksTest
@@ -98,6 +97,8 @@ final class ChunksTest
         $body = new Chunks(['one', '', 'two']);
         Assert::false($body->mayHaveTrailers);
         Assert::same($body->trailers(), EMPTY_HEADERS);
-        Assert::same(collectBody($body), 'onetwo');
+        Assert::same($body->read(3), 'one');
+        Assert::same($body->read(3), 'two');
+        Assert::same($body->read(3), null);
     }
 }

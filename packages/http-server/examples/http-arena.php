@@ -33,7 +33,7 @@ require dirname(__DIR__, 3) . '/vendor/autoload.php';
 // From the monorepo root, set ARENA to your HttpArena checkout and run:
 // docker compose run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \
 //   -v "$ARENA/data:/data:ro" -v "$ARENA/certs:/certs:ro" \
-//   php php packages/http/examples/http-arena.php
+//   php php packages/http-server/examples/http-arena.php
 // curl --noproxy localhost -ksS 'https://localhost:8081/json/5?m=3'
 
 /** @var list<array{price: int, quantity: int, ...}> */

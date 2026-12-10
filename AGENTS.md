@@ -104,13 +104,14 @@ the whole monorepo is for the final check.
 - `async`: Native structured concurrency for PHP. Requires: dispatcher, source-location, time.
 - `async-trace`: Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. Requires: async, dispatcher, exceptionally, formatter, source-location, time.
 - `cache`: Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex. Requires: async, time.
-- `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http, io, logger, net, time.
+- `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http-server, io, logger, net, time.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions.
 - `formatter`: Formats PHP values and names for error messages. Requires: source-location.
 - `hot-reload`: Restart a development server on file changes or SIGHUP, including after a failed launch. Requires: async, exceptionally, io, process, time.
-- `http`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, net, time, io.
+- `http`: Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing. Requires: async, exceptionally, time, io.
 - `http-client`: Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies. Requires: async, http, io, net.
+- `http-server`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, http, net, time, io.
 - `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async, time.
 - `logger`: A simple, non-blocking PSR-3 logger with JSON output. Requires: async, io, time.
 - `net`: Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree. Requires: async, io, time.

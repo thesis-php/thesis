@@ -1,0 +1,70 @@
+{
+    "name": "thesis/http-server",
+    "description": "Asynchronous HTTP/1 server with routing and streamed bodies.",
+    "keywords": [
+        "php",
+        "async",
+        "http",
+        "http1",
+        "http-server",
+        "streaming",
+        "tls",
+        "http-message",
+        "http-headers",
+        "cookies",
+        "router",
+        "static-files",
+        "query-string",
+        "http-trailers"
+    ],
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Vadim Zanfir",
+            "email": "vadimzanfir@gmail.com"
+        },
+        {
+            "name": "Valentin Udaltsov",
+            "email": "udaltsov.valentin@gmail.com"
+        },
+        {
+            "name": "Contributors",
+            "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/thesis-php/thesis/issues",
+        "source": "https://github.com/thesis-php/thesis/tree/main/packages/http-server",
+        "security": "https://github.com/thesis-php/thesis/security/policy"
+    },
+    "require": {
+        "php": "^8.6",
+        "php-64bit": "*",
+        "ext-filter": "*",
+        "league/mime-type-detection": "^1.16",
+        "psr/clock": "^1.0",
+        "psr/log": "^3.0",
+        "thesis/async": "^0.1",
+        "thesis/dispatcher": "^0.4",
+        "thesis/exceptionally": "^0.5",
+        "thesis/http": "^0.1",
+        "thesis/io": "^0.1",
+        "thesis/net": "^0.1",
+        "thesis/time": "^0.4.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Thesis\\Http\\": "src/"
+        },
+        "files": [
+            "src/Server/Internal/internal.php",
+            "src/Server/Router/api.php"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

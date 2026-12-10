@@ -70,6 +70,12 @@ component_management:
         - packages/http-client/src/**
       flag_regexes:
         - '^http-client$'
+    - component_id: http-server
+      name: thesis/http-server
+      paths:
+        - packages/http-server/src/**
+      flag_regexes:
+        - '^http-server$'
     - component_id: io
       name: thesis/io
       paths:

@@ -533,7 +533,7 @@ was +5.0% and -1.4% respectively. Timing varied across blocks. Keep the router's
 
 ### Comparing with earlier measurements
 
-- Use `make bench P=http` for instruction counts. For TCP, use PHP 8.6 with CLI OPcache
+- Use `make bench P=http-server` for instruction counts. For TCP, use PHP 8.6 with CLI OPcache
   and Xdebug off. Run base, candidate, candidate, base on the same host, discard warm-up and check
   every response. Match TCP_NODELAY, framing and response headers across servers. A split write
   without TCP_NODELAY introduced about 40 ms of delay in the fragmented-head experiment.

@@ -97,6 +97,7 @@
         "thesis/hot-reload": "0.5.x-dev",
         "thesis/http": "0.1.x-dev",
         "thesis/http-client": "0.1.x-dev",
+        "thesis/http-server": "0.1.x-dev",
         "thesis/io": "0.1.x-dev",
         "thesis/logger": "0.1.x-dev",
         "thesis/net": "0.1.x-dev",
@@ -123,7 +124,8 @@
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
             "Thesis\\Http\\": [
                 "packages/http/src/",
-                "packages/http-client/src/"
+                "packages/http-client/src/",
+                "packages/http-server/src/"
             ],
             "Thesis\\Io\\": "packages/io/src/",
             "Thesis\\Net\\": "packages/net/src/",
@@ -142,9 +144,9 @@
             "packages/formatter/src/api.php",
             "packages/http/src/Internal/Http1/internal.php",
             "packages/http/src/Internal/internal.php",
-            "packages/http/src/Server/Internal/internal.php",
-            "packages/http/src/Server/Router/api.php",
             "packages/http/src/api.php",
+            "packages/http-server/src/Server/Internal/internal.php",
+            "packages/http-server/src/Server/Router/api.php",
             "packages/io/src/Internal/internal.php",
             "packages/io/src/api.php",
             "packages/net/src/Internal/internal.php",
@@ -170,9 +172,10 @@
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",
             "Thesis\\Http\\": [
                 "packages/http/tests/",
-                "packages/http-client/tests/"
+                "packages/http-client/tests/",
+                "packages/http-server/tests/"
             ],
-            "Thesis\\Http\\Benchmarks\\": "packages/http/benchmarks/",
+            "Thesis\\Http\\Benchmarks\\": "packages/http-server/benchmarks/",
             "Thesis\\Io\\": "packages/io/tests/",
             "Thesis\\Monorepo\\": "tools/monorepo/src/",
             "Thesis\\Monorepo\\Tests\\": "tools/monorepo/tests/",
@@ -191,8 +194,9 @@
             "packages/async-trace/tests/helpers.php",
             "packages/cache/tests/helpers.php",
             "packages/exceptionally/tests/Exceptionally/helpers.php",
-            "packages/http/tests/Server/Internal/Http1/helpers.php",
             "packages/http/tests/helpers.php",
+            "packages/http-server/tests/Server/Internal/Http1/helpers.php",
+            "packages/http-server/tests/helpers.php",
             "packages/io/tests/helpers.php",
             "packages/logger/tests/Logger/helpers.php",
             "packages/net/tests/helpers.php",
