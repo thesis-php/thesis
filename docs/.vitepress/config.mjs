@@ -6,7 +6,7 @@ import { prepareGuides } from './guides.mjs';
 
 const packages = JSON.parse(await readFile('catalog.json', 'utf8'));
 const base = process.env.THESIS_DOCS_BASE || '/';
-const { components, guides, sectionLinks } = await prepareGuides(packages);
+const { components, guides, sectionLinks, versions, routes } = await prepareGuides(packages);
 const componentSidebar = [{ text: 'Components', items: components }];
 
 export default defineConfig({
@@ -30,6 +30,9 @@ export default defineConfig({
   },
   themeConfig: {
     sectionLinks,
+    versions,
+    chapterPaths: Object.values(routes).flatMap(({ item }) => item.items?.slice(1).map(chapter => chapter.link) ?? []),
+    defaultVersions: Object.fromEntries(packages.map(({ dir }) => [dir, routes['/' + dir + '/'].selected])),
     logo: { light: '/thesis.svg', dark: '/thesis-dark.svg', alt: 'Thesis' },
     siteTitle: false,
     logoLink: '/',
@@ -41,7 +44,12 @@ export default defineConfig({
     ],
     sidebar: {
       '/components/': componentSidebar,
-      ...Object.fromEntries(packages.map(({ dir }) => ['/' + dir + '/', componentSidebar])),
+      ...Object.fromEntries(Object.entries(routes).map(([path, { item }]) => {
+        const dir = path.split('/')[1];
+        return [path, [
+          { text: 'Components', items: components.map((entry, i) => packages[i].dir === dir ? item : entry) },
+        ]];
+      })),
       '/guides/': [{ text: 'Guides', items: guides }],
     },
     outline: { level: [2, 4] },
@@ -61,7 +69,11 @@ export default defineConfig({
         if (href?.startsWith('https://thesis-php.dev/')) {
           token.attrSet('href', base + href.slice('https://thesis-php.dev/'.length));
         } else if (packages.some(pkg => pkg.dir === dir) && href && !/^(?:[a-z][a-z0-9+.-]*:|[\/#])/i.test(href)) {
-          token.attrSet('href', new URL(href, 'https://github.com/thesis-php/thesis/blob/main/packages/' + dir + '/').href);
+          const [, segment] = env.relativePath.split('/');
+          const root = '/' + dir + '/';
+          const version = (routes[root + segment + '/'] ?? routes[root]).selected;
+          const ref = version === 'dev' ? 'main' : dir + '/' + version;
+          token.attrSet('href', new URL(href, 'https://github.com/thesis-php/thesis/blob/' + ref + '/packages/' + dir + '/').href);
         }
         return renderLink ? renderLink(tokens, index, options, env, renderer) : renderer.renderToken(tokens, index, options);
       };

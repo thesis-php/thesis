@@ -4,3 +4,4 @@ node_modules/
 .vitepress/dist/
 catalog.json
 catalog.json.tmp
+.releases/

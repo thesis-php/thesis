@@ -15,50 +15,66 @@ async function writePage(route, body) {
   await writeFile(file, body);
 }
 
+async function componentPages({ dir, icon }, version, overview) {
+  const root = version ? `.releases/${dir}/${version}` : `../packages/${dir}`;
+  const readme = await readFile(resolve(root, 'README.md'), 'utf8');
+  const [header, body] = readme.split('<!-- #endregion repository -->');
+  if (!body?.trim() && !version) throw new Error('Missing guide in ' + root);
+  const source = `@/../${root}`;
+  const start = header.split('\n').length + 1;
+  const sections = body?.trim() ? [
+    '---\ntitleTemplate: false\n---',
+    `<!--@include: ${source}/README.md#title-->`,
+    `<!--@include: ${source}/README.md#badges-->\n{style="display: flex; flex-wrap: wrap; gap: 4px"}`,
+    `<!--@include: ${source}/README.md{${start},}-->`,
+  ] : [`<!--@include: ${source}/README.md-->`];
+  if (existsSync(resolve(root, 'docs/reference.md'))) {
+    sections.push(`<!--@include: ${source}/docs/reference.md-->`);
+  }
+  sections.push('[Changelog](CHANGELOG.md)');
+  await writePage(overview, sections.join('\n\n') + '\n');
+  const item = { text: componentIcon(icon) + ' ' + dir, link: overview };
+  const chapters = resolve(root, 'docs/chapters');
+  if (existsSync(chapters)) {
+    item.collapsed = true;
+    item.items = [{ text: 'Overview', link: overview }];
+    for (const file of (await readdir(chapters)).sort()) {
+      const match = /^\d+-(.+)\.md$/.exec(file);
+      if (!match) continue;
+      const chapter = await readFile(resolve(chapters, file), 'utf8');
+      const title = chapter.match(/^# (.+)$/m)?.[1];
+      if (!title) throw new Error('Missing chapter title in ' + file);
+      const link = overview + match[1] + '/';
+      await writePage(link, `<!--@include: ${source}/docs/chapters/${file}-->\n`);
+      item.items.push({ text: title, link });
+    }
+    delete item.link;
+  }
+  const assets = resolve(root, 'assets');
+  if (existsSync(assets)) {
+    await symlink(assets, resolve(directory, '.' + overview, 'assets'), 'dir');
+  }
+  return item;
+}
+
 export async function prepareGuides(packages) {
   await rm(directory, { recursive: true, force: true });
   await writePage('/project/contributing/', '<!--@include: @/../../CONTRIBUTING.md-->\n');
   await writePage('/project/security/', '<!--@include: @/../../SECURITY.md-->\n');
+  const versions = JSON.parse(await readFile('.releases/versions.json', 'utf8'));
   const sidebar = [];
-  for (const { dir, icon } of packages) {
-    const readme = await readFile('../packages/' + dir + '/README.md', 'utf8');
-    const [header, body] = readme.split('<!-- #endregion repository -->');
-    if (!body?.trim()) throw new Error('Missing guide in packages/' + dir + '/README.md');
-    const source = `@/../../packages/${dir}`;
-    const start = header.split('\n').length + 1;
-    const sections = [
-      '---\ntitleTemplate: false\n---',
-      `<!--@include: ${source}/README.md#title-->`,
-      `<!--@include: ${source}/README.md#badges-->\n{style="display: flex; flex-wrap: wrap; gap: 4px"}`,
-      `<!--@include: ${source}/README.md{${start},}-->`,
-    ];
-    if (existsSync(`../packages/${dir}/docs/reference.md`)) {
-      sections.push(`<!--@include: ${source}/docs/reference.md-->`);
-    }
-    sections.push('[Changelog](CHANGELOG.md)');
-    await writePage('/' + dir + '/', sections.join('\n\n') + '\n');
-    const overview = '/' + dir + '/';
-    const item = { text: componentIcon(icon) + ' ' + dir, link: overview };
-    const chapters = resolve('../packages', dir, 'docs/chapters');
-    if (existsSync(chapters)) {
-      item.collapsed = true;
-      item.items = [{ text: 'Overview', link: overview }];
-      for (const file of (await readdir(chapters)).sort()) {
-        const match = /^\d+-(.+)\.md$/.exec(file);
-        if (!match) continue;
-        const chapter = await readFile(resolve(chapters, file), 'utf8');
-        const title = chapter.match(/^# (.+)$/m)?.[1];
-        if (!title) throw new Error('Missing chapter title in ' + file);
-        const link = overview + match[1] + '/';
-        await writePage(link, `<!--@include: ${source}/docs/chapters/${file}-->\n`);
-        item.items.push({ text: title, link });
-      }
-      delete item.link;
-    }
-    sidebar.push(item);
-    const assets = resolve('../packages', dir, 'assets');
-    if (existsSync(assets)) {
-      await symlink(assets, resolve(directory, dir, 'assets'), 'dir');
+  const routes = {};
+  for (const pkg of packages) {
+    const root = '/' + pkg.dir + '/';
+    const tags = versions[pkg.dir];
+    const defaultVersion = process.env.THESIS_DOCS_DEV === '1' ? 'dev' : tags.find(tag => !tag.includes('-')) ?? 'dev';
+    const choices = [...tags, 'dev'];
+    for (const version of [null, ...choices]) {
+      const overview = version ? root + version + '/' : root;
+      const selected = version ?? defaultVersion;
+      const item = await componentPages(pkg, selected === 'dev' ? null : selected, overview);
+      if (!version) sidebar.push(item);
+      routes[overview] = { selected, item };
     }
   }
   const guides = [];
@@ -83,5 +99,5 @@ export async function prepareGuides(packages) {
     '---', '', `[Continue](${sectionLinks.guides})`, '',
   ].join('\n'));
   await writePage('/', '---\nlayout: page\ntitle: Thesis — Structured concurrency for PHP\ntitleTemplate: false\n---\n\n<DocsHome />\n');
-  return { components: sidebar, guides, sectionLinks };
+  return { components: sidebar, guides, sectionLinks, versions, routes };
 }

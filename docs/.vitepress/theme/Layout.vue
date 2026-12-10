@@ -1,10 +1,13 @@
 <script setup>
 import { withBase } from 'vitepress';
+import VersionPicker from './VersionPicker.vue';
 import DefaultTheme from 'vitepress/theme';
 </script>
 
 <template>
   <DefaultTheme.Layout>
+    <template #aside-outline-before><VersionPicker /></template>
+    <template #doc-before><VersionPicker class="inline-version" /></template>
     <template #doc-after>
       <footer class="project-links">
         <a :href="withBase('/project/contributing/')">Contributing</a>
@@ -16,6 +19,24 @@ import DefaultTheme from 'vitepress/theme';
 </template>
 
 <style scoped>
+@media (min-width: 1280px) {
+  .version-picker.inline-version { display: none; }
+
+  :global(.VPDocAside) {
+    border-inline-start: 1px solid var(--vp-c-divider);
+    padding-inline-start: 16px;
+  }
+
+  :global(.VPDocAside .VPDocAsideOutline .content) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  :global(.VPDocAside .outline-marker) {
+    left: -17px;
+  }
+}
+
 :global(html) {
   scrollbar-gutter: stable;
 }

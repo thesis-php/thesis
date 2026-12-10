@@ -173,13 +173,18 @@ docs/node_modules/.installed: docs/package.json docs/package-lock.json compose.y
 
 DOCS_BASE ?= /
 
-docs: docs/catalog.json docs/node_modules/.installed ## Build the VitePress documentation
+docs-releases: docs/catalog.json
+	python3 docs/releases.py
+
+.PHONY: docs-releases
+
+docs: docs-releases docs/node_modules/.installed ## Build the VitePress documentation
 	$(DOCKER_COMPOSE) run --rm -e THESIS_DOCS_BASE="$(DOCS_BASE)" docs npm run build
 
 docs-dev: ## Edit documentation with live updates on localhost:5174
 	+python3 docs/dev.py "$(MAKE)"
 
-docs-serve: docs/catalog.json docs/node_modules/.installed
+docs-serve: docs-releases docs/node_modules/.installed
 	$(DOCKER_COMPOSE) run --rm -T --interactive=false -p 127.0.0.1:5174:5174 docs npm run dev
 
 .PHONY: docs docs-dev docs-serve docs/catalog.json
