@@ -8,6 +8,8 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Dispatcher;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Async\observe;
@@ -16,6 +18,7 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class TextLogTest
 {
     public function writesLifecycleOfNamedTimeout(): void

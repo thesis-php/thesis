@@ -9,6 +9,8 @@ use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\LocalKeyedMutex;
 use Thesis\Async\TimedOut;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
@@ -20,6 +22,7 @@ use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class AtomicCacheTest extends CacheContract
 {
     protected function createCache(): Cache

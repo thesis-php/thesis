@@ -12,7 +12,6 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Monorepo\Internal\MonorepoException;
 use Thesis\Monorepo\Internal\Tools;
-use Thesis\TestoPlugin\PhpErrorsPlugin;
 
 #[Test]
 final readonly class ToolsTest
@@ -115,7 +114,7 @@ final readonly class ToolsTest
             ->file('tools/build/tests/BuildTest.php', "<?php\n")
             ->file('tools/docs/src/Docs.php', "<?php\n")
             ->file('packages/async/tests/AsyncTest.php', "<?php\n")
-            ->package('async', 'testoPlugins: [new Thesis\TestoPlugin\PhpErrorsPlugin()]')
+            ->package('async')
             ->package('stan')
         ;
 
@@ -123,15 +122,14 @@ final readonly class ToolsTest
             static fn(SuiteConfig $suite) => [
                 $suite->name,
                 array_map(strval(...), $suite->location->includes),
-                array_map(get_class(...), [...$suite->plugins]),
             ],
             Tools::of($fixture->load())->testoSuites,
         );
 
         Assert::same($suites, [
-            ['build', [$fixture->root . '/tools/build/tests'], []],
-            ['lint', [$fixture->root . '/tools/lint/tests'], []],
-            ['async', [$fixture->root . '/packages/async/tests'], [PhpErrorsPlugin::class]],
+            ['build', [$fixture->root . '/tools/build/tests']],
+            ['lint', [$fixture->root . '/tools/lint/tests']],
+            ['async', [$fixture->root . '/packages/async/tests']],
         ]);
     }
 }

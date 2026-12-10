@@ -11,10 +11,13 @@ use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\SourceLocation\CallSite;
 use Thesis\SourceLocation\Location;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\Trace\Tests\thrown;
 use function Thesis\Time\ns;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class TaskEventCodecTest
 {
     public function readsAHeaderWithoutARecordingLocation(): void

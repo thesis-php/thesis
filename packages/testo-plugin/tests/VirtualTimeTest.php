@@ -8,14 +8,13 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Time\Stopwatch;
 use function Thesis\Async\block;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
+use function Thesis\Async\queue;
 use function Thesis\Time\hours;
 use function Thesis\Time\sec;
 
-/**
- * The suite has no VirtualTimePlugin: a test runs on virtual time only by the attribute.
- */
 #[Test]
 final class VirtualTimeTest
 {
@@ -30,5 +29,20 @@ final class VirtualTimeTest
 
         Assert::equals(now()->sub($start), sec(3601));
         Assert::true($watch->elapsed() < sec(1));
+    }
+
+    #[VirtualTime]
+    public function readyCallbacksRunInQueueOrder(): void
+    {
+        $seen = [];
+
+        foreach ([1, 2, 3] as $item) {
+            queue(static function () use (&$seen, $item) {
+                $seen[] = $item;
+            });
+        }
+
+        checkpoint();
+        Assert::same($seen, [1, 2, 3]);
     }
 }

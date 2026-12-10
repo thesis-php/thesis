@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree.',
@@ -32,6 +31,5 @@ return new Manifest(
         'ext-sockets' => 'To report why a connection failed (refused, unreachable) instead of a generic message',
     ],
     optional: ['ext-intl', 'ext-sockets'],
-    testoPlugins: [new EventLoopPlugin()],
     requireFullMsi: true,
 );

@@ -37,7 +37,7 @@ The [experimental WebAssembly build](packages/wasm/) runs Thesis tasks in the br
 | [thesis/phpstan-extension](packages/phpstan-extension) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan-extension)](https://github.com/thesis-php/phpstan-extension/releases) | PHPStan support for Thesis. |
 | [thesis/process](packages/process) | [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases) | Group-owned Unix worker processes with signal handling and inherited IPC descriptors. |
 | [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Locates call sites and declarations. |
-| [thesis/testo-plugin](packages/testo-plugin) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases) | Testo plugins for the async event loop, virtual time and PHP errors as test failures. |
+| [thesis/testo-plugin](packages/testo-plugin) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases) | Virtual time and randomized scheduling for Testo. |
 | [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill, duration helpers and clocks. |
 
 <!-- packages:end -->

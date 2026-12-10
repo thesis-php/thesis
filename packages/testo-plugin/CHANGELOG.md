@@ -9,9 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The `Thesis\TestoPlugin` namespace provides event-loop and virtual-time plugins and attributes for thesis/async.
-  Tests share the process event loop. Each test can override the suite clock and select FIFO virtual time with `#[VirtualTime(shuffle: false)]`.
-- Tests can run on thesis/async virtual time. A failing test prints the seed that ordered fibers within
-  each tick. Set `THESIS_SEED` to replay the order.
-- `EventLoopPlugin` runs tests in the thesis/async event loop on the real clock.
-- `PhpErrorsPlugin` turns an unsuppressed PHP error into an `ErrorException` that fails the test.
+- `#[VirtualTime]` runs tests and hooks on the loop’s virtual clock.
+- `#[RandomizeSchedule]` shuffles ready work on either clock.
+  A failed randomized test prints its `THESIS_SEED` for replay.

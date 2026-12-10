@@ -14,6 +14,7 @@ use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Io\StringReader;
 use Thesis\Io\WriteFailed;
+use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
@@ -60,7 +61,7 @@ final class ConnectionLimitsTest
         }
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function appliesTheMinimumRateOnlyWhileWaitingForInput(): void
     {
         foreach ([10 => 408, 2 => 200] as $rate => $status) {
@@ -83,7 +84,7 @@ final class ConnectionLimitsTest
         }
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function headDeadlineCoversMultipleReads(): void
     {
         $input = new TimedReader([
@@ -116,7 +117,7 @@ final class ConnectionLimitsTest
         Assert::string($output->bytes)->startsWith('HTTP/1.1 408 ');
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function bodyIdleDeadlineRestartsWhenBytesArrive(): void
     {
         $input = new TimedReader([
@@ -138,7 +139,7 @@ final class ConnectionLimitsTest
         Assert::string($output->bytes)->startsWith('HTTP/1.1 200 ');
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function bodyIdleExpiryReturnsRequestTimeout(): void
     {
         $input = new TimedReader([
@@ -157,7 +158,7 @@ final class ConnectionLimitsTest
         Assert::string($output->bytes)->startsWith('HTTP/1.1 408 ');
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function zeroWriteTimeoutAllowsOnlyImmediateWrites(): void
     {
         $head = "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n";
@@ -176,7 +177,7 @@ final class ConnectionLimitsTest
         Assert::equals(now(), $start);
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function slowResponseWriteFails(): void
     {
         $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -188,7 +189,7 @@ final class ConnectionLimitsTest
         $connection->run(serverContext(), static fn() => new Response());
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function idleConnectionClosesWhileWaitingForNextRequest(): void
     {
         $input = new TimedReader([

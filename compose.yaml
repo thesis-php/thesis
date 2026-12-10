@@ -8,7 +8,7 @@ services:
       THESIS_TRACE_MOUNT: "${THESIS_TRACE_MOUNT-${PWD}:/workspace}"
       HISTFILE: /workspace/var/.docker_history
       AMQP_URI: amqp://thesis:thesis@rabbitmq:5672/
-      # Replays the order of a test on virtual time that has failed (thesis/testo-plugin).
+      # Replays the order of ready work in a failed randomized test (thesis/testo-plugin).
       THESIS_SEED: ${THESIS_SEED:-}
     volumes:
       - .:/workspace

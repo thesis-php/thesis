@@ -106,7 +106,7 @@ final class ServerTest
         Assert::same($greetings, ['hello a', 'hello b', 'hello c']);
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     public function backsOffAfterCompetingAcceptsWakeForOneConnection(): void
     {
         $server = listen('127.0.0.1', 0);
@@ -139,7 +139,7 @@ final class ServerTest
         $server->close();
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     public function acceptsAConnectionAsSoonAsItArrives(): void
     {
         $server = listen('127.0.0.1', 0);

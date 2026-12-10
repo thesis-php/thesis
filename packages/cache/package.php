@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\VirtualTimePlugin;
 
 return new Manifest(
     description: 'Pluggable fiber-safe caching with stampede protection.',
@@ -24,7 +23,6 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
         'thesis/testo-plugin' => '*',
     ],
-    testoPlugins: [new VirtualTimePlugin()],
     requireFullMsi: true,
     documentation: new Documentation(icon: 'layers'),
 );

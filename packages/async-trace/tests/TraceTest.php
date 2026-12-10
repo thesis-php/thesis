@@ -7,10 +7,13 @@ namespace Thesis\Async\Trace;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\Trace\Tests\thrown;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class TraceTest
 {
     public function recordsToTheChosenFileAndReturnsTheCallbacksResult(): void

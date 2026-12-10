@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing.',
@@ -32,7 +31,6 @@ return new Manifest(
     ],
     requireDev: [
         'ext-zlib' => '*',
-        'thesis/testo-plugin' => '*',
         'testo/assert' => '^0.1.17',
         'testo/codecov' => '^0.2.5',
         'testo/data' => '^0.1.10',
@@ -41,5 +39,4 @@ return new Manifest(
     ],
     suggest: ['ext-zlib' => 'To encode and decode gzip and deflate bodies'],
     optional: ['ext-zlib'],
-    testoPlugins: [new EventLoopPlugin()],
 );

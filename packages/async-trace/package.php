@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\VirtualTimePlugin;
 
 return new Manifest(
     description: 'Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.',
@@ -28,7 +27,6 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
         'thesis/testo-plugin' => '*',
     ],
-    testoPlugins: [new VirtualTimePlugin()],
     dist: ['resources'],
     nestedNamespace: true,
 );

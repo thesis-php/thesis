@@ -23,8 +23,7 @@ The model of tasks, scopes and cancellation is in `packages/async/README.md`.
   (PHP 8.6.0): a cycle through the fiber and that object is never freed, even after the caller has dropped
   the value. Suspend without one: `Internal\ContinuationImpl::park()` leaves itself in `Internal\Loop::$parked`
   instead, and `loopGoesAwayWithFiberLeftSuspended` checks it. Worth a report upstream.
-- A test does not rely on the order of the fibers that become ready in one tick: on virtual time the loop
-  shuffles them by a seed, random per test (`VirtualTimePlugin`), and a failed test prints its seed for
-  `THESIS_SEED`. What a test asserts is then the set (`sort()` before comparing), or the events are moved
-  to different times (`shield(fn() => delay(sec(1)))` in a cleanup). A test of one particular order of a tick
-  runs it in a `virtualTime()` of its own without a seed, which keeps the order of waking.
+- Tests with randomized scheduling cannot rely on the order of work ready in the same tick.
+  Compare sets (sort before comparing) or move the events to different times. A failure prints the seed
+  for replay with `THESIS_SEED`. When a test needs FIFO, put `#[RandomizeSchedule]` only on methods
+  that allow shuffled work.

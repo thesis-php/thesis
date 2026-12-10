@@ -18,6 +18,7 @@ use Thesis\Amqp\Internal\Protocol\ConnectionStart;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Io\IoException;
+use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -95,7 +96,7 @@ final class ClientTest
         });
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function closesTheConnectionAfterTwoSilentHeartbeatIntervals(): void
     {
         $server = FakeServer::listen();
@@ -123,7 +124,7 @@ final class ClientTest
         });
     }
 
-    #[VirtualTime]
+    #[VirtualTime, RandomizeSchedule]
     public function staysConnectedWhileTheServerSendsHeartbeats(): void
     {
         $server = FakeServer::listen();

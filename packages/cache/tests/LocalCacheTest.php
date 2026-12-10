@@ -9,6 +9,8 @@ use Random\Randomizer;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Group;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use Time\Duration;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -19,6 +21,7 @@ use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class LocalCacheTest extends CacheContract
 {
     protected function createCache(): Cache

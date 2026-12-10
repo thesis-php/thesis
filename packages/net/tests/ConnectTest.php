@@ -75,7 +75,7 @@ final class ConnectTest
         connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     public function keepsTheSocketHandedOffAsTheNextAttemptBecomesDue(): void
     {
         $server = listen('127.0.0.1', 0);

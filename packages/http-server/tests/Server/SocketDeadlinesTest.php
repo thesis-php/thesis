@@ -11,6 +11,7 @@ use Thesis\Async\Group;
 use Thesis\Http\Server\Internal\SocketDeadlines;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\SocketClosed;
+use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -20,10 +21,10 @@ use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 #[Covers(SocketDeadlines::class)]
 final class SocketDeadlinesTest
 {
-    #[VirtualTime]
     public function readingAgainMovesTheSocketBehindOlderWaits(): void
     {
         async(static function (Group $group) {
@@ -51,7 +52,6 @@ final class SocketDeadlinesTest
         });
     }
 
-    #[VirtualTime]
     public function aFinishedReadCanStayOutOfTheQueuePastItsOldDeadline(): void
     {
         async(static function (Group $group) {
@@ -71,7 +71,6 @@ final class SocketDeadlinesTest
         });
     }
 
-    #[VirtualTime]
     public function waitingForAnotherWriterCountsAgainstTheDeadline(): void
     {
         async(static function (Group $group) {
@@ -106,7 +105,6 @@ final class SocketDeadlinesTest
         });
     }
 
-    #[VirtualTime]
     public function cancellingAfterAnImmediatePartialWriteClosesTheSocket(): void
     {
         async(static function (Group $group) {
@@ -119,7 +117,6 @@ final class SocketDeadlinesTest
         });
     }
 
-    #[VirtualTime]
     public function aQueuedWriteDoesNotExtendTheFirstDeadline(): void
     {
         async(static function (Group $group) {

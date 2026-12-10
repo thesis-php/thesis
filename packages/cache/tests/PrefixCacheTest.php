@@ -6,9 +6,12 @@ namespace Thesis\Cache;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Time\hours;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class PrefixCacheTest extends CacheContract
 {
     protected function createCache(): Cache

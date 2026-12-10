@@ -240,7 +240,7 @@ final class DnsResolverTest
         Assert::same(\count($queries), 4);
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     public function anAnswerCanExpireWhileWaitingForTheOtherFamily(): void
     {
         timeout(sec(10), static fn() => async(static function (Group $group) {
@@ -255,7 +255,7 @@ final class DnsResolverTest
         }));
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     #[DataSet([2, 2])]
     #[DataSet([100_000, 86_400])]
     public function cachesForTheTtlUpToOneDay(int $ttl, int $expiresAfter): void
@@ -279,7 +279,7 @@ final class DnsResolverTest
         Assert::same($queries, 4);
     }
 
-    #[VirtualTime(shuffle: false)]
+    #[VirtualTime]
     public function onlyACacheableAnswerEvictsTheOldestOfAFullCache(): void
     {
         async(static function (Group $group) {

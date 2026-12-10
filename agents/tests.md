@@ -1,14 +1,15 @@
 # Tests
 
 Read before writing or changing a test, or running mutation testing (`make infect`). For tests on the Thesis loop,
-choose between [the event loop](../packages/testo-plugin/README.md#the-event-loop) and
-[virtual time](../packages/testo-plugin/README.md#virtual-time) using the plugin guide.
+see [virtual time](../packages/testo-plugin/README.md#virtual-time) and
+[randomized scheduling](../packages/testo-plugin/README.md#randomized-scheduling).
 Run the suite with `make test P=<name>` and pass options in `ARGS`.
 For assertions and CLI options, see the [Testo reference guides](../vendor/testo/testo/skills/).
 For tests that depend on callback order, read `fibers.md`.
 
 ## Rules
 
+- A test can wait for I/O from the top level. Call `async()` when it needs a task group.
 - Write the failing test first, then the fix.
 - `make infect P=<name>` kills every mutant of a package with `mutationTesting` (on by default) in its manifest.
   A surviving mutant gets a test. A mutant that shows code to be redundant gets the code simplified. Only one
@@ -88,4 +89,4 @@ For tests that depend on callback order, read `fibers.md`.
   (values, bytes, frames). io, net and most of amqp run on real time, where the seconds of a line differ
   on every run. On virtual time the log holds the scopes and waits inside the package (the shields
   and `synchronizedKey()` of `AtomicCache`), so a refactoring there would fail the test, and the seed
-  of `VirtualTimePlugin` reorders the lines of a tick. One line of it is no shorter than `now()->sub($start)`.
+  of `#[RandomizeSchedule]` reorders the lines of a tick. One line of it is no shorter than `now()->sub($start)`.

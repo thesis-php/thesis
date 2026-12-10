@@ -45,11 +45,6 @@ final class PhpErrorsTest
         async(static fn(Group $group) => $group->task(static fn() => trigger_error('boom', E_USER_WARNING))->await());
     }
 
-    /**
-     * The task runs while the test is suspended, when the guards of Testo outer to the loop would step aside:
-     * the one of its error handler takes the handlers of the test off the stack.
-     */
-    #[EventLoop]
     public function handlerOfTestSeesErrorOfTaskStartedByTest(): void
     {
         $messages = [];

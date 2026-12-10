@@ -118,7 +118,7 @@ the whole monorepo is for the final check.
 - `phpstan-extension`: PHPStan support for Thesis.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Locates call sites and declarations.
-- `testo-plugin`: Testo plugins for the async event loop, virtual time and PHP errors as test failures. Requires: async.
+- `testo-plugin`: Virtual time and randomized scheduling for Testo. Requires: async.
 - `time`: Time\Duration polyfill, duration helpers and clocks.
 - `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.
 

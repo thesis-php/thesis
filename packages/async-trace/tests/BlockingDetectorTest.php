@@ -11,6 +11,8 @@ use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\block;
 use function Thesis\Async\delay;
@@ -21,6 +23,7 @@ use function Thesis\Time\sec;
 use function Thesis\Time\toNs;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class BlockingDetectorTest
 {
     public function reportsRunLongerThanThresholdBetweenItsWaits(): void

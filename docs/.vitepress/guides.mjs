@@ -12,7 +12,15 @@ const phpstanIcon = `<g fill="none" stroke="currentColor" stroke-width="2" strok
   <circle cx="9" cy="8.8" r="3.6"/><path d="m7.7 12.2-1 2.3m8-6.1q.6-.8 1.2 0"/>
 </g>`;
 
-const customIcons = { phpstan: phpstanIcon };
+// The elephant chef from php-testo.github.io/logo-full.svg, simplified for the sidebar.
+const testoIcon = `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M9 7V5.5a1.8 1.8 0 1 1 .7-3.4 2.8 2.8 0 0 1 4.6 0 1.8 1.8 0 1 1 .7 3.4V7"/>
+  <path d="M8.4 8.6C5.6 5.5 1.5 7.4 2 11c.2 1.2 1.4 2.5 2.8 3.8M15.7 8.6c3.2-3.3 7.2-1.3 6.3 2.5-.3 1.3-1.6 3-2.8 4.3-1 1.1-2.4.6-3-1"/>
+  <path d="M8 13.7c-1.6-3.2.1-6.2 4-6.2 3 0 4.8 1.7 4.8 4.8 0 3.5-3.2 6-6.5 6-2.8 0-4.6-1.3-5-2.9 1.8 1 3.8.7 4.6-1.3"/>
+  <path d="M10.5 11.4h.01m3.5 0h.01M5 19v.8A1.2 1.2 0 0 0 6.2 21h11.6a1.2 1.2 0 0 0 1.2-1.2v-1.6a1.2 1.2 0 0 0-1.2-1.2H17M2 19h3m14 0h3"/>
+</g>`;
+
+const customIcons = { phpstan: phpstanIcon, testo: testoIcon };
 
 export function componentIcon(name) {
   const body = customIcons[name] ?? icons.icons[name].body;

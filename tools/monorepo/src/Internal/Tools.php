@@ -93,8 +93,7 @@ final class Tools
     }
 
     /**
-     * @var non-empty-list<SuiteConfig> one per tests/ of a tool and of a package, named after its directory,
-     *     with the plugins of the manifest
+     * @var non-empty-list<SuiteConfig> one per tests/ of a tool and of a package, named after its directory
      */
     public array $testoSuites {
         get {
@@ -112,7 +111,6 @@ final class Tools
                     $suites[] = new SuiteConfig(
                         name: $package->dir,
                         location: [$this->monorepo->root . '/' . $package->path . '/tests'],
-                        plugins: $package->manifest->testoPlugins,
                     );
                 }
             }

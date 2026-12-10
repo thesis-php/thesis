@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.',
@@ -24,8 +23,6 @@ return new Manifest(
         'testo/lifecycle' => '^0.1.9',
         'testo/test' => '^0.1.8',
         'testo/testo' => '^0.10.29',
-        'thesis/testo-plugin' => '*',
     ],
-    testoPlugins: [new EventLoopPlugin()],
     requireFullMsi: true,
 );

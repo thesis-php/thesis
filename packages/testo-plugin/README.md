@@ -11,6 +11,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/testo-plugin/)
+
 > This read-only repository mirrors
 > [`packages/testo-plugin`](https://github.com/thesis-php/thesis/tree/main/packages/testo-plugin).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -19,7 +21,7 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-[Testo](https://github.com/php-testo/testo) plugins for code that uses Thesis packages.
+Virtual time and randomized scheduling for [Testo](https://php-testo.github.io/).
 
 ## Installation
 
@@ -27,41 +29,71 @@
 composer require --dev thesis/testo-plugin
 ```
 
-Requires PHP 8.6+.
+## Virtual time
 
-## The event loop and virtual time
-
-For an async test, import the attribute from `Thesis\TestoPlugin`.
-`#[EventLoop]` runs the test and its hooks in `Thesis\Async\async()` on the real clock.
-`#[VirtualTime]` starts at the current async loop time.
-Capture `$start = now()` before the operation and compare `now()->sub($start)` with the expected duration.
-Tests in the same process share the loop. A deferred callback left by one test can run during the next test.
-Finish pending work and release subscriptions in the test or its teardown hook.
-Use `#[VirtualTime(shuffle: false)]` for FIFO order. A method attribute overrides the class or suite clock.
-For a whole suite, register `EventLoopPlugin` or `VirtualTimePlugin` from the same package.
-
-> [!TIP]
-> When a test with shuffled virtual time fails, copy `THESIS_SEED=…` from the failure message and prefix your test
-> command with it to replay the same scheduling choices.
-
-## PHP errors
-
-PHP only prints a warning, a notice or a deprecation, and the test passes. `PhpErrorsPlugin` throws one
-as `ErrorException` where it happens, in the test and in the tasks it starts alike, so the test fails
-and the trace points at the cause. An error suppressed by `@` is left alone, and a handler that the test sets itself
-sees the errors first.
-
-Every suite, with the plugin in `testo.php`:
+Use `#[VirtualTime]` to advance timers without sleeping. This test waits a minute on the loop's clock and returns
+as soon as the timer fires. Testo loads the attribute automatically. Put it on a class to apply it to every test
+in that class.
 
 ```php
-use Testo\Application\Config\ApplicationConfig;
-use Testo\Application\Config\SuiteConfig;
-use Thesis\TestoPlugin\PhpErrorsPlugin;
+use Testo\Assert;
+use Testo\Test;
+use Thesis\TestoPlugin\VirtualTime;
+use function Thesis\Async\{delay, now};
+use function Thesis\Time\sec;
 
-return new ApplicationConfig(
-    suites: [
-        new SuiteConfig(name: 'unit', location: [__DIR__ . '/tests']),
-    ],
-    plugins: [new PhpErrorsPlugin()],
-);
+#[Test, VirtualTime]
+function timerExpires(): void
+{
+    $start = now();
+
+    delay(sec(60));
+
+    Assert::equals(now()->sub($start), sec(60));
+}
 ```
+
+Virtual time starts at the current loop time. The test stays in its current context, so an `async()` call from a
+top-level test creates a root task.
+Streams still use real I/O. Tests in one process share the loop. Finish pending work and release subscriptions in the
+test or its teardown hook so callbacks cannot reach the next test.
+
+## Randomized scheduling
+
+By default the loop runs ready work in queue order. Use `#[RandomizeSchedule]` to shuffle the tasks, callbacks and
+fiber resumptions ready at the start of each batch.
+
+Suppose two tasks report upload progress. The displayed percentage should stay at 80 even if the 20% update arrives last.
+
+```php
+use Testo\Assert;
+use Testo\Test;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use function Thesis\Async\all;
+
+#[Test, RandomizeSchedule]
+function progressNeverGoesBackwards(): void
+{
+    $displayed = 0;
+    $report = static function (int $percent) use (&$displayed) {
+        $displayed = max($displayed, $percent);
+    };
+
+    all([
+        $report(20, ...),
+        $report(80, ...),
+    ]);
+
+    Assert::same($displayed, 80);
+}
+```
+
+Try replacing `max($displayed, $percent)` with `$percent`. In queue order the test still passes: 80 arrives last.
+When the scheduler runs the 80% update first, the stale update overwrites it and the assertion gets 20.
+
+Randomized scheduling works with either clock. Combine `#[VirtualTime, RandomizeSchedule]` to shuffle ready work
+on virtual time. To randomize only some tests in a class, put the attribute on those methods.
+
+> [!TIP]
+> A failed randomized test prints `THESIS_SEED=…`. Prefix the test command with that assignment to replay the order
+> for the same sequence of ready work. Real I/O can change when work becomes ready.

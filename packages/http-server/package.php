@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\Manifest;
-use Thesis\TestoPlugin\EventLoopPlugin;
 
 return new Manifest(
     description: 'Asynchronous HTTP/1 server with routing and streamed bodies.',
@@ -53,6 +52,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     rootEntry: true,
-    testoPlugins: [new EventLoopPlugin()],
     nestedNamespace: true,
 );

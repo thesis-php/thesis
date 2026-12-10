@@ -31,7 +31,7 @@ or changing the public API of a package that others use. How the generator works
     from the descriptions.
 - The configs of the tools take what a package says about itself from the manifests (`Monorepo::load(__DIR__)`),
   never from the layout of `packages/`: the exceptions (`optional`, `skip`, through `Tools`), the Testo suite
-  of a package with `tests/` and its plugins (`testoPlugins`). The settings of a tool itself stay in its config:
+  of a package with `tests/`. The settings of a tool itself stay in its config:
   the plugins of every suite are in `testo.php` (`PhpErrorsPlugin`: a PHP error fails the test).
 - `keywords` of a manifest and of `monorepo.php` go to `composer.json` and are the topics of the repository
   on GitHub (`repositories.md`), so `make sync` checks them by the rules of a topic.

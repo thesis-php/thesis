@@ -14,6 +14,8 @@ use Thesis\Async\Event\TaskSuspended;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use Thesis\Dispatcher;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\observe;
@@ -22,6 +24,7 @@ use function Thesis\Async\Trace\Tests\thrown;
 use function Thesis\Time\sec;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class CancellationTrackerTest
 {
     public function followsDeadlineThroughTheTaskTree(): void

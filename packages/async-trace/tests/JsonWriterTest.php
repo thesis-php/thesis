@@ -9,6 +9,8 @@ use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\TaskBodyEnded;
 use Thesis\Dispatcher;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use Thesis\Time\FrozenClock;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -20,6 +22,7 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
 #[Test]
+#[VirtualTime, RandomizeSchedule]
 final class JsonWriterTest
 {
     public function writesHeaderAndLifecycleOfTask(): void
