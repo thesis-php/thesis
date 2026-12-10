@@ -28,9 +28,9 @@ return new Manifest(
             reason: 'A class of a package is recognized by its name: the extension does not require the packages it knows.',
         ),
     ],
-    documentation: new Documentation(group: ComponentGroup::Tooling, icon: 'phpstan'),
     dist: ['extension.neon'],
     type: 'phpstan-extension',
     // phpstan/extension-installer includes the configs of an installed package of type phpstan-extension
     extra: ['phpstan' => ['includes' => ['extension.neon']]],
+    documentation: new Documentation(group: ComponentGroup::Tooling, icon: 'phpstan'),
 );
