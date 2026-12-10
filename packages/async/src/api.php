@@ -107,7 +107,7 @@ function all(array $tasks): array
 function allSettled(array $tasks): array
 {
     /** @var array{array<K, T>, array<K, \Throwable>} */
-    $settled = async(static function (Group $group) use ($tasks) {
+    return async(static function (Group $group) use ($tasks) {
         $handles = [];
 
         foreach ($tasks as $key => $task) {
@@ -129,8 +129,6 @@ function allSettled(array $tasks): array
 
         return $outcomes;
     });
-
-    return $settled;
 }
 
 /**

@@ -116,7 +116,7 @@ return new Config()
         'php_unit_test_class_requires_covers' => false,
         'phpdoc_types_order' => false,
         'regular_callable_call' => true,
-        'return_assignment' => false,
+        'return_assignment' => true,
         'single_line_comment_style' => ['comment_types' => ['hash']],
         'static_lambda' => true,
         'static_private_method' => true,
