@@ -33,12 +33,16 @@ Requires PHP 8.6+.
 
 For an async test, import the attribute from `Thesis\TestoPlugin`.
 `#[EventLoop]` runs the test and its hooks in `Thesis\Async\async()` on the real clock.
-`#[VirtualTime]` starts at the current async loop time and supports replay with `THESIS_SEED`.
+`#[VirtualTime]` starts at the current async loop time.
 Capture `$start = now()` before the operation and compare `now()->sub($start)` with the expected duration.
 Tests in the same process share the loop. A deferred callback left by one test can run during the next test.
 Finish pending work and release subscriptions in the test or its teardown hook.
 Use `#[VirtualTime(shuffle: false)]` for FIFO order. A method attribute overrides the class or suite clock.
 For a whole suite, register `EventLoopPlugin` or `VirtualTimePlugin` from the same package.
+
+> [!TIP]
+> When a test with shuffled virtual time fails, copy `THESIS_SEED=…` from the failure message and prefix your test
+> command with it to replay the same scheduling choices.
 
 ## PHP errors
 

@@ -181,8 +181,12 @@ ends.
 `listen('::', ...)` accepts IPv4 too, unless the OS is configured otherwise (`net.ipv6.bindv6only` on Linux).
 
 `listen()` takes an IP address: `'0.0.0.0'`, `'::'` (every interface, IPv4 too on most systems), `'127.0.0.1'`.
-Port `0` picks a free one, `$server->address` tells which. `reusePort: true` lets several processes share a port.
+`reusePort: true` lets several processes share a port.
 `listenUnix($path)` listens on a Unix socket and removes the file on `close()`.
+
+> [!TIP]
+> In tests, use `listen('127.0.0.1', 0)` to let the OS choose a free port. Read the bound address from
+> `$server->address`.
 
 `ServerTls` takes certificates per host name (`sniCertificates`) and requires client certificates with `clientCaFile`;
 the client's certificate is then in `$socket->tls->peerCertificate`.

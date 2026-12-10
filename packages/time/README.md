@@ -90,8 +90,9 @@ function retry(Duration $delay = ZERO_DURATION): void
 }
 ```
 
-To let PHPStan infer [`Time\Duration`](https://www.php.net/time-duration) for `ZERO_DURATION`, install
-[thesis/phpstan-extension](https://github.com/thesis-php/phpstan-extension).
+> [!TIP]
+> To let PHPStan infer [`Time\Duration`](https://www.php.net/time-duration) for `ZERO_DURATION`, install
+> [thesis/phpstan-extension](/phpstan-extension/#zero-duration).
 
 ## Parsing and formatting
 

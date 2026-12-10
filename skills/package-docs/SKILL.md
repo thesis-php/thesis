@@ -33,11 +33,15 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
   Include implementation details when they explain something the caller must do.
 - Put exceptional cases together near the end. State when each case arises and what to do.
   Give fiber safety a brief closing note when it limits use of an otherwise synchronous API.
+- Use a GitHub Markdown tip sparingly for optional, actionable advice beside the step where it helps.
+  Put `> [!TIP]` on its own line and prefix each line of the advice with `>`. GitHub and VitePress both render it.
 
 ## Editing and linking
 
 - Match the scope of the edit. A heading change alters the heading. A link request adds markup to existing words.
   Keep examples intact and avoid adding a sentence just to link a symbol that occurs only in code.
+- Omit the domain from all internal documentation links. Use the unversioned path for each component and link to the
+  relevant section whenever possible, for example `/phpstan-extension/#zero-duration`.
 - Link named standards and external APIs to their official documentation. Repeat a link when it points readers to
   a specific rule for the task at hand. Leave familiar terms such as JSON, UTF-8 and UTC as plain text.
 - Link PHP functions and constants mentioned in prose directly to the PHP Manual. Use language-neutral URLs and inline
