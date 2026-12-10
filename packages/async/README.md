@@ -61,5 +61,4 @@ all([
 composer require thesis/async
 ```
 
-[Getting started with async](https://thesis-php.dev/guides/getting-started-with-async/) ·
-[Tasks and groups API reference](https://thesis-php.dev/async/tasks-and-groups/)
+[Getting started with async](https://thesis-php.dev/guides/getting-started-with-async/)

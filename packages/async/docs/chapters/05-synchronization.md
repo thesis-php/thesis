@@ -1,3 +1,0 @@
-# Synchronization
-
-Coming soon.

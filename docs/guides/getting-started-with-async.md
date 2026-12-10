@@ -121,5 +121,3 @@ echo "Done\n";
 The reporter prints while the parent's body is waiting. Once that body and all ordinary children have finished,
 the group cancels its remaining daemons. Cancellation interrupts the reporter's delay and its `finally` block runs.
 By the time the caller prints `Done`, the reporter has already printed `Reporter stopped`.
-
-[Tasks and groups API reference](/async/tasks-and-groups/)

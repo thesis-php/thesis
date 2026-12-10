@@ -1,24 +1,60 @@
-<!-- #region title -->
-# Thesis Async
-<!-- #endregion title -->
+# Async documentation draft
 
-<!-- #region badges -->
-[![PHP](https://img.shields.io/packagist/dependency-v/thesis/async/php)](https://packagist.org/packages/thesis/async)
-[![Release](https://img.shields.io/github/v/release/thesis-php/async)](https://github.com/thesis-php/async/releases)
-[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/async/blob/main/LICENSE)
-[![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
-[![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=async)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/async/src)
-[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dasync)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=async)
-<!-- #endregion badges -->
+## Tasks and groups
 
-<!-- #region repository -->
-> This read-only repository mirrors
-> [`packages/async`](https://github.com/thesis-php/thesis/tree/main/packages/async).
-> Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
->
-> [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
-> · [Contributing](CONTRIBUTING.md)
-<!-- #endregion repository -->
+| Call | Returns | When it returns |
+| --- | --- | --- |
+| `async($body)` | The body's result | After the task and its children finish |
+| `$group->task($body)` | A `Task` for an ordinary child | Once the child is scheduled |
+| `$group->daemon($body)` | A `Task` for a background child | Once the child is scheduled |
+| `$task->await()` | The task's result | When the task completes successfully |
+
+All three calls that start tasks accept a callable body and an optional non-empty string `$label`.
+The body receives its own `Group` and can return a value of any type.
+
+### Completion
+
+A task completes when its body and all its children have finished. It waits for ordinary children even if its body
+never calls `await()`. Once its body and ordinary children finish, it cancels any remaining daemons and waits for
+their cleanup. The group rejects new children during this shutdown.
+
+Read `$task->isDone` to check for completion without waiting. It is also true after failure or cancellation.
+Several callers can await the same task.
+
+### Cancellation
+
+`$task->cancel()` requests cancellation of the task and its descendants.
+`$group->cancelChildren()` requests cancellation of its current children, including daemons.
+The group owner can continue and start more children.
+
+### Failures
+
+If the body throws, `async()` or `await()` throws its exception. An unhandled child failure also fails the parent.
+The direct parent can catch a child's exception if it is already awaiting that child when the failure occurs.
+Otherwise the failure requests cancellation of the parent and its other children. Awaiting the child later
+still delivers the exception and leaves that cancellation in effect.
+
+Awaiting a cancelled task throws `TaskCancelled`. If the caller itself is cancelled, its wait can throw `Cancelled`.
+
+For a walkthrough with examples, see [Getting started with async](https://thesis-php.dev/guides/getting-started-with-async/).
+
+## Cancellation and timeouts
+
+## Concurrent calls
+
+## Channels
+
+## Synchronization
+
+## Task context
+
+## Loop integration
+
+## Testing
+
+## Diagnostics
+
+## Archived reference
 
 Call `async($body)` to run a group and get the body's result. The call waits for the body and its children
 to finish and propagates their failures. Inside the body, use the supplied `Group` to start concurrent tasks:
@@ -110,19 +146,19 @@ The default is `null`. A nested `TimedOut`, a cleanup error or caller cancellati
 Use `remaining()` to read the time left until the nearest enclosing deadline. Children inherit their
 owner’s deadline. The result is zero after expiry and null without a deadline or during a shielded wait.
 
-## Fiber-local values
+### Fiber-local values
 
 Use `FiberLocal::with()` to bind a value in the calling fiber until the callback returns or throws.
 Read it with `get()`. A bound null counts as set for `isset()`. Child tasks start with the default.
 
-## Scoped values
+### Scoped values
 
 Use `ScopedValue::with($value, $fn)` to bind a value while the callback runs. Tasks and daemons
 inherit the caller’s bindings when they are created, even if the callback returns before they run.
 A nested binding applies to that callback and the tasks it starts. After it returns or throws,
 `get()` reads the previous binding or the default. A bound null counts as set for `isset()`.
 
-## Timer callbacks
+### Timer callbacks
 
 `timer($delay, $callback)` schedules a one-shot callback on the loop clock and returns a closure
 that cancels it. Calling the closure twice or after the timer fires is harmless. The callback runs
@@ -131,7 +167,7 @@ between tasks and must not suspend. A zero or negative delay schedules it as soo
 By default the timer can wake an otherwise idle loop. Use `referenced: false` for diagnostics that
 should allow deadlock detection when only diagnostic timers remain. Both modes follow virtual time.
 
-## Unix signals
+### Unix signals
 
 Use `awaitShutdownSignal()` to wait for SIGINT or SIGTERM, or `awaitSignal(SIGUSR1, SIGUSR2)` to choose the signals.
 Both return the number received and release their subscriptions before returning.
@@ -149,7 +185,7 @@ An `onSignal()` callback can call `queue()` to queue work for the next batch.
 Calling async from a handler registered directly with `pcntl_signal()` is unsupported:
 PHP can invoke it while the loop is updating its own state.
 
-## Concurrent calls
+### Concurrent calls
 
 Each callable receives its task’s `Group`. Its result counts once its children finish.
 Wrap built-in functions that take no arguments, for example `static fn() => getmypid()`.
@@ -173,7 +209,7 @@ Workers pull items as they become free, including from generators that suspend. 
 `map()` takes the same arguments and returns the results in input order. When a key repeats, its last input wins.
 Both the concurrency limit and the success count must be positive.
 
-## Stream readiness
+### Stream readiness
 
 Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS
 may already have buffered data. When the operation would block, wait with `readable()` or `writable()`
@@ -190,20 +226,20 @@ Each watcher can have one pending read callback. Watchers on the same resource c
 The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
 Use `queue($callback)` to queue a check for the next batch, including when PHP already has buffered input.
 
-## Awaiting a result
+### Awaiting a result
 
 Return a task or deferred as `Awaitable<T>` when callers only need its result. The interface exposes
 `await()`, which returns the value or throws the failure. Outside a shield, even a completed result checks caller cancellation.
 The owner can keep the `Task<T>` to cancel the task or the `Deferred<T>` to supply the result.
 
-## Deferred results
+### Deferred results
 
 Share a `Deferred` when a producer will supply a result later. Call `complete($value)` or
 `fail($error)` once. The first completion sets `$isDone`. Completing the deferred again throws `LogicException`. Every `await()` receives the same value or throws the same error.
 Cancelling a waiter ends only its own wait. Outside a shield, even a completed result checks caller cancellation.
 Passing `Cancelled` to `fail()` throws `ValueError`.
 
-## Shared initialization
+### Shared initialization
 
 Create one `Once` with a callback and share it with the callers that need its result. The first
 `await()` runs the callback in the calling fiber. Other callers wait and receive the same value
@@ -214,7 +250,7 @@ If the callback throws `Cancelled`, the caller running it receives that error. O
 `OnceCancelled` with the original cancellation as its cause. With `retryOnCancel: true`, one waiting
 or later caller runs the callback again. Use this option when interrupted work is safe to repeat.
 
-## Mutexes and semaphores
+### Mutexes and semaphores
 
 Use `synchronized($mutex, $callback)` with a `LocalMutex` for exclusive access, or a
 `LocalSemaphore($permits)` to allow several callers. For a limit per key use
@@ -229,7 +265,7 @@ A custom `Lock` runs its release callback under `shield()` in the releasing fibe
 use the underlying operation’s deadline, or check `now()` between bounded retries. A cancelled task can
 still wait under the shield, but starting a child with `timeout()` there throws `Cancelled`.
 
-## Channels
+### Channels
 
 A `Channel($capacity)` delivers values and serves waiting senders and receivers in FIFO order.
 `send()` waits for room and `receive()` waits for a value. With zero capacity they meet directly.
@@ -240,7 +276,7 @@ Call `close()` to finish. Senders then get `ChannelClosed`. Receivers drain the 
 `foreach` ends and `receive()` throws `ChannelClosed`. Pass an exception to `close($reason)` to
 propagate it to receivers after draining. A transfer that wins a race with cancellation completes.
 
-## Virtual time
+### Virtual time
 
 Call `virtualTime($body)` from {main} or an async task to advance timers without sleeping.
 The body runs in the caller. All tasks on the loop share the same clock, including tasks already running.
@@ -270,7 +306,7 @@ time it sleeps until the deadline. A negative duration throws `ValueError`.
 When a wait has no ready work, timer or watched stream to wake it, the loop raises `Deadlock`.
 Its message includes the caller’s wait location and the wait locations of suspended tasks in the loop.
 
-## Randomized scheduling
+### Randomized scheduling
 
 By default, ready work runs in queue order. Call `randomizeSchedule($body, $seed)` to shuffle task starts,
 queued callbacks and resuming fibers at the start of each batch. This works on real or virtual time.
@@ -279,7 +315,7 @@ For the same sequence of ready work, the same seed replays the order.
 The schedule applies to the whole loop until the body returns or throws. Calling `randomizeSchedule()`
 while another call is active throws `LogicException`.
 
-## Observing tasks
+### Observing tasks
 
 Wrap the program in `observe($dispatcher, $fn)` to receive events from every task on the loop while
 `$fn` runs. The call returns its result or propagates its exception.

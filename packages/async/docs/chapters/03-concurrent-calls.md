@@ -1,3 +1,0 @@
-# Concurrent calls
-
-Coming soon.
