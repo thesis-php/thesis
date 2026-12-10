@@ -58,7 +58,7 @@ final class ServerPipelineBench
     {
         $response = new Response();
         $handler = static fn() => $response;
-        $forward = new CallbackMiddleware(static fn(Request $_, Context $context, callable $next) => $next());
+        $forward = new CallbackMiddleware(static fn(Request $_, Context $context, Pipeline $pipeline) => $pipeline->proceed());
         $middleware = array_fill(0, $count, $forward);
 
         if ($shortCircuit) {

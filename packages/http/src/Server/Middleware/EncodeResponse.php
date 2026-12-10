@@ -40,9 +40,9 @@ final readonly class EncodeResponse implements Middleware
         $this->encoders = new Codings($encoders);
     }
 
-    public function handle(Request $request, Context $context, callable $next): Response
+    public function handle(Request $request, Context $context, Pipeline $pipeline): Response
     {
-        $response = $next();
+        $response = $pipeline->proceed();
 
         if ($response->status < Status::OK || \in_array($response->status, self::EXCLUDED_STATUSES, strict: true)) {
             return $response;

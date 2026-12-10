@@ -31,7 +31,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Context::has() reports explicit bindings, including null. ContextKey<T> is invariant because with()
   accepts values of T and get() returns them.
   The request carries the socket addresses, TLS and resolved client IP.
-- Server middleware delegates with `$next()`. It can call again after the previous call returns or throws.
+- Server middleware delegates with `$pipeline->proceed()`. It can call again after the previous call returns or throws.
   Each call passes the original request and defaults to the context received by that layer. Reject overlapping
   calls to the same continuation and expire it when its own `handle()` exits. A public `Server\Middleware\Pipeline`
   wraps any handler and keeps delegation state local to each middleware invocation. Rejected: passing one mutable

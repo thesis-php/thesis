@@ -239,10 +239,10 @@ final readonly class RouterTest
             return $response;
         };
         $outer = Pipeline::wrap($outer, [
-            new CallbackMiddleware(static function ($request, $context, $next) {
+            new CallbackMiddleware(static function ($request, $context, $pipeline) {
                 Assert::same($context->get(ROUTE_MATCH)?->param('team'), 'a');
 
-                return $next();
+                return $pipeline->proceed();
             }),
         ]);
         $router = new Router((static function () use ($outer) {

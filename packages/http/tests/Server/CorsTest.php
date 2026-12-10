@@ -87,7 +87,7 @@ final readonly class CorsTest
         $cors = new Cors([self::ORIGIN]);
         $request = new Request('GET', '/', ['origin' => self::ORIGIN]);
         $serve = static fn() => new Response(headers: ['access-control-expose-headers' => 'X-Internal']);
-        $response = $cors->handle($request, $this->context, $serve);
+        $response = Pipeline::wrap($serve, [$cors])($request, $this->context);
         Assert::same(null, $response->headers->get('access-control-expose-headers'));
     }
 
@@ -96,7 +96,7 @@ final readonly class CorsTest
         $cors = new Cors(['*'], maxAge: ZERO_DURATION);
         $headers = ['origin' => self::ORIGIN, 'access-control-request-method' => 'GET'];
         $request = new Request('OPTIONS', '/', $headers);
-        $response = $cors->handle($request, $this->context, static fn() => new Response());
+        $response = Pipeline::wrap(static fn() => new Response(), [$cors])($request, $this->context);
         Assert::same('0', $response->headers->get('access-control-max-age'));
     }
 

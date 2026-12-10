@@ -15,6 +15,7 @@ use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\Internal\Http1\ScriptedReader;
 use Thesis\Http\Server\Middleware\EncodeResponse;
+use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Stub\PrefixCoding;
 use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Status;
@@ -42,7 +43,7 @@ final readonly class EncodeResponseTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => $accept]);
         $middleware = new EncodeResponse([new PrefixCoding(), new Gzip()]);
-        $response = $middleware->handle($request, $this->context, static fn() => new Response(body: 'body'));
+        $response = Pipeline::wrap(static fn() => new Response(body: 'body'), [$middleware])($request, $this->context);
 
         Assert::same($response->headers->get('content-encoding'), $expected);
         $bytes = collectBody($response->takeBody());
@@ -53,7 +54,7 @@ final readonly class EncodeResponseTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => '*;q=0']);
         $middleware = new EncodeResponse([new Gzip()]);
-        $response = $middleware->handle($request, $this->context, static fn() => new Response(body: 'payload'));
+        $response = Pipeline::wrap(static fn() => new Response(body: 'payload'), [$middleware])($request, $this->context);
         Assert::same(Status::NOT_ACCEPTABLE, $response->status);
         Assert::same('Accept-Encoding', $response->headers->get('vary'));
     }
@@ -70,10 +71,10 @@ final readonly class EncodeResponseTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => $field]);
         $payload = str_repeat('payload', 3000);
-        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
+        $response = Pipeline::wrap(static fn() => new Response(
             headers: ['vary' => 'Origin', 'content-length' => (string) \strlen($payload)],
             body: new InMemory($payload, ['x-end' => 'yes', 'repr-digest' => 'original']),
-        ));
+        ), [new EncodeResponse([new Gzip()])])($request, $this->context);
         Assert::same('Origin, Accept-Encoding', $response->headers->get('vary'));
         Assert::same($compressed ? 'gzip' : null, $response->headers->get('content-encoding'));
         Assert::same($compressed ? null : (string) \strlen($payload), $response->headers->get('content-length'));
@@ -97,10 +98,10 @@ final readonly class EncodeResponseTest
     public function negotiatesRepresentationMetadata(string $method, int $status): void
     {
         $request = new Request($method, '/', ['accept-encoding' => 'gzip']);
-        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
+        $response = Pipeline::wrap(static fn() => new Response(
             status: $status,
             headers: ['content-length' => '99', 'etag' => '"v1"', 'vary' => 'Origin, ACCEPT-Encoding'],
-        ));
+        ), [new EncodeResponse([new Gzip()])])($request, $this->context);
         Assert::same('Origin, ACCEPT-Encoding', $response->headers->get('vary'));
         Assert::same('gzip', $response->headers->get('content-encoding'));
         Assert::same(null, $response->headers->get('content-length'));
@@ -111,10 +112,10 @@ final readonly class EncodeResponseTest
     public function preservesRangeBytesAndVariesOnEncoding(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
-        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
+        $response = Pipeline::wrap(static fn() => new Response(
             status: Status::PARTIAL_CONTENT,
             body: 'part',
-        ));
+        ), [new EncodeResponse([new Gzip()])])($request, $this->context);
         Assert::same('Accept-Encoding', $response->headers->get('vary'));
         Assert::same(null, $response->headers->get('content-encoding'));
         Assert::same('part', collectBody($response->takeBody()));
@@ -123,10 +124,10 @@ final readonly class EncodeResponseTest
     public function refusesAnUnacceptableRangeEvenWithAnEncodedErrorPage(): void
     {
         $request = new Request('GET', '/', ['range' => 'bytes=0-0', 'accept-encoding' => 'gzip, identity;q=0']);
-        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
+        $response = Pipeline::wrap(static fn() => new Response(
             status: Status::PRECONDITION_FAILED,
             headers: ['accept-ranges' => 'bytes', 'content-encoding' => 'gzip', 'vary' => 'Origin'],
-        ));
+        ), [new EncodeResponse([new Gzip()])])($request, $this->context);
 
         Assert::same($response->status, Status::NOT_ACCEPTABLE);
         Assert::same($response->headers->get('vary'), 'Origin, Range, Accept-Encoding');
@@ -136,9 +137,9 @@ final readonly class EncodeResponseTest
     public function continuesAfterAShortStreamingRead(): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
-        $response = new EncodeResponse([new Gzip()])->handle($request, $this->context, static fn() => new Response(
+        $response = Pipeline::wrap(static fn() => new Response(
             body: new PrefixedBodyReader(new InMemory('tail')),
-        ));
+        ), [new EncodeResponse([new Gzip()])])($request, $this->context);
 
         Assert::same('!tail', gzdecode(collectBody($response->takeBody())));
     }
@@ -163,7 +164,7 @@ final readonly class EncodeResponseTest
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip, identity;q=0']);
         $middleware = new EncodeResponse([new Gzip()]);
         $next = static fn() => new Response(headers: ['vary' => '*']);
-        $response = $middleware->handle($request, $this->context, $next);
+        $response = Pipeline::wrap($next, [$middleware])($request, $this->context);
         Assert::same('*', $response->headers->get('vary'));
         $body = $response->takeBody();
         Assert::same('', gzdecode(collectBody($body)));
@@ -184,7 +185,7 @@ final readonly class EncodeResponseTest
     {
         $request = new Request($method, '/', ['accept-encoding' => 'gzip']);
         $middleware = new EncodeResponse([new Gzip()]);
-        $response = $middleware->handle($request, $this->context, static fn() => new Response($status, $headers));
+        $response = Pipeline::wrap(static fn() => new Response($status, $headers), [$middleware])($request, $this->context);
         Assert::same($headers['vary'] ?? null, $response->headers->get('vary'));
         Assert::same($headers['content-length'] ?? null, $response->headers->get('content-length'));
         Assert::same($headers['content-encoding'] ?? null, $response->headers->get('content-encoding'));

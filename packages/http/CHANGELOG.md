@@ -98,12 +98,12 @@ The HTTP messages, server and HTTP/1 codec ship together as `thesis/http`.
   RequestStarted, RouteMatched and RequestEnded carry the request object. The server emits RequestEnded with the selected response when available, duration, status and response write outcome.
   Handlers and middleware can publish application events through `Context::$dispatcher`.
 
-- Server middleware receives the server context as the second argument of `handle()`, before `$next`.
+- Server middleware receives the server context as the second argument of `handle()`, before `$pipeline`.
 - Format routing errors and server-generated 500 responses with `Server\ErrorHandler\HtmlErrorHandler` by default
   or select `Server\ErrorHandler\JsonErrorHandler` for RFC 9457 Problem Details.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.
-- Define typed defaults with `ContextKey`, check explicit bindings with `Context::has()` and pass a derived context to downstream middleware with `$next($context)`.
+- Define typed defaults with `ContextKey`, check explicit bindings with `Context::has()` and pass a derived context to downstream middleware with `$pipeline->proceed($context)`.
 - Read the active route in handlers and middleware with `$context->get(ROUTE_MATCH)` or a single parameter with `$context->get(ROUTE_MATCH)?->param($name)`.
 - Serve HEAD with a GET handler. The server suppresses the response body and preserves representation headers.
 - Create routes with named constructors for each standard HTTP method and `Route::any()` for a fallback.

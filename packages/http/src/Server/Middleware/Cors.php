@@ -66,7 +66,7 @@ final readonly class Cors implements Middleware
         $this->headers = array_map(strtolower(...), $headers);
     }
 
-    public function handle(Request $request, Context $context, callable $next): Response
+    public function handle(Request $request, Context $context, Pipeline $pipeline): Response
     {
         $origin = $request->headers->get('origin');
         $method = $request->headers->get('access-control-request-method');
@@ -92,7 +92,7 @@ final readonly class Cors implements Middleware
                 $response = $response->withHeader('access-control-allow-headers', $requested);
             }
         } else {
-            $response = $next();
+            $response = $pipeline->proceed();
         }
 
         $response = $response->withHeaders($response->headers->withVary('Origin'));

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
+use Thesis\Http\Server\Middleware\Pipeline;
+
 /**
  * @api
  */
@@ -11,10 +13,8 @@ interface Middleware
 {
     /**
      * Return a response directly or delegate to the next handler for this incoming request.
-     * While handle() is running, it can call $next again after a previous call returns or throws.
-     * Calling $next concurrently or after this invocation of handle() ends throws a \LogicException.
-     *
-     * @param callable(Context=): Response $next
+     * While handle() is running, it can call proceed() again after a previous call returns or throws.
+     * Calling proceed() concurrently or after this invocation of handle() ends throws a \LogicException.
      */
-    public function handle(Request $request, Context $context, callable $next): Response;
+    public function handle(Request $request, Context $context, Pipeline $pipeline): Response;
 }

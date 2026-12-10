@@ -37,15 +37,15 @@ final readonly class PipelineTest
         $context = $this->context;
         $request = getRequest('/');
         $calls = [];
-        $outer = new CallbackMiddleware(static function (Request $incoming, Context $connection, callable $next) use (&$calls) {
+        $outer = new CallbackMiddleware(static function (Request $incoming, Context $connection, Pipeline $pipeline) use (&$calls) {
             $calls[] = [$incoming, $connection];
 
-            return $next();
+            return $pipeline->proceed();
         });
-        $inner = new CallbackMiddleware(static function (Request $incoming, Context $connection, callable $next) use (&$calls) {
+        $inner = new CallbackMiddleware(static function (Request $incoming, Context $connection, Pipeline $pipeline) use (&$calls) {
             $calls[] = $connection;
 
-            return $incoming->uri->getRawPath() === '/' ? $next() : $connection->errorHandler->handleError(403, $incoming);
+            return $incoming->uri->getRawPath() === '/' ? $pipeline->proceed() : $connection->errorHandler->handleError(403, $incoming);
         });
         $endpoint = static function (Request $incoming, Context $connection) use (&$calls) {
             $calls[] = [$incoming, $connection];
@@ -86,15 +86,15 @@ final readonly class PipelineTest
         /** @var ContextKey<string|null> */
         $user = new ContextKey(null);
         $seen = [];
-        $outer = new CallbackMiddleware(static function ($request, $context, $next) use ($user) {
-            $next($context->with($user, 'alice'));
+        $outer = new CallbackMiddleware(static function ($request, $context, $pipeline) use ($user) {
+            $pipeline->proceed($context->with($user, 'alice'));
 
-            return $next();
+            return $pipeline->proceed();
         });
-        $inner = new CallbackMiddleware(static function ($request, $context, $next) use ($user, &$seen) {
+        $inner = new CallbackMiddleware(static function ($request, $context, $pipeline) use ($user, &$seen) {
             $seen[] = $context->get($user);
 
-            return $next($context->with($user, 'bob'));
+            return $pipeline->proceed($context->with($user, 'bob'));
         });
         $endpoint = static function (Request $request, Context $context) use ($user, &$seen) {
             $seen[] = $context->get($user);
@@ -112,10 +112,10 @@ final readonly class PipelineTest
     {
         $endpoint = static fn() => new Response();
         $saved = $endpoint;
-        $outer = new CallbackMiddleware(static function (Request $_, Context $context, callable $next) use (&$saved) {
-            $saved = $next;
+        $outer = new CallbackMiddleware(static function (Request $_, Context $context, Pipeline $pipeline) use (&$saved) {
+            $saved = $pipeline->proceed(...);
 
-            return $next();
+            return $pipeline->proceed();
         });
         $inner = new CallbackMiddleware(static function () use (&$saved) {
             return $saved();
@@ -132,17 +132,17 @@ final readonly class PipelineTest
     {
         $endpoint = static fn() => new Response();
         $saved = $endpoint;
-        $outer = new CallbackMiddleware(static function (Request $_, Context $context, callable $next) use (&$saved) {
+        $outer = new CallbackMiddleware(static function (Request $_, Context $context, Pipeline $pipeline) use (&$saved) {
             try {
-                $next();
+                $pipeline->proceed();
             } finally {
                 $saved();
             }
 
             return new Response();
         });
-        $inner = new CallbackMiddleware(static function (Request $_, Context $context, callable $next) use (&$saved, $throws) {
-            $saved = $next;
+        $inner = new CallbackMiddleware(static function (Request $_, Context $context, Pipeline $pipeline) use (&$saved, $throws) {
+            $saved = $pipeline->proceed(...);
 
             return $throws ? throw new \RuntimeException('Middleware failed.') : new Response();
         });
@@ -154,10 +154,10 @@ final readonly class PipelineTest
 
     public function repeatsTheSameInnerLayerAfterItReturns(): void
     {
-        $twice = new CallbackMiddleware(static function (Request $_, Context $context, callable $next) {
-            $next();
+        $twice = new CallbackMiddleware(static function (Request $_, Context $context, Pipeline $pipeline) {
+            $pipeline->proceed();
 
-            return $next();
+            return $pipeline->proceed();
         });
         $deny = new CallbackMiddleware(static fn() => new Response(403));
         $handler = Pipeline::wrap(static fn() => new Response(), [$twice, $deny]);
@@ -170,11 +170,11 @@ final readonly class PipelineTest
     {
         $request = getRequest('/');
         $attempts = [];
-        $retry = new CallbackMiddleware(static function (Request $_, Context $context, callable $next) {
+        $retry = new CallbackMiddleware(static function (Request $_, Context $context, Pipeline $pipeline) {
             try {
-                return $next();
+                return $pipeline->proceed();
             } catch (\RuntimeException) {
-                return $next();
+                return $pipeline->proceed();
             }
         });
         $endpoint = static function (Request $incoming, Context $connection) use (&$attempts) {

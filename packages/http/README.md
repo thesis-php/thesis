@@ -393,13 +393,13 @@ and breaks ties between encoders in registration order. To also accept HTTP `def
 the server constructor’s `decoders` argument or `EncodeResponse`. Deflate uses a single zlib-wrapped stream, including its checksum.
 
 The first middleware receives the request first and the response last.
-Each layer receives `handle(Request $request, Context $context, callable $next)`. It can use
+Each layer receives `handle(Request $request, Context $context, Pipeline $pipeline)`. It can use
 `$context->errorHandler->handleError(403, $request)` to format an error with the server’s configured error handler.
-Server middleware can return a response directly or call `$next()`. After that call returns or throws,
-the middleware can call `$next()` again while its own `handle()` is running. Overlapping calls to the
-same `$next` and calls after its `handle()` has returned or thrown raise a `LogicException`.
+Server middleware can return a response directly or call `$pipeline->proceed()`. After that call returns or throws,
+the middleware can call `$pipeline->proceed()` again while its own `handle()` is running. Overlapping calls to the
+same `$pipeline` and calls after its `handle()` has returned or thrown raise a `LogicException`.
 
-Each call starts at the same next layer with the original request. Calling `$next()` passes the context
+Each call starts at the same next layer with the original request. Calling `$pipeline->proceed()` passes the context
 received by this middleware. Share one key instance between the middleware and handler. Keep it alive as long as
 any context containing its binding, since PHP may reuse the object ID after the key is destroyed. A constant does this:
 
@@ -408,10 +408,10 @@ any context containing its binding, since PHP may reuse the object ID after the 
 const CURRENT_USER = new \Thesis\Http\Server\ContextKey(null);
 ```
 
-Authentication middleware can call `$next($context->with(CURRENT_USER, $user))`. The handler reads
+Authentication middleware can call `$pipeline->proceed($context->with(CURRENT_USER, $user))`. The handler reads
 `$context->get(CURRENT_USER)`, which returns the bound user or the key’s default (`null` here).
 Use `$context->has(CURRENT_USER)` to check for an explicit binding, including one set to `null`. Each binding produces a new context,
-so a later call to `$next()` still uses the original bindings.
+so a later call to `$pipeline->proceed()` still uses the original bindings.
 
 Retries share the original body consumption. If middleware has already claimed it, a retry can still inspect the
 request metadata.

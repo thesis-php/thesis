@@ -13,6 +13,7 @@ use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Server\Middleware\EncodeResponse;
+use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Status;
 use function Thesis\Http\Server\Internal\collectBody;
 
@@ -70,7 +71,7 @@ final class StaticFilesTest
             $gzip = new EncodeResponse([new Gzip()]);
             $headers = ['Accept-Encoding' => 'gzip', 'If-None-Match' => 'W/' . $etag];
             $request = new Request(Method::GET, $uri, $headers);
-            $cached = $gzip->handle($request, $context, static fn() => $files($request, $context));
+            $cached = Pipeline::wrap($files, [$gzip])($request, $context);
             Assert::same($cached->status, Status::NOT_MODIFIED);
             Assert::same($cached->headers->get('etag'), 'W/' . $etag);
             Assert::same($cached->headers->get('content-encoding'), 'gzip');
@@ -79,7 +80,7 @@ final class StaticFilesTest
             foreach (['3-4' => 'de', '3-' => 'def', '-3' => 'def', '3-999' => 'def'] as $range => $expected) {
                 $headers = ['Range' => 'bytes=' . $range, 'If-Range' => $etag, 'Accept-Encoding' => 'gzip'];
                 $request = new Request(Method::GET, $uri, $headers);
-                $part = $gzip->handle($request, $context, static fn() => $files($request, $context));
+                $part = Pipeline::wrap($files, [$gzip])($request, $context);
                 Assert::same($part->status, Status::PARTIAL_CONTENT);
                 Assert::null($part->headers->get('content-encoding'));
                 Assert::same($part->headers->get('content-range'), $range === '3-4' ? 'bytes 3-4/6' : 'bytes 3-5/6');
@@ -138,7 +139,7 @@ final class StaticFilesTest
 
         foreach ([[], ['If-Match' => '"stale"'], ['If-None-Match' => '*']] as $conditions) {
             $request = new Request(Method::GET, $uri, $headers + $conditions);
-            $response = $gzip->handle($request, $context, static fn() => $files($request, $context));
+            $response = Pipeline::wrap($files, [$gzip])($request, $context);
             Assert::same($response->status, Status::NOT_ACCEPTABLE);
             Assert::same(collectBody($response->takeBody()), '');
         }
@@ -211,14 +212,14 @@ final class StaticFilesTest
         $headers = ['Range' => 'bytes=0-0', 'If-Match' => $etag, 'If-None-Match' => '*', 'Accept-Encoding' => 'gzip'];
         $request = new Request(Method::GET, $uri, $headers);
         $middleware = new EncodeResponse([new Gzip()]);
-        $cached = $middleware->handle($request, $context, static fn() => $files($request, $context));
+        $cached = Pipeline::wrap($files, [$middleware])($request, $context);
         Assert::same($cached->status, Status::NOT_MODIFIED);
         Assert::same($cached->headers->get('etag'), $etag);
 
         $headers = ['If-Match' => $etag, 'Accept-Encoding' => 'gzip, identity;q=0'];
         $request = new Request(Method::GET, $uri, $headers);
         $middleware = new EncodeResponse([new Gzip()]);
-        $encoded = $middleware->handle($request, $context, static fn() => $files($request, $context));
+        $encoded = Pipeline::wrap($files, [$middleware])($request, $context);
         Assert::same($encoded->status, Status::PRECONDITION_FAILED);
         Assert::same($encoded->headers->get('content-encoding'), 'gzip');
         Assert::string((string) gzdecode(collectBody($encoded->takeBody())))->contains('412');
@@ -237,7 +238,7 @@ final class StaticFilesTest
             $headers = ['Range' => 'bytes=1-2,,2-3,7-8,20-', 'Accept-Encoding' => 'gzip'];
             $request = new Request(Method::GET, $uri, $headers);
             $middleware = new EncodeResponse([new Gzip()]);
-            $response = $middleware->handle($request, $context, static fn() => $files($request, $context));
+            $response = Pipeline::wrap($files, [$middleware])($request, $context);
             Assert::same($response->status, Status::PARTIAL_CONTENT);
             Assert::null($response->headers->get('content-encoding'));
             Assert::null($response->headers->get('content-range'));
@@ -265,7 +266,7 @@ final class StaticFilesTest
             $headers = ['Range' => 'bytes=0-1', 'Accept-Encoding' => 'gzip, identity;q=0'];
             $request = new Request(Method::GET, $uri, $headers);
             $middleware = new EncodeResponse([new Gzip()]);
-            $refused = $middleware->handle($request, $context, static fn() => $files($request, $context));
+            $refused = Pipeline::wrap($files, [$middleware])($request, $context);
             Assert::same($refused->status, Status::NOT_ACCEPTABLE);
             $tooMany = 'bytes=' . implode(',', array_fill(0, 17, '0-0'));
             $request = new Request(Method::GET, $uri, ['Range' => $tooMany]);
