@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\TestoPlugin\VirtualTimePlugin;
 
 return new Manifest(
-    description: 'Cache interface with Time\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex.',
+    description: 'Pluggable fiber-safe caching with stampede protection.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'cache', 'lru-cache', 'cache-stampede'],
@@ -25,4 +26,5 @@ return new Manifest(
     ],
     testoPlugins: [new VirtualTimePlugin()],
     requireFullMsi: true,
+    documentation: new Documentation(icon: 'layers'),
 );

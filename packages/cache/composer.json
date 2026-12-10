@@ -1,6 +1,6 @@
 {
     "name": "thesis/cache",
-    "description": "Cache interface with Time\\Duration TTLs, a local LRU cache and stampede protection by a keyed mutex.",
+    "description": "Pluggable fiber-safe caching with stampede protection.",
     "keywords": [
         "php",
         "async",

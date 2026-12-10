@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/cache/)
+
 > This read-only repository mirrors
 > [`packages/cache`](https://github.com/thesis-php/thesis/tree/main/packages/cache).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -20,8 +22,7 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-`Cache` uses `Time\Duration` for TTLs. `LocalCache` evicts by LRU. `AtomicCache` prevents stampedes
-with a keyed mutex.
+Pluggable fiber-safe caching with stampede protection.
 
 ```php
 use Thesis\Cache\AtomicCache;
@@ -32,7 +33,11 @@ use function Thesis\Time\minutes;
 $users = new AtomicCache(new LocalCache(capacity: 10_000));
 
 // Concurrent requests for one user load it once: the others wait for the first.
-$user = $users->getOrCompute("user:{$id}", static fn() => $repository->find($id), minutes(5));
+$user = $users->getOrCompute(
+    key: "user:{$id}",
+    compute: $repository->find($id, ...),
+    ttl: minutes(5),
+);
 ```
 
 ## Installation
@@ -41,83 +46,105 @@ $user = $users->getOrCompute("user:{$id}", static fn() => $repository->find($id)
 composer require thesis/cache
 ```
 
-Requires 64-bit PHP 8.6+. No extensions.
+## Caching values
 
-## `Cache`
-
-Concurrent callers use the event loop of [thesis/async](https://github.com/thesis-php/async).
-Run a group of tasks with `Thesis\Async\async()`.
-
-`Cache<V>` has `get($key, $default = null)`, `set($key, $value, ?Duration $ttl = null)` and `delete($key)`.
-A TTL of `null` keeps the entry until it is deleted or evicted, zero or negative deletes it. Any positive TTL
-is accepted, and a read does not prolong it. A key is any string: empty, binary, of any length.
-
-There is no `has()`: another fiber may delete the entry between `has()` and `get()`. To store `null`, tell it from
-a miss by a default of your own:
+`Cache` defines three operations for any store: `get()`, `set()` and `delete()`.
+`LocalCache` implements this interface in memory. Choose a capacity in entries.
+When the cache is full, it evicts the least recently used entry to make room. Omit the capacity for an unlimited cache.
 
 ```php
-$missing = new \stdClass();
-$value = $cache->get($key, $missing);
+use Thesis\Cache\LocalCache;
+use function Thesis\Time\minutes;
 
-if ($value === $missing) {
-    // a miss
-}
+$cache = new LocalCache(capacity: 1000);
+$cache->set('locale:42', 'fr', ttl: minutes(5));
+
+$cache->get('locale:42', default: 'en'); // 'fr'
+$cache->delete('locale:42');
+$cache->get('locale:42', default: 'en'); // 'en'
 ```
 
-## `LocalCache`
+> [!TIP]
+> `get()` returns its default only when the key is missing or expired. If you cache a lookup that can return `null`,
+> pass a distinct object as the default to tell a cached `null` from a miss in a single read.
+>
+> ```php
+> $missing = new \stdClass();
+> $user = $cache->get($key, default: $missing);
+>
+> if ($user === $missing) {
+>     $user = $repository->find($id);
+>     $cache->set($key, $user, ttl: minutes(5));
+> }
+> ```
 
-An in-process cache: values are kept as they are, without serialization. With a `capacity`, the least recently used
-entry is evicted. Expiry follows the clock of `thesis/async`, so tests on `virtualTime()` see entries expire.
-There is no timer: an expired entry is dropped when it is read or by the next `set()`. An entry that leaves the cache
-otherwise (deleted, replaced, evicted) is freed at once. A TTL beyond the range of the clock (about 292 years)
-is no expiry. Every operation is O(1), or O(log n) for an entry with a TTL. `count($cache)` is the number
-of entries that have not expired.
+A write replaces both the value and its expiry. Omit the TTL to keep the value until replacement, deletion or eviction.
+A zero or negative TTL deletes the entry. Reading an entry marks it as recently used and keeps its original expiry.
 
-## `AtomicCache`
+`LocalCache` accepts any string as a key and keeps objects by reference. Expiry follows the async clock, including
+virtual time in tests. Expired entries are removed on access and swept on writes or when you call `count($cache)`.
+The count includes only live entries. A deadline beyond the clock's range leaves the entry without an expiry.
 
-A decorator with `getOrCompute($key, $compute, $ttl)`: a missing value is computed once by the first caller while
-the others wait for the lock of the key. `$compute` gets the key. A hit takes no lock. A cancelled caller cancels only
-its own computation, and a failed one stores nothing: the next waiter computes the value. A zero or negative TTL
-stores nothing, so the callers compute one after another.
+## Loading on demand
 
-`set()` and `delete()` take the lock too, so an invalidation that comes during a computation wins over it.
-Write through the `AtomicCache`, not to the inner cache, or a stale value may outlive the invalidation.
-Cancellation while an invalidation waits for the lock leaves the cache unchanged. Run a required invalidation
-under `shield()`:
+When several tasks can request the same key, share an `AtomicCache` between them. On a miss, `getOrCompute()`
+passes the key to your callback. One task loads the value while others requesting that key wait. Once stored, even
+a `null` result is a hit. Hits bypass the lock, and different keys can load concurrently.
+
+```php
+use Thesis\Cache\AtomicCache;
+
+$users = new AtomicCache(new LocalCache(capacity: 1000));
+$user = $users->getOrCompute(
+    key: $email,
+    compute: $repository->findByEmail(...),
+    ttl: minutes(5),
+);
+```
+
+If the callback throws or its task is cancelled, the caller receives the error and the next waiter can try again.
+With a zero or negative TTL, each waiter runs its own callback in turn. The default lock is local to the instance.
+To coordinate across processes, supply both a shared store and a distributed `Thesis\Async\KeyedMutex`.
+
+## Invalidating entries
+
+After changing the source data, call `delete()` on the same `AtomicCache` used for reads. If an earlier lookup is
+still loading the old value, deletion waits for it to finish and then removes it. Calling `set()` through the wrapper
+also waits its turn. Writing directly to the underlying store bypasses this ordering.
+
+If the task is cancelled while waiting for the lock, its write is skipped. Use `shield()` when a successful save
+must invalidate the cached value even if the request is cancelled.
 
 ```php
 use function Thesis\Async\shield;
 
 $repository->save($user);
-// Waits for a getOrCompute() of this user in progress, even if the request is cancelled meanwhile.
-shield(static fn() => $users->delete("user:{$user->id}"));
+shield(static fn() => $users->delete($email));
 ```
 
-The lock is reentrant per fiber: a computation may call `getOrCompute()`, `set()` and `delete()` of any key,
-its own included. It is not reentrant per task tree: a child task of a computation (`async()`, `all()`) that touches
-the same key waits for its parent to release the lock. Two computations that lock the same two keys
-in opposite orders can also deadlock. If the loop runs out of ready work, timers and watched streams,
-it throws `Thesis\Async\Deadlock`.
+The lock belongs to the fiber running the callback. That fiber can acquire it again. A child task that needs the same
+lock will deadlock if the callback waits for it. When callbacks need several keys, acquire them in a consistent order.
 
-The lock is a `Thesis\Async\KeyedMutex`, in-process by default; a distributed one protects several processes.
+## Sharing a store
 
-## `PrefixCache`
-
-Adds a prefix to every key of the inner cache, so several caches share one store without seeing each other's keys:
+Wrap a store in `PrefixCache` to give users and orders separate keys while sharing one capacity limit.
 
 ```php
 use Thesis\Cache\PrefixCache;
 
+$store = new LocalCache(capacity: 1000);
 $users = new PrefixCache($store, prefix: 'users:');
 $orders = new PrefixCache($store, prefix: 'orders:');
 
-$users->set('1', $user); // the key users:1 of $store
+$users->set('42', $user);   // users:42
+$orders->set('42', $order); // orders:42
 ```
 
-End the prefix with a separator: `user` and `users` collide (`user` + `s1` is `users` + `1`).
-An `AtomicCache` over a `PrefixCache` locks the key without the prefix, so AtomicCaches that share a distributed mutex
-over different prefixes wait for each other on equal keys: give each one a mutex of its own.
+Include the separator in each prefix. If both namespaces need `getOrCompute()`, wrap each `PrefixCache` in its own
+`AtomicCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
+of user `42` can proceed independently of a lookup of order `42`.
 
-## `NullCache`
+## Disabling the cache
 
-Stores nothing: every `get()` is a miss. It turns a cache off without changing the code that uses it.
+Type consumers against `Cache` and pass a `NullCache` to disable caching. It discards writes and returns the
+caller's default on every read. An `AtomicCache` backed by `NullCache` runs the callback on every lookup.
