@@ -53,7 +53,8 @@ Both return a `Socket`. Its `localAddress` and `remoteAddress` identify the two 
 TCP sockets disable Nagle's algorithm by default so a small write can be sent immediately.
 
 Pass a `ClientTls` to complete the TLS handshake before `connect()` returns. By default, the client checks the
-server's certificate against the system CA store and the host name you supplied.
+server's certificate against the system CA store and the host name you supplied. Both `::1` and `[::1]`
+use the IP address `::1` for certificate verification.
 
 ```php
 use Thesis\Net\ClientTls;
@@ -136,8 +137,10 @@ pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose 
 read it from `$server->address`.
 
 Use `listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
-Closing the listener checks the socket file’s identity before removing it. Processes sharing a path must coordinate
-replacement with binding and closing the listener because checking and removing the file take separate operations.
+The listener remembers the absolute path, so changing the working directory does not redirect cleanup.
+On close it checks the socket file’s identity and skips a file already replaced. Processes sharing a path must
+coordinate replacement with bind and close. Recording the identity after binding and checking it before removal
+each take separate filesystem operations.
 For a protocol test, `[$client, $server] = socketPair()` gives you two connected sockets in the same process.
 
 ## TLS
@@ -184,11 +187,17 @@ Internationalized names require ext-intl for conversion to ASCII, including for 
 
 The first address family can start connecting while the other lookup is still running. If IPv4 answers first,
 it waits up to 50 ms for IPv6. Connection attempts alternate families and start 250 ms apart, or sooner
-if an attempt fails. The first success cancels the outstanding attempts and lookup.
+if an attempt fails. The first success cancels the outstanding attempts and lookup. Addresses from a cancelled
+lookup are available for that connection only.
 
 Completed positive lookups are cached for their DNS TTL, up to one day. An alias expires with its earliest
-CNAME or address record. A failed or incomplete lookup leaves the name available for an immediate retry.
-Concurrent callers looking up the same name share a cached result once it is available.
+CNAME or address record. If one family times out, the resolver returns the available addresses and the next lookup
+queries both families again.
+
+On a cache miss, one caller looks up the name while others wait. `DB` and `db` share a lookup. `db.` has its own
+cache entry because an absolute name skips the search domains. Cancelling a waiter leaves the lookup running.
+If the caller performing the lookup is cancelled, the lookup fails, or the answer has already expired
+(including a zero TTL), the next waiter retries. Other names resolve independently.
 
 To use a different resolver configuration or resolve addresses without opening a socket:
 
@@ -200,13 +209,16 @@ $addresses = $resolver->resolve('db');
 ```
 
 Pass `resolver: $resolver` to `connect()` to use it for connections. A custom service directory can implement
-`HostResolver`. To receive fresh addresses as each family answers, pass `onAddresses` to `DnsResolver::resolve()`.
-Local and cached results return directly.
-Waiting inside the callback for the same resolver to look up that name again will deadlock.
+`HostResolver`. Its `resolve(string $host): array` method returns a non-empty list of IP addresses in order of
+preference, with IPv6 addresses unbracketed. For early DNS answers, pass `onAddresses` to `DnsResolver::resolve()`.
+The callback receives a list of addresses for each positive DNS answer. Local and cached results return directly.
+An exception from the callback propagates to the caller. Waiting inside it for the same resolver to look up that
+name again will deadlock.
 
 ## Handling failures
 
 - Catch `ConnectFailed` when opening a connection and `ListenFailed` when binding a listener.
+  TCP connection errors show IPv6 endpoints with brackets, for example `[::1]:5432`.
   Installing ext-sockets adds the OS reason to TCP connection errors. A direct DNS lookup throws `DnsFailed`;
   `connect()` wraps it in `ConnectFailed`.
 - A failed handshake throws `TlsFailed`. A failed or cancelled handshake closes the socket.
