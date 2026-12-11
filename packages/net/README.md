@@ -190,7 +190,9 @@ ends.
 
 `listen()` takes an IP address: `'0.0.0.0'`, `'::'` (every interface, IPv4 too on most systems), `'127.0.0.1'`.
 `reusePort: true` lets several processes share a port.
-`listenUnix($path)` listens on a Unix socket and removes its file on `close()` if the path still names the original socket.
+`listenUnix($path)` records the socket file's identity after binding. On `close()` the server checks that identity
+before removing the file. Processes sharing a path must coordinate replacement with bind and close because the
+filesystem checks and updates are separate operations.
 
 > [!TIP]
 > In tests, use `listen('127.0.0.1', 0)` to let the OS choose a free port. Read the bound address from

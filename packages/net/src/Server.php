@@ -130,7 +130,8 @@ final class Server
 
     /**
      * Stops listening: waiting {@see accept()} calls return null, accepted sockets stay open.
-     * A Unix socket file is removed if its path still names the original socket. Idempotent.
+     * For Unix sockets, checks the file identity before removing it. Processes sharing a path must
+     * coordinate binding, replacement and cleanup. Idempotent.
      */
     public function close(): void
     {

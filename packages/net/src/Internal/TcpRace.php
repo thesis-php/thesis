@@ -15,7 +15,8 @@ use function Thesis\Time\toNs;
 
 /**
  * @internal
- * @phpstan-type AddressLookup \Closure(callable(non-empty-list<non-empty-string>): void): non-empty-list<non-empty-string>
+ * @phpstan-type Addresses non-empty-list<non-empty-string>
+ * @phpstan-type AddressLookup \Closure(callable(Addresses): void): Addresses
  */
 final class TcpRace
 {

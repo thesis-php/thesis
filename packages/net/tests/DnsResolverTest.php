@@ -307,6 +307,20 @@ final class DnsResolverTest
     }
 
     #[VirtualTime]
+    public function retriesWhenOneAddressFamilyTimesOut(): void
+    {
+        async(static function (Group $group) {
+            $dns = FakeDns::start($group, ['db.test' => new Zone(aaaa: ['fd00::1'], ttl: 300, silentA: true)]);
+            $resolver = new DnsResolver([$dns->address], timeout: ms(50), attempts: 1);
+            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            $dns->queries = [];
+
+            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            Assert::same($dns->queries, ['udp db.test AAAA', 'udp db.test A']);
+        });
+    }
+
+    #[VirtualTime]
     public function anAnswerCanExpireWhileWaitingForTheOtherFamily(): void
     {
         timeout(sec(10), static fn() => async(static function (Group $group) {

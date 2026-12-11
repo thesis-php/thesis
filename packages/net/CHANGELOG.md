@@ -23,11 +23,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Socket::tryWrite()` sends available plaintext bytes immediately and returns their count.
 - The package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS.
   The task tree controls cancellation.
-- Unix listeners remove their socket file after a working directory change and preserve a replacement listener.
+- Unix listeners remove their socket file after a working directory change and skip a socket file already replaced at cleanup time.
 - TLS accepts bracketed and unbracketed IPv6 hosts with a matching IP certificate.
 - `connect()` accepts a custom `HostResolver` for host name lookups.
 - Socket writes and half-closes run in call order. Closing during a TLS handshake raises `SocketClosed`.
 - Concurrent lookups of a name fill one DNS cache entry, bounded by the TTLs of its addresses and CNAMEs.
+  If one family times out, its next lookup retries.
 - `connect()` starts TCP attempts as DNS families answer and reports IPv6 endpoints in brackets on failure.
 - `Server::awaitClose()` waits for listener shutdown without accepting a socket.
 - `InetAddress::fromString()` parses a numeric IP address with a port.

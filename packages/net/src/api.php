@@ -111,7 +111,8 @@ function listen(
 
 /**
  * Listens on a Unix socket. The file must not exist: remove a stale one first.
- * {@see Server::close()} removes the file if the path still names this socket.
+ * {@see Server::close()} checks the file identity before cleanup. Coordinate changes to the path with other
+ * processes during bind and close.
  *
  * @api
  * @param non-empty-string $path

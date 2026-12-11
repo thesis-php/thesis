@@ -42,13 +42,17 @@ final class ConnectTest
 
     public function failsIfRefused(): void
     {
-        $port = self::freePort('127.0.0.1');
+        [$reservation, $port] = self::reservePort();
         Expect
             ::exception(ConnectFailed::class)
             ->withMessage("Failed to connect to 127.0.0.1:{$port}: 127.0.0.1:{$port}: Connection refused")
         ;
 
-        connect('127.0.0.1', $port);
+        try {
+            connect('127.0.0.1', $port);
+        } finally {
+            socket_close($reservation);
+        }
     }
 
     /**
@@ -58,10 +62,14 @@ final class ConnectTest
     #[DataSet(['[::1]'])]
     public function reportsABracketedIpv6Endpoint(string $host): void
     {
-        $port = self::freePort('::1');
+        [$reservation, $port] = self::reservePort();
         Expect::exception(ConnectFailed::class)->withMessageContaining("Failed to connect to [::1]:{$port}:");
 
-        connect($host, $port);
+        try {
+            connect($host, $port);
+        } finally {
+            socket_close($reservation);
+        }
     }
 
     /**
@@ -101,13 +109,17 @@ final class ConnectTest
 
     public function listsEveryFailedAttempt(): void
     {
-        $port = self::freePort('127.0.0.1');
+        [$reservation, $port] = self::reservePort();
         Expect::exception(ConnectFailed::class)->withMessage(
             "Failed to connect to dual.test:{$port}: [::1]:{$port}: Connection refused; "
             . "127.0.0.1:{$port}: Connection refused",
         );
 
-        connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
+        try {
+            connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
+        } finally {
+            socket_close($reservation);
+        }
     }
 
     #[VirtualTime]
@@ -270,17 +282,19 @@ final class ConnectTest
     }
 
     /**
-     * @param non-empty-string $host
-     * @return int<1, 65535> a port nothing listens on, at least for now
+     * Reserve a port on both loopback families without listening, so connects to it are refused.
+     *
+     * @return array{\Socket, int<1, 65535>}
      */
-    private static function freePort(string $host): int
+    private static function reservePort(): array
     {
-        $server = listen($host, 0);
-        \assert($server->address instanceof InetAddress);
-        $port = $server->address->port;
-        \assert($port > 0);
-        $server->close();
+        $socket = socket_create(AF_INET6, SOCK_STREAM, SOL_TCP);
+        \assert($socket !== false);
+        socket_set_option($socket, IPPROTO_IPV6, IPV6_V6ONLY, 0);
+        socket_bind($socket, '::', 0);
+        socket_getsockname($socket, $ip, $port);
+        \assert(\is_int($port) && $port > 0 && $port <= 65535);
 
-        return $port;
+        return [$socket, $port];
     }
 }

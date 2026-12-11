@@ -81,7 +81,8 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - `connect()` tries IPv6 first and has no connect timeout of its own: Happy Eyeballs makes a dead family cost 250 ms,
   not a timeout per address, and the caller bounds the whole call with `timeout()`.
 - Capture the absolute Unix socket path and its filesystem device and inode at bind time. Before closing the stream,
-  compare a fresh `lstat()` so a changed working directory or a replacement listener does not redirect cleanup.
+  compare a fresh `lstat()` to skip a path already replaced. Bind and identity capture are separate operations,
+  as are the identity check and unlink. Processes sharing a path must serialize replacement with bind and close.
 - A numeric IPv6 host uses its unbracketed form as the default TLS peer name. Brackets belong to the endpoint syntax.
 - `listen()` leaves `IPV6_V6ONLY` to the OS: `::` is dual-stack on Linux by default, which is what a server wants.
   `noDelay` is on by default, and the backlog is 511, as in nginx.

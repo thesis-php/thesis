@@ -207,9 +207,11 @@ final class DnsResolver implements HostResolver
 
             $addresses = [];
             $expiresAt = null;
+            $complete = true;
 
             foreach (all($queries) as $answer) {
                 if ($answer instanceof DnsFailed) {
+                    $complete = false;
                     $errors[] = $answer->getMessage();
 
                     continue;
@@ -224,7 +226,7 @@ final class DnsResolver implements HostResolver
             }
 
             if ($addresses !== []) {
-                if ($expiresAt > toNs(now())) {
+                if ($complete && $expiresAt > toNs(now())) {
                     $this->store($cacheKey, $addresses, $expiresAt);
                 }
 
