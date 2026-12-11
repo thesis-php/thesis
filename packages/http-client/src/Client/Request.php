@@ -49,10 +49,11 @@ final readonly class Request
 
     /**
      * @param non-empty-string $name
+     * @param string|list<string> $values
      */
-    public function withHeader(string $name, string $value): self
+    public function withHeader(string $name, string|array $values): self
     {
-        return clone($this, ['headers' => $this->headers->with($name, $value)]);
+        return clone($this, ['headers' => $this->headers->with($name, $values)]);
     }
 
     /**

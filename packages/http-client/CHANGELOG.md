@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep an in-memory cookie session with `Client\Middleware\CookieJar`.
 - Send HTTP requests with `Client`, constructor middleware, pooled connections and streamed uploads and responses, including early responses during uploads.
 - Replace a request payload with `Request::withBody()` or release an unclaimed stream with `Request::closeBody()`.
+- Replace all values of one request header with a string or list of strings using `Request::withHeader()`.
 - Derive clients sharing a pool with `withAppendedMiddleware()` and `withPrependedMiddleware()`.
 - Collect responses with `Response::readBytes()` and `readJson()` under a decoded byte limit.
 - Negotiate gzip and deflate responses with ext-zlib and decode them while streaming.

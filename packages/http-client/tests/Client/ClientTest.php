@@ -129,6 +129,15 @@ final class ClientTest
         }));
     }
 
+    public function withHeaderReplacesAllValuesOnTheCopy(): void
+    {
+        $request = new Request('GET', 'https://example.test', ['Accept' => '*/*']);
+        $copy = $request->withHeader(name: 'Accept', values: ['application/json', 'text/plain']);
+
+        Assert::same($copy->headers->all('Accept'), ['application/json', 'text/plain']);
+        Assert::same($request->headers->all('Accept'), ['*/*']);
+    }
+
     public function takingABodyReservesTheAttemptBeforeCallingItsFactory(): void
     {
         $calls = 0;
