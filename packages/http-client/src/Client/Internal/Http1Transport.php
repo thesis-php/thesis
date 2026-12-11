@@ -30,6 +30,8 @@ use function Thesis\Net\connect;
  */
 final readonly class Http1Transport
 {
+    private const int UPLOAD_CHUNK_SIZE = 8192;
+
     /**
      * @var \Closure(non-empty-string, int<0, 65535>, ?ClientTls): Socket
      */
@@ -62,7 +64,7 @@ final readonly class Http1Transport
 
         try {
             try {
-                $scheme = strtolower($request->uri->getScheme() ?? '');
+                $scheme = $request->uri->getScheme();
 
                 if (!\in_array($scheme, ['http', 'https'], strict: true) || $request->method === Method::CONNECT) {
                     throw new \ValueError('The client requires an HTTP or HTTPS request without tunneling.');
@@ -73,11 +75,11 @@ final readonly class Http1Transport
                 }
 
                 $head = RequestHead::of($request, body: $body);
+                /** @var non-empty-string RequestHead has checked the host. */
                 $host = $request->uri->getHost();
-                \assert($host !== null && $host !== '');
+                /** @var int<0, 65535> RequestHead has checked the port. */
                 $port = $request->uri->getPort() ?? ($scheme === 'https' ? 443 : 80);
-                \assert($port >= 0 && $port <= 65535);
-                $origin = $scheme . '://' . strtolower($host) . ':' . $port;
+                $origin = \sprintf('%s://%s:%d', $scheme, $host, $port);
                 $slot = $this->slots->acquire($origin);
 
                 $tls = $scheme === 'https' ? $this->config->tls : null;
@@ -119,7 +121,7 @@ final readonly class Http1Transport
         $remaining = $head->length;
 
         while ($head->framing !== Framing::None && ($remaining === null || $remaining > 0)) {
-            $bytes = $body->read(min(8192, $remaining ?? 8192));
+            $bytes = $body->read($remaining === null ? self::UPLOAD_CHUNK_SIZE : min(self::UPLOAD_CHUNK_SIZE, $remaining));
 
             if ($bytes === null) {
                 if ($remaining !== null) {
@@ -148,7 +150,7 @@ final readonly class Http1Transport
 
         while ($chunk !== '') {
             $offset += $socket->writeSome($chunk);
-            $chunk = substr($bytes, $offset, 8192);
+            $chunk = substr($bytes, $offset, self::UPLOAD_CHUNK_SIZE);
         }
     }
 
@@ -174,6 +176,8 @@ final readonly class Http1Transport
                 $socket->close();
             }
 
+            // Lock also releases the permit when this one-shot callback drops its last reference.
+            // @infection-ignore MethodCallRemoval
             $slot->release();
         };
 
@@ -183,14 +187,14 @@ final readonly class Http1Transport
             return new Response(status: $head->status, headers: $head->headers);
         }
 
-        $reader = match ($head->framing) {
-            Framing::None, Framing::Length => new FixedLengthReader(
+        $reader = match (true) {
+            $head->length !== null => new FixedLengthReader(
                 buffer: $buffer,
                 reader: $socket,
-                size: $head->length ?? throw new \LogicException(),
+                size: $head->length,
             ),
-            Framing::Chunked => new ChunkedReader($buffer, $socket),
-            Framing::UntilClose => new UntilCloseReader($buffer, $socket),
+            $head->framing === Framing::Chunked => new ChunkedReader($buffer, $socket),
+            default => new UntilCloseReader($buffer, $socket),
         };
 
         return new Response(

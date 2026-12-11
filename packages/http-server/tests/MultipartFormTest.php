@@ -6,6 +6,7 @@ namespace Thesis\Http;
 
 use Testo\Assert;
 use Testo\Codecov\Covers;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Body\Chunks;
@@ -13,6 +14,7 @@ use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;
 use Thesis\Http\Server\Request;
+use Thesis\Io\StreamClosed;
 use function Thesis\Http\Internal\collectBody;
 
 #[Test]
@@ -21,6 +23,61 @@ use function Thesis\Http\Internal\collectBody;
 #[Covers(MultipartPart::class)]
 final class MultipartFormTest
 {
+    #[DataSet(['!end'])]
+    #[DataSet(['start!'])]
+    #[DataSet(['trailing '])]
+    #[DataSet([''])]
+    public function rejectsInvalidQuotedBoundariesBeforeReading(string $boundary): void
+    {
+        $body = new Chunks(['unread']);
+        $request = new Request('POST', '/', ['Content-Type' => "multipart/form-data; boundary=\"{$boundary}\""], $body);
+        Assert::same(thrown($request->body->readMultipartForm(...))->getMessage(), 'Invalid multipart boundary.');
+        Expect::exception(StreamClosed::class);
+        $body->read(1);
+    }
+
+    public function limitsBoundariesToSeventyBytes(): void
+    {
+        $boundary = str_repeat('z', 70);
+        $type = 'multipart/form-data; boundary=' . $boundary;
+        $request = new Request('POST', '/', ['Content-Type' => $type], "--{$boundary}--");
+        Assert::same(iterator_to_array($request->body->readMultipartForm()), []);
+        $request = new Request('POST', '/', ['Content-Type' => $type . 'z']);
+        Expect::exception(InvalidMultipartForm::class)->withMessage('Invalid multipart boundary.');
+        $request->body->readMultipartForm();
+    }
+
+    public function discardingAnUnstartedIteratorClosesItsSource(): void
+    {
+        $body = new Chunks(['unread']);
+        $parts = self::request($body)->body->readMultipartForm();
+        unset($parts);
+        Expect::exception(StreamClosed::class);
+        $body->read(1);
+    }
+
+    public function acceptsExactlyOneKibibyteOfDelimiterPadding(): void
+    {
+        $padding = str_repeat(" \t", 512);
+        Assert::same(iterator_to_array(self::request("--a:b--{$padding}\r\n")->body->readMultipartForm()), []);
+        Expect::exception(InvalidMultipartForm::class)->withMessage('The multipart delimiter padding exceeds 1024 bytes.');
+        iterator_to_array(self::request("--a:b--{$padding} \r\n")->body->readMultipartForm());
+    }
+
+    public function abandoningThePartsClosesTheOwnedBody(): void
+    {
+        $body = new Chunks(["--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n", 'first', 'second']);
+        $parts = self::request($body)->body->readMultipartForm();
+
+        foreach ($parts as $part) {
+            Assert::same($part->name, 'x');
+            break;
+        }
+        unset($parts);
+        Expect::exception(StreamClosed::class);
+        $body->read(1);
+    }
+
     public function streamsRepeatedFieldsAndSkipsAnUnreadFile(): void
     {
         $field = "Content-Disposition: form-data; name=tag\r\n\r\n";
@@ -108,9 +165,30 @@ final class MultipartFormTest
 
     public function limitsPartHeaders(): void
     {
-        $request = self::request("--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n--a:b--");
-        Expect::exception(InvalidMultipartForm::class);
-        iterator_to_array($request->body->readMultipartForm(maxHeaderBytes: 16));
+        $head = "Content-Disposition: Form-Data ; NAME=x\r\n\r\n";
+        $message = "--a:b\r\n{$head}payload\r\n--a:b--";
+
+        foreach ([1, 2, 3, 4] as $pieceSize) {
+            $request = self::request(new Chunks(str_split($message, $pieceSize)));
+            $names = [];
+
+            foreach ($request->body->readMultipartForm(maxParts: 1, maxHeaderBytes: \strlen($head)) as $part) {
+                $names[] = $part->name;
+                Assert::same(collectBody($part), 'payload');
+            }
+            Assert::same($names, ['x']);
+        }
+
+        $request = self::request($message);
+        Expect::exception(InvalidMultipartForm::class)->withMessage('The multipart headers exceed their byte limit.');
+        iterator_to_array($request->body->readMultipartForm(maxHeaderBytes: \strlen($head) - 1));
+    }
+
+    public function requiresANameOnEveryPart(): void
+    {
+        $request = self::request("--a:b\r\nContent-Disposition: form-data\r\n\r\nvalue\r\n--a:b--");
+        Expect::exception(InvalidMultipartForm::class)->withMessage('A multipart field needs a name.');
+        iterator_to_array($request->body->readMultipartForm());
     }
 
     public function limitsPartCount(): void

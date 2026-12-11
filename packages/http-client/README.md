@@ -12,6 +12,7 @@ Asynchronous HTTP/1.1 client with connection pooling and streamed request and re
 [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/http-client/blob/main/LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
 [![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=http-client)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/http-client/src)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dhttp-client)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=http-client)
 <!-- #endregion badges -->
 
 <!-- #region repository -->

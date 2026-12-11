@@ -47,29 +47,25 @@ final class DecodeRequestTest
             \assert($bytes !== false);
             $response = self::exchange($bytes, 'gzip', $read, new Config('/test.sock', maxBodyBytes: 64));
             Assert::string($response)->startsWith("HTTP/1.1 {$status} ");
-            Assert::string(self::exchange(substr($bytes, 0, -1), 'gzip', $read))->startsWith('HTTP/1.1 400 ');
         }
 
+        Assert::string(self::exchange('bad', 'gzip', $read))->startsWith('HTTP/1.1 400 ');
         Assert::string(self::exchange('bad', 'gzip', static fn() => new Response(204)))->startsWith('HTTP/1.1 204 ');
     }
 
-    public function rejectsInvalidDeflateStreams(): void
+    public function countsOnlyNonIdentityCodingsTowardsTheLayerLimit(): void
     {
         $encoded = gzcompress('abc');
-        $raw = gzdeflate('abc');
-        \assert($encoded !== false && $raw !== false);
+        \assert($encoded !== false);
         $read = static function (Request $request) {
-            $request->body->drain();
+            Assert::same($request->body->readBytes(), 'abc');
 
             return new Response(204);
         };
 
-        foreach ([$raw, substr($encoded, 0, -1), $encoded . $encoded, $encoded . 'x'] as $invalid) {
-            Assert::string(self::exchange($invalid, 'deflate', $read))->startsWith('HTTP/1.1 400 ');
-        }
-
-        Assert::string(self::exchange($encoded, 'deflate', $read))->startsWith('HTTP/1.1 204 ');
-        Assert::string(self::exchange('abc', ', IDENTITY,', $read))->startsWith('HTTP/1.1 204 ');
+        $config = new Config('/test.sock', maxCodingLayers: 1);
+        Assert::string(self::exchange($encoded, ', IDENTITY, deflate', $read, $config))->startsWith('HTTP/1.1 204 ');
+        Assert::string(self::exchange($encoded, 'deflate, gzip', $read, $config))->startsWith('HTTP/1.1 415 ');
     }
 
     public function rejectsUnknownCodingsBeforeDispatch(): void

@@ -11,11 +11,31 @@ use Testo\Test;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Net\InetAddress;
+use function Thesis\Http\thrown;
+use function Thesis\Time\sec;
 
 #[Test]
 #[Covers(Config::class)]
 final class ConfigTest
 {
+    public function usesTheDefaultRequestLimitsAndTimeouts(): void
+    {
+        $config = new Config(0);
+
+        Assert::same($config->maxConnections, 1024);
+        Assert::null($config->maxRequestsPerConnection);
+        Assert::same($config->maxHeadBytes, 65_536);
+        Assert::same($config->maxBodyBytes, 16_777_216);
+        Assert::same($config->maxCodingLayers, 4);
+        Assert::null($config->minBodyBytesPerSecond);
+        Assert::equals($config->headTimeout, sec(10));
+        Assert::equals($config->idleTimeout, sec(30));
+        Assert::equals($config->bodyIdleTimeout, sec(30));
+        Assert::equals($config->writeTimeout, sec(30));
+        Assert::equals($config->tlsHandshakeTimeout, sec(10));
+        Assert::equals($config->shutdownTimeout, sec(5));
+    }
+
     public function expandsAddressesUsingTransportDefaults(): void
     {
         $address = new InetAddress('127.0.0.1', 0);
@@ -38,6 +58,24 @@ final class ConfigTest
     {
         Expect::exception(\ValueError::class);
         new Config(endpoints: []);
+    }
+
+    public function validatesEachConfiguredTimeout(): void
+    {
+        $negative = sec(-1);
+
+        foreach ([
+            'headTimeout' => static fn() => new Config(0, headTimeout: $negative),
+            'idleTimeout' => static fn() => new Config(0, idleTimeout: $negative),
+            'bodyIdleTimeout' => static fn() => new Config(0, bodyIdleTimeout: $negative),
+            'writeTimeout' => static fn() => new Config(0, writeTimeout: $negative),
+            'tlsHandshakeTimeout' => static fn() => new Config(0, tlsHandshakeTimeout: $negative),
+            'shutdownTimeout' => static fn() => new Config(0, shutdownTimeout: $negative),
+        ] as $name => $configure) {
+            $error = thrown($configure);
+            Assert::instanceOf($error, \ValueError::class);
+            Assert::same($error->getMessage(), "The {$name} option must be a non-negative duration.");
+        }
     }
 
     public function rejectsBothEndpointOptions(): void

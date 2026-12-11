@@ -34,7 +34,7 @@ final readonly class StoredCookie
             return null;
         }
 
-        $host = strtolower($uri->getHost() ?? '');
+        $host = $uri->getHost() ?? '';
 
         if ($host === '' || !\in_array($uri->getScheme(), ['http', 'https'], true)) {
             return null;
@@ -64,7 +64,7 @@ final readonly class StoredCookie
                     $path = $argument;
                     break;
                 case 'max-age':
-                    if (preg_match('/^-?[0-9]+$/D', $argument) === 1) {
+                    if (preg_match('/^-?[0-9]+\z/', $argument) === 1) {
                         $maxAge = max(0, min((int) $argument, PHP_INT_MAX - $now));
                     }
                     break;
@@ -90,7 +90,7 @@ final readonly class StoredCookie
             }
 
             if (self::registrableDomain($domain) === null
-                || filter_var(trim($domain, '[]'), FILTER_VALIDATE_IP) !== false
+                || filter_var($domain, FILTER_VALIDATE_IP) !== false
             ) {
                 if ($domain !== $host) {
                     return null;
@@ -132,7 +132,8 @@ final readonly class StoredCookie
 
         $site = self::registrableDomain($host);
 
-        return $site !== null && ($domain === $site || str_ends_with($domain, '.' . $site));
+        // Both names are suffixes of the same host at label boundaries.
+        return $site !== null && \strlen($domain) >= \strlen($site);
     }
 
     public function matchesPath(string $path): bool
@@ -179,6 +180,8 @@ final readonly class StoredCookie
         $rules = [];
 
         while (!$file->eof()) {
+            // Only key presence is used by the lookup.
+            // @infection-ignore TrueValue
             $rules[rtrim($file->fgets())] = true;
         }
 
@@ -195,12 +198,12 @@ final readonly class StoredCookie
         foreach ($tokens === false ? [] : $tokens as $token) {
             if ($hour === null && preg_match('/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\D|$)/', $token, $time) === 1) {
                 [, $hour, $minute, $second] = array_map(intval(...), $time);
-            } elseif ($day === null && preg_match('/^(\d{1,2})(?:\D|$)/', $token, $match) === 1) {
-                $day = (int) $match[1];
+            } elseif ($day === null && preg_match('/^\d{1,2}(?!\d)/', $token, $match) === 1) {
+                $day = (int) $match[0];
             } elseif ($month === null && ($index = array_search(substr($token, 0, 3), $months, true)) !== false) {
                 $month = $index + 1;
-            } elseif ($year === null && preg_match('/^(\d{2,4})(?:\D|$)/', $token, $match) === 1) {
-                $year = (int) $match[1];
+            } elseif ($year === null && preg_match('/^\d{2,4}(?!\d)/', $token, $match) === 1) {
+                $year = (int) $match[0];
 
                 if ($year < 100) {
                     $year += $year >= 70 ? 1900 : 2000;

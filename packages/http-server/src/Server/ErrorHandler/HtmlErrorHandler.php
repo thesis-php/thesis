@@ -17,7 +17,7 @@ final readonly class HtmlErrorHandler implements ErrorHandler
     public function handleError(int $status, Request $request): Response
     {
         $reason = Status::reasonPhrase($status);
-        $title = $reason === null ? (string) $status : "{$status} {$reason}";
+        $title = $reason === null ? $status : "{$status} {$reason}";
 
         return Response::html(
             body: <<<HTML

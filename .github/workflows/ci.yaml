@@ -146,8 +146,6 @@ jobs:
         package:
           - amqp
           - async-trace
-          - http-client
-          - http-server
           - process
     steps:
       - name: Check out the repository

@@ -84,10 +84,13 @@ final readonly class FollowRedirects implements Middleware
         }
     }
 
-    private static function origin(Uri $uri): string
+    /**
+     * @return array{?string, ?string, int}
+     */
+    private static function origin(Uri $uri): array
     {
         $port = $uri->getPort() ?? ($uri->getScheme() === 'https' ? 443 : 80);
 
-        return $uri->getScheme() . '://' . strtolower($uri->getHost() ?? '') . ':' . $port;
+        return [$uri->getScheme(), $uri->getHost(), $port];
     }
 }

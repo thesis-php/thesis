@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Http\Server\Internal;
+
+use Testo\Assert;
+use Testo\Codecov\Covers;
+use Testo\Data\DataProvider;
+use Testo\Data\DataSet;
+use Testo\Test;
+use Thesis\Http\Body\File;
+use Thesis\Http\Body\InMemory;
+use Thesis\Http\Server\Internal\Http1\RequestHead;
+use Thesis\Http\Server\Response;
+use Thesis\Http\Server\Stub\RecordingWriter;
+use Thesis\Http\Server\Stub\StubBodyReader;
+use Thesis\Io\StringReader;
+use Thesis\Time\FrozenClock;
+use function Thesis\Http\Server\Internal\Http1\requestHead;
+use function Thesis\Time\sec;
+
+#[Test]
+#[Covers(ResponseWriter::class)]
+final class ResponseWriterTest
+{
+    public function readsLocalFilesInSixteenKibibyteBlocks(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'http-response-');
+        \assert($path !== false);
+
+        try {
+            file_put_contents($path, str_repeat('x', 16_384) . 'tail');
+            $file = new File($path);
+            Assert::same(\strlen(ResponseWriter::readBody($file, null)), 16_384);
+            Assert::same(ResponseWriter::readBody($file, null), 'tail');
+        } finally {
+            unlink($path);
+        }
+    }
+
+    #[DataSet([8192, 8192, 2])]
+    #[DataSet([8193, 8192, 3])]
+    #[DataSet([8192, 8193, 3])]
+    public function combinesAShortChunkWithAShortHead(int $headSize, int $firstSize, int $writes): void
+    {
+        $body = new StubBodyReader(new StringReader(''), null);
+        $output = new RecordingWriter();
+        $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
+        $request = requestHead('GET / HTTP/1.1');
+        $response = new Response(headers: ['X-Padding' => '']);
+        [, $bytes] = $writer->encodeHead($response, $body, $request, true);
+        $response = $response->withHeader('X-Padding', str_repeat('h', $headSize - \strlen($bytes)));
+        [$head, $bytes] = $writer->encodeHead($response, $body, $request, true);
+        $first = str_repeat('a', $firstSize);
+        $writer->writeResponse($body, $head, $bytes, first: $first);
+        Assert::same($output->writes, $writes);
+        Assert::same($output->bytes, $bytes . dechex($firstSize) . "\r\n{$first}\r\n0\r\n\r\n");
+    }
+
+    public function limitsEachReadByTheSourceAndTheRemainingLength(): void
+    {
+        $payload = str_repeat('x', 65_537);
+        $body = new StubBodyReader(new StringReader($payload), null);
+        Assert::same(\strlen(ResponseWriter::readBody($body, null)), 65_536);
+        Assert::same(ResponseWriter::readBody($body, null), 'x');
+        Assert::same(ResponseWriter::readBody($body, null), '');
+
+        $body = new StubBodyReader(new StringReader($payload), null);
+        $body->isBuffered = false;
+        Assert::same(\strlen(ResponseWriter::readBody($body, null)), 8192);
+        Assert::same(ResponseWriter::readBody($body, remaining: 3, max: 4), 'xxx');
+        Assert::same(ResponseWriter::readBody($body, remaining: 4, max: 3), 'xxx');
+    }
+
+    public function cachesAHeadOnlyUpToOneKibibyte(): void
+    {
+        $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
+        $request = requestHead('GET / HTTP/1.1');
+        $body = new InMemory('a');
+        $response = new Response(headers: ['X-Pad' => '']);
+        [, $bytes] = $writer->encodeHead($response, $body, $request, true);
+        $pad = str_repeat('x', 1024 - \strlen($bytes));
+        $response = $response->withHeader('X-Pad', $pad);
+        [$first, $bytes] = $writer->encodeHead($response, $body, $request, true);
+        Assert::same(\strlen($bytes), 1024);
+        Assert::same($writer->encodeHead($response, $body, $request, true)[0], $first);
+        $large = $response->withHeader('X-Pad', $pad . 'x');
+        [$second] = $writer->encodeHead($large, $body, $request, true);
+        Assert::notSame($writer->encodeHead($large, $body, $request, true)[0], $second);
+    }
+
+    /**
+     * @param positive-int $size
+     */
+    #[DataSet([16_383, true, 1])]
+    #[DataSet([16_384, true, 1])]
+    #[DataSet([16_385, true, 2])]
+    #[DataSet([8, false, 2])]
+    public function combinesOnlySmallBufferedBodiesWithTheHead(int $size, bool $buffered, int $writes): void
+    {
+        $payload = str_repeat('x', $size);
+        $body = new StubBodyReader(new StringReader($payload), $size);
+        $body->isBuffered = $buffered;
+        $output = new RecordingWriter();
+        $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
+        [$head, $bytes] = $writer->encodeHead(new Response(), $body, requestHead('GET / HTTP/1.1'), isPersistent: true);
+        $writer->writeResponse($body, $head, $bytes);
+
+        Assert::same($output->bytes, $bytes . $payload);
+        Assert::same($output->writes, $writes);
+    }
+
+    #[DataProvider('nextResponses')]
+    public function cachedHeadMatchesAFreshEncoding(
+        Response $next,
+        RequestHead $request,
+        bool $persistent,
+        int $elapsed,
+    ): void {
+        $clock = new FrozenClock(new \DateTimeImmutable('@1000'));
+        $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, $clock);
+        $fresh = new ResponseWriter(new RecordingWriter(), sec(1), null, $clock);
+        $first = new Response(body: 'abc');
+        $writer->encodeHead($first, $first->takeBody(), requestHead('GET / HTTP/1.1'), isPersistent: true);
+        $clock->advance(sec($elapsed));
+        $body = $next->takeBody();
+        Assert::equals(
+            actual: $writer->encodeHead($next, $body, $request, $persistent),
+            expected: $fresh->encodeHead($next, $body, $request, $persistent),
+        );
+    }
+
+    /**
+     * @return iterable<string, array{Response, RequestHead, bool, int}>
+     */
+    public static function nextResponses(): iterable
+    {
+        $get = requestHead('GET / HTTP/1.1');
+        yield 'status' => [new Response(201, body: 'xyz'), $get, true, 0];
+        yield 'size' => [new Response(body: 'abcd'), $get, true, 0];
+        yield 'headers' => [new Response(headers: ['vary' => 'origin'], body: 'abc'), $get, true, 0];
+        yield 'trailers' => [new Response(body: new InMemory('abc', ['x-end' => 'y'])), $get, true, 0];
+        yield 'response requests closure' => [new Response(body: 'abc'), $get, false, 0];
+        yield 'request requests closure' => [new Response(body: 'abc'), requestHead('GET / HTTP/1.1', 'Connection: close'), true, 0];
+        yield 'different version' => [new Response(body: 'abc'), requestHead('GET / HTTP/1.0', 'Connection: keep-alive'), true, 0];
+        yield 'head method' => [new Response(body: 'abc'), requestHead('HEAD / HTTP/1.1'), true, 0];
+        yield 'next second' => [new Response(body: 'abc'), $get, true, 1];
+    }
+}

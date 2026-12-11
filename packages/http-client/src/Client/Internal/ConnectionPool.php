@@ -37,7 +37,8 @@ final class ConnectionPool
             $socket = $this->remove($origin, $id);
 
             try {
-                // No request is outstanding. Any bytes waiting here are unsolicited.
+                // Any positive number of unsolicited bytes causes the socket to close.
+                // @infection-ignore IncrementInteger
                 if ($socket->tryRead(1) === null) {
                     return $socket;
                 }

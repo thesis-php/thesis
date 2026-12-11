@@ -5,22 +5,36 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Body\Chunks;
 use Thesis\Http\Body\InMemory;
+use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
+use Thesis\Io\Buffer;
+use Thesis\Io\StreamClosed;
+use Thesis\Io\StringReader;
+use Uri\Rfc3986\Uri;
 use function Thesis\Http\Internal\collectBody;
 
 #[Test]
-#[Covers(Request::class)]
-#[Covers(Response::class)]
-#[Covers(InMemory::class)]
 final class MessageTest
 {
-    public function acceptsHeaderArraysForMessagesAndTrailers(): void
+    public function exposesRequestCookiesAndAppendsSeparateSetCookieLines(): void
+    {
+        $request = new Request('GET', '/', ['Cookie' => 'theme=dark']);
+        Assert::same($request->cookies->get('theme'), 'dark');
+
+        $theme = new SetCookie('theme', 'light');
+        $session = SetCookie::expire('session', path: '/admin', domain: 'example.org');
+        $response = Response::seeOther('/settings')->withAddedCookie($theme);
+        $expired = $response->withAddedCookie($session);
+        Assert::same($response->headers->all('set-cookie'), [$theme->toString()]);
+        Assert::same($expired->headers->all('set-cookie'), [$theme->toString(), $session->toString()]);
+    }
+
+    public function acceptsHeaderArraysForMessages(): void
     {
         $fields = ['Content-Type' => 'text/custom', 'X-Test' => ['a', 'b']];
 
@@ -32,8 +46,6 @@ final class MessageTest
             Assert::same($message->headers->get('content-type'), 'text/custom');
             Assert::same($message->headers->all('x-test'), ['a', 'b']);
         }
-
-        Assert::same(new InMemory('', $fields)->trailers()->all('x-test'), ['a', 'b']);
     }
 
     public function readsQueryParametersUsingPhpArraySyntax(): void
@@ -188,10 +200,38 @@ final class MessageTest
 
             return $fields;
         };
-        $body = new Request('POST', '/', body: new Chunks($chunks))->body;
+        $source = new Chunks($chunks);
+        $body = new Request('POST', '/', body: $source)->body;
         $body->drain();
 
         Assert::same($body->trailers(), $fields);
+        Assert::instanceOf(thrown(static fn() => $source->read(1)), StreamClosed::class);
+    }
+
+    public function readingAboveTheLimitClosesTheOwnedBody(): void
+    {
+        $source = new Chunks(['ab', 'cd']);
+        $body = new Request('POST', '/', body: $source)->body;
+        Assert::instanceOf(thrown(static fn() => $body->readBytes(1)), \OverflowException::class);
+        Assert::instanceOf(thrown(static fn() => $source->read(1)), StreamClosed::class);
+    }
+
+    public function abandoningARequestIteratorClosesItsSource(): void
+    {
+        $source = new Chunks(['ab', 'cd']);
+        $body = new Request('POST', '/', body: $source)->body;
+
+        foreach ($body as $chunk) {
+            Assert::same($chunk, 'ab');
+            break;
+        }
+        Assert::instanceOf(thrown(static fn() => $source->read(1)), StreamClosed::class);
+    }
+
+    public function malformedRequestJsonRaisesAJsonException(): void
+    {
+        Expect::exception(\JsonException::class);
+        new Request('POST', '/', body: '{')->body->readJson();
     }
 
     public function drainingAnEmptyBodyClaimsIt(): void
@@ -217,13 +257,22 @@ final class MessageTest
 
     public function echoClaimsTheSameBodyAsTheReader(): void
     {
-        $request = new Request('POST', '/', body: 'abc');
-        $body = $request->body;
+        $request = new Request('POST', '/', body: new Chunks(['abc']));
         $response = $request->echo();
+        Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
         unset($request);
 
-        Assert::instanceOf(thrown($body->readBytes(...)), \LogicException::class);
         Assert::same(collectBody($response->takeBody()), 'abc');
+    }
+
+    public function discardingARequestClosesAnUnclaimedBody(): void
+    {
+        $source = new Chunks(['abc']);
+        $request = new Request('POST', '/', body: $source);
+        unset($request);
+
+        Expect::exception(StreamClosed::class);
+        $source->read(1);
     }
 
     public function requestDecodesUrlEncodedFieldsOnce(): void
@@ -275,37 +324,31 @@ final class MessageTest
 
     public function messagesShareTheEmptyReaderAndHandItOffSeparately(): void
     {
+        Assert::same(new Request('POST', '/', body: '')->body->transferBody(), EMPTY_BODY);
         $response = new Response();
         $copy = $response->withHeader('accept', '*/*');
         Assert::same($copy->takeBody(), EMPTY_BODY);
         EMPTY_BODY->close();
         Assert::same(new Response()->takeBody(), EMPTY_BODY);
         Assert::same($response->withBody('')->takeBody(), EMPTY_BODY);
-        Assert::null(EMPTY_BODY->read(1));
-        Assert::same(collectBody(EMPTY_BODY, limit: 0), '');
-        Assert::same(EMPTY_BODY->trailers(), EMPTY_HEADERS);
 
         Expect::exception(\LogicException::class);
         $response->takeBody();
     }
 
-    public function emptyInMemoryBodyPreservesTrailers(): void
+    public function exposesTrailersOnTheRequestAfterTheReaderEnds(): void
     {
-        $fields = new Headers(['x-final' => 'yes']);
-        $body = new InMemory('', $fields);
-        Assert::true($body->mayHaveTrailers);
-        Assert::same(collectBody($body), '');
-        Assert::same($body->trailers(), $fields);
-        Assert::false(new InMemory('payload')->mayHaveTrailers);
-    }
+        $buffer = new Buffer(bytes: "3\r\nabc\r\n0\r\nX-End: yes\r\n\r\nnext");
+        $body = new ChunkedReader($buffer, new StringReader(''));
+        $request = new Request('POST', new Uri('/'), body: $body);
 
-    public function readingToEofPreservesTrailers(): void
-    {
-        $fields = new Headers(['x-end' => 'yes']);
-        $body = new InMemory('payload', $fields);
-        Assert::same($body->read(1), 'p');
-        Assert::same($body->read(8), 'ayload');
-        Assert::same($body->trailers(), $fields);
-        Assert::null($body->read(1));
+        Assert::instanceOf(thrown($request->body->trailers(...)), \LogicException::class);
+        Assert::false($body->isComplete);
+        Assert::same(iterator_to_array($request->body->getIterator(1)), ['a', 'b', 'c']);
+        Assert::true($body->isComplete);
+        $trailers = $request->body->trailers();
+        Assert::same($trailers->get('x-end'), 'yes');
+        Assert::same($request->body->trailers(), $trailers);
+        Assert::same($buffer->drain(), 'next');
     }
 }

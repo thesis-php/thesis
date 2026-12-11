@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
@@ -25,9 +24,21 @@ use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
 
 #[Test]
-#[Covers(Connection::class)]
 final class ExchangeTest
 {
+    public function sendsMultipleChoicesWithABodyForConnect(): void
+    {
+        $input = new StringReader("CONNECT example.test:443 HTTP/1.1\r\nHost: example.test:443\r\n\r\n");
+        $output = new RecordingWriter();
+        $connection = new Connection($input, $output, new Config('/test.sock', maxRequestsPerConnection: 1));
+        $connection->run(serverContext(), static fn() => new Response(Status::MULTIPLE_CHOICES, body: 'choices'));
+
+        Assert::same(
+            actual: withoutResponseDate($output->bytes),
+            expected: "HTTP/1.1 300 Multiple Choices\r\nContent-Length: 7\r\nConnection: close\r\n\r\nchoices",
+        );
+    }
+
     public function continuesBeforeEchoReadsTheBody(): void
     {
         $output = new RecordingWriter();

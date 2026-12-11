@@ -6,7 +6,6 @@ namespace Thesis\Http\Server;
 
 use Psr\Clock\ClockInterface;
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
@@ -27,11 +26,23 @@ use Thesis\Io\StringReader;
 use Thesis\Io\Writer;
 use function Thesis\Http\serverContext;
 use function Thesis\Http\withoutResponseDate;
+use function Thesis\Net\socketPair;
 
 #[Test]
-#[Covers(Connection::class)]
 final class ConnectionTest
 {
+    public function closingAConnectionReleasesBothStreamsAndPreventsAnotherRead(): void
+    {
+        [$input, $output] = socketPair();
+        $connection = new Connection($input, $output, new Config('/test.sock'));
+        Assert::true($connection->canAcceptNextRequest);
+        $connection->close();
+        Assert::true($input->isClosed);
+        Assert::true($output->isClosed);
+        Assert::false($connection->canAcceptNextRequest);
+        $connection->run(serverContext(), static fn() => throw new \LogicException('Closed connection reached handler.'));
+    }
+
     public function echoesTwoRequests(): void
     {
         $wire = "POST /first HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n"
@@ -223,33 +234,25 @@ final class ConnectionTest
         Assert::true(str_ends_with($exchange->output, "1\r\na\r\n1\r\nb\r\n0\r\n\r\n"));
     }
 
-    public function headWithRepresentationLengthBeforeGet(): void
+    /**
+     * @param array<non-empty-string, string> $headers
+     */
+    #[DataSet([['content-length' => '7'], 'hello', "Content-Length: 7\r\n"])]
+    #[DataSet([[], 'hello', "Content-Length: 5\r\n"])]
+    #[DataSet([['trailer' => 'X-End'], '', ''])]
+    public function headSendsOnlyRepresentationMetadataBeforeTheNextGet(array $headers, string $body, string $metadata): void
     {
         $input = new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\nGET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn(Request $request) => $request->method === Method::HEAD
-            ? new Response(headers: new Headers(['content-length' => '5']))
+            ? new Response(headers: $headers, body: $body)
             : new Response(body: 'hello'));
 
         Assert::same($output->writes, 2);
         Assert::same(
-            "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello",
             withoutResponseDate($output->bytes),
-        );
-    }
-
-    public function headSuppressesTheHandlerBodyBeforeGet(): void
-    {
-        $input = new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\nGET / HTTP/1.1\r\nHost: local\r\n\r\n");
-        $output = new RecordingWriter();
-        $connection = new Connection($input, $output, new Config('/test.sock'));
-        $connection->run(serverContext(), static fn() => new Response(body: 'hello'));
-
-        Assert::same($output->writes, 2);
-        Assert::same(
-            "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello",
-            withoutResponseDate($output->bytes),
+            "HTTP/1.1 200 OK\r\n{$metadata}\r\nHTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello",
         );
     }
 

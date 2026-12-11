@@ -31,7 +31,7 @@ final class CookieJar implements Middleware
     public function handle(Request $request, Pipeline $pipeline): Response
     {
         $now = time();
-        $host = strtolower($request->uri->getHost() ?? '');
+        $host = $request->uri->getHost() ?? '';
         $path = $request->uri->getRawPath();
         $https = $request->uri->getScheme() === 'https';
         $matches = [];
@@ -60,10 +60,18 @@ final class CookieJar implements Middleware
         $response = $pipeline->proceed($request);
         $lines = $response->headers->all('set-cookie');
 
-        if ($lines === []) {
-            return $response;
+        if ($lines !== []) {
+            $this->store($request, $lines, $now, $https);
         }
 
+        return $response;
+    }
+
+    /**
+     * @param non-empty-list<string> $lines
+     */
+    private function store(Request $request, array $lines, int $now, bool $https): void
+    {
         $received = time();
 
         if ($received !== $now) {
@@ -77,11 +85,11 @@ final class CookieJar implements Middleware
         foreach ($lines as $line) {
             $cookie = StoredCookie::parse($line, $request->uri, $received);
 
-            if ($cookie === null || (!$https && $this->overlaysSecureCookie($cookie, $received))) {
+            if ($cookie === null || (!$https && $this->overlaysSecureCookie($cookie))) {
                 continue;
             }
 
-            $key = $cookie->domain . "\0" . $cookie->path . "\0" . $cookie->name;
+            $key = implode("\0", [$cookie->domain, $cookie->path, $cookie->name]);
 
             if ($cookie->expires !== null && $cookie->expires <= $received) {
                 unset($this->cookies[$key]);
@@ -93,14 +101,12 @@ final class CookieJar implements Middleware
                 }
             }
         }
-
-        return $response;
     }
 
-    private function overlaysSecureCookie(StoredCookie $cookie, int $now): bool
+    private function overlaysSecureCookie(StoredCookie $cookie): bool
     {
         return array_any($this->cookies, static fn($stored) => $stored->secure
-            && $stored->name === $cookie->name && ($stored->expires === null || $stored->expires > $now)
+            && $stored->name === $cookie->name
             && (StoredCookie::domainMatches($cookie->domain, $stored->domain)
                 || StoredCookie::domainMatches($stored->domain, $cookie->domain))
             && $stored->matchesPath($cookie->path));

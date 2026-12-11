@@ -63,6 +63,10 @@ final readonly class EncodeResponseTest
     #[DataSet(['*;q=1, gzip;q=0', false])]
     #[DataSet(['gzip;q=0.3, identity;q=0.7', false])]
     #[DataSet(['gzip;q=1.5', false])]
+    #[DataSet(['gzip; Q=0.4, identity;q=0.4', true])]
+    #[DataSet(['gzip;q=0.8, x-gzip;q=0, identity;q=0.5', true])]
+    #[DataSet(['gzip;q=1;other=1', false])]
+    #[DataSet(['gzip;xq=1', false])]
     #[DataSet(['br', false])]
     #[DataSet(['', false])]
     public function negotiates(string $field, bool $compressed): void
@@ -120,6 +124,25 @@ final readonly class EncodeResponseTest
         Assert::same($response->status, Status::NOT_ACCEPTABLE);
         Assert::same($response->headers->get('vary'), 'Origin, Range, Accept-Encoding');
         Assert::null($response->headers->get('content-encoding'));
+    }
+
+    /**
+     * @param non-empty-string $method
+     * @param StatusCode $status
+     */
+    #[DataSet(['GET', 200, 'bytes=0-1', true, 406])]
+    #[DataSet(['GET', 200, 'bytes=0-1', false, 200])]
+    #[DataSet(['GET', 200, 'bytes-other=0-1', true, 200])]
+    #[DataSet(['POST', 200, 'bytes=0-1', true, 200])]
+    #[DataSet(['CONNECT', 300, 'bytes=0-1', true, 300])]
+    public function requiresIdentityOnlyForASupportedGetRange(string $method, int $status, string $range, bool $supports, int $expected): void
+    {
+        $request = new Request($method, '/', ['Range' => $range, 'Accept-Encoding' => 'gzip, identity;q=0']);
+        $headers = $supports ? ['Accept-Ranges' => 'bytes'] : [];
+        $pipeline = Pipeline::wrap(static fn() => new Response($status, $headers, 'part'), [new EncodeResponse([new Gzip()])]);
+        $response = $pipeline($request, $this->context);
+        Assert::same($response->status, $expected);
+        Assert::same($response->headers->get('content-encoding'), $expected === 406 ? null : 'gzip');
     }
 
     public function continuesAfterAShortStreamingRead(): void

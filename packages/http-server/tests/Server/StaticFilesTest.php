@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Testo\Assert;
+use Testo\Data\DataSet;
+use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\ContentCoding\Gzip;
@@ -14,12 +16,47 @@ use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
+use Thesis\Http\Server\StaticFiles\Internal\FilePreconditions;
 use Thesis\Http\Status;
 use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 final class StaticFilesTest
 {
+    #[DataSet([''])]
+    #[DataSet(['..'])]
+    #[DataSet(['sub/index.html'])]
+    public static function requiresIndexNamesToBeSingleFilenames(string $index): void
+    {
+        Expect::exception(\ValueError::class)->withMessage('An index must be a filename.');
+        new StaticFiles(__DIR__, indexes: ['index.html', $index]);
+    }
+
+    public static function requiresADirectoryForTheDocumentRoot(): void
+    {
+        $file = __FILE__;
+        Expect::exception(\ValueError::class)->withMessage("Invalid document root '{$file}'.");
+        new StaticFiles($file);
+    }
+
+    public static function interpretsAllThreeHttpDateFormatsAtTheFileTimestamp(): void
+    {
+        $modified = 784_111_777;
+
+        foreach ([
+            'Sun, 06 Nov 1994 08:49:37 GMT',
+            'Sunday, 06-Nov-94 08:49:37 GMT',
+            'Sun Nov  6 08:49:37 1994',
+        ] as $date) {
+            $request = new Request('GET', '/', ['If-Modified-Since' => $date]);
+            Assert::same(FilePreconditions::evaluate($request, '"v1"', $modified), Status::NOT_MODIFIED);
+            Assert::null(FilePreconditions::evaluate($request, '"v1"', $modified + 1));
+        }
+
+        $invalid = new Request('GET', '/', ['If-Modified-Since' => '?Sunday, 06-Nov-94 08:49:37 GMT']);
+        Assert::null(FilePreconditions::evaluate($invalid, '"v1"', $modified));
+    }
+
     public static function revalidatesFilesAndStreamsOneRange(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'static-');
@@ -101,6 +138,18 @@ final class StaticFilesTest
         }
     }
 
+    public static function interpretsTwoDigitYearsOnBothSidesOfTheFiftyYearLimit(): void
+    {
+        $utc = new \DateTimeZone('GMT');
+        $limit = new \DateTimeImmutable('now', $utc)->modify('+50 years');
+
+        foreach ([$limit->modify('-2 days'), $limit->modify('+2 days')->modify('-100 years')] as $date) {
+            $request = new Request('GET', '/', ['If-Modified-Since' => $date->format('l, d-M-y H:i:s \G\M\T')]);
+            Assert::same(FilePreconditions::evaluate($request, '"v"', $date->getTimestamp()), Status::NOT_MODIFIED);
+            Assert::null(FilePreconditions::evaluate($request, '"v"', $date->getTimestamp() + 1));
+        }
+    }
+
     public static function comparesFileTimesOnEitherSideOfALeapSecond(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'leap-');
@@ -152,18 +201,18 @@ final class StaticFilesTest
         $context = new Context(new HtmlErrorHandler(), new Dispatcher());
 
         try {
-            file_put_contents($directory . '/home.page', 'first');
+            file_put_contents($directory . '/home.CSS', 'first');
             symlink(__FILE__, $directory . '/outside');
             $files = new StaticFiles(
                 directory: $directory,
-                indexes: ['outside', 'home.page'],
-                mimeTypes: ['page' => 'text/html; charset=utf-8'],
+                indexes: ['outside', 'home.CSS'],
+                mimeTypes: ['css' => 'text/css; charset=utf-8'],
             );
-            $router = new Router([$files->mount('/docs'), $files->mountFile('/home', 'home.page')]);
+            $router = new Router([$files->mount('/docs/'), $files->mountFile('/home', 'home.CSS')]);
 
             foreach (['/docs/', '/home'] as $uri) {
                 $response = $router(new Request(Method::GET, $uri), $context);
-                Assert::same($response->headers->get('content-type'), 'text/html; charset=utf-8');
+                Assert::same($response->headers->get('content-type'), 'text/css; charset=utf-8');
                 $body = $response->takeBody();
                 Assert::true($body->isBuffered);
                 Assert::same(collectBody($body), 'first');
@@ -176,16 +225,16 @@ final class StaticFilesTest
             Assert::same($missing->status, Status::NOT_FOUND);
 
             $previous = $router(new Request(Method::HEAD, '/home'), $context)->headers->get('etag');
-            $date = filemtime($directory . '/home.page');
+            $date = filemtime($directory . '/home.CSS');
             \assert($date !== false);
-            file_put_contents($directory . '/home.page', 'other');
-            touch($directory . '/home.page', $date);
+            file_put_contents($directory . '/home.CSS', 'other');
+            touch($directory . '/home.CSS', $date);
             $changed = $router(new Request(Method::GET, '/home'), $context);
             Assert::same(collectBody($changed->takeBody()), 'other');
             Assert::notSame($changed->headers->get('etag'), $previous);
         } finally {
             @unlink($directory . '/outside');
-            @unlink($directory . '/home.page');
+            @unlink($directory . '/home.CSS');
             rmdir($directory);
         }
     }

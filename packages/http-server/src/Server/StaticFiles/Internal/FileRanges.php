@@ -14,16 +14,11 @@ final readonly class FileRanges
      */
     public static function parse(string $field, int $size): ?array
     {
-        if (strncasecmp($field, 'bytes=', 6) !== 0) {
+        if (strncasecmp($field, 'bytes=', 6) !== 0 || substr_count($field, ',') >= 16) {
             return null;
         }
 
-        $parts = explode(',', substr($field, 6), 17);
-
-        if (\count($parts) > 16) {
-            return null;
-        }
-
+        $parts = explode(',', substr($field, 6));
         $ranges = [];
         $hasMember = false;
 
@@ -35,7 +30,7 @@ final readonly class FileRanges
             }
 
             // A nonzero suffix is satisfiable even on an empty representation. Send the full empty body.
-            if ($size === 0 && preg_match('/^-[0-9]*[1-9][0-9]*$/D', $part) === 1) {
+            if ($size === 0 && preg_match('/^-[0-9]*[1-9][0-9]*\z/', $part) === 1) {
                 return null;
             }
 
@@ -76,7 +71,7 @@ final readonly class FileRanges
      */
     private static function range(string $field, int $size): ?array
     {
-        if (preg_match('/^([0-9]*)-([0-9]*)$/D', $field, $parts) !== 1) {
+        if (preg_match('/^([0-9]*)-([0-9]*)\z/', $field, $parts) !== 1) {
             return null;
         }
 

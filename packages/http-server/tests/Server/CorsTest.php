@@ -32,7 +32,7 @@ final readonly class CorsTest
         $cors = new Cors(
             origins: [self::ORIGIN],
             methods: ['PATCH'],
-            headers: ['Authorization'],
+            headers: ['Authorization', 'X-Tag'],
             credentials: true,
             exposeHeaders: ['ETag', 'X-Request-Id'],
             maxAge: ms(1500),
@@ -41,7 +41,7 @@ final readonly class CorsTest
         $fields = [
             'origin' => self::ORIGIN,
             'access-control-request-method' => 'PATCH',
-            'access-control-request-headers' => 'authorization',
+            'access-control-request-headers' => 'Authorization, X-TAG',
         ];
         $request = new Request('OPTIONS', '/item', $fields);
         $response = $handler($request, $this->context);
@@ -51,9 +51,9 @@ final readonly class CorsTest
         Assert::same(null, $response->headers->get('access-control-expose-headers'));
         Assert::same('true', $response->headers->get('access-control-allow-credentials'));
         Assert::same('PATCH', $response->headers->get('access-control-allow-methods'));
-        Assert::same('authorization', $response->headers->get('access-control-allow-headers'));
+        Assert::same('Authorization, X-TAG', $response->headers->get('access-control-allow-headers'));
 
-        $response = $handler(new Request('PATCH', '/item', ['origin' => self::ORIGIN]), $this->context);
+        $response = $handler(new Request('PATCH', '/item', $fields), $this->context);
         Assert::same('ETag, X-Request-Id', $response->headers->get('access-control-expose-headers'));
         Assert::same(null, $response->headers->get('access-control-max-age'));
         Assert::same(404, $response->status);
@@ -68,6 +68,11 @@ final readonly class CorsTest
         $response = $router(new Request('GET', '/item', ['origin' => self::ORIGIN]), $this->context);
         Assert::same('*', $response->headers->get('access-control-allow-origin'));
         Assert::same('Accept-Encoding, Origin', $response->headers->get('vary'));
+
+        foreach (['', [self::ORIGIN, self::ORIGIN]] as $origin) {
+            $response = $router(new Request('GET', '/item', ['origin' => $origin]), $this->context);
+            Assert::null($response->headers->get('access-control-allow-origin'));
+        }
 
         $fields = [
             'origin' => self::ORIGIN,
@@ -125,5 +130,17 @@ final readonly class CorsTest
     {
         Expect::exception(\ValueError::class);
         new Cors(['*'], credentials: true);
+    }
+
+    public function rejectsAnInvalidSecondMethod(): void
+    {
+        Expect::exception(\ValueError::class)->withMessage('CORS methods and header names must be explicit tokens.');
+        new Cors(['*'], methods: ['GET', '*']);
+    }
+
+    public function rejectsNegativeCacheLifetimes(): void
+    {
+        Expect::exception(\ValueError::class)->withMessage('CORS max age must be non-negative.');
+        new Cors(['*'], maxAge: ms(-1));
     }
 }

@@ -52,16 +52,22 @@ final readonly class PipelineTest
 
             return new Response(201);
         };
-        $middleware = static function () use ($outer, $inner) {
+        $last = new CallbackMiddleware(static function (Request $incoming, Context $connection, Pipeline $pipeline) use (&$calls) {
+            $calls[] = $incoming;
+
+            return $pipeline->proceed();
+        });
+        $middleware = static function () use ($outer, $inner, $last) {
             yield 'layer' => $outer;
             yield 'layer' => $inner;
+            yield 'layer' => $last;
         };
         $handler = Pipeline::wrap($endpoint, $middleware());
 
         Assert::same(201, $handler($request, $this->context)->status);
         $denied = getRequest('/private');
         Assert::same(403, $handler($denied, $this->context)->status);
-        Assert::same([[$request, $context], $context, [$request, $context], [$denied, $context], $context], $calls);
+        Assert::same([[$request, $context], $context, $request, [$request, $context], [$denied, $context], $context], $calls);
     }
 
     public function distinguishesBindingsFromTheKeyDefault(): void

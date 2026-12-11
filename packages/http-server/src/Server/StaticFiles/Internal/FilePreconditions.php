@@ -91,7 +91,7 @@ final readonly class FilePreconditions
             }
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!' . $format, $field, new \DateTimeZone('GMT'));
+        $date = \DateTimeImmutable::createFromFormat($format, $field, new \DateTimeZone('GMT'));
 
         return $date !== false && $date->format($format) === $field ? $date->getTimestamp() : null;
     }

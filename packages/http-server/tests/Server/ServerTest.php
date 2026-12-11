@@ -322,6 +322,17 @@ final class ServerTest
                 Event\ServerStopping::class,
                 Event\ServerStopped::class,
             ]);
+            $ready = $events[0] ?? null;
+            \assert($ready instanceof Event\ServerStarted);
+            Assert::equals($ready->address, $address);
+            Assert::false($ready->tls);
+            $stopping = $events[8] ?? null;
+            \assert($stopping instanceof Event\ServerStopping);
+            Assert::same($stopping->connections, 0);
+            Assert::equals($stopping->timeout, sec(5));
+            $stopped = $events[9] ?? null;
+            \assert($stopped instanceof Event\ServerStopped);
+            Assert::same($stopped->forcedConnections, 0);
             $route = $events[3] ?? null;
             \assert($route instanceof Event\RouteMatched);
             Assert::same($route->request->method, 'HEAD');
@@ -525,7 +536,10 @@ final class ServerTest
             /** @var Deferred<null> */
             $next = new Deferred();
             $server = new Server(
-                config: new Config(new InetAddress('127.0.0.1', 0), maxConnections: 1),
+                config: new Config(
+                    endpoints: [new TcpEndpoint(new InetAddress('127.0.0.1', 0), maxConnections: 1)],
+                    maxConnections: 2,
+                ),
                 handler: static function (Request $request) use ($entered, $release, $next) {
                     if ($request->uri->getRawPath() === '/first') {
                         $entered->complete(null);
@@ -678,6 +692,7 @@ final class ServerTest
                 config: new Config(endpoints: [new UnixEndpoint($path), new TcpEndpoint($address)]),
                 handler: static fn() => new Response(),
             );
+            $server->stop();
             Assert::null($server->address);
 
             try {
@@ -782,6 +797,7 @@ final class ServerTest
 
                     try {
                         Assert::instanceOf($failure->await(), TlsFailed::class);
+                        Assert::null($unsupported->read(1));
                     } finally {
                         $unsupported->close();
                     }

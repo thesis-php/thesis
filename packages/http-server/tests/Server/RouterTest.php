@@ -158,6 +158,10 @@ final readonly class RouterTest
         $result = $router->match(new Request(Method::POST, $uri));
         Assert::instanceOf($result, MethodNotAllowed::class);
         Assert::same($result->allowedMethods, ['123', 'GET', 'HEAD']);
+        $dynamic = new Router([new Route('123', '/{name}/view', self::user(...))]);
+        $result = $dynamic->match(getRequest('/sample/view'));
+        Assert::instanceOf($result, MethodNotAllowed::class);
+        Assert::same($result->allowedMethods, ['123']);
     }
 
     public function fallsBackToAnyMethodOnlyOnTheSelectedPath(): void
@@ -360,6 +364,16 @@ final readonly class RouterTest
         ]);
     }
 
+    public function rejectsRequirementsAndDefaultsForMissingParametersOnALiteralRoute(): void
+    {
+        foreach ([
+            Route::get('/fixed', self::user(...), requirements: ['id' => '\d+']),
+            Route::get('/fixed', self::user(...), defaults: ['id' => 'one']),
+        ] as $route) {
+            Assert::same(thrown(static fn() => new Router([$route]))->getMessage(), "Unknown parameter in '/fixed'.");
+        }
+    }
+
     public function rejectsDuplicateTrailingParameters(): void
     {
         Expect::exception(\ValueError::class)->withMessage('Duplicate route GET /users/{name}.');
@@ -452,6 +466,51 @@ final readonly class RouterTest
         Assert::same(self::matched($router, getRequest('/tail/aa'))->params, ['x' => 'aa']);
     }
 
+    public function treatsPunctuationAsLiteralAroundCompoundParameters(): void
+    {
+        $router = new Router([new Route(
+            'GET',
+            '/v.{name}+{part}.{revision}.txt',
+            static fn() => new Response(),
+            requirements: ['part' => '\d', 'revision' => '\d+'],
+        )]);
+        Assert::same(
+            self::matched($router, getRequest('/v.lib+2.34.txt'))->params,
+            ['name' => 'lib', 'part' => '2', 'revision' => '34'],
+        );
+
+        foreach (['/vXlib+2.34.txt', '/v.lib+2X34.txt', '/v.lib+2.34Xtxt', '/v.lib+22.34.txt'] as $path) {
+            Assert::same($router->match(getRequest($path)), RouteFailure::NotFound);
+        }
+    }
+
+    public function searchesLaterSeparatorsWhenTheRemainingRequirementFails(): void
+    {
+        $router = new Router([new Route(
+            'GET',
+            '/pre{key}-{value}end',
+            static fn() => new Response(),
+            requirements: ['value' => '([a-z])\1'],
+        )]);
+        Assert::same(self::matched($router, getRequest('/prea-b-ccend'))->params, ['key' => 'a-b', 'value' => 'cc']);
+
+        foreach (['/pre-ccend', '/prea-end', '/prea-b-cdend', '/a-ccend', '/prea-cc'] as $path) {
+            Assert::same($router->match(getRequest($path)), RouteFailure::NotFound);
+        }
+    }
+
+    public function requiresNonEmptyCapturesEvenWhenARequirementAcceptsTheEmptyString(): void
+    {
+        $router = new Router([
+            Route::get('/file/pre{id}.txt', self::user(...), requirements: ['id' => '.*']),
+            Route::get('/pair/{first}-{second}end', self::user(...), requirements: ['second' => '(?:a|b)*']),
+        ]);
+        Assert::same(self::matched($router, getRequest('/file/preQ.txt'))->params, ['id' => 'Q']);
+        Assert::same($router->match(getRequest('/file/pre.txt')), RouteFailure::NotFound);
+        Assert::same(self::matched($router, getRequest('/pair/x-aend'))->params, ['first' => 'x', 'second' => 'a']);
+        Assert::same($router->match(getRequest('/pair/x-end')), RouteFailure::NotFound);
+    }
+
     public function preservesAnEmptyLiteralBeforeAnOmittedRootSuffix(): void
     {
         $handler = static fn() => new Response();
@@ -479,6 +538,102 @@ final readonly class RouterTest
         Assert::same(self::matched($router, getRequest('/items/a.csv/detail'))->params, ['key' => 'a']);
         Assert::same(self::matched($router, getRequest('/items/a.csv/other'))->params, ['path' => 'a.csv/other']);
         Assert::same($router->match(getRequest('/items/a%2Fb')), RouteFailure::BadPath);
+    }
+
+    public function keepsOuterCapturesWhenAFollowingLiteralBranchDoesNotMatch(): void
+    {
+        $handler = static fn() => new Response();
+        $router = new Router([
+            new Route('GET', '/{group}/literal/single', $handler),
+            new Route('GET', '/{group}/{left}-{right}/item', $handler),
+            new Route('GET', '/{group}/{name}/detail', $handler),
+            new Route('GET', '/{group}/{path+}', $handler, requirements: ['path' => '[a-z/]+']),
+            new Route('GET', '/{group}/{rest*}', $handler),
+        ]);
+
+        foreach ([
+            '/g/literal/single' => ['group' => 'g'],
+            '/g/literal/detail' => ['group' => 'g', 'name' => 'literal'],
+            '/g/a-b/item' => ['group' => 'g', 'left' => 'a', 'right' => 'b'],
+            '/g/a-b/detail' => ['group' => 'g', 'name' => 'a-b'],
+            '/g/literal/other' => ['group' => 'g', 'path' => 'literal/other'],
+            '/g/literal/2' => ['group' => 'g', 'rest' => 'literal/2'],
+            '/g' => ['group' => 'g', 'rest' => ''],
+        ] as $uri => $parameters) {
+            Assert::same(self::matched($router, getRequest($uri))->params, $parameters);
+        }
+    }
+
+    public function preservesAllMethodsWhenDifferentRoutesShareAParameterNode(): void
+    {
+        $handler = static fn() => new Response();
+        $router = new Router([
+            Route::get('/items/{code}', $handler),
+            Route::post('/items/{name}', $handler),
+            Route::get('/items/{code}/detail', $handler),
+            Route::get('/items/{number}', $handler, requirements: ['number' => '[0-9]+']),
+            Route::post('/items/{id}', $handler, requirements: ['id' => '[0-9]+']),
+            Route::get('/files/{path+}', $handler),
+            Route::post('/files/{file+}', $handler),
+        ]);
+
+        foreach ([
+            ['GET', '/items/abc', ['code' => 'abc']],
+            ['POST', '/items/abc', ['name' => 'abc']],
+            ['GET', '/items/42', ['number' => '42']],
+            ['POST', '/items/42', ['id' => '42']],
+            ['GET', '/items/abc/detail', ['code' => 'abc']],
+            ['GET', '/files/a/b', ['path' => 'a/b']],
+            ['POST', '/files/a/b', ['file' => 'a/b']],
+        ] as [$method, $uri, $parameters]) {
+            Assert::same(self::matched($router, new Request($method, $uri))->params, $parameters);
+        }
+    }
+
+    public function keepsBothMethodsOnEveryOptionalPath(): void
+    {
+        $handler = static fn() => new Response();
+        $router = new Router([
+            new Route('GET', '/items/{key?}[/]', $handler, defaults: ['key' => 'get']),
+            new Route('POST', '/items/{key?}[/]', $handler, defaults: ['key' => 'post']),
+            new Route('GET', '/archive/{path*}', $handler, requirements: ['path' => '[a-z/]+']),
+            new Route('POST', '/archive/{path*}', $handler, requirements: ['path' => '[a-z/]+']),
+        ]);
+
+        foreach (['GET', 'POST'] as $method) {
+            foreach (['/items', '/items/', '/items/a', '/items/a/'] as $path) {
+                $match = self::matched($router, new Request($method, $path));
+                Assert::same($match->params, ['key' => str_contains($path, '/a') ? 'a' : strtolower($method)]);
+            }
+            $match = self::matched($router, new Request($method, '/archive/a/b'));
+            Assert::same($match->params, ['path' => 'a/b']);
+        }
+    }
+
+    public function matchesConstrainedRemaindersInRegistrationOrder(): void
+    {
+        $handler = static fn() => new Response();
+        $letters = Route::get('/files/{letters+}', $handler, requirements: ['letters' => '[a-z/]*']);
+        $all = Route::get('/files/{all*}', $handler, requirements: ['all' => '.*']);
+        $router = new Router([$letters, $all]);
+
+        Assert::same(self::matched($router, getRequest('/files/abc/xyz'))->route, $letters);
+        Assert::same(self::matched($router, getRequest('/files/123'))->route, $all);
+        Assert::same(self::matched($router, getRequest('/files'))->params, ['all' => '']);
+    }
+
+    public function separatesParameterizedSegmentsThatHaveDifferentLiteralText(): void
+    {
+        $handler = static fn() => new Response();
+        $router = new Router([
+            Route::get('/code/pre-{x}', $handler),
+            Route::get('/code/post-{y}', $handler),
+            Route::get('/code/{z}', $handler),
+        ]);
+
+        foreach (['pre-p' => 'x', 'post-p' => 'y', 'p' => 'z'] as $path => $name) {
+            Assert::same(self::matched($router, getRequest("/code/{$path}"))->params, [$name => 'p']);
+        }
     }
 
     public function servesThesisRequests(): void

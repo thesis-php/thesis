@@ -39,6 +39,8 @@ final readonly class ResponseHead
         $head = null;
         $remaining = $limit;
         do {
+            // fillUntil() requires a positive limit. With zero it reports the same overflow before reading.
+            // @infection-ignore LessThanOrEqualTo, Throw_
             if ($remaining <= 0) {
                 throw new MalformedMessage("The response heads exceed {$limit} bytes.");
             }

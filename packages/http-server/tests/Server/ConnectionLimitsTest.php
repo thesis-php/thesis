@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Testo\Assert;
-use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
@@ -25,7 +24,6 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
 #[Test]
-#[Covers(Connection::class)]
 final class ConnectionLimitsTest
 {
     public function eventsShareTheRejectedRequestWithoutReadingItsBody(): void

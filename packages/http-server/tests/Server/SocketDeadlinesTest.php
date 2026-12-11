@@ -8,7 +8,9 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Http\Server\Internal\SocketDeadlines;
+use Thesis\Io\Buffer;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\SocketClosed;
 use Thesis\TestoPlugin\RandomizeSchedule;
@@ -17,6 +19,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Async\timeoutOr;
+use function Thesis\Http\thrown;
 use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
@@ -25,6 +28,45 @@ use function Thesis\Time\sec;
 #[Covers(SocketDeadlines::class)]
 final class SocketDeadlinesTest
 {
+    public function closingAReadingSocketPropagatesTheOwnersClose(): void
+    {
+        async(static function (Group $group) {
+            $operations = new SocketDeadlines($group, sec(3));
+            [$socket, $peer] = socketPair();
+            $read = $group->task(static fn() => thrown(static fn() => $operations->read($socket, 1)));
+            delay(sec(1));
+            $socket->close();
+            Assert::instanceOf($read->await(), SocketClosed::class);
+            $peer->close();
+        });
+    }
+
+    public function aPartialWriteSendsOnlyTheRemainingBytesAndClearsItsDeadline(): void
+    {
+        async(static function (Group $group) {
+            $operations = new SocketDeadlines($group, sec(3));
+            [$socket, $peer] = socketPair();
+            $payload = str_repeat('0123456789abcdef', 131_072);
+            $write = $group->task(static function () use ($operations, $socket, $payload) {
+                $operations->write($socket, $payload);
+                $socket->closeWrite();
+            });
+            delay(sec(1));
+            Assert::false($write->isDone);
+            $received = '';
+
+            while (($bytes = $peer->read(65_536)) !== null) {
+                $received .= $bytes;
+            }
+            $write->await();
+            Assert::same($received, $payload);
+            delay(sec(3));
+            Assert::false($socket->isClosed);
+            $socket->close();
+            $peer->close();
+        });
+    }
+
     public function readingAgainMovesTheSocketBehindOlderWaits(): void
     {
         async(static function (Group $group) {
@@ -114,6 +156,33 @@ final class SocketDeadlinesTest
 
             Assert::true($socket->isClosed);
             Assert::same($peer->read(1), 'x');
+        });
+    }
+
+    public function cancellingAQueuedWriteKeepsTheCurrentWriterAndItsSocketAlive(): void
+    {
+        async(static function (Group $group) {
+            $writes = new SocketDeadlines($group, sec(5));
+            [$socket, $peer] = socketPair();
+            $payload = str_repeat('x', 2 * 1024 * 1024);
+            $owner = $group->task(static fn() => $socket->write($payload));
+            delay(sec(1));
+            Assert::false($owner->isDone);
+            $queued = $group->task(static fn() => $writes->write($socket, 'discard'));
+            delay(sec(1));
+            $queued->cancel();
+            Assert::instanceOf(thrown($queued->await(...)), TaskCancelled::class);
+            Assert::false($socket->isClosed);
+
+            $buffer = new Buffer();
+            $buffer->fill($peer, \strlen($payload));
+            Assert::same($buffer->drain(), $payload);
+            $owner->await();
+            delay(sec(5));
+            $writes->write($socket, 'ok');
+            Assert::same($peer->read(2), 'ok');
+            $socket->close();
+            $peer->close();
         });
     }
 
