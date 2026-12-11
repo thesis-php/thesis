@@ -12,7 +12,7 @@ use Thesis\Http\Client\Response;
  * Wraps a request handler with ordered client middleware.
  *
  * @api
- * @phpstan-type HandlerClosure \Closure(Request): Response
+ * @phpstan-type ClosureHandler \Closure(Request): Response
  */
 final class Pipeline
 {
@@ -25,7 +25,7 @@ final class Pipeline
     /**
      * @param callable(Request): Response $handler
      * @param iterable<Middleware> $middleware outermost first
-     * @return HandlerClosure
+     * @return ClosureHandler
      */
     public static function wrap(callable $handler, iterable $middleware): \Closure
     {
@@ -41,7 +41,7 @@ final class Pipeline
 
     /**
      * @param non-empty-list<Middleware> $middleware
-     * @param HandlerClosure $handler
+     * @param ClosureHandler $handler
      */
     private function __construct(
         private readonly array $middleware,

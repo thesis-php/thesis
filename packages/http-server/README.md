@@ -147,8 +147,8 @@ Requests on the same connection run in order. The handler receives a `Thesis\Htt
 and a `Thesis\Http\Server\Context` with the server’s error handler and dispatcher. The request exposes the accepted socket’s
 `localAddress`, `remoteAddress` and negotiated `tls`. The handler returns a `Thesis\Http\Server\Response`.
 `Thesis\Http\Server` defines two PHPStan types for this signature. The server constructor accepts
-`Handler` and stores the resulting closure as `HandlerClosure`. Import the latter with
-`@phpstan-import-type HandlerClosure from \Thesis\Http\Server`.
+`Handler` and stores the resulting closure as `ClosureHandler`. Import the latter with
+`@phpstan-import-type ClosureHandler from \Thesis\Http\Server`.
 
 ### Routing
 

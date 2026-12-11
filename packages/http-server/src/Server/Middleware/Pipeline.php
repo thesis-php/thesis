@@ -14,7 +14,7 @@ use Thesis\Http\Server\Response;
  *
  * @api
  * @phpstan-import-type Handler from \Thesis\Http\Server
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type ClosureHandler from \Thesis\Http\Server
  */
 final class Pipeline
 {
@@ -27,7 +27,7 @@ final class Pipeline
     /**
      * @param Handler $handler
      * @param iterable<Middleware> $middleware outermost first
-     * @return HandlerClosure the original handler when the iterable is empty
+     * @return ClosureHandler the original handler when the iterable is empty
      */
     public static function wrap(callable $handler, iterable $middleware): \Closure
     {
@@ -48,7 +48,7 @@ final class Pipeline
 
     /**
      * @param non-empty-list<Middleware> $middleware
-     * @param HandlerClosure $handler
+     * @param ClosureHandler $handler
      */
     private function __construct(
         private readonly array $middleware,

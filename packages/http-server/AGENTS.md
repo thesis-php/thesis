@@ -147,7 +147,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   Registration parses the pattern once and indexes the route by each method. All requests share them.
   Use a remainder route for catch-all dispatch so it appears in match() and the route list.
   `Router::$list` contains each registered Route once in input order.
-- Import the PHPStan types `Handler` and `HandlerClosure` from `Server` for server handlers. Write route handler signatures inline.
+- Import the PHPStan types `Handler` and `ClosureHandler` from `Server` for server handlers. Write route handler signatures inline.
   Both constructors accept a callable and store its closure.
 - $context->get(ROUTE_MATCH) reads the match bound by the router for its handler.
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.

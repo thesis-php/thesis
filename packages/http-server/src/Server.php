@@ -37,7 +37,7 @@ use function Thesis\Net\listenUnix;
  *
  * @api
  * @phpstan-type Handler callable(Request, Context): Response
- * @phpstan-type HandlerClosure \Closure(Request, Context): Response
+ * @phpstan-type ClosureHandler \Closure(Request, Context): Response
  */
 final class Server implements Service
 {
@@ -76,7 +76,7 @@ final class Server implements Service
     }
 
     /**
-     * @var HandlerClosure
+     * @var ClosureHandler
      */
     private readonly \Closure $handler;
 

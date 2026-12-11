@@ -17,7 +17,7 @@ use Thesis\Http\Server\Stub\CallbackMiddleware;
 use Uri\Rfc3986\Uri;
 
 /**
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type ClosureHandler from \Thesis\Http\Server
  */
 #[Warmup(1)]
 final class ServerPipelineBench
@@ -27,7 +27,7 @@ final class ServerPipelineBench
     private readonly Context $context;
 
     /**
-     * @var HandlerClosure
+     * @var ClosureHandler
      */
     // @phpstan-ignore property.uninitialized (Tally calls prepare() before each case.)
     private \Closure $pipeline;

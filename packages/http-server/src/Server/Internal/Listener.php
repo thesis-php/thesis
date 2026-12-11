@@ -32,7 +32,7 @@ use const Thesis\Time\ZERO_DURATION;
 
 /**
  * @internal
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type ClosureHandler from \Thesis\Http\Server
  */
 final class Listener
 {
@@ -70,7 +70,7 @@ final class Listener
     private readonly ?Dispatcher $requestEnded;
 
     /**
-     * @param HandlerClosure $handler
+     * @param ClosureHandler $handler
      * @param Codings<ContentDecoder> $decoders
      * @param positive-int $maxConnections
      */

@@ -9,7 +9,7 @@ use Thesis\Http\Method;
 /**
  * @api
  * @phpstan-import-type Handler from \Thesis\Http\Server
- * @phpstan-import-type HandlerClosure from \Thesis\Http\Server
+ * @phpstan-import-type ClosureHandler from \Thesis\Http\Server
  */
 final readonly class Route
 {
@@ -147,7 +147,7 @@ final readonly class Route
     public ?array $methods;
 
     /**
-     * @var HandlerClosure
+     * @var ClosureHandler
      */
     public \Closure $handler;
 
