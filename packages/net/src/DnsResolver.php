@@ -14,7 +14,7 @@ use Thesis\Net\Internal\Dns\Message;
 use Thesis\Net\Internal\Dns\Response;
 use Thesis\Net\Internal\Dns\SystemConfig;
 use Time\Duration;
-use function Thesis\Async\allSettled;
+use function Thesis\Async\all;
 use function Thesis\Async\now;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Net\Internal\asciiHost;
@@ -106,8 +106,11 @@ final class DnsResolver implements HostResolver
     /**
      * The resolver returns IPv6 addresses first. {@see connect()} alternates address families, starting with IPv6.
      * An internationalized name is asked for in its ASCII form (UTS #46), which needs ext-intl.
+     *
+     * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses receives positive DNS answers
+     *     as each family arrives. Local and cached addresses are returned directly. A callback failure propagates.
      */
-    public function resolve(string $host): array
+    public function resolve(string $host, ?callable $onAddresses = null): array
     {
         $name = asciiHost($host) ?? throw new DnsFailed(\sprintf('"%s" is not a valid host name.', $host));
         $absolute = str_ends_with($name, '.');
@@ -143,7 +146,13 @@ final class DnsResolver implements HostResolver
         $lock = $this->lookups->acquire($cacheKey);
 
         try {
-            return $this->cachedAddresses($cacheKey) ?? $this->lookup($host, $name, $absolute, $cacheKey);
+            return $this->cachedAddresses($cacheKey) ?? $this->lookup(
+                host: $host,
+                name: $name,
+                absolute: $absolute,
+                cacheKey: $cacheKey,
+                onAddresses: $onAddresses,
+            );
         } finally {
             $lock->release();
         }
@@ -164,32 +173,49 @@ final class DnsResolver implements HostResolver
      * @param non-empty-string $host
      * @param non-empty-string $name
      * @param non-empty-string $cacheKey
+     * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses
      * @return non-empty-list<non-empty-string>
      * @throws DnsFailed
      */
-    private function lookup(string $host, string $name, bool $absolute, string $cacheKey): array
-    {
+    private function lookup(
+        string $host,
+        string $name,
+        bool $absolute,
+        string $cacheKey,
+        ?callable $onAddresses,
+    ): array {
         $errors = [];
 
         foreach ($this->candidates($name, $absolute) as $candidate) {
-            $outcomes = allSettled([
-                fn() => $this->query($candidate, Message::AAAA),
-                fn() => $this->query($candidate, Message::A),
-            ]);
+            $queries = [];
+
+            foreach ([Message::AAAA, Message::A] as $type) {
+                $queries[] = function () use ($candidate, $type, $onAddresses) {
+                    try {
+                        $answer = $this->query($candidate, $type);
+                    } catch (DnsFailed $error) {
+                        return $error;
+                    }
+
+                    if ($onAddresses !== null && $answer[0]->addresses !== []) {
+                        $onAddresses($answer[0]->addresses);
+                    }
+
+                    return $answer;
+                };
+            }
 
             $addresses = [];
             $expiresAt = null;
 
-            $failures = [];
-
-            foreach ($outcomes as $outcome) {
-                if ($outcome->error !== null) {
-                    $failures[] = $outcome->error;
+            foreach (all($queries) as $answer) {
+                if ($answer instanceof DnsFailed) {
+                    $errors[] = $answer->getMessage();
 
                     continue;
                 }
 
-                [$response, $expiry] = $outcome->get();
+                [$response, $expiry] = $answer;
 
                 if ($response->addresses !== []) {
                     $addresses = [...$addresses, ...$response->addresses];
@@ -205,13 +231,6 @@ final class DnsResolver implements HostResolver
                 return $addresses;
             }
 
-            foreach ($failures as $failure) {
-                if (!$failure instanceof DnsFailed) {
-                    throw $failure;
-                }
-
-                $errors[] = $failure->getMessage();
-            }
         }
 
         throw new DnsFailed(

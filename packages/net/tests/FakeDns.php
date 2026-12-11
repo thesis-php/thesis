@@ -172,7 +172,7 @@ final class FakeDns
         $this->queries[] = "{$transport} {$name} " . ($type === Message::A ? 'A' : 'AAAA');
         $zone = $this->zone[$name] ?? new Zone(rcode: Message::NXDOMAIN);
 
-        if ($zone->silent || ($zone->silentA && $type === Message::A)) {
+        if ($zone->silent || ($type === Message::A ? $zone->silentA : $zone->silentAaaa)) {
             return [null, $zone];
         }
 
@@ -191,7 +191,7 @@ final class FakeDns
                     $target .= pack('C', \strlen($label)) . $label;
                 }
 
-                $records[] = self::record(self::CNAME, $zone->ttl, $target . "\0");
+                $records[] = self::record(self::CNAME, $zone->cnameTtl ?? $zone->ttl, $target . "\0");
             }
 
             foreach ($type === Message::A ? $zone->a : $zone->aaaa as $ip) {

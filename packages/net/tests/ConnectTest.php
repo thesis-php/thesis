@@ -51,6 +51,41 @@ final class ConnectTest
         connect('127.0.0.1', $port);
     }
 
+    /**
+     * @param non-empty-string $host
+     */
+    #[DataSet(['::1'])]
+    #[DataSet(['[::1]'])]
+    public function reportsABracketedIpv6Endpoint(string $host): void
+    {
+        $port = self::freePort('::1');
+        Expect::exception(ConnectFailed::class)->withMessageContaining("Failed to connect to [::1]:{$port}:");
+
+        connect($host, $port);
+    }
+
+    /**
+     * @param non-empty-string $ip
+     */
+    #[DataSet(['::1', new Zone(aaaa: ['::1'], silentA: true)])]
+    #[DataSet(['127.0.0.1', new Zone(a: ['127.0.0.1'], silentAaaa: true)])]
+    public function connectsWhileTheOtherDnsFamilyIsStillPending(string $ip, Zone $zone): void
+    {
+        timeout(sec(1), static function (Group $group) use ($ip, $zone) {
+            $dns = FakeDns::start($group, ['dual.test' => $zone]);
+            $resolver = new DnsResolver([$dns->address], timeout: sec(5), attempts: 1);
+            $server = listen($ip, 0);
+
+            try {
+                \assert($server->address instanceof InetAddress);
+                $socket = connect('dual.test', $server->address->port, resolver: $resolver);
+                Assert::same((string) $socket->remoteAddress, (string) $server->address);
+            } finally {
+                $server->close();
+            }
+        });
+    }
+
     public function fallsBackToTheNextAddress(): void
     {
         // Nothing listens on [::1] at the port the OS has picked for 127.0.0.1. A port found free on [::1]
@@ -161,6 +196,20 @@ final class ConnectTest
         ;
 
         connect('missing.test', 80, resolver: new StaticResolver([]));
+    }
+
+    public function reportsDnsFailureDuringConnectionEstablishment(): void
+    {
+        $error = timeout(sec(1), static function (Group $group) {
+            $dns = FakeDns::start($group, []);
+            $resolver = new DnsResolver([$dns->address]);
+
+            return thrown(static fn() => connect('Missing.test', 80, resolver: $resolver));
+        });
+
+        Assert::instanceOf($error, ConnectFailed::class);
+        Assert::instanceOf($error->getPrevious(), DnsFailed::class);
+        Assert::same($error->getMessage(), 'Failed to connect to Missing.test:80: Host "Missing.test" not found.');
     }
 
     public function isCancellable(): void

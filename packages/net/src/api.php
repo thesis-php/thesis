@@ -39,12 +39,17 @@ function connect(
 
     try {
         if ($ip !== null) {
-            $ips = [$ip];
-            $host = $ip;
+            $source = [$ip];
+            $peerName = $ip;
         } else {
-            $ips = ($resolver ?? DnsResolver::system())->resolve($host);
-            $host = Internal\asciiHost($host) ?? $host;
+            $resolver ??= DnsResolver::system();
+            $source = $resolver instanceof DnsResolver
+                ? static fn(callable $onAddresses) => $resolver->resolve($host, $onAddresses)
+                : $resolver->resolve($host);
+            $peerName = Internal\asciiHost($host) ?? $host;
         }
+
+        $socket = Connector::tcp($source, $port, $noDelay, $peerName);
     } catch (DnsFailed $exception) {
         throw new ConnectFailed(
             message: "Failed to connect to {$host}:{$port}: {$exception->getMessage()}",
@@ -52,7 +57,6 @@ function connect(
         );
     }
 
-    $socket = Connector::tcp($ips, $port, $noDelay, $host);
 
     if ($tls !== null) {
         $socket->enableTls($tls);

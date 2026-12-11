@@ -31,5 +31,7 @@ final readonly class Zone
         public bool $byteByByte = false,
         public bool $anotherId = false,
         public bool $silentA = false,
+        public bool $silentAaaa = false,
+        public ?int $cnameTtl = null,
     ) {}
 }

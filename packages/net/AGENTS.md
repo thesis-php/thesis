@@ -67,7 +67,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   (case-insensitively: DNS 0x20); a stray datagram is skipped and the wait goes on.
 - DNS caches no negative answers (NXDOMAIN, no records), although RFC 2308 allows it: in Docker and Kubernetes
   a service registers after its clients start, and a cached "not found" would hide it for minutes.
-  Each positive answer expires from when it arrived, capped at a day. The combined A and AAAA entry takes
+  Each positive answer expires from when it arrived, capped at a day and by every IN CNAME in its answer section. The combined A and AAAA entry takes
   the earliest expiry because one query may still be waiting while the other answer ages.
   An absolute name (`db.`) is cached under its trailing dot:
   it skips the search domains, so `db` and `db.` may resolve to different hosts.
@@ -87,13 +87,13 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `noDelay` is on by default, and the backlog is 511, as in nginx.
 - `InetAddress::fromString()` requires brackets around IPv6 so the address and port are distinct. The internal parser
   splits PHP stream names at the last colon so it can also read unbracketed IPv6 names returned by PHP.
-- Happy Eyeballs is a group of attempts reporting to a `Channel` sized for all of them, so no attempt waits to report;
-  a handoff accepted before the next attempt is due survives the timeout even if the receiver resumes later.
-  Sockets that connect in the same tick as the winner are drained and closed in `finally`.
+- Happy Eyeballs starts IPv6 as soon as AAAA yields an address. A positive A answer waits up to 50 ms for AAAA.
+  DNS and connection attempts belong to the calling group. A win cancels outstanding work. A partial lookup
+  never fills the combined cache. Store the winner before waking the scheduler and close any later success.
 - A value of a protocol or a file keeps its unit in the internal object that mirrors it: the TTL of
   `Internal\Dns\Response` and `DnsResolver::MAX_TTL` are seconds as on the wire, the timeout of
   `Internal\Dns\SystemConfig` is seconds as in resolv.conf. They become a `Duration` where they leave it
-  (`sec($ttl)`); every other time inside is int nanoseconds (`Server` backoff, `Connector::ATTEMPT_DELAY`).
+  (`sec($ttl)`); every other time inside is int nanoseconds (`Server` backoff, `TcpRace::ATTEMPT_DELAY`).
 - `Socket` is a final class, not an interface: protocol tests use `socketPair()`, decorators wrap `Reader`/`Writer`.
 - `enableTls()` is explicit and `accept()` does no handshake: a slow client must not stall the accept loop,
   and plaintext-first protocols need the upgrade anyway.

@@ -88,6 +88,24 @@ final class DnsResolverTest
         Assert::same($addresses, ['10.0.0.1']);
     }
 
+    #[VirtualTime]
+    public function expiresAnAliasWhenItsCnameExpires(): void
+    {
+        async(static function (Group $group) {
+            $zone = new Zone(a: ['10.0.0.1'], ttl: 300, cname: 'blue.test', cnameTtl: 5);
+            $dns = FakeDns::start($group, ['db.test' => $zone]);
+            $resolver = new DnsResolver([$dns->address]);
+            $resolver->resolve('db.test');
+            $dns->queries = [];
+            delay(sec(4));
+            $resolver->resolve('db.test');
+            Assert::same($dns->queries, []);
+            delay(sec(1));
+            $resolver->resolve('db.test');
+            Assert::same($dns->queries, ['udp db.test AAAA', 'udp db.test A']);
+        });
+    }
+
     public function asksForAnInternationalizedNameInItsAsciiForm(): void
     {
         [$addresses, $queries] = self::resolve(['xn--e1afmkfd.test' => self::a('10.0.0.1')], 'Пример.test');

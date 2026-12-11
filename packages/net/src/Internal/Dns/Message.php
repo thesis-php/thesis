@@ -19,6 +19,7 @@ final readonly class Message
     public const int AAAA = 28;
     public const int NOERROR = 0;
     public const int NXDOMAIN = 3;
+    private const int CNAME = 5;
     private const int CLASS_IN = 1;
     private const int FLAG_RESPONSE = 0x8000;
     private const int FLAG_TRUNCATED = 0x0200;
@@ -124,7 +125,7 @@ final readonly class Message
         $type = new Buffer(bytes: substr($question, -4))->readUint16();
         $size = $type === self::AAAA ? 16 : 4;
         $addresses = [];
-        $ttl = null;
+        $ttl = 0xFF_FF_FF_FF;
 
         for ($i = 0; $i < $answers; ++$i) {
             self::skipName($buffer);
@@ -132,6 +133,10 @@ final readonly class Message
             $class = $buffer->readUint16();
             $recordTtl = $buffer->readUint32();
             $length = $buffer->readUint16();
+
+            if ($recordType === self::CNAME && $class === self::CLASS_IN) {
+                $ttl = min($ttl, $recordTtl);
+            }
 
             if ($recordType !== $type || $class !== self::CLASS_IN || $length !== $size) {
                 $buffer->skip($length);
@@ -144,10 +149,15 @@ final readonly class Message
             // @infection-ignore LogicalAnd
             \assert(\is_string($address) && $address !== '');
             $addresses[] = $address;
-            $ttl = min($ttl ?? $recordTtl, $recordTtl);
+            $ttl = min($ttl, $recordTtl);
         }
 
-        return new Response(truncated: false, rcode: $rcode, addresses: $addresses, ttl: $ttl ?? 0);
+        return new Response(
+            truncated: false,
+            rcode: $rcode,
+            addresses: $addresses,
+            ttl: $addresses === [] ? 0 : $ttl,
+        );
     }
 
     /**

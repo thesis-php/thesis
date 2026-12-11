@@ -4,33 +4,23 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal;
 
-use Thesis\Async\Channel;
-use Thesis\Async\Group;
 use Thesis\Async\StreamWatcher;
 use Thesis\Net\ConnectFailed;
 use Thesis\Net\Socket;
-use function Thesis\Async\async;
-use function Thesis\Async\timeoutOr;
-use function Thesis\Time\ns;
 
 /**
  * @internal
+ * @phpstan-import-type AddressLookup from TcpRace
  */
 final readonly class Connector
 {
     /**
-     * How long an attempt has before the next address is tried alongside, as RFC 8305 (Happy Eyeballs) recommends.
-     * In nanoseconds.
-     */
-    private const int ATTEMPT_DELAY = 250 * 1_000_000;
-
-    /**
-     * @param non-empty-list<non-empty-string> $ips
+     * @param non-empty-list<non-empty-string>|AddressLookup $source
      * @param int<0, 65535> $port
      * @param non-empty-string $host what the caller asked for, for the messages and the TLS peer name
      * @throws ConnectFailed
      */
-    public static function tcp(array $ips, int $port, bool $noDelay, string $host): Socket
+    public static function tcp(array|\Closure $source, int $port, bool $noDelay, string $host): Socket
     {
         $context = ['socket' => ['tcp_nodelay' => $noDelay]];
         $attempt = static fn(string $ip) => self::attempt(
@@ -39,13 +29,17 @@ final readonly class Connector
             context: $context,
             host: $host,
         );
-        $outcome = \count($ips) === 1 ? $attempt($ips[0]) : self::race(self::interleave($ips), $attempt);
+        $outcome = \is_array($source) && \count($source) === 1
+            ? $attempt($source[0])
+            : TcpRace::connect($source, $attempt);
 
         if ($outcome instanceof Socket) {
             return $outcome;
         }
 
-        throw new ConnectFailed(\sprintf('Failed to connect to %s:%d: %s', $host, $port, $outcome));
+        $endpoint = str_contains($host, ':') ? "[{$host}]:{$port}" : "{$host}:{$port}";
+
+        throw new ConnectFailed("Failed to connect to {$endpoint}: {$outcome}");
     }
 
     /**
@@ -61,114 +55,6 @@ final readonly class Connector
         }
 
         throw new ConnectFailed(\sprintf('Failed to connect to unix:%s: %s', $path, $outcome));
-    }
-
-    /**
-     * Starts the next attempt once the previous one fails or after {@see ATTEMPT_DELAY}, the first to connect wins.
-     *
-     * @param non-empty-list<non-empty-string> $ips
-     * @param callable(non-empty-string): (Socket|non-empty-string) $attempt
-     * @return Socket|non-empty-string
-     */
-    private static function race(array $ips, callable $attempt): Socket|string
-    {
-        /** @var Channel<Socket|non-empty-string> room for every attempt to report */
-        $outcomes = new Channel(\count($ips));
-
-        // Only two attempts that connect in one tick leave a socket in the channel, and no test can time that.
-        // @infection-ignore UnwrapFinally
-        try {
-            return async(static function (Group $group) use ($ips, $attempt, $outcomes) {
-                $failures = [];
-                $running = 0;
-                $last = array_key_last($ips);
-
-                foreach ($ips as $i => $ip) {
-                    $group->daemon(static function () use ($attempt, $ip, $outcomes) {
-                        $outcomes->send($attempt($ip));
-                    });
-                    ++$running;
-
-                    while ($running > 0) {
-                        if ($i === $last) {
-                            $outcome = $outcomes->receive();
-                        } else {
-                            // A handoff can finish before the deadline but resume after it.
-                            $outcome = null;
-                            timeoutOr(ns(self::ATTEMPT_DELAY), static function () use ($outcomes, &$outcome) {
-                                $outcome = $outcomes->receive();
-                            });
-                        }
-
-                        if ($outcome === null) {
-                            break;
-                        }
-
-                        --$running;
-
-                        if ($outcome instanceof Socket) {
-                            return $outcome;
-                        }
-
-                        $failures[] = $outcome;
-
-                        if ($i !== $last) {
-                            break;
-                        }
-                    }
-                }
-
-                $reason = implode('; ', $failures);
-                \assert($reason !== '');
-
-                return $reason;
-            });
-        } finally {
-            // Attempts that connected in the same tick as the winner, see above.
-            // @infection-ignore While_
-            while (($outcome = $outcomes->tryReceive()) !== null) {
-                if ($outcome instanceof Socket) {
-                    $outcome->close();
-                }
-            }
-        }
-    }
-
-    /**
-     * Alternates the address families, starting with the preferred one, so that a broken family
-     * costs one {@see ATTEMPT_DELAY}, not one per address.
-     *
-     * @param non-empty-list<non-empty-string> $ips in the order of preference
-     * @return non-empty-list<non-empty-string>
-     */
-    private static function interleave(array $ips): array
-    {
-        $first = str_contains($ips[0], ':');
-        $preferred = [];
-        $other = [];
-
-        foreach ($ips as $ip) {
-            if (str_contains($ip, ':') === $first) {
-                $preferred[] = $ip;
-            } else {
-                $other[] = $ip;
-            }
-        }
-
-        $interleaved = [];
-
-        foreach ($preferred as $i => $ip) {
-            $interleaved[] = $ip;
-
-            if (isset($other[$i])) {
-                $interleaved[] = $other[$i];
-            }
-        }
-
-        $interleaved = [...$interleaved, ...\array_slice($other, \count($preferred))];
-        \assert($interleaved !== []);
-
-        return $interleaved;
     }
 
     /**

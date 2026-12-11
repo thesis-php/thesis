@@ -66,6 +66,10 @@ as [RFC 8305](https://www.rfc-editor.org/rfc/rfc8305) recommends: IPv6 and IPv4 
 once the previous one fails or after 250 ms, and the first to connect wins. A host without IPv6 connectivity
 costs nothing, one that drops packets costs 250 ms instead of a minute.
 
+With `DnsResolver`, a positive AAAA answer can start a connection while the A query is pending.
+If A arrives first, IPv4 waits up to 50 ms for IPv6. Addresses arriving later join the pending attempts.
+A successful connection cancels any remaining lookup. Only a completed lookup fills the DNS cache.
+
 Nagle's algorithm is off (`noDelay: true`): writes are batched in a `Buffer` anyway,
 and Nagle would hold back the last packet of every request.
 
@@ -201,7 +205,7 @@ the client's certificate is then in `$socket->tls->peerCertificate`.
 order and reads `/etc/hosts` and `/etc/resolv.conf` (`nameserver`, `search`, `ndots`, `timeout`, `attempts`).
 It sends AAAA and A queries together over UDP and retries over TCP if a reply does not fit.
 If a server fails or does not reply, the resolver tries the next server. It caches answers for their TTL
-up to one day. It always resolves `localhost` to loopback. A call to `gethostbyname()` would block the whole
+up to one day. A cached alias also expires when its CNAME expires. It always resolves `localhost` to loopback. A call to `gethostbyname()` would block the whole
 process during the lookup.
 
 On a cache miss, one caller looks up the name while other callers for that name wait. If it caches an answer,
@@ -214,6 +218,10 @@ its name seconds after its clients start, and they must see it at once.
 An internationalized name (`Пример.test`) is asked for in its ASCII form (`xn--e1afmkfd.test`, UTS #46), and
 `connect()` verifies the TLS certificate against that form. This needs ext-intl; without it, such a name fails
 with `DnsFailed`.
+
+`DnsResolver::resolve($host, onAddresses: $callback)` reports each positive DNS family answer before returning
+the complete list. Local and cached results return directly. The callback runs during lookup and must finish
+without waiting for another lookup of the same key on this resolver.
 
 Another resolver implements `HostResolver` (service discovery, a fixed map in tests) and is passed to `connect()`:
 
