@@ -11,12 +11,12 @@ use Thesis\Logger\Record;
  *
  * @internal
  * @see https://www.php-fig.org/psr/psr-3/#12-message
- * @phpstan-import-type Context from Record
+ * @phpstan-import-type NormalizedContext from Record
  */
 final class MessageInterpolator
 {
     /**
-     * @param Context $context
+     * @param NormalizedContext $context
      * @return array{string, list<array-key>} the message and the context keys it used
      */
     public static function interpolate(string $message, array $context): array

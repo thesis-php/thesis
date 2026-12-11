@@ -17,7 +17,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  *
  * @api
  *
- * @phpstan-type GeneratorChunks = \Generator<mixed, string, mixed, void|Headers>
+ * @phpstan-type ChunkGenerator = \Generator<mixed, string, mixed, void|Headers>
  */
 final class Chunks extends ExclusiveReader implements BodyReader
 {
@@ -32,7 +32,7 @@ final class Chunks extends ExclusiveReader implements BodyReader
     public readonly bool $mayHaveTrailers;
 
     /**
-     * @var ?GeneratorChunks
+     * @var ?ChunkGenerator
      */
     private ?\Generator $chunks;
 
@@ -43,7 +43,7 @@ final class Chunks extends ExclusiveReader implements BodyReader
     private bool $advance = false;
 
     /**
-     * @param GeneratorChunks|iterable<string>|\Closure(): GeneratorChunks $chunks
+     * @param ChunkGenerator|iterable<string>|\Closure(): ChunkGenerator $chunks
      */
     public function __construct(\Generator|iterable|\Closure $chunks)
     {

@@ -17,7 +17,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  * Outgoing HTTP response. Metadata copies share one body handoff.
  *
  * @api
- * @phpstan-import-type GeneratorChunks from Chunks
+ * @phpstan-import-type ChunkGenerator from Chunks
  * @phpstan-import-type HeadersInput from Headers
  * @phpstan-import-type StatusCode from Status
  */
@@ -58,7 +58,7 @@ final readonly class Response
     }
 
     /**
-     * @param GeneratorChunks|iterable<string>|\Closure(): GeneratorChunks $chunks
+     * @param ChunkGenerator|iterable<string>|\Closure(): ChunkGenerator $chunks
      */
     public static function eventStream(\Generator|iterable|\Closure $chunks): self
     {
