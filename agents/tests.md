@@ -29,9 +29,11 @@ For tests that depend on callback order, read `fibers.md`.
   crashes, the same without `--coverage-xml` passes, on any `--coverage-level`. aarch64 passes (a Mac),
   so the job `infect` runs on `ubuntu-24.04-arm`; reproduce with `docker run --platform linux/amd64`.
   Move it back to `ubuntu-latest` once a release of Xdebug passes there.
-- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The CI workflow runs Infection
-  for these packages on pull requests and pushes to main. A surviving mutant fails CI. The release can proceed
-  independently because the test job already runs every package's tests.
+- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The separate Mutation tests workflow
+  runs the full suite of each eligible package whose source, tests or manifest changed on a PR or branch push.
+  It checks every eligible package nightly on main, so changes in dependencies and shared tools are covered too.
+  Run it manually for one package or leave the input empty for all. A surviving mutant fails the workflow and
+  appears in its log. GitHub Actions handles notifications. CI and releases finish independently.
 - The mutation score is also the badge of a package (`tools/monorepo/AGENTS.md`). `make infect P=<name>` writes
   the summary of the run to `var/infection/<name>.json`, and on a run of `main` the job `infect` puts its `msi`
   to the module `<name>` of the project `github.com/thesis-php/thesis` in the Stryker Dashboard, also when
@@ -45,10 +47,11 @@ For tests that depend on callback order, read `fibers.md`.
   in `timestamp()` of time. Until it does again, `make infect` says nothing about functions: go through
   the mutants of a changed one by hand (a bound, a sign, a dropped statement) and check that a test fails.
 - Coverage is for the badge of a package (`tools/monorepo/AGENTS.md`), not a gate: no target, no statuses
-  and no comments of Codecov. In Check, each package with tests uploads its Clover report with the package flag.
+  and no comments of Codecov. Each tested package uploads its Clover report with the package flag when its coverage job runs.
   For required MSI, the same Testo run writes coverage XML and JUnit for Infection. After Testo passes,
   Infection reuses those reports with `--skip-initial-tests`. A Codecov upload failure does not block release.
-  The coverage job runs the remaining packages.
+  The coverage job runs the remaining packages. Codecov carries each flag forward until its next upload,
+  so a commit that tests one package keeps the latest coverage for the others.
   `make coverage` starts RabbitMQ only for the AMQP integration tests so a broker startup failure cannot
   block coverage of the other packages.
   The report of one suite lists the `src/` of every package, so the component `<name>` of `.github/codecov.yaml`

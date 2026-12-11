@@ -54,7 +54,7 @@ final readonly class Manifest
      *     outside src/ goes to $dist too
      * @param bool $mutationTesting the package supports mutation testing.
      *     Turned off with a comment on why
-     * @param bool $requireFullMsi CI requires a mutation score of 100% on pull requests and main
+     * @param bool $requireFullMsi the Mutation tests workflow checks this package for a mutation score of 100%
      * @param bool $bit32Testing CI tests the package on 32-bit PHP, which the package then guarantees.
      *     The tests run on the package's minimum PHP version and on the monorepo's PHP version (agents/platform.md).
      * @param bool $nestedNamespace each hyphen in the package name starts a namespace segment

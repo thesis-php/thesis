@@ -88,6 +88,7 @@ final class Generator
             '.github/ISSUE_TEMPLATE/bug.yml' => $generator->bugForm(),
             '.github/ISSUE_TEMPLATE/feature.yml' => $generator->featureForm(),
             '.github/codecov.yaml' => $generator->codecov(),
+            Matrices::MUTATIONS => Matrices::write($monorepo, Matrices::MUTATIONS),
             Matrices::CI => Matrices::write($monorepo),
         ];
 
@@ -673,7 +674,7 @@ final class Generator
 
     /**
      * The module of the package in the project of the monorepo in the Stryker Dashboard: the job infect
-     * of ci.yaml sends the score of the package on the default branch there.
+     * of mutations.yaml sends the score of the package on the default branch there.
      */
     private static function mutationBadge(Package $package): string
     {
@@ -686,7 +687,7 @@ final class Generator
     }
 
     /**
-     * The coverage job in ci.yaml uploads a report for each package with tests. It flags each report
+     * The coverage and mutation jobs upload a report for each package they test. They flag each report
      * with the package directory. Each report lists every package's src/ paths under /workspace.
      * A Codecov component combines the package flag and its src/ paths to show coverage from its own tests.
      * Codecov displays coverage without posting pull request statuses or comments.
@@ -720,6 +721,9 @@ final class Generator
                 patch: off
             fixes:
               - '/workspace/::'
+            flag_management:
+              default_rules:
+                carryforward: true
             component_management:
               individual_components:{$components}
 

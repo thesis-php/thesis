@@ -10,7 +10,7 @@ Read before writing code that depends on the operating system or on the size of 
   the code does not. Such code does not check `PHP_INT_SIZE`. A package that gets 64-bit only through a dependency
   does not repeat it.
 - A package without `php-64bit` is not guaranteed on 32-bit unless its manifest has `bit32Testing: true`.
-  That flag puts the package in the CI job `test-32-bit` (`PHP_VERSION=8.2 ARCH=386 make test-alone P=time`),
+  That flag adds 32-bit runs to the `test-alone` matrix (`PHP_VERSION=8.2 ARCH=386 make test-alone P=time`),
   and the package `AGENTS.md` says how the code stays exact on 32-bit. A change that makes such a package rely
   on 64-bit `int` adds `php-64bit` to its manifest and drops "64-bit or 32-bit" from its `README.md`,
   if there is one.

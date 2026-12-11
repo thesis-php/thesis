@@ -342,6 +342,7 @@ final readonly class GeneratorTest
 
         Assert
             ::string($files['.github/codecov.yaml'] ?? '')
+            ->contains("flag_management:\n  default_rules:\n    carryforward: true\n")
             ->endsWith(<<<'YAML'
                 component_management:
                   individual_components:

@@ -97,7 +97,8 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   indented deeper than the marker, the rest of the workflow is written by hand. An item of a matrix is a line
   of its own: a new package is a line of the diff, not a change in a line of 400 characters. No end marker:
   the indentation ends the key as it does in YAML. `sync` throws on a marker of an unknown job and on a matrix
-  without its marker.
+  without its marker. The Mutation tests workflow filters its generated `PACKAGES` list
+  against the diff before starting its package runners.
   Rejected: generating the whole workflow (its steps and comments in a heredoc of PHP), a job that lists
   the packages at run time (`ls packages/*/tests`: a runner more before the matrix, and it saw only the layout,
   not the manifests). The versions of `test-alone` are the minors from the lower bound of `php` of the manifest

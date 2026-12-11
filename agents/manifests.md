@@ -26,8 +26,9 @@ or changing the public API of a package that others use. How the generator works
   - the forms of issues in `.github/ISSUE_TEMPLATE/` (the dropdown of the split repositories),
   - `.github/codecov.yaml`: a component of Codecov per package with `tests/` (`tests.md`),
   - the matrices of the jobs of `ci.yaml` that run per package, each under its marker
-    (`Matrices`): `test-alone` (every PHP below the monorepo that `php` of the manifest allows),
-    `test-32-bit` (`bit32Testing`), `coverage` (`tests/` without `requireFullMsi`), `infect` (on PR and push for `requireFullMsi`),
+    (`Matrices`): `test-alone` (every PHP below the monorepo that `php` of the manifest allows, plus
+    the lowest and monorepo versions on 32-bit PHP for `bit32Testing`), `coverage` (`tests/` without `requireFullMsi`),
+  - the `infect` marker in `mutations.yaml`: packages with `requireFullMsi` for the Mutation tests workflow,
   - the package catalog in the root `AGENTS.md` and the table of packages in the root `README.md`,
     from the descriptions.
 - The configs of the tools take what a package says about itself from the manifests (`Monorepo::load(__DIR__)`),
