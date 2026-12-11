@@ -34,5 +34,5 @@ return new Manifest(
     ],
     optional: ['ext-intl', 'ext-sockets'],
     requireFullMsi: true,
-    documentation: new Documentation(group: ComponentGroup::Core, icon: 'globe'),
+    documentation: new Documentation(group: ComponentGroup::Core, icon: 'network'),
 );
