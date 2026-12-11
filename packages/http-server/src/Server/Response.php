@@ -19,11 +19,12 @@ use const Thesis\Http\EMPTY_HEADERS;
  * @api
  * @phpstan-import-type GeneratorChunks from Chunks
  * @phpstan-import-type HeadersInput from Headers
+ * @phpstan-import-type StatusCode from Status
  */
 final readonly class Response
 {
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      */
     public static function text(string|BodyReader $body, int $status = Status::OK): self
     {
@@ -34,7 +35,7 @@ final readonly class Response
     }
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      */
     public static function html(string|BodyReader $body, int $status = Status::OK): self
     {
@@ -45,7 +46,7 @@ final readonly class Response
     }
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @throws \JsonException if the value cannot be encoded
      */
     public static function json(mixed $value, int $status = Status::OK): self
@@ -116,7 +117,7 @@ final readonly class Response
     private PendingBody $pendingBody;
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @param HeadersInput $headers
      */
     public function __construct(
@@ -129,7 +130,7 @@ final readonly class Response
     }
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      */
     public function withStatus(int $status): self
     {

@@ -9,6 +9,7 @@ namespace Thesis\Http;
  * from 100 to 999 is valid too.
  *
  * @api
+ * @phpstan-type StatusCode int<100, 999>
  */
 final class Status
 {

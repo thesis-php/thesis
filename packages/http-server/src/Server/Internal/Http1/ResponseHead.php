@@ -19,6 +19,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  * and whether the connection stays open.
  *
  * @internal
+ * @phpstan-import-type StatusCode from Status
  */
 final readonly class ResponseHead
 {
@@ -106,7 +107,7 @@ final readonly class ResponseHead
     }
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @param Headers $headers message fields, including the optional Content-Length for an eligible HEAD or 304
      * @param ?non-negative-int $length the number of bytes in the body, null if the body is chunked
      *     or lasts until the connection is closed

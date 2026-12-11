@@ -23,6 +23,9 @@ use Thesis\Io\Buffer;
 use Thesis\Io\StreamClosed;
 use function Thesis\Http\Internal\collectBody;
 
+/**
+ * @phpstan-import-type StatusCode from Status
+ */
 #[Test]
 final readonly class EncodeResponseTest
 {
@@ -91,7 +94,7 @@ final readonly class EncodeResponseTest
 
     /**
      * @param non-empty-string $method
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      */
     #[DataSet(['HEAD', Status::OK])]
     #[DataSet(['GET', Status::NOT_MODIFIED])]
@@ -173,7 +176,7 @@ final readonly class EncodeResponseTest
 
     /**
      * @param non-empty-string $method
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @param array<non-empty-string, string> $headers
      */
     #[DataSet(['GET', Status::EARLY_HINTS, []])]

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implement streaming bodies with `Thesis\Http\BodyReader`, or use `Body\InMemory`, `Body\File` and `Body\Chunks`.
 - Add `Headers::withVary()` to merge field names when composing middleware.
 - Append field lines with `Response::withAddedHeaders()`.
-- Share immutable headers, HTTP methods and status codes across roles.
+- Share immutable headers, HTTP methods and status codes across roles. Import the PHPStan type `StatusCode` from `Status`.
 
 ### Removed
 

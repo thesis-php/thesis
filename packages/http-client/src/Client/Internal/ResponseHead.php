@@ -24,6 +24,7 @@ use function Thesis\Http\Internal\quote;
  * and whether the connection stays open.
  *
  * @internal
+ * @phpstan-import-type StatusCode from Status
  */
 final readonly class ResponseHead
 {
@@ -94,7 +95,7 @@ final readonly class ResponseHead
             ));
         }
 
-        /** @var int<100, 999> */
+        /** @var StatusCode */
         $status = (int) $status;
         $fields = Fields::parse($lines, $version, $maxFields);
         $headers = $fields->toHeaders();
@@ -128,7 +129,7 @@ final readonly class ResponseHead
     }
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @param Headers $headers message fields, including the declared representation length when present
      * @param ?non-negative-int $length the number of bytes in the body, null if the body is chunked
      *     or lasts until the connection is closed

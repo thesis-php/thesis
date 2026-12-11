@@ -6,6 +6,7 @@ namespace Thesis\Http\Client;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
+use Thesis\Http\Status;
 use Thesis\Io\ConcurrentRead;
 use function Thesis\Http\Internal\collectBody;
 use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
@@ -15,13 +16,14 @@ use const Thesis\Http\EMPTY_HEADERS;
 /**
  * @api
  * @phpstan-import-type HeadersInput from Headers
+ * @phpstan-import-type StatusCode from Status
  */
 final readonly class Response
 {
     public Headers $headers;
 
     /**
-     * @param int<100, 999> $status
+     * @param StatusCode $status
      * @param HeadersInput $headers
      */
     public function __construct(
