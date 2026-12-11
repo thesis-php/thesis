@@ -185,6 +185,8 @@ final class Headers implements \IteratorAggregate
             return $this->with('vary', '*');
         }
 
+        // withAdded expects a list and normalizes values in iteration order.
+        // @infection-ignore UnwrapArrayValues
         return $this->withAdded('vary', array_values($added));
     }
 
@@ -272,18 +274,26 @@ final class Headers implements \IteratorAggregate
         static $lines = [];
 
         if ($name === $lastName && $value === $lastValue) {
+            // Rebuilding this single field returns the same lines.
+            // @infection-ignore ReturnRemoval, ArrayOneItem
             return $lines;
         }
 
         $normalized = self::name($name);
         $result = [$normalized => [self::value($normalized, $value)]];
 
-        if (\strlen($name) + \strlen($value) <= 1024) {
+        // The length limit bounds retention. Cache hits and misses produce the same headers.
+        if (
+            /* @infection-ignore Plus, LessThanOrEqualTo, LessThanOrEqualToNegotiation */
+            \strlen($name) + \strlen($value) <= 1024
+        ) {
             $lastName = $name;
             $lastValue = $value;
             $lines = $result;
         }
 
+        // A single input field always produces one entry.
+        // @infection-ignore ArrayOneItem
         return $result;
     }
 

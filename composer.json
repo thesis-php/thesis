@@ -207,6 +207,7 @@
             "packages/async-trace/tests/helpers.php",
             "packages/cache/tests/helpers.php",
             "packages/exceptionally/tests/Exceptionally/helpers.php",
+            "packages/http/tests/Internal/Http1/helpers.php",
             "packages/http/tests/helpers.php",
             "packages/http-server/tests/Server/Internal/Http1/helpers.php",
             "packages/http-server/tests/helpers.php",

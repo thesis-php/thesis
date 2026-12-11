@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Internal\Http1;
+namespace Thesis\Http\Internal\Http1;
 
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Io\Buffer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\ReadFailed;
@@ -22,9 +21,15 @@ final class FixedLengthReaderTest
         $buffer = new Buffer(bytes: 'abcnext');
         $source = new ScriptedReader('');
         $reader = new FixedLengthReader($buffer, $source, size: 3);
+        $completed = 0;
+        $reader->onComplete = static function () use (&$completed) {
+            ++$completed;
+        };
 
         Assert::same($reader->read(1), 'a');
+        Assert::same($completed, 0);
         Assert::same(readAll($reader), 'bc');
+        Assert::same($completed, 1);
         Assert::same($reader->size, 3);
         Assert::same($buffer->peek(4), 'next');
         Assert::same($source->requests, []);

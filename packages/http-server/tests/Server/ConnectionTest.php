@@ -10,12 +10,12 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Http\Body\Chunks;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Internal\Connection;
-use Thesis\Http\Server\Internal\Http1\ScriptedReader;
 use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
@@ -153,10 +153,11 @@ final class ConnectionTest
     public function sendsTheHeadWhenTheBodyStopsBeingBufferedDuringReframing(?int $size): void
     {
         $output = new RecordingWriter();
-        $source = new ScriptedReader('a');
-        $source->beforeRead = static function () use ($output) {
+        $source = new Chunks(static function () use ($output) {
             Assert::true(str_contains($output->bytes, "Connection: close\r\n\r\n"));
-        };
+
+            yield 'a';
+        });
         $body = new StubBodyReader($source, $size);
         $clock = new class ($body) implements ClockInterface {
             private int $reads = 0;

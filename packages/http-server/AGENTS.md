@@ -366,6 +366,4 @@ The server heads live in `Server\Internal\Http1`. Client and server share HTTP/1
 
 - A rejection is asserted with its status and its whole message (`rejection()` in `tests/Server/Internal/Http1/helpers.php`),
   so a test fails when an input is rejected for a reason other than the one the test names.
-- Keep regression cases for ambiguous heads in `RequestHeadParseTest` and malformed chunks in `ChunkedTest`.
-- `ScriptedReader` returns its bytes in pieces and fails on demand: a codec is tested with every piece size
-  and with a failure before every read.
+- Keep regression cases for ambiguous request heads in `RequestHeadParseTest`.

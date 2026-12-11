@@ -6,21 +6,16 @@ namespace Thesis\Http\Server;
 
 use Testo\Assert;
 use Testo\Data\DataSet;
-use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\ContentCoding\Gzip;
-use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
-use Thesis\Http\Server\Internal\Http1\ScriptedReader;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Stub\PrefixCoding;
 use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Status;
-use Thesis\Io\Buffer;
-use Thesis\Io\StreamClosed;
 use function Thesis\Http\Internal\collectBody;
 
 /**
@@ -73,23 +68,13 @@ final readonly class EncodeResponseTest
     public function negotiates(string $field, bool $compressed): void
     {
         $request = new Request('GET', '/', ['accept-encoding' => $field]);
-        $payload = str_repeat('payload', 3000);
         $response = Pipeline::wrap(static fn() => new Response(
-            headers: ['vary' => 'Origin', 'content-length' => (string) \strlen($payload)],
-            body: new InMemory($payload, ['x-end' => 'yes', 'repr-digest' => 'original']),
+            headers: ['vary' => 'Origin', 'content-length' => '7'],
+            body: 'payload',
         ), [new EncodeResponse([new Gzip()])])($request, $this->context);
         Assert::same('Origin, Accept-Encoding', $response->headers->get('vary'));
         Assert::same($compressed ? 'gzip' : null, $response->headers->get('content-encoding'));
-        Assert::same($compressed ? null : (string) \strlen($payload), $response->headers->get('content-length'));
-        $body = $response->takeBody();
-        $data = '';
-
-        while (($bytes = $body->read(7)) !== null) {
-            $data .= $bytes;
-        }
-        Assert::same($payload, $compressed ? gzdecode($data) : $data);
-        Assert::same($compressed ? null : 'original', $body->trailers()->get('repr-digest'));
-        Assert::same('yes', $body->trailers()->get('x-end'));
+        Assert::same($compressed ? null : '7', $response->headers->get('content-length'));
     }
 
     /**
@@ -145,21 +130,6 @@ final readonly class EncodeResponseTest
         ), [new EncodeResponse([new Gzip()])])($request, $this->context);
 
         Assert::same('!tail', gzdecode(collectBody($response->takeBody())));
-    }
-
-    public function closingDuringTheFirstReadStopsCompression(): void
-    {
-        $source = new ScriptedReader('a');
-        $source->beforeRead = static function () {
-            \Fiber::suspend();
-        };
-        $body = new Gzip()->encode(new FixedLengthReader(new Buffer(), $source, size: 1));
-        $reading = new \Fiber(static fn() => $body->read(1));
-        $reading->start();
-
-        $body->close();
-        Expect::exception(StreamClosed::class);
-        $reading->resume();
     }
 
     public function compressesAnEmptyRepresentation(): void

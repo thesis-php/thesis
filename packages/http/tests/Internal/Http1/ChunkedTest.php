@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Http\Server\Internal\Http1;
+namespace Thesis\Http\Internal\Http1;
 
 use Testo\Assert;
 use Testo\Codecov\Covers;
@@ -10,19 +10,14 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Http\Headers;
-use Thesis\Http\Internal\Http1\ChunkedReader;
-use Thesis\Http\Server\Request;
-use Thesis\Http\Server\Response;
 use Thesis\Io\Buffer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\ReadFailed;
-use Thesis\Io\StringReader;
 use Thesis\Io\UnexpectedEof;
-use Uri\Rfc3986\Uri;
+use function Thesis\Http\failure;
 use function Thesis\Http\Internal\collectBody;
-use function Thesis\Http\Internal\Http1\encodeChunk;
-use function Thesis\Http\Internal\Http1\encodeLastChunk;
-use function Thesis\Http\thrown;
+use function Thesis\Http\lines;
+use const Thesis\Http\EMPTY_HEADERS;
 
 #[Test]
 #[Covers(ChunkedReader::class)]
@@ -33,13 +28,19 @@ final class ChunkedTest
     public function readsTrailersAfterTheLastChunk(): void
     {
         $reader = chunked("5\r\nhello\r\n0\r\nX-End: yes\r\n\r\n");
+        $completed = 0;
+        $reader->onComplete = static function () use (&$completed) {
+            ++$completed;
+        };
         Assert::same($reader->read(2), 'he');
         Assert::same($reader->read(8), 'llo');
+        Assert::same($completed, 0);
         Assert::null($reader->read(8));
         $fields = $reader->trailers();
         Assert::same($fields->get('x-end'), 'yes');
         Assert::same($reader->trailers()->toArray(), $fields->toArray());
         Assert::null($reader->read(1));
+        Assert::same($completed, 1);
     }
 
     public function rejectsAConcurrentReadWhileReadingTheChunkSize(): void
@@ -138,6 +139,13 @@ final class ChunkedTest
         Expect::exception(\LogicException::class)->withMessage('The trailer fields are still pending.');
 
         $reader->trailers();
+    }
+
+    public function returnsTheSharedEmptyTrailersWithoutAnyDataChunks(): void
+    {
+        $reader = chunked("0\r\n\r\n");
+        Assert::null($reader->read(1));
+        Assert::same($reader->trailers(), EMPTY_HEADERS);
     }
 
     public function readsAtMostMaxBytesAndNeverAcrossChunks(): void
@@ -263,44 +271,6 @@ final class ChunkedTest
         Assert::same($reader->requests, [10, 3, 3]);
     }
 
-    public function exposesTrailersOnTheRequestAfterTheReaderEnds(): void
-    {
-        $chunked = chunked("3\r\nabc\r\n0\r\nX-Checksum: 900150983cd24fb0\r\n\r\n");
-        $request = new Request(
-            method: 'POST',
-            uri: new Uri('http://example.com/'),
-            body: $chunked,
-        );
-
-        Assert::instanceOf(thrown(static fn() => $request->body->trailers()), \LogicException::class);
-        $chunks = $request->body->getIterator();
-        Assert::false($chunked->isComplete);
-        Assert::same(iterator_to_array($chunks), ['abc']);
-
-        Assert::true($chunked->isComplete);
-        Assert::same($request->body->trailers()->get('x-checksum'), '900150983cd24fb0');
-    }
-
-    public function readsRemainingRequestBodyThroughItsTrailers(): void
-    {
-        $buffer = new Buffer(bytes: "3\r\nabc\r\n0\r\nX-End: yes\r\n\r\nnext");
-        $body = new ChunkedReader($buffer, new StringReader(''));
-        $request = new Request('POST', new Uri('/'), body: $body);
-
-        Assert::same(iterator_to_array($request->body->getIterator(1)), ['a', 'b', 'c']);
-        $trailers = $request->body->trailers();
-        Assert::same($trailers->get('x-end'), 'yes');
-        Assert::same($request->body->trailers(), $trailers);
-        Assert::same($buffer->drain(), 'next');
-    }
-
-    public function truncatedBodyFailsWhileReadingTheWholePayload(): void
-    {
-        $response = new Response(body: chunked("3\r\nab"));
-        Expect::exception(ReadFailed::class);
-        collectBody($response->takeBody());
-    }
-
     public function goesOnAfterReadThatHasFailed(): void
     {
         $bytes = encodeChunk('hello') . encodeChunk(' world') . "0\r\nX-A: 1\r\nX-B: 2\r\n\r\n";
@@ -402,6 +372,7 @@ final class ChunkedTest
         yield 'space before' => [" 5\r\nhello\r\n", \sprintf($size, '" 5"')];
         yield 'space after' => ["5 \r\nhello\r\n", \sprintf($size, '"5 "')];
         yield 'empty extension' => ["5;\r\n", \sprintf($size, '"5;"')];
+        yield 'comma in extension name' => ["5;a,b\r\n", \sprintf($size, '"5;a,b"')];
         yield 'missing extension value' => ["5;a=\r\n", \sprintf($size, '"5;a="')];
         yield 'unterminated quoted value' => ["5;a=\"\r\n", \sprintf($size, '"5;a=\""')];
         yield 'letter after' => ["5g\r\nhello\r\n", \sprintf($size, '"5g"')];
@@ -482,14 +453,22 @@ final class ChunkedTest
         );
     }
 
-    public function checksTheEmptyTrailerLineAgainstItsLimitAfterBufferedData(): void
+    public function checksTheEmptyTrailerLineAgainstItsLimit(): void
     {
-        $buffer = new Buffer();
-        $buffer->write("1\r\na\r\n0\r\n\r\n");
-        $reader = new ChunkedReader($buffer, new ScriptedReader(''), maxTrailersLength: 1);
+        $wire = "1\r\na\r\n0\r\n\r\n";
 
-        Assert::same($reader->read(1), 'a');
-        Assert::same(rejection(static fn() => $reader->read(1)), '431: The trailers of a chunked body must be at most 1 bytes.');
+        foreach ([
+            [new Buffer(bytes: $wire), new ScriptedReader('')],
+            [new Buffer(), new ScriptedReader($wire, chunkSize: 1)],
+        ] as [$buffer, $source]) {
+            $reader = new ChunkedReader($buffer, $source, maxTrailersLength: 1);
+
+            Assert::same($reader->read(1), 'a');
+            Assert::same(
+                actual: rejection(static fn() => $reader->read(1)),
+                expected: '431: The trailers of a chunked body must be at most 1 bytes.',
+            );
+        }
     }
 
     public function acceptsTrailersAsLongAsLimit(): void

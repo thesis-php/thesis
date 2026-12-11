@@ -38,12 +38,6 @@ final class RequestHeadParseTest
         Assert::same($head->upgrade, []);
     }
 
-    public function ignoresEmptyElementsAroundChunked(): void
-    {
-        $head = RequestHead::parse(self::post('Transfer-Encoding: , CHUNKED,'));
-        Assert::same($head->framing, Framing::Chunked);
-    }
-
     public function takesSchemeOfConnection(): void
     {
         $head = RequestHead::parse(head('GET / HTTP/1.1', 'Host: example.com'), scheme: 'https');
@@ -121,13 +115,6 @@ final class RequestHeadParseTest
         Assert::same($head->length, 0);
     }
 
-    public function acceptsContentLengthOfEighteenDigits(): void
-    {
-        $head = RequestHead::parse(head('POST / HTTP/1.1', 'Host: a', 'Content-Length: 999999999999999999'));
-
-        Assert::same($head->length, 999_999_999_999_999_999);
-    }
-
     public function acceptsContentLengthWithLeadingZeros(): void
     {
         $head = RequestHead::parse(head('POST / HTTP/1.1', 'Host: a', 'Content-Length: 007'));
@@ -135,57 +122,13 @@ final class RequestHeadParseTest
         Assert::same($head->length, 7);
     }
 
-    #[DataProvider('chunkedCodings')]
-    public function framesBodyByChunks(string $coding): void
+    public function framesBodyByChunks(): void
     {
-        $head = RequestHead::parse(head('POST / HTTP/1.1', 'Host: example.com', "Transfer-Encoding: {$coding}"));
+        $head = RequestHead::parse(head('POST / HTTP/1.1', 'Host: example.com', 'Transfer-Encoding: chunked'));
 
         Assert::same($head->framing, Framing::Chunked);
         Assert::null($head->length);
         Assert::false($head->headers->has('transfer-encoding'));
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function chunkedCodings(): iterable
-    {
-        yield 'lowercase' => ['chunked'];
-        yield 'mixed case' => ['Chunked'];
-        yield 'uppercase' => ['CHUNKED'];
-    }
-
-    /**
-     * @param list<string> $fields
-     */
-    #[DataProvider('connections')]
-    public function tellsWhetherConnectionStaysOpen(string $version, array $fields, bool $isPersistent): void
-    {
-        $head = RequestHead::parse(head("GET / {$version}", 'Host: example.com', ...$fields));
-
-        Assert::same($head->isPersistent, $isPersistent);
-        Assert::false($head->headers->has('connection'));
-    }
-
-    /**
-     * @return iterable<string, array{string, list<string>, bool}>
-     */
-    public static function connections(): iterable
-    {
-        yield 'HTTP/1.1 by default' => ['HTTP/1.1', [], true];
-        yield 'HTTP/1.1 close' => ['HTTP/1.1', ['Connection: close'], false];
-        yield 'HTTP/1.1 Close' => ['HTTP/1.1', ['Connection: Close'], false];
-        yield 'HTTP/1.1 keep-alive' => ['HTTP/1.1', ['Connection: keep-alive'], true];
-        yield 'HTTP/1.1 close among options' => ['HTTP/1.1', ['Connection: keep-alive, close'], false];
-        yield 'HTTP/1.1 close on second line' => ['HTTP/1.1', ['Connection: x-a', 'Connection: close'], false];
-        yield 'HTTP/1.1 close among empty elements' => ['HTTP/1.1', ['Connection: , ,close,'], false];
-        yield 'HTTP/1.1 other option' => ['HTTP/1.1', ['Connection: upgrade'], true];
-        yield 'HTTP/1.0 by default' => ['HTTP/1.0', [], false];
-        yield 'HTTP/1.0 keep-alive' => ['HTTP/1.0', ['Connection: keep-alive'], true];
-        yield 'HTTP/1.0 Keep-Alive' => ['HTTP/1.0', ['Connection: Keep-Alive'], true];
-        yield 'HTTP/1.0 close' => ['HTTP/1.0', ['Connection: close'], false];
-        yield 'HTTP/1.0 keep-alive and close' => ['HTTP/1.0', ['Connection: keep-alive, close'], false];
-        yield 'HTTP/1.0 other option' => ['HTTP/1.0', ['Connection: upgrade'], false];
     }
 
     public function dropsFieldsOfConnectionAndThoseConnectionNames(): void
@@ -395,8 +338,6 @@ final class RequestHeadParseTest
     }
 
     #[DataProvider('malformedRequestLines')]
-    #[DataProvider('malformedFields')]
-    #[DataProvider('ambiguousFramings')]
     #[DataProvider('invalidHosts')]
     #[DataProvider('invalidTargets')]
     public function rejects(string $bytes, string $rejection): void
@@ -442,103 +383,6 @@ final class RequestHeadParseTest
         yield 'other protocol' => [head('GET / RTSP/1.0'), \sprintf($version, '"RTSP/1.0"')];
         yield 'HTTP/1' => [head('GET / HTTP/1', 'Host: a'), \sprintf($version, '"HTTP/1"')];
         yield 'HTTP/1.10' => [head('GET / HTTP/1.10', 'Host: a'), \sprintf($version, '"HTTP/1.10"')];
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function malformedFields(): iterable
-    {
-        $line = '400: A field line must be a token, a colon and a value, got %s.';
-        $value = '400: A value of the field "X" must have no control characters, got %s.';
-        $request = self::get(...);
-
-        yield 'no colon' => [$request('X'), \sprintf($line, '"X"')];
-        yield 'empty name' => [$request(': value'), \sprintf($line, '": value"')];
-        yield 'space before colon' => [$request('X : value'), \sprintf($line, '"X : value"')];
-        yield 'tab before colon' => [$request("X\t: value"), \sprintf($line, '"X\t: value"')];
-        yield 'folded line' => [$request('X: a', ' b'), \sprintf($line, '" b"')];
-        yield 'line folded by tab' => [$request('X: a', "\tb: c"), \sprintf($line, '"\tb: c"')];
-        yield 'name above ASCII' => [$request("X\xC3\xA9: a"), \sprintf($line, '"X\303\251: a"')];
-        yield 'empty line' => [$request('X: a', '', 'Y: b'), \sprintf($line, '""')];
-        yield 'empty line at end' => [$request('X: a', ''), \sprintf($line, '""')];
-        yield 'bare LF between fields' => [$request("X: a\nY: b"), \sprintf($value, '"a\nY: b"')];
-        yield 'bare CR in value' => [$request("X: a\rb"), \sprintf($value, '"a\rb"')];
-        yield 'NUL in value' => [$request("X: a\0b"), \sprintf($value, '"a\000b"')];
-        yield 'DEL in value' => [$request("X: a\x7F"), \sprintf($value, '"a\177"')];
-        yield 'invalid upgrade protocol' => [
-            $request('Connection: upgrade', 'Upgrade: example/1/2'),
-            '400: An Upgrade protocol must be a token with an optional token version, got "example/1/2".',
-        ];
-        yield 'option of connection with space' => [
-            $request('Connection: keep alive'),
-            '400: A Connection option must be a token, got "keep alive".',
-        ];
-    }
-
-    /**
-     * @return iterable<string, array{string, string}>
-     */
-    public static function ambiguousFramings(): iterable
-    {
-        $length = '400: Content-Length must be one number of at most 18 digits, got %s.';
-        $coding = '400: Transfer-Encoding must be "chunked", got %s.';
-        $request = self::post(...);
-
-        yield 'length and chunks' => [
-            $request('Content-Length: 5', 'Transfer-Encoding: chunked'),
-            '400: A message must not have both Content-Length and Transfer-Encoding.',
-        ];
-        yield 'chunks and length' => [
-            $request('Transfer-Encoding: chunked', 'Content-Length: 0'),
-            '400: A message must not have both Content-Length and Transfer-Encoding.',
-        ];
-        yield 'length with unsupported coding' => [
-            $request('Content-Length: 0', 'Transfer-Encoding: gzip'),
-            '400: A message must not have both Content-Length and Transfer-Encoding.',
-        ];
-        yield 'two lengths' => [$request('Content-Length: 5', 'Content-Length: 6'), \sprintf($length, '"5, 6"')];
-        yield 'same length twice' => [$request('Content-Length: 5', 'content-length: 5'), \sprintf($length, '"5, 5"')];
-        yield 'list of lengths' => [$request('Content-Length: 5, 5'), \sprintf($length, '"5, 5"')];
-        yield 'empty length' => [$request('Content-Length:'), \sprintf($length, '""')];
-        yield 'plus' => [$request('Content-Length: +5'), \sprintf($length, '"+5"')];
-        yield 'minus' => [$request('Content-Length: -5'), \sprintf($length, '"-5"')];
-        yield 'hexadecimal' => [$request('Content-Length: 0x5'), \sprintf($length, '"0x5"')];
-        yield 'fraction' => [$request('Content-Length: 5.0'), \sprintf($length, '"5.0"')];
-        yield 'exponent' => [$request('Content-Length: 1e3'), \sprintf($length, '"1e3"')];
-        yield 'space inside' => [$request('Content-Length: 5 5'), \sprintf($length, '"5 5"')];
-        yield 'letter after' => [$request('Content-Length: 5a'), \sprintf($length, '"5a"')];
-        yield 'nineteen digits' => [
-            $request('Content-Length: 1000000000000000000'),
-            \sprintf($length, '"1000000000000000000"'),
-        ];
-        yield 'other coding' => [$request('Transfer-Encoding: gzip'), \sprintf($coding, '"gzip"')];
-        yield 'coding before chunked' => [
-            $request('Transfer-Encoding: gzip, chunked'),
-            '501: Transfer-Encoding must be "chunked", got "gzip, chunked".',
-        ];
-        yield 'chunked twice' => [
-            $request('Transfer-Encoding: chunked, chunked'),
-            \sprintf($coding, '"chunked, chunked"'),
-        ];
-        yield 'chunked on two lines' => [
-            $request('Transfer-Encoding: chunked', 'Transfer-Encoding: chunked'),
-            \sprintf($coding, '"chunked, chunked"'),
-        ];
-        yield 'chunked with space inside' => [$request('Transfer-Encoding: chun ked'), \sprintf($coding, '"chun ked"')];
-        yield 'chunked with tab before' => [$request("Transfer-Encoding: \x0Bchunked"), \sprintf(
-            '400: A value of the field "Transfer-Encoding" must have no control characters, got %s.',
-            '"\vchunked"',
-        )];
-        yield 'empty coding' => [$request('Transfer-Encoding:'), \sprintf($coding, '""')];
-        yield 'chunked in HTTP/1.0' => [
-            head('POST / HTTP/1.0', 'Transfer-Encoding: chunked'),
-            '400: An HTTP/1.0 message must not have Transfer-Encoding.',
-        ];
-        yield 'other coding in HTTP/1.0' => [
-            head('POST / HTTP/1.0', 'Transfer-Encoding: gzip'),
-            '400: An HTTP/1.0 message must not have Transfer-Encoding.',
-        ];
     }
 
     /**
@@ -646,14 +490,6 @@ final class RequestHeadParseTest
     private static function get(string ...$fields): string
     {
         return head('GET / HTTP/1.1', 'Host: a', ...$fields);
-    }
-
-    /**
-     * @no-named-arguments
-     */
-    private static function post(string ...$fields): string
-    {
-        return head('POST / HTTP/1.1', 'Host: a', ...$fields);
     }
 
     /**

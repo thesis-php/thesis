@@ -7,12 +7,65 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Http\Body\Chunks;
+use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
+use function Thesis\Async\async;
+use function Thesis\Async\throwIfCancelled;
 
 #[Test]
 final class ChunksTest
 {
+    public static function releasesTheGeneratorAndPreservesItsFailureAsTheCause(): void
+    {
+        $error = new \RuntimeException('Chunk failed.');
+        $produce = static function () use ($error) {
+            yield 'x';
+
+            throw $error;
+        };
+        $chunks = $produce();
+        $reference = \WeakReference::create($chunks);
+        $body = new Chunks($chunks);
+        unset($chunks);
+
+        Assert::same($body->read(1), 'x');
+        Expect::exception(ReadFailed::class)->withPrevious($error);
+
+        try {
+            $body->read(1);
+        } finally {
+            Assert::null($reference->get());
+        }
+    }
+
+    public static function preservesCancellationObservedByTheGenerator(): void
+    {
+        async(static function (Group $group) {
+            $produce = static function () use ($group) {
+                $group->cancelChildren();
+                throwIfCancelled();
+
+                yield 'x';
+            };
+            $chunks = $produce();
+            $reference = \WeakReference::create($chunks);
+            $body = new Chunks($chunks);
+            unset($chunks);
+            $reading = $group->task(static fn() => $body->read(1));
+
+            Expect::exception(TaskCancelled::class);
+
+            try {
+                $reading->await();
+            } finally {
+                Assert::null($reference->get());
+            }
+        });
+    }
+
     public static function readsOnlyAsFarAsRequested(): void
     {
         $advanced = false;

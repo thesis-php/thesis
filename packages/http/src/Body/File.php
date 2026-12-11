@@ -20,7 +20,7 @@ final class File extends FileReader
      */
     public function __construct(string $path)
     {
-        $file = new OpenedFile($path);
+        $file = OpenedFile::open($path);
         parent::__construct($file, 0, $file->size);
     }
 }

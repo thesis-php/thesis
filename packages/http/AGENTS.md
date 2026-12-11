@@ -4,6 +4,13 @@
 
 The client and server depend on the shared headers, cookies, body readers and HTTP/1 framing in this package.
 
+- Test shared types and wire formats here. Client and server tests cover how their messages and connections
+  use them, including how a framing or content-coding error reaches the caller or the peer.
+- Keep malformed chunk cases in `ChunkedTest`. Its `ScriptedReader` tests the decoder with every piece size
+  and with a failure before every read.
+- A file body can return fewer bytes than requested. Infection's file wrapper can make a large regular-file
+  read return 8192 bytes. A test that expects the whole block in one read falsely kills unrelated mutants.
+
 - Trailer fields may be pending until the reader finishes.
 - Only client requests retain a replay source. Once a server response hands off its body, keeping response metadata
   must not keep the payload alive.

@@ -41,6 +41,7 @@ jobs:
             exceptionally
             formatter
             hot-reload
+            http
             io
             logger
             net

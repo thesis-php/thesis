@@ -92,6 +92,8 @@ final class Chunks extends ExclusiveReader implements BodyReader
             }
 
             if (!$chunks->valid()) {
+                // Repeated EOF reads would retrieve the same generator return value.
+                // @infection-ignore AssignCoalesce
                 $this->trailers ??= $chunks->getReturn() ?? EMPTY_HEADERS;
 
                 return null;

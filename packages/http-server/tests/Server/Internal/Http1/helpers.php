@@ -5,27 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal\Http1;
 
 use Thesis\Http\Headers;
-use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Server\Response;
-use Thesis\Io\Buffer;
-use Thesis\Io\Reader;
-
-/**
- * `readAll()` reads the reader to its end, asking for at most $max bytes at a time.
- *
- * @param positive-int $max
- */
-function readAll(Reader $reader, int $max = 65_536): string
-{
-    $bytes = '';
-
-    while (($chunk = $reader->read($max)) !== null) {
-        $bytes .= $chunk;
-    }
-
-    return $bytes;
-}
 
 /**
  * The lines of the headers as pairs of a name and a value, in the order of iteration. Not an array
@@ -100,14 +81,6 @@ function requestHead(string $requestLine, string ...$fields): RequestHead
     }
 
     return RequestHead::parse(head($requestLine, ...$fields));
-}
-
-/**
- * A ChunkedReader over the given bytes, with the default limits.
- */
-function chunked(string $bytes): ChunkedReader
-{
-    return new ChunkedReader(new Buffer(), new ScriptedReader($bytes));
 }
 
 /**

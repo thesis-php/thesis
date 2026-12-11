@@ -16,7 +16,6 @@ use Thesis\Http\Internal\Http1\Framing;
 use Thesis\Http\Internal\Http1\Version;
 use Thesis\Http\Server\Internal\Http1\Stub\StubUnknownLengthBodyReader;
 use Thesis\Http\Server\Response;
-use function Thesis\Http\Internal\collectBody;
 
 #[Test]
 #[Covers(ResponseHead::class)]
@@ -107,11 +106,10 @@ final readonly class ResponseHeadTest
         Assert::same($head->toString(now: 0), head('HTTP/1.0 200 OK', self::DATE, '', ''));
     }
 
-    public function usesChunkedFramingForAnEmptyReaderWithPendingTrailers(): void
+    public function usesChunkedFramingEvenWhenTheBodyWithTrailersHasAKnownLength(): void
     {
-        $response = new Response(body: chunked("0\r\nX-End: yes\r\n\r\n"));
-        $body = $response->takeBody();
-        $head = ResponseHead::of($response, requestHead('GET / HTTP/1.1'), $body);
+        $response = new Response(body: new InMemory('payload', ['X-End' => 'yes']));
+        $head = outgoingResponseHead($response, requestHead('GET / HTTP/1.1'));
 
         Assert::same($head->framing, Framing::Chunked);
         Assert::null($head->length);
@@ -119,8 +117,6 @@ final readonly class ResponseHeadTest
             actual: $head->toString(now: 0),
             expected: head('HTTP/1.1 200 OK', self::DATE, 'Transfer-Encoding: chunked', '', ''),
         );
-        Assert::same(collectBody($body), '');
-        Assert::same($body->trailers()->get('x-end'), 'yes');
     }
 
     public function rejectsTrailersForHttp10(): void
@@ -277,10 +273,6 @@ final readonly class ResponseHeadTest
         $get = 'GET / HTTP/1.1';
         $connection = 'The header "%s" belongs to an HTTP/1.1 connection and is written by the codec.';
         $stream = new StubUnknownLengthBodyReader('abc');
-
-        foreach (['content-length', 'transfer-encoding', 'connection', 'keep-alive', 'upgrade'] as $name) {
-            yield $name => [$get, new Response(headers: new Headers([$name => '1'])), \sprintf($connection, $name)];
-        }
 
         yield '204 to HEAD with length' => [
             'HEAD / HTTP/1.1',

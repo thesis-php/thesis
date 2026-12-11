@@ -34,6 +34,7 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
      * Any 15-digit hexadecimal size fits in a signed 64-bit integer.
      */
     private const int MAX_SIZE_DIGITS = 15;
+    private const string EMPTY_END = "\r\n0\r\n\r\n";
 
     public bool $isBuffered {
         get => false;
@@ -175,9 +176,13 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
         if (!$this->isLastChunkRead) {
             if ($this->hasPendingChunkTerminator) {
                 // A buffered last chunk without extensions or trailers ends the body in one step.
-                if ($this->maxSizeLineLength >= 3 && $this->maxTrailersLength >= 2
-                    && $this->buffer->count() >= 7 && $this->buffer->peek(7) === "\r\n0\r\n\r\n") {
-                    $this->buffer->skip(7);
+                // At either exact limit the regular parser consumes the same terminator and empty trailers.
+                if (
+                    /* @infection-ignore GreaterThanOrEqualTo */ $this->maxTrailersLength >= 2
+                    && /* @infection-ignore GreaterThanOrEqualTo */ $this->buffer->count() >= \strlen(self::EMPTY_END)
+                    && $this->buffer->peek(\strlen(self::EMPTY_END)) === self::EMPTY_END
+                ) {
+                    $this->buffer->skip(\strlen(self::EMPTY_END));
                     $this->trailers = EMPTY_HEADERS;
 
                     return 0;

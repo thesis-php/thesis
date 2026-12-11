@@ -39,4 +39,5 @@ return new Manifest(
     ],
     suggest: ['ext-zlib' => 'To encode and decode gzip and deflate bodies'],
     optional: ['ext-zlib'],
+    requireFullMsi: true,
 );

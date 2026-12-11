@@ -147,7 +147,7 @@ final readonly class StaticFiles
         }
 
         try {
-            $opened = new OpenedFile($file);
+            $opened = OpenedFile::open($file);
         } catch (ReadFailed) {
             return $context->errorHandler->handleError(Status::NOT_FOUND, $request);
         }

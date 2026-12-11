@@ -27,7 +27,7 @@ final readonly class OpenedFile
 
     public bool $canCache;
 
-    public function __construct(string $path)
+    public static function open(string $path): self
     {
         error_clear_last();
         $file = @realpath($path);
@@ -35,12 +35,20 @@ final readonly class OpenedFile
         if ($file === false || !@is_file($file)) {
             throw new ReadFailed(self::lastError("Not a regular file: '{$path}'."));
         }
-        error_clear_last();
         $handle = @fopen($file, 'r');
 
         if ($handle === false) {
             throw new ReadFailed(self::lastError("Cannot open file '{$path}'."));
         }
+
+        return new self($handle, $path);
+    }
+
+    /**
+     * @param resource $handle
+     */
+    public function __construct(mixed $handle, string $path)
+    {
         error_clear_last();
         $now = time();
         $stat = @fstat($handle);

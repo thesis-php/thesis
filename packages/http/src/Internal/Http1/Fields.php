@@ -312,7 +312,9 @@ final readonly class Fields
             throw new MalformedMessage('An HTTP/1.0 message must not have Transfer-Encoding.');
         }
 
-        if (\count($values) === 1 && strtolower($values[0]) === 'chunked') {
+        if (\count($values) === 1 && $values[0] === 'chunked') {
+            // The list parser below accepts the same single coding.
+            // @infection-ignore ReturnRemoval
             return true;
         }
 
