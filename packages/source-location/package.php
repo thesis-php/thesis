@@ -13,7 +13,7 @@ return new Manifest(
     version: '0.2',
     keywords: ['php', 'source-location', 'backtrace', 'debugging'],
     require: [
-        new Dependency('php', '^8.4'),
+        new Dependency('php', '^8.4', purpose: 'Uses closure declaration names in stack frames.'),
     ],
     requireDev: [
         new Dependency('composer-runtime-api', '^2.1'),
