@@ -58,6 +58,15 @@ import DefaultTheme from 'vitepress/theme';
 }
 
 @media (min-width: 960px) {
+  :global(#app) {
+    --doc-column-top-gap: 24px;
+  }
+
+  :global(#app .VPSidebar .group:first-of-type),
+  :global(#app .VPDoc) {
+    padding-top: var(--doc-column-top-gap);
+  }
+
   :global(#app .VPNavBar) {
     background-color: var(--vp-nav-bg-color);
   }
@@ -99,9 +108,30 @@ import DefaultTheme from 'vitepress/theme';
   :global(#app .VPSidebar .curtain) {
     display: none;
   }
+
+  :global(.VPSidebar .VPSidebarItem .text) {
+    padding-block: 3px;
+    line-height: 20px;
+  }
+
+  :global(.VPSidebar .VPSidebarItem .caret) {
+    height: 26px;
+  }
+
+  :global(.VPSidebar .group + .group) {
+    padding-top: 6px;
+  }
+
+  :global(.VPSidebar .group > .VPSidebarItem.level-0) {
+    padding-bottom: 6px;
+  }
 }
 
 @media (min-width: 1280px) {
+  :global(.VPDoc .aside-container) {
+    padding-top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px) + var(--vp-doc-top-height, 0px) + var(--doc-column-top-gap));
+  }
+
   :global(.VPNavBar .content-body > .social-links) {
     margin-right: 0;
   }
@@ -168,8 +198,13 @@ import DefaultTheme from 'vitepress/theme';
 
 :global(.component-list h2) {
   margin: 18px 0 var(--divider-gap);
-  font-size: 18px;
-  font-weight: 600;
+}
+
+:global(.component-list h2),
+:global(#app .VPSidebarItem.level-0 > .item > .text) {
+  color: color-mix(in srgb, var(--vp-c-text-2) 70%, var(--vp-c-text-3));
+  font-size: 12px;
+  font-weight: 500;
 }
 
 :global(.component-list ul) {
