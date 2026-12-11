@@ -22,6 +22,7 @@ use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\RequestBody;
 use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
@@ -186,7 +187,7 @@ final class Exchange
             $response = $handler($request, $context);
             $body = $response->takeBody();
 
-            return $this->sendResponse($response, $body);
+            return $this->sendResponse($response, $body, $request->body);
         } catch (Cancelled $error) {
             throw $error;
         } catch (\Throwable $error) {
@@ -226,7 +227,7 @@ final class Exchange
         }
     }
 
-    private function sendResponse(Response $response, BodyReader $body): bool
+    private function sendResponse(Response $response, BodyReader $body, RequestBody $requestBody): bool
     {
         if ($this->continue?->failure !== null) {
             throw $this->continue->failure;
@@ -260,8 +261,11 @@ final class Exchange
         }
 
         $ignoresBody = $reply->length === 0 || $body->isBuffered;
+        $bufferedInput = $this->decoder instanceof FixedLengthReader && $this->decoder->isFullyBuffered
+            ? $this->decoder
+            : null;
         $mustClose = $this->continue?->isPending === true || !$this->connection->canAcceptNextRequest
-            || ($ignoresBody && !$this->isBodyComplete);
+            || ($ignoresBody && !$this->isBodyComplete && ($bufferedInput === null || $requestBody->isClaimed));
 
         $reframe = $reply->isPersistent && $mustClose;
 
@@ -285,6 +289,12 @@ final class Exchange
         );
 
         $this->responseWritten = true;
+
+        // A streaming response can claim the request body during writeResponse().
+        if ($reply->isPersistent && $bufferedInput !== null && !$requestBody->isClaimed) {
+            $requestBody->transferBody();
+            $bufferedInput->skipBuffered();
+        }
 
         return $reply->isPersistent && $this->isBodyComplete;
     }

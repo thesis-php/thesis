@@ -8,6 +8,7 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Http\Body\Chunks;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
@@ -175,7 +176,31 @@ final class MessageTest
 
         Assert::same($chunks, [$first, 'b']);
         Expect::exception(\LogicException::class);
-        iterator_count($body);
+        $body->drain();
+    }
+
+    public function drainingReadsThroughTheFinalTrailers(): void
+    {
+        $fields = new Headers(['x-end' => 'yes']);
+        $chunks = static function () use ($fields) {
+            yield 'first';
+            yield 'second';
+
+            return $fields;
+        };
+        $body = new Request('POST', '/', body: new Chunks($chunks))->body;
+        $body->drain();
+
+        Assert::same($body->trailers(), $fields);
+    }
+
+    public function drainingAnEmptyBodyClaimsIt(): void
+    {
+        $body = new Request('GET', '/')->body;
+        $body->drain();
+
+        Expect::exception(\LogicException::class);
+        $body->readBytes();
     }
 
     public function openingChunksClaimsTheBodyBeforeIteration(): void

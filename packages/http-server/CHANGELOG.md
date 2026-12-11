@@ -11,6 +11,8 @@ Install `thesis/http-server` to use the server.
 
 ### Changed
 
+- Keep HTTP/1 connections open when an unclaimed fixed-length request body is already buffered.
+
 - Catch `ValueError` for invalid routes, CORS options, content coding registrations and static file roots or indexes.
 
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
@@ -39,6 +41,8 @@ Install `thesis/http-server` to use the server.
   Return 204 for server-wide OPTIONS and 501 for CONNECT.
 
 ### Added
+
+- Read and discard a request body with `RequestBody::drain()`.
 
 - Accept a request ID string or a lazy generator on each request and include it in both access log records.
   Add `AddRequestIdToResponse` to send the same ID in a configurable response header.

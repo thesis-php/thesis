@@ -8,6 +8,7 @@ use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
+use Thesis\Io\IoException;
 use function Thesis\exceptionally;
 use function Thesis\Http\Internal\collectBody;
 use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
@@ -24,7 +25,10 @@ final class RequestBody implements \IteratorAggregate
 {
     private readonly BodyReader $body;
 
-    private bool $claimed = false;
+    /**
+     * @internal
+     */
+    public private(set) bool $isClaimed = false;
 
     private bool $transferred = false;
 
@@ -58,6 +62,29 @@ final class RequestBody implements \IteratorAggregate
             $this->finalTrailers = $body->trailers();
 
             return $bytes;
+        } finally {
+            $body->close();
+        }
+    }
+
+    /**
+     * Reads the body to the end and discards each chunk.
+     *
+     * @throws IoException if reading the body fails
+     * @throws \LogicException if the body was already claimed
+     */
+    public function drain(): void
+    {
+        $body = $this->claimBody();
+
+        if ($body === EMPTY_BODY) {
+            return;
+        }
+
+        try {
+            while ($body->read(8192) !== null);
+
+            $this->finalTrailers = $body->trailers();
         } finally {
             $body->close();
         }
@@ -184,18 +211,18 @@ final class RequestBody implements \IteratorAggregate
      */
     public function drainIfUnclaimed(): void
     {
-        if (!$this->claimed && $this->body !== EMPTY_BODY) {
-            iterator_count($this);
+        if (!$this->isClaimed && $this->body !== EMPTY_BODY) {
+            $this->drain();
         }
     }
 
     private function claimBody(): BodyReader
     {
-        if ($this->claimed) {
+        if ($this->isClaimed) {
             throw new \LogicException('The message body has already been taken.');
         }
 
-        $this->claimed = true;
+        $this->isClaimed = true;
 
         return $this->body;
     }

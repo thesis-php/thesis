@@ -50,6 +50,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 - RequestBody implements IteratorAggregate. Obtaining its iterator, calling a read method and Request::echo() share one claim on the
   incoming body. Calling RequestBody::trailers() never claims or advances the body. Failure keeps the claim.
+  Keep the generator in a separate method. A `yield` inside `getIterator()` would delay the claim until iteration starts.
 - URL-encoded forms share the request body handoff. A PHP input limit must fail the whole form because partial fields could change its meaning.
   With `display_errors` enabled, PHP drops fields over `max_input_nesting_level` without raising a warning.
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
@@ -268,7 +269,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   `BodyReader` only for chunked input.
 - Keep full duplex implicit. Echo already transfers the reader, and a response wrapper can keep reading it.
   Defer a public opt-in on the request, body or context until another use case needs one.
-- Close after an unread body. Draining it would compete with any outstanding application read and would need
+- After writing a persistent response, skip an unclaimed fixed-length body already in the connection buffer.
+  The HTTP Arena example explicitly drains `/spec/headers` because Arena requires it to read and discard every body.
+  Check the claim again after the write because a streaming response may take the body. Preserve pipelined bytes.
+  Close after other unread bodies. Draining them would compete with any outstanding application read and would need
   a separate size limit and deadline. With `Expect: 100-continue`, reading just to discard would invite an upload
   the handler already rejected. A handler can return 403 immediately and let the server close the connection.
 

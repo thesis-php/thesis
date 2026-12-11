@@ -97,10 +97,48 @@ final class ExchangeTest
         );
     }
 
-    public function advertisesClosureWhenReturningAnEmptyResponseWithAnUnreadBody(): void
+    public function closesForABufferedBodyWithPendingContinueOrChunkedFraming(): void
+    {
+        foreach ([
+            "Expect: 100-continue\r\nContent-Length: 3\r\n\r\nabc",
+            "Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
+        ] as $body) {
+            $output = new RecordingWriter();
+            $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\n{$body}");
+            $connection = new Connection($input, $output, new Config('/test.sock'));
+            $connection->run(serverContext(), static fn() => new Response());
+
+            Assert::same(
+                actual: withoutResponseDate($output->bytes),
+                expected: "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        }
+    }
+
+    public function skipsOnlyTheUnclaimedBufferedBodyBeforeTheNextRequest(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc");
+        $input = new StringReader(
+            bytes: "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
+                . "GET /next HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
+        );
+        $connection = new Connection($input, $output, new Config('/test.sock'));
+        $connection->run(
+            context: serverContext(),
+            handler: static fn(Request $request) => new Response(body: $request->uri->getRawPath()),
+        );
+
+        Assert::same(
+            actual: withoutResponseDate($output->bytes),
+            expected: "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n/"
+                . "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\n/next",
+        );
+    }
+
+    public function advertisesClosureWhenOnlyPartOfTheUnreadBodyIsBuffered(): void
+    {
+        $output = new RecordingWriter();
+        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => new Response());
@@ -108,6 +146,28 @@ final class ExchangeTest
         Assert::same(
             actual: withoutResponseDate($output->bytes),
             expected: "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+    }
+
+    public function leavesBufferedInputForAStreamingResponse(): void
+    {
+        $output = new RecordingWriter();
+        $input = new StringReader(
+            bytes: "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
+                . "GET /next HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
+        );
+        $connection = new Connection($input, $output, new Config('/test.sock'));
+        $connection->run(
+            context: serverContext(),
+            handler: static fn(Request $request) => $request->method === 'POST'
+                ? new Response(body: new Chunks($request->body))
+                : new Response(),
+        );
+
+        Assert::same(
+            actual: withoutResponseDate($output->bytes),
+            expected: "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n"
+                . "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
         );
     }
 

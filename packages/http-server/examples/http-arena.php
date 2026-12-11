@@ -111,7 +111,7 @@ $router = new Router([
         body: $request->body->readBytes(limit: $maxBodyBytes),
     )),
     new Route([Method::GET, Method::POST], '/spec/headers', static function (Request $request) {
-        iterator_count($request->body);
+        $request->body->drain();
 
         $lines = [];
         $host = $request->uri->getRawHost();

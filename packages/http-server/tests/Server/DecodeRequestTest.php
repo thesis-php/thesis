@@ -59,7 +59,7 @@ final class DecodeRequestTest
         $raw = gzdeflate('abc');
         \assert($encoded !== false && $raw !== false);
         $read = static function (Request $request) {
-            iterator_count($request->body);
+            $request->body->drain();
 
             return new Response(204);
         };

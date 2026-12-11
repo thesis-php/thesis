@@ -77,14 +77,30 @@ final class FixedLengthReader extends ExclusiveReader implements BodyReader
 
         /** @var non-negative-int a reader gives at most the bytes it is asked for */
         $remaining = $this->remaining - \strlen($bytes);
-        $this->remaining = $remaining;
 
         if ($remaining === 0) {
-            $this->onComplete?->__invoke();
-            $this->onComplete = null;
+            $this->complete();
+        } else {
+            $this->remaining = $remaining;
         }
 
         return $bytes;
+    }
+
+    /**
+     * The connection owns the unclaimed body and has all its bytes in the buffer.
+     */
+    public function skipBuffered(): void
+    {
+        $this->buffer->skip($this->remaining);
+        $this->complete();
+    }
+
+    private function complete(): void
+    {
+        $this->remaining = 0;
+        $this->onComplete?->__invoke();
+        $this->onComplete = null;
     }
 
     public function trailers(): Headers

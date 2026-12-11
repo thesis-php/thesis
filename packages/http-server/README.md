@@ -55,7 +55,8 @@ foreach ($request->body as $bytes) {
 $trailers = $request->body->trailers();
 ```
 
-The server closes the connection when a handler leaves unread input. Use `$request->echo()` to stream the request
+Call `$request->body->drain()` to discard each chunk and make the final trailers available.
+Use `$request->echo()` to stream the request
 directly into a response. On responses, `takeBody()` transfers the reader to its caller. Metadata copies share that
 handoff. Dropping the last response copy closes an unclaimed body.
 
@@ -472,8 +473,10 @@ EOF or a transport read failure cancels the connection task. This interrupts can
 write side can therefore lose its response. If bytes of a pipelined request arrive, the server saves them
 for the next exchange and stops watching for the rest of this one.
 
-When the handler leaves the request body unread, the server finishes writing its response and closes the
-connection. An echo or another streaming response may still read the request body after the handler returns.
+An echo or another streaming response may still read the request body after the handler returns.
+After writing the response, the server can reuse the connection if the unclaimed request body has a
+`Content-Length`, all its bytes are already buffered and no `100 Continue` is pending.
+It skips exactly those bytes. Other unread request bodies cause the connection to close.
 A fixed-length request is complete when its final payload byte is read. A chunked request is complete when
 the decoder has consumed the terminating chunk and all its trailers.
 

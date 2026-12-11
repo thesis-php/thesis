@@ -175,7 +175,7 @@ final class ConnectionTest
             }
         };
         $connection = new Connection(
-            input: new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 1\r\n\r\nx"),
+            input: new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\n\r\nx"),
             output: $output,
             config: new Config('/test.sock'),
             clock: $clock,
