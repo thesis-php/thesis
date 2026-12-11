@@ -372,23 +372,17 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             throw new \LogicException('TLS cannot be enabled while another fiber reads or writes.');
         }
 
-        if ($tls instanceof ClientTls) {
-            $options = $tls->contextOptions($this->host);
-            $method = $tls->minVersion->clientMethod();
-            $captured = true;
-        } else {
-            $options = $tls->contextOptions;
-            $method = $tls->minVersion->serverMethod();
-            $captured = $tls->clientCaFile !== null;
-        }
+        $context = $tls instanceof ClientTls
+            ? Internal\TlsContext::forClient($tls, $this->host)
+            : Internal\TlsContext::forServer($tls);
 
-        stream_context_set_options($stream, ['ssl' => [...$options, 'peer_certificate' => null]]);
+        stream_context_set_options($stream, ['ssl' => $context->options]);
         $this->tlsStarted = true;
 
         try {
             while (true) {
                 error_clear_last();
-                $done = @stream_socket_enable_crypto($stream, enable: true, crypto_method: $method);
+                $done = @stream_socket_enable_crypto($stream, enable: true, crypto_method: $context->method);
 
                 if ($done === true) {
                     break;
@@ -412,7 +406,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             throw $error;
         }
 
-        $this->tls = TlsInfo::fromStream($stream, $captured);
+        $this->tls = self::readTlsInfo($stream, $context->capturesPeerCertificate);
     }
 
     /**
@@ -433,6 +427,25 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         } finally {
             @fclose($stream);
         }
+    }
+
+    /**
+     * @param resource $stream after a successful handshake, before anything can suspend
+     * @param bool $captured whether the handshake was sure to capture the peer certificate:
+     *     otherwise the one in the context may be of another connection to the same server
+     */
+    private static function readTlsInfo(mixed $stream, bool $captured): TlsInfo
+    {
+        $crypto = stream_get_meta_data($stream)['crypto'] ?? [];
+        $ssl = $captured ? stream_context_get_options($stream)['ssl'] ?? null : null;
+        $peerCertificate = \is_array($ssl) ? $ssl['peer_certificate'] ?? null : null;
+
+        return new TlsInfo(
+            protocol: $crypto['protocol'] ?? '',
+            cipher: $crypto['cipher_name'] ?? '',
+            alpnProtocol: $crypto['alpn_protocol'] ?? null,
+            peerCertificate: $peerCertificate instanceof \OpenSSLCertificate ? $peerCertificate : null,
+        );
     }
 
     /**

@@ -21,7 +21,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - Every stream gets a context of its own (`stream_context_create()`): without one PHP uses the default context,
   shared by every stream, and `enableTls()` setting options on it leaks them (trusted CAs!) into other connections.
   Accepted sockets share the context of their server: `ServerTls` captures the peer certificate only when the handshake
-  requires one (`clientCaFile`), and `TlsInfo::fromStream()` reads it right after the handshake, before any suspension.
+  requires one (`clientCaFile`), and `Socket::readTlsInfo()` reads it right after the handshake, before any suspension.
   Otherwise the certificate in the shared context may be another connection's.
 - A write that has sent a part of its bytes and then fails or is cancelled closes the socket. A write that has sent
   nothing leaves it intact. A pending TLS record is already committed even if PHP reports zero bytes.
@@ -95,7 +95,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   and plaintext-first protocols need the upgrade anyway.
 - TLS context options that are the defaults of PHP are not set: compression is off (`disable_compression`),
   a server picks the cipher in its own order (`honor_cipher_order`).
-- `Certificate::$contextOptions` always has `local_pk`, the certificate file if the key is in it:
+- `Internal\TlsContext::certificateOptions()` always has `local_pk`, the certificate file if the key is in it:
   a certificate of `SNI_server_certs` without one fails every handshake that picks it.
 - Rejected: `ALPN` together with SNI certificates is not refused at construction: PHP loses ALPN only on connections
   that pick an SNI certificate, which degrades to the default protocol instead of failing (documented in README).
@@ -125,8 +125,8 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   their name, `localhost` and `127.0.0.1`.
 - Keep both ends of a `socketPair()` or `tcpPair()` in variables: an end that goes out of scope closes,
   and the other sees EOF.
-- ClientTls and ServerTls cannot stop at TLS 1.2, so the tests of TLS 1.2 (ciphers, the cipher order, the version
-  methods) talk to a peer of plain PHP streams in `TlsTest`, polled with `delay()`: a blocking accept or handshake
+- ClientTls and ServerTls cannot stop at TLS 1.2, so the tests of TLS 1.2 (ciphers, the cipher order, the minimum
+  versions) talk to a peer of plain PHP streams in `TlsTest`, polled with `delay()`: a blocking accept or handshake
   would stop the event loop and prevent the async peer from running.
 - A stale error is planted with `@trigger_error('unrelated', E_USER_WARNING)` right before the call whose
   `error_clear_last()` it tests: a later suspension lets other fibers replace it.

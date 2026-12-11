@@ -34,36 +34,4 @@ final readonly class ClientTls
         public TlsVersion $minVersion = TlsVersion::Tls12,
         public ?string $ciphers = null,
     ) {}
-
-    /**
-     * @internal
-     * @param ?non-empty-string $host the host the socket was connected to
-     * @return array<non-empty-string, mixed>
-     */
-    public function contextOptions(?string $host): array
-    {
-        $peerName = $this->peerName ?? $host;
-
-        if ($peerName === null && $this->verifyPeerName) {
-            throw new \LogicException('The socket was not connected to a host name: pass ClientTls::$peerName.');
-        }
-
-        return array_filter(
-            array: [
-                'peer_name' => $peerName,
-                'verify_peer' => $this->verifyPeer,
-                'verify_peer_name' => $this->verifyPeerName,
-                'allow_self_signed' => false,
-                'SNI_enabled' => $peerName !== null,
-                'cafile' => $this->caFile,
-                'capath' => $this->caPath,
-                'alpn_protocols' => $this->alpnProtocols === [] ? null : implode(',', $this->alpnProtocols),
-                'ciphers' => $this->ciphers,
-                // The context of a connected socket is its own, so the captured certificate is this peer's.
-                'capture_peer_cert' => true,
-                ...$this->certificate->contextOptions ?? [],
-            ],
-            callback: static fn(mixed $value) => $value !== null,
-        );
-    }
 }
