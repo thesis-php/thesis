@@ -82,8 +82,9 @@ return Response::eventStream(static function () use ($events) {
 
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
 Use `Response::html($body)` for a UTF-8 HTML string or stream.
+Use `Response::text($body)` for a UTF-8 plain text string or stream (`text/plain; charset=utf-8`).
 For a local file, use `Response::html(new File($path))` with `Thesis\Http\Body\File`.
-The body opens the file and gets its size from the same handle. Both constructors default to status 200.
+The body opens the file and gets its size from the same handle. All three response factories default to status 200.
 Use `withAddedHeaders()` to append field lines to the response, or `withHeader()` to replace its `Content-Type`.
 
 ```php
@@ -167,10 +168,9 @@ use Thesis\Http\Server;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
 $router = new Router([
-    Route::get('/users/me', static fn() => new Response(body: 'Current user')),
-    Route::get('/users/{id}', static fn($request, $context) => new Response(
-        body: $context->get(ROUTE_MATCH)?->param('id') ?? '',
-    )),
+    Route::get('/users/me', static fn() => Response::text('Current user')),
+    Route::get('/users/{id}', static fn($request, $context) =>
+        Response::text($context->get(ROUTE_MATCH)?->param('id') ?? '')),
 ]);
 
 $server = new Server(new Config(8080), $router);
@@ -218,10 +218,14 @@ It returns [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457.htm
 Pass an optional `Server\ErrorHandler` to the server to customize routing errors and 500 responses:
 
 ```php
-$errorHandler = new class implements \Thesis\Http\Server\ErrorHandler {
-    public function handleError(int $status, \Thesis\Http\Server\Request $request): \Thesis\Http\Server\Response
+use Thesis\Http\Server\ErrorHandler;
+use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Response;
+
+$errorHandler = new class implements ErrorHandler {
+    public function handleError(int $status, Request $request): Response
     {
-        return new \Thesis\Http\Server\Response($status, body: "Request failed ($status)");
+        return Response::text("Request failed ($status)", status: $status);
     }
 };
 

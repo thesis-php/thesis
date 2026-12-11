@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Thesis\Async\Group;
 use Thesis\Http\ContentCoding\Gzip;
-use Thesis\Http\Headers;
 use Thesis\Http\Method;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
@@ -65,10 +64,7 @@ $router = new Router([
             $sum += $c;
         }
 
-        return new Response(
-            headers: new Headers(['Content-Type' => 'text/plain']),
-            body: (string) $sum,
-        );
+        return Response::text((string) $sum);
     }),
     Route::get('/delay/{ms}', static function (Request $request, Context $context) {
         $ms = filter_var($context->get(ROUTE_MATCH)?->param('ms'), FILTER_VALIDATE_INT);
@@ -79,15 +75,9 @@ $router = new Router([
 
         delay(ms($ms));
 
-        return new Response(
-            headers: ['Content-Type' => 'text/plain'],
-            body: (string) $ms,
-        );
+        return Response::text((string) $ms);
     }),
-    Route::get('/pipeline', static fn() => new Response(
-        headers: ['Content-Type' => 'text/plain'],
-        body: 'ok',
-    )),
+    Route::get('/pipeline', static fn() => Response::text('ok')),
     Route::get('/json/{count}', Pipeline::wrap(
         handler: static function (Request $request, Context $context) use ($dataset) {
             $count = filter_var($context->get(ROUTE_MATCH)?->param('count'), FILTER_VALIDATE_INT);
@@ -115,7 +105,7 @@ $router = new Router([
     Route::post('/echo', static fn(Request $request) => $request
         ->echo()
         ->withHeader('Content-Type', 'application/octet-stream')),
-    Route::get('/spec', static fn() => new Response(headers: ['Content-Type' => 'text/plain'], body: 'spec ok')),
+    Route::get('/spec', static fn() => Response::text('spec ok')),
     Route::options('/spec', static function (Request $request) {
         iterator_count($request->body);
 
@@ -142,10 +132,7 @@ $router = new Router([
             }
         }
 
-        return new Response(
-            headers: ['Content-Type' => 'text/plain'],
-            body: implode("\n", $lines),
-        );
+        return Response::text(implode("\n", $lines));
     }),
     new StaticFiles('/data/static')->mount(prefix: '/static'),
 ]);

@@ -54,6 +54,19 @@ final class MessageTest
         Response::json(NAN);
     }
 
+    public function textResponseAcceptsStringsAndReaders(): void
+    {
+        $response = Response::text('Café');
+        Assert::same($response->status, Status::OK);
+        Assert::same($response->headers->get('content-type'), 'text/plain; charset=utf-8');
+        Assert::same(collectBody($response->takeBody()), 'Café');
+
+        $body = new InMemory('Created');
+        $response = Response::text($body, status: Status::CREATED);
+        Assert::same($response->status, Status::CREATED);
+        Assert::same($response->takeBody(), $body);
+    }
+
     public function htmlResponseKeepsTheSuppliedBody(): void
     {
         $body = new InMemory('<p>Hello</p>');

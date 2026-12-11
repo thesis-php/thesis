@@ -56,7 +56,7 @@ $server = new Server(
 
             delay(parseDuration($duration));
 
-            return new Response(body: "Waited for {$duration}\n");
+            return Response::text("Waited for {$duration}\n");
         }),
         Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
     ]),

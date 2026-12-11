@@ -25,6 +25,17 @@ final readonly class Response
     /**
      * @param int<100, 999> $status
      */
+    public static function text(string|BodyReader $body, int $status = Status::OK): self
+    {
+        /** @var Headers $headers */
+        static $headers = new Headers(['Content-Type' => 'text/plain; charset=utf-8']);
+
+        return new self(status: $status, headers: $headers, body: $body);
+    }
+
+    /**
+     * @param int<100, 999> $status
+     */
     public static function html(string|BodyReader $body, int $status = Status::OK): self
     {
         /** @var Headers $headers */
