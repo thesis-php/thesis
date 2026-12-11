@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `bindUdp()` opens a UDP socket to send and receive whole datagrams with IPv4 or IPv6 peers.
+
 - `Socket::writeSome()` reports partial progress on plaintext and TLS connections. Cancelling it during a pending TLS record
   preserves reads. Cancelling a full `write()` with a pending record closes the socket.
 
@@ -21,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Socket::tryRead()` reads available bytes immediately and returns null when it would have to wait.
 
 - `Socket::tryWrite()` sends available plaintext bytes immediately and returns their count.
-- The package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS.
+- The package provides non-blocking TCP, UDP and Unix sockets, TLS and asynchronous DNS.
   The task tree controls cancellation.
 - Unix listeners remove their socket file after a working directory change and skip a socket file already replaced at cleanup time.
 - TLS accepts bracketed and unbracketed IPv6 hosts with a matching IP certificate.

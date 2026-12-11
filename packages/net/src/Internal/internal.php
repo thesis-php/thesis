@@ -75,6 +75,14 @@ function address(string|false $name, bool $unix): Address
         return new UnixAddress(path: $name === false ? '' : $name);
     }
 
+    return inetAddress($name);
+}
+
+/**
+ * @internal
+ */
+function inetAddress(string $name): InetAddress
+{
     $colon = strrpos($name, ':');
     \assert($colon !== false);
     $ip = trim(substr($name, 0, $colon), '[]');
@@ -92,7 +100,7 @@ function address(string|false $name, bool $unix): Address
  * @return resource
  * @throws ListenFailed
  */
-function listen(string $uri, array $options): mixed
+function listen(string $uri, array $options, int $flags = STREAM_SERVER_BIND | STREAM_SERVER_LISTEN): mixed
 {
     error_clear_last();
     // A context of its own: accepted sockets share it, and enableTls() sets options on it.
@@ -100,7 +108,7 @@ function listen(string $uri, array $options): mixed
         address: $uri,
         error_code: $errno,
         error_message: $error,
-        flags: STREAM_SERVER_BIND | STREAM_SERVER_LISTEN,
+        flags: $flags,
         context: stream_context_create(['socket' => $options]),
     );
 

@@ -151,3 +151,19 @@ function socketPair(): array
         Socket::create($right, unix: true),
     ];
 }
+
+/**
+ * Binds a UDP socket to a local IP address.
+ *
+ * @api
+ * @param non-empty-string $host IPv4 or IPv6, optionally bracketed for IPv6
+ * @param int<0, 65535> $port pass 0 to let the OS choose a port
+ * @throws ListenFailed
+ * @throws \ValueError if $host is not an IP address
+ */
+function bindUdp(string $host, int $port): UdpSocket
+{
+    $address = new InetAddress(ip: Internal\ip($host) ?? $host, port: $port);
+
+    return new UdpSocket(Internal\listen('udp://' . $address, [], STREAM_SERVER_BIND));
+}

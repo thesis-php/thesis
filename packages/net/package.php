@@ -7,10 +7,10 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Non-blocking TCP and Unix sockets for PHP.',
+    description: 'Non-blocking TCP, UDP and Unix sockets for PHP.',
     licenseSince: 2026,
     version: '0.1',
-    keywords: ['php', 'async', 'fibers', 'networking', 'sockets', 'tcp', 'unix-socket', 'tls', 'dns'],
+    keywords: ['php', 'async', 'fibers', 'networking', 'sockets', 'tcp', 'udp', 'unix-socket', 'tls', 'dns'],
     require: [
         // The uint32 TTL of a DNS record fits in int only on 64-bit.
         'php-64bit' => '*',

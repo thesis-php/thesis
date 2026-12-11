@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Non-blocking TCP and Unix sockets for PHP.
+Non-blocking TCP, UDP and Unix sockets for PHP.
 <!-- #endregion description -->
 
 <!-- #region badges -->
@@ -25,6 +25,9 @@ Non-blocking TCP and Unix sockets for PHP.
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
+
+TCP and Unix sockets carry a byte stream. The example below uses a connected pair of Unix sockets.
+For messages with a sender address and a distinct payload, see [UDP datagrams](#udp-datagrams).
 
 ```php
 use function Thesis\Net\socketPair;
@@ -73,7 +76,7 @@ put the writes and reads inside the same timeout callback. Socket operations inh
 
 ## Reading and writing
 
-A socket carries a stream of bytes. One `read($max)` can return part of a message or several messages together.
+A TCP or Unix `Socket` carries a stream of bytes. One `read($max)` can return part of a message or several together.
 It waits for at least one byte and returns `null` after the peer finishes sending and you have read the last byte.
 For a field of known length, use `Thesis\Io\Buffer::fill()` to collect the required bytes. A cancelled read consumes
 no bytes.
@@ -181,6 +184,35 @@ Read the peer's leaf certificate from `$client->tls->peerCertificate`. If you us
 a certificate by host name, PHP loses ALPN on connections that select an alternate certificate.
 Use a certificate covering all the names when those clients need ALPN. TLS sockets do not support `closeWrite()`.
 
+## UDP datagrams
+
+Use `bindUdp($host, $port)` for both clients and servers. It binds a `UdpSocket` to a local IP address.
+Pass port `0` to let the OS choose a port. The assigned endpoint is available as `$socket->localAddress`.
+
+Each `send($destination, $bytes)` takes an `InetAddress` and sends one datagram. Each `receive()` returns a
+`Datagram` with the sender's address and the complete payload, which can be empty. To echo a datagram, reply
+to its sender:
+
+```php
+use function Thesis\Net\bindUdp;
+
+$socket = bindUdp('127.0.0.1', 9000);
+
+try {
+    $message = $socket->receive();
+    $socket->send($message->sender, $message->bytes);
+} finally {
+    $socket->close();
+}
+```
+
+Only one fiber may receive at a time. Cancelling a pending receive leaves the next datagram available.
+Cancelling a pending send leaves the socket open and sends nothing. Closing the socket wakes pending operations
+with `SocketClosed`.
+
+For IPv6, use peers reachable without a zone identifier. PHP streams omit the incoming interface from the sender
+address, so a socket bound to `::` cannot reliably reply to a link-local peer.
+
 ## DNS
 
 By default, `connect()` uses `DnsResolver::system()` for host names. It reads `/etc/hosts` and `/etc/resolv.conf`,
@@ -219,11 +251,12 @@ name again will deadlock.
 
 ## Handling failures
 
-- Catch `ConnectFailed` when opening a connection and `ListenFailed` when binding a listener.
+- Catch `ConnectFailed` when opening a connection and `ListenFailed` when binding a listener or a UDP socket.
   TCP connection errors show IPv6 endpoints with brackets, for example `[::1]:5432`.
   Installing ext-sockets adds the OS reason to TCP connection errors. A direct DNS lookup throws `DnsFailed`;
   `connect()` wraps it in `ConnectFailed`.
 - A failed handshake throws `TlsFailed`. A failed or cancelled handshake closes the socket.
+- On a UDP socket, a failed `receive()` throws `Thesis\Io\ReadFailed` and a failed `send()` throws `Thesis\Io\WriteFailed`.
 - A failed read throws `Thesis\Io\ReadFailed`. A plaintext TCP reset may carry no OS error message.
 - If `write()` fails or is cancelled after committing bytes, it closes the socket because the peer may have received
   only part of the message. A pending TLS record counts as committed.

@@ -15,7 +15,7 @@ agent topic or package `AGENTS.md`. Remove steps from the roadmap as they are co
 | `sync` | `async` | Cross-process primitives (`PosixSemaphore`, `SharedMemoryParcel`): they belong to `parallel` |
 | `byte-stream` | `io` | zlib streams and an in-memory pipe, with HTTP (phase 1): nobody needs them before |
 | `parser` | `io` | — (`Buffer::readUntil()`) |
-| `socket` | `net` | UDP, passing sockets between processes (for `cluster`); pools live in their packages |
+| `socket` | `net` | Passing sockets between processes (for `cluster`); pools live in their packages |
 | `dns` | `net` | Check the hosts file and `resolv.conf` |
 | `uri` | PHP URI classes | HTTP uses `Uri\Rfc3986\Uri` to preserve raw paths and queries |
 | `cache` | `cache` | A Redis cache, with `redis` |
@@ -86,7 +86,7 @@ A pool of connections is written in each package that needs it (`agents/services
 3. **Processes.** `process`, then `parallel` (ideas: [parallel.md](parallel.md)).
 4. **`hot-reload`** on `process`, `trapSignals()` and the HTTP server, instead of the one on amphp.
 5. **Later**, in no fixed order:
-   - `net`: UDP, passing sockets between processes; check the hosts file and `resolv.conf` of the resolver;
+   - `net`: passing sockets between processes; check the hosts file and `resolv.conf` of the resolver;
    - a common pool, once the HTTP client and `postgres` have their own;
    - what protocol clients share, a topic drawn from `amqp` (framing, reconnects with `Async\Backoff`,
      configuration from a DSN, `ConnectionFailed`/`ConnectionClosed`), and a convention for a package

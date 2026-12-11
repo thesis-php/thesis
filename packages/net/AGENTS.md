@@ -1,6 +1,6 @@
 # thesis/net
 
-This package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS. Every wait goes through
+This package provides non-blocking TCP, UDP and Unix sockets, TLS and asynchronous DNS. Every wait goes through
 thesis/async, so the task tree controls cancellation. `Socket` implements the thesis/io `Reader`, `Writer`
 and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
@@ -55,6 +55,11 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
   `getaddrinfo()`. `connect()` resolves through a `HostResolver`, `listen()` takes IP addresses only.
+
+- UDP receives wait for readiness with one receiver per socket. An empty payload is a valid datagram.
+  Receive up to 65,535 bytes so a short buffer cannot discard the end of a message.
+  Copy the payload before returning it. PHP's recvfrom string retains the entire allocation even for a one-byte message.
+  PHP streams omit the IPv6 scope ID from a datagram's sender address. UDP supports peers reachable without a zone ID.
 
 ## Decisions
 

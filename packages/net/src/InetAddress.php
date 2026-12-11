@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 /**
- * A TCP endpoint has an IP address and a port.
+ * A TCP or UDP endpoint has an IP address and a port.
  *
  * @api
  */
