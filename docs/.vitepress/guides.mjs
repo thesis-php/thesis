@@ -52,7 +52,7 @@ function requirements({ require: required = {}, suggest = {} }, notes) {
   return sections.join('\n');
 }
 
-async function componentPages({ dir, title, icon }, version, overview) {
+async function componentPages({ dir, title, icon, usedBy }, version, overview) {
   const root = version ? `.releases/${dir}/${version}` : `../packages/${dir}`;
   const readme = await readFile(resolve(root, 'README.md'), 'utf8');
   const [header, body] = readme.split('<!-- #endregion repository -->');
@@ -74,6 +74,11 @@ async function componentPages({ dir, title, icon }, version, overview) {
     const purposes = version ? resolve(root, 'dependency-purposes.json') : resolve('dependencies', dir + '.json');
     const notes = version && !existsSync(purposes) ? {} : JSON.parse(await readFile(purposes, 'utf8'));
     sections.push(requirements(JSON.parse(await readFile(composer, 'utf8')), notes));
+  }
+  if (usedBy.length) {
+    sections.push('## Used by');
+    if (version) sections.push('Direct dependents in the current Thesis monorepo.');
+    sections.push(usedBy.map(({ name, url }) => `[\`${name}\`](${url})`).join(', '));
   }
   sections.push('[Changelog](CHANGELOG.md)');
   await writePage(overview, sections.join('\n\n') + '\n');

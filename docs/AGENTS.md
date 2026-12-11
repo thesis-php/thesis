@@ -13,6 +13,9 @@ Show direct runtime requirements and suggested PHP extensions from the component
 Read dependency purposes from the same revision's generated `docs/dependencies/<package>.json` when present.
 Render the Composer excerpt as JSONC. Add a comment above a requirement when its manifest gives a purpose.
 Package names link to their guide or Packagist.
+Below Dependencies, show Used by for packages with direct runtime dependents in the current monorepo.
+Use unversioned guide URLs in Dependencies and Used by so the site selects the version.
+For a dependent without a guide, link to its package directory on GitHub.
 The component index and sidebar use the package title without the leading “Thesis ”. URLs use the package directory.
 Build component pages for minor series and dev only. The version selector uses those same routes.
 Older tags can predate the README regions and still have a readable guide.
