@@ -143,9 +143,21 @@ final class Router
         $match = $this->match($request);
 
         if ($match instanceof MethodNotAllowed) {
+            $methods = $match->allowedMethods;
+
+            if (!\in_array(Method::OPTIONS, $methods, true)) {
+                $methods[] = Method::OPTIONS;
+            }
+            $allow = implode(', ', $methods);
+
+            if ($request->method === Method::OPTIONS) {
+                $request->body->drainIfUnclaimed();
+
+                return new Response(headers: ['Allow' => $allow]);
+            }
             $response = $context->errorHandler->handleError(Status::METHOD_NOT_ALLOWED, $request);
 
-            return $response->withHeader('Allow', implode(', ', $match->allowedMethods));
+            return $response->withHeader('Allow', $allow);
         }
 
         if ($match === RouteFailure::NotFound) {

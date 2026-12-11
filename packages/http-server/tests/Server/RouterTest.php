@@ -9,6 +9,7 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
+use Thesis\Http\Body\InMemory;
 use Thesis\Http\Method;
 use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
 use Thesis\Http\Server\Middleware\Pipeline;
@@ -68,7 +69,43 @@ final readonly class RouterTest
 
         $response = $router(getRequest('/users/me'), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
-        Assert::same($response->headers->get('Allow'), Method::POST);
+        Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');
+    }
+
+    public function answersOptionsForTheSelectedPath(): void
+    {
+        $router = new Router([
+            Route::get('/items/{id}', self::user(...)),
+            Route::post('/items/latest', self::user(...)),
+            Route::options('/custom', static fn(Request $request) => Response::text($request->body->readBytes())),
+            Route::any('/proxy', static fn() => new Response(Status::NO_CONTENT)),
+        ]);
+
+        $body = new InMemory('options payload');
+        $response = $router(new Request(Method::OPTIONS, '/items/latest', body: $body), $this->context);
+        Assert::same($response->status, Status::OK);
+        Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');
+        Assert::same(collectBody($response->takeBody()), '');
+        Assert::null($body->read(1));
+        $dynamic = $router(new Request(Method::OPTIONS, '/items/42'), $this->context);
+        Assert::same($dynamic->headers->get('Allow'), 'GET, HEAD, OPTIONS');
+
+        $custom = $router(new Request(Method::OPTIONS, '/custom', body: 'custom'), $this->context);
+        Assert::same(collectBody($custom->takeBody()), 'custom');
+        $denied = $router(getRequest('/custom'), $this->context);
+        Assert::same($denied->headers->get('Allow'), 'OPTIONS');
+        Assert::same($router(new Request(Method::OPTIONS, '/proxy'), $this->context)->status, Status::NO_CONTENT);
+        Assert::same($router(new Request(Method::OPTIONS, '/missing'), $this->context)->status, Status::NOT_FOUND);
+    }
+
+    public function answersOptionsWhenMiddlewareOwnsTheBody(): void
+    {
+        $router = new Router([Route::get('/spec', self::user(...))]);
+        $request = new Request(Method::OPTIONS, '/spec', body: 'payload');
+        $reader = $request->body->getIterator();
+
+        Assert::same($router($request, $this->context)->status, Status::OK);
+        Assert::same(iterator_to_array($reader), ['payload']);
     }
 
     public function returnsNotFoundForAnUnmatchedEmptyPath(): void
@@ -86,7 +123,7 @@ final readonly class RouterTest
 
         $response = $router(getRequest('/'), $context);
         Assert::same(collectBody($response->takeBody()), 'GET 405');
-        Assert::same($response->headers->get('Allow'), Method::POST);
+        Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');
         Assert::same(collectBody($router(getRequest('/missing'), $context)->takeBody()), 'GET 404');
     }
 
@@ -117,7 +154,7 @@ final readonly class RouterTest
 
         $response = $router(new Request(Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
-        Assert::same($response->headers->get('Allow'), '123, GET, HEAD');
+        Assert::same($response->headers->get('Allow'), '123, GET, HEAD, OPTIONS');
         $result = $router->match(new Request(Method::POST, $uri));
         Assert::instanceOf($result, MethodNotAllowed::class);
         Assert::same($result->allowedMethods, ['123', 'GET', 'HEAD']);
@@ -146,7 +183,7 @@ final readonly class RouterTest
         Assert::same(self::matched($router, new Request('HEAD', $custom->uri))->method, 'GET');
         $denied = $router(new Request('DELETE', new Uri('/storage/status')), $this->context);
         Assert::same($denied->status, 405);
-        Assert::same($denied->headers->get('Allow'), 'GET, HEAD');
+        Assert::same($denied->headers->get('Allow'), 'GET, HEAD, OPTIONS');
         $exact = new Uri('/exact/');
         Assert::same(collectBody($router(new Request('*', $exact), $this->context)->takeBody()), 'local');
         Assert::same(self::matched($router, new Request('HEAD', $exact))->method, 'HEAD');
@@ -253,7 +290,7 @@ final readonly class RouterTest
         Assert::null($this->context->get(ROUTE_MATCH));
         $response = $router(new Request('get', $get->uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
-        Assert::same($response->headers->get('Allow'), 'POST, GET, PUT, HEAD');
+        Assert::same($response->headers->get('Allow'), 'POST, GET, PUT, HEAD, OPTIONS');
         Assert::same($router(getRequest('/a/items/'), $this->context)->status, Status::NOT_FOUND);
     }
 
@@ -270,7 +307,7 @@ final readonly class RouterTest
         Assert::same($router($options, $this->context)->status, Status::NO_CONTENT);
         Assert::same($router($connect, $this->context)->status, Status::NOT_IMPLEMENTED);
         $options = new Request(Method::OPTIONS, 'http://example.test?q=1');
-        Assert::same($router($options, $this->context)->status, Status::METHOD_NOT_ALLOWED);
+        Assert::same($router($options, $this->context)->status, Status::OK);
     }
 
     public function rejectsDuplicateShapesForTheSameMethod(): void
@@ -437,7 +474,7 @@ final readonly class RouterTest
 
         $response = $router(getRequest('/items/42'), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
-        Assert::same($response->headers->get('Allow'), 'POST');
+        Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');
         Assert::same(self::matched($router, getRequest('/items/a.csv'))->params, ['value' => 'a.csv']);
         Assert::same(self::matched($router, getRequest('/items/a.csv/detail'))->params, ['key' => 'a']);
         Assert::same(self::matched($router, getRequest('/items/a.csv/other'))->params, ['path' => 'a.csv/other']);
@@ -465,7 +502,7 @@ final readonly class RouterTest
         Assert::same($handler(new Request(Method::HEAD, $uri), $this->context)->status, Status::NO_CONTENT);
         $response = $handler(new Request(Method::POST, $uri), $this->context);
         Assert::same($response->status, Status::METHOD_NOT_ALLOWED);
-        Assert::same($response->headers->get('allow'), 'GET, HEAD');
+        Assert::same($response->headers->get('allow'), 'GET, HEAD, OPTIONS');
     }
 
     private static function user(Request $request, Context $context): Response

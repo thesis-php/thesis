@@ -194,11 +194,13 @@ Duplicate method and path shapes fail during construction.
 `$router->match($request)` selects a route without calling a handler or emitting an event.
 On success it returns a `RouteMatch`. Read the registered route from `$match->route` and the decoded parameters from `$match->params`.
 An invalid path returns `RouteFailure::BadPath` (400), an unknown path returns `RouteFailure::NotFound` (404),
-and a method mismatch returns `MethodNotAllowed` (405) with the list of method strings in `$allowedMethods`. Dispatch checks the method after selecting the complete path.
+and a method mismatch returns `MethodNotAllowed`. Its `$allowedMethods` lists the methods that have a handler for the selected path.
 An explicit HEAD wins over the GET fallback. A route with `methods: null` handles any remaining method
 for the selected path and reports the request's method in `RouteMatch`. Only one such route may occupy a path shape.
 For example, `Route::any('/storage/{path+}', $proxy)` forwards custom methods such as PROPFIND.
-A more specific path still owns its 405. A method mismatch yields 405 with Allow.
+If the selected path has no handler for OPTIONS, the router consumes any unclaimed request body and returns an empty 200.
+Its Allow header lists the methods for that path, including OPTIONS and any implicit HEAD. Other method mismatches
+return 405 with the same Allow header.
 The context's error handler handles unknown paths (404). To serve files on remaining paths, register a GET route for `/{path*}`.
 
 Matching uses the raw URI path. Dot segments, plus signs and trailing slashes keep their meaning.

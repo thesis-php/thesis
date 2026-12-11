@@ -179,6 +179,16 @@ final class RequestBody implements \IteratorAggregate
         return $body;
     }
 
+    /**
+     * @internal
+     */
+    public function drainIfUnclaimed(): void
+    {
+        if (!$this->claimed && $this->body !== EMPTY_BODY) {
+            iterator_count($this);
+        }
+    }
+
     private function claimBody(): BodyReader
     {
         if ($this->claimed) {

@@ -35,7 +35,8 @@ Install `thesis/http-server` to use the server.
 - Add Date to final HTTP/1 responses, distinguish malformed request framing from unsupported transfer codings,
   and report a method that exhausts the request head limit as 501.
 
-- Return 204 for server-wide OPTIONS and 501 for CONNECT.
+- Answer OPTIONS on a known path with an empty 200 and an Allow header unless a route handles the request.
+  Return 204 for server-wide OPTIONS and 501 for CONNECT.
 
 ### Added
 

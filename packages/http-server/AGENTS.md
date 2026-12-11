@@ -153,7 +153,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   RouteMatch holds the registered Route. Each match keeps its own parameters when nested routers handle the same request.
 - Special targets have no route match. Dispatch answers
   `OPTIONS *` with 204 and rejects authority-form `CONNECT` with 501 because the server does not implement tunnels.
-- A method can be a numeric token. PHP casts decimal string array keys to integers, so convert method keys back to strings in MethodNotAllowed. Dispatch joins that list for the Allow header.
+- A method can be a numeric token. PHP casts decimal string array keys to integers, so convert method keys back to strings in MethodNotAllowed.
+- On a method mismatch, dispatch adds OPTIONS to Allow. For OPTIONS it consumes any unclaimed request body so the connection
+  can be reused and returns an empty 200. An explicit OPTIONS or any-method route handles its own body and response.
 - Resolve RequestStarted, RequestEnded, ConnectionAccepted and ConnectionClosed once per listener with Dispatcher::for().
   Dispatch error events directly when the error occurs.
   The router checks for listeners before creating RouteMatched.

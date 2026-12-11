@@ -106,11 +106,6 @@ $router = new Router([
         ->echo()
         ->withHeader('Content-Type', 'application/octet-stream')),
     Route::get('/spec', static fn() => Response::text('spec ok')),
-    Route::options('/spec', static function (Request $request) {
-        iterator_count($request->body);
-
-        return new Response(headers: ['Allow' => 'GET, HEAD, POST, OPTIONS']);
-    }),
     Route::post('/spec', static fn(Request $request) => new Response(
         headers: ['Content-Type' => 'application/octet-stream'],
         body: $request->body->readBytes(limit: $maxBodyBytes),
