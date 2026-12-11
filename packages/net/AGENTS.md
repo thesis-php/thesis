@@ -54,7 +54,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - `Server::awaitClose()` wakes on close even when nobody is accepting. A server can stop listening while all
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
-  `getaddrinfo()`. `connect()` resolves through a `Resolver`, `listen()` takes IP addresses only.
+  `getaddrinfo()`. `connect()` resolves through a `HostResolver`, `listen()` takes IP addresses only.
 
 ## Decisions
 

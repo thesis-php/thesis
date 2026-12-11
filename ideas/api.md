@@ -10,7 +10,7 @@ the decision to keep them. The list comes from a review of every package's `src/
 
 - A name is not prefixed by its package, the namespace qualifies it (`Amqp\Config`, `Amqp\Channel` beside
   `Async\Channel`). Only the abstract base of a package's exceptions is: `AmqpException`, `IoException`.
-- An interface is a role noun without `Interface` (`Reader`, `Closer`, `Resolver`, `Mutex`, `RateLimiter`).
+- An interface is a role noun without `Interface` (`Reader`, `Closer`, `HostResolver`, `Mutex`, `RateLimiter`).
   An implementation says where its state lives or how it works (`LocalMutex`, `LocalTokenBucketRateLimiter`,
   `DnsResolver`, `WallClock`, `FrozenClock`); the only implementation of a public interface is `Internal\XxxImpl`
   (`GroupImpl`, `TaskImpl`, `ContinuationImpl`, `SignalTrapImpl`).

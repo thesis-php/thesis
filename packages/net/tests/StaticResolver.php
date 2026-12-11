@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-final readonly class StaticResolver implements Resolver
+final readonly class StaticResolver implements HostResolver
 {
     /**
      * @param list<non-empty-string> $addresses

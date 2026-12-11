@@ -12,7 +12,7 @@ use Thesis\Async\Cancelled;
  *
  * @api
  */
-interface Resolver
+interface HostResolver
 {
     /**
      * @param non-empty-string $host

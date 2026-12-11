@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Socket::tryWrite()` sends available plaintext bytes immediately and returns their count.
 - The package provides non-blocking TCP and Unix sockets, TLS and asynchronous DNS.
   The task tree controls cancellation.
+- `connect()` accepts a custom `HostResolver` for host name lookups.
 - Socket writes and half-closes run in call order. Closing during a TLS handshake raises `SocketClosed`.
 - DNS cache entries expire when their earliest A or AAAA answer expires.
 - `Server::awaitClose()` waits for listener shutdown without accepting a socket.

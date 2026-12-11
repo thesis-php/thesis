@@ -211,7 +211,7 @@ An internationalized name (`Пример.test`) is asked for in its ASCII form (
 `connect()` verifies the TLS certificate against that form. This needs ext-intl; without it, such a name fails
 with `DnsFailed`.
 
-Another resolver implements `Resolver` (service discovery, a fixed map in tests) and is passed to `connect()`:
+Another resolver implements `HostResolver` (service discovery, a fixed map in tests) and is passed to `connect()`:
 
 ```php
 $socket = connect('db', 5432, resolver: DnsResolver::fromFiles('/etc/app/resolv.conf'));
@@ -226,7 +226,7 @@ in the same event loop, without a network.
 
 | | |
 |---|---|
-| `connect(string $host, int $port, ?ClientTls $tls, bool $noDelay = true, ?Resolver $resolver): Socket` | TCP, Happy Eyeballs, TLS |
+| `connect(string $host, int $port, ?ClientTls $tls, bool $noDelay = true, ?HostResolver $resolver): Socket` | TCP, Happy Eyeballs, TLS |
 | `connectUnix(string $path): Socket` | Unix socket |
 | `listen(string $host, int $port, int $backlog = 511, bool $reusePort = false, bool $noDelay = true): Server` | TCP server on an IP address |
 | `listenUnix(string $path, int $backlog = 511): Server` | Unix server |
@@ -234,7 +234,7 @@ in the same event loop, without a network.
 | `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `onReadHangUp()`, `write()`, `writeSome()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
 | `Server`: `accept(): ?Socket`, `awaitClose()`, `close()`, `$address`, `$isClosed` | a listening socket |
 | `ClientTls`, `ServerTls`, `Certificate`, `TlsVersion`, `TlsInfo` | TLS |
-| `Resolver`, `DnsResolver`: `system()`, `fromFiles()` | DNS |
+| `HostResolver`, `DnsResolver`: `system()`, `fromFiles()` | DNS |
 | `Address`: `InetAddress`, `UnixAddress` | ends of a socket |
 | `InetAddress::fromString(string $address): InetAddress` | parses `127.0.0.1:80` or `[::1]:80` |
 | `ConnectFailed`, `ListenFailed`, `TlsFailed`, `DnsFailed`, `SocketClosed` extend `Thesis\Io\IoException` | exceptions |

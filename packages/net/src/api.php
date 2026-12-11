@@ -23,7 +23,7 @@ use function Thesis\Net\Internal\lastError;
  *     an internationalized one in its ASCII form
  * @param bool $noDelay turns Nagle's algorithm off: a protocol batches its writes in a Buffer anyway,
  *     and Nagle would hold back the last small packet of every request
- * @param ?Resolver $resolver {@see DnsResolver::system()} if null
+ * @param ?HostResolver $resolver {@see DnsResolver::system()} if null
  * @throws ConnectFailed
  * @throws TlsFailed
  * @throws Cancelled if cancellation of the scope interrupts the connection attempt
@@ -33,7 +33,7 @@ function connect(
     int $port,
     ?ClientTls $tls = null,
     bool $noDelay = true,
-    ?Resolver $resolver = null,
+    ?HostResolver $resolver = null,
 ): Socket {
     $ip = Internal\ip($host);
 

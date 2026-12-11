@@ -28,7 +28,7 @@ use function Thesis\Time\toNs;
  *
  * @api
  */
-final class DnsResolver implements Resolver
+final class DnsResolver implements HostResolver
 {
     private const int MAX_CACHED = 1024;
 
