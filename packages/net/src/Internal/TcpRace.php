@@ -55,7 +55,7 @@ final class TcpRace
     }
 
     /**
-     * @var Channel<true>
+     * @var Channel<null>
      */
     private readonly Channel $changed;
 
@@ -91,6 +91,8 @@ final class TcpRace
 
     private function __construct()
     {
+        // One pending wake-up is enough. A larger buffer only makes the scheduler recheck the queues.
+        // @infection-ignore IncrementInteger
         $this->changed = new Channel(1);
         $this->ipv4 = new \SplQueue();
         $this->ipv6 = new \SplQueue();
@@ -101,16 +103,16 @@ final class TcpRace
      */
     private function add(array $addresses): void
     {
-        if ($this->seen === []) {
-            $this->preferIpv6 = !$this->resolved || str_contains($addresses[0], ':');
+        $first = $this->seen === [];
 
-            if (!$this->resolved && !str_contains($addresses[0], ':')) {
-                $this->nextAttemptAt = toNs(now()) + self::RESOLUTION_DELAY;
-            }
+        if ($first) {
+            $this->preferIpv6 = !$this->resolved || str_contains($addresses[0], ':');
         }
 
         foreach ($addresses as $address) {
             if (!isset($this->seen[$address])) {
+                // Only membership is read. isset() also finds false.
+                // @infection-ignore TrueValue
                 $this->seen[$address] = true;
                 $queue = str_contains($address, ':') ? $this->ipv6 : $this->ipv4;
                 $queue->enqueue($address);
@@ -118,10 +120,14 @@ final class TcpRace
         }
 
         if ($this->running === 0 && ($this->resolved || !$this->ipv6->isEmpty())) {
+            // Any deadline in the past starts the attempt immediately.
+            // @infection-ignore DecrementInteger
             $this->nextAttemptAt = 0;
+        } elseif ($first) {
+            $this->nextAttemptAt = toNs(now()) + self::RESOLUTION_DELAY;
         }
 
-        $this->changed->trySend(true);
+        $this->changed->trySend(null);
     }
 
     /**
@@ -174,10 +180,12 @@ final class TcpRace
                     }
                 } else {
                     $this->failures[] = $outcome;
+                    // Any deadline in the past starts the next attempt immediately.
+                    // @infection-ignore DecrementInteger
                     $this->nextAttemptAt = 0;
                 }
 
-                $this->changed->trySend(true);
+                $this->changed->trySend(null);
             });
         }
     }

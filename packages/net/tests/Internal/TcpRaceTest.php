@@ -11,6 +11,7 @@ use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Net\socketPair;
+use function Thesis\Net\thrown;
 use function Thesis\Time\ms;
 
 #[Test]
@@ -66,6 +67,39 @@ final class TcpRaceTest
         Assert::same($winner, $socket);
         Assert::same($attempts, ['::1', '127.0.0.1']);
         Assert::equals(now()->sub($started), ms(250));
+        $peer->close();
+    }
+
+    public function startsIpv4AsSoonAsResolutionFinishes(): void
+    {
+        $started = now();
+        $source = static function (callable $publish) {
+            $publish(['127.0.0.1']);
+            delay(ms(10));
+
+            return ['127.0.0.1'];
+        };
+
+        Assert::same(TcpRace::connect($source, static fn() => 'refused'), 'refused');
+        Assert::equals(now()->sub($started), ms(10));
+    }
+
+    public function closesTheWinnerIfResolutionCleanupFails(): void
+    {
+        [$socket, $peer] = socketPair();
+        $failure = new \RuntimeException('Resolver cleanup failed.');
+        $source = static function (callable $publish) use ($failure) {
+            $publish(['::1']);
+
+            try {
+                delay(ms(1000));
+            } finally {
+                throw $failure;
+            }
+        };
+
+        Assert::same(thrown(static fn() => TcpRace::connect($source, static fn() => $socket)), $failure);
+        Assert::true($socket->isClosed);
         $peer->close();
     }
 }

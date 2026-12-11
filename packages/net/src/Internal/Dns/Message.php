@@ -125,7 +125,7 @@ final readonly class Message
         $type = new Buffer(bytes: substr($question, -4))->readUint16();
         $size = $type === self::AAAA ? 16 : 4;
         $addresses = [];
-        $ttl = 0xFF_FF_FF_FF;
+        $ttl = PHP_INT_MAX;
 
         for ($i = 0; $i < $answers; ++$i) {
             self::skipName($buffer);

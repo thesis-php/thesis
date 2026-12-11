@@ -76,15 +76,16 @@ final class MessageTest
             bytes: self::bytes(
                 'abcd8180000100030000000002646204746573740000010001'
                 // type 99 of 4 bytes
-                . 'c00c006300010000003c00040a000009'
+                . 'c00c006300010000000100040a000009'
                 // A of class CH
                 . 'c00c000100030000003c00040a000008'
-                . 'c00c000100010000003c00040a000001',
+                . 'c00c00010001ffffffff00040a000001',
             ),
             query: Message::query(0xABCD, 'db.test', Message::A),
         );
 
         Assert::same($response?->addresses, ['10.0.0.1']);
+        Assert::same($response->ttl, 0xFF_FF_FF_FF);
     }
 
     public function skipsTheOwnerNamesOfAnyForm(): void

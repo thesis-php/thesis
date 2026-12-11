@@ -34,18 +34,17 @@ final class DnsResolverTest
     public function concurrentLookupsFillTheCacheOnce(): void
     {
         timeout(sec(2), static function (Group $group) {
-            $dns = FakeDns::start($group, ['db.test' => self::a('10.0.0.1')]);
+            $dns = FakeDns::start($group, ['db.test' => new Zone(a: ['10.0.0.1'], aaaa: ['fd00::1'])]);
             $resolver = new DnsResolver([$dns->address]);
-            $tasks = [];
+            $first = $group->task(static fn() => $resolver->resolve('DB.TEST'));
+            $second = $group->task(static fn() => $resolver->resolve('db.test'));
 
-            for ($i = 0; $i < 5; ++$i) {
-                $tasks[] = $group->task(static fn() => $resolver->resolve('db.test'));
-                $tasks[] = $group->task(static fn() => $resolver->resolve('DB.TEST'));
-            }
-
-            foreach ($tasks as $task) {
-                Assert::same($task->await(), ['10.0.0.1']);
-            }
+            Assert::same($resolver->resolve('db.test'), ['fd00::1', '10.0.0.1']);
+            // The first waiter holds the next turn at the lock. A cache hit can still return immediately.
+            Assert::same($resolver->resolve('db.test'), ['fd00::1', '10.0.0.1']);
+            Assert::false($first->isDone);
+            Assert::same($first->await(), ['fd00::1', '10.0.0.1']);
+            Assert::same($second->await(), ['fd00::1', '10.0.0.1']);
 
             Assert::same($dns->queries, ['udp db.test AAAA', 'udp db.test A']);
         });
@@ -307,15 +306,17 @@ final class DnsResolverTest
     }
 
     #[VirtualTime]
-    public function retriesWhenOneAddressFamilyTimesOut(): void
+    #[DataSet([new Zone(aaaa: ['fd00::1'], silentA: true), 'fd00::1'])]
+    #[DataSet([new Zone(a: ['10.0.0.1'], silentAaaa: true), '10.0.0.1'])]
+    public function retriesWhenOneAddressFamilyTimesOut(Zone $zone, string $address): void
     {
-        async(static function (Group $group) {
-            $dns = FakeDns::start($group, ['db.test' => new Zone(aaaa: ['fd00::1'], ttl: 300, silentA: true)]);
+        async(static function (Group $group) use ($zone, $address) {
+            $dns = FakeDns::start($group, ['db.test' => $zone]);
             $resolver = new DnsResolver([$dns->address], timeout: ms(50), attempts: 1);
-            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            Assert::same($resolver->resolve('db.test'), [$address]);
             $dns->queries = [];
 
-            Assert::same($resolver->resolve('db.test'), ['fd00::1']);
+            Assert::same($resolver->resolve('db.test'), [$address]);
             Assert::same($dns->queries, ['udp db.test AAAA', 'udp db.test A']);
         });
     }

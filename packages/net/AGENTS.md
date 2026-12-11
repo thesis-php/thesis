@@ -142,6 +142,8 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `error_clear_last()` it tests: a later suspension lets other fibers replace it.
 - A test of leaked sockets counts `get_resources('stream')` with `gc_disable()`: the cycle collector frees
   a forgotten socket some time later, and whether it has run decides the count.
+- To test stale stat or realpath entries during Unix socket cleanup, replace the path in another process.
+  An in-process rename clears PHP's caches.
 - Competing accepts can all wake for one connection. On unshuffled virtual time, the winner accepts it and
   the others wait out the backoff. Repeating this checks the doubling and cap without a wall-clock tolerance.
 - Timing tests against the backoff of `Server::accept()` (5 ms doubling) connect in the middle of a long gap

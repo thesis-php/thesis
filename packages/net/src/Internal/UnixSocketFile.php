@@ -32,6 +32,8 @@ final readonly class UnixSocketFile
             return null;
         }
 
+        // Keep one leading slash for a socket in /. Linux resolves // to the same directory.
+        // @infection-ignore UnwrapRtrim
         $absolutePath = rtrim($directory, '/') . '/' . basename($path);
         $stat = @lstat($absolutePath);
 

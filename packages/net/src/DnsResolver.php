@@ -16,6 +16,7 @@ use Thesis\Net\Internal\Dns\SystemConfig;
 use Time\Duration;
 use function Thesis\Async\all;
 use function Thesis\Async\now;
+use function Thesis\Async\synchronizedKey;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Net\Internal\asciiHost;
 use function Thesis\Net\Internal\lastError;
@@ -143,19 +144,17 @@ final class DnsResolver implements HostResolver
             return $addresses;
         }
 
-        $lock = $this->lookups->acquire($cacheKey);
-
-        try {
-            return $this->cachedAddresses($cacheKey) ?? $this->lookup(
+        return synchronizedKey(
+            semaphore: $this->lookups,
+            key: $cacheKey,
+            fn: fn() => $this->cachedAddresses($cacheKey) ?? $this->lookup(
                 host: $host,
                 name: $name,
                 absolute: $absolute,
                 cacheKey: $cacheKey,
                 onAddresses: $onAddresses,
-            );
-        } finally {
-            $lock->release();
-        }
+            ),
+        );
     }
 
     /**
