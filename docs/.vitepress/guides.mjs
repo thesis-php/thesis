@@ -122,7 +122,7 @@ export async function prepareGuides(groups, base) {
   const sectionLinks = { guides: guides[0].link, components: '/components/' };
   await writePage(sectionLinks.components, [
     '---', 'layout: page', 'title: Components', '---', '',
-    '<main class="component-list">', '', '# Components', '',
+    '<main class="component-list">', '', '<header class="vp-doc">', '', '# Components', '', '</header>', '',
     ...Object.entries(groups).flatMap(([group, members]) => [
       `## ${group}`, '',
       ...members.map(({ dir, title, description, icon }) =>
