@@ -1,6 +1,6 @@
 {
     "name": "thesis/io",
-    "description": "Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.",
+    "description": "Binary buffers and non-blocking streams for PHP.",
     "keywords": [
         "php",
         "async",

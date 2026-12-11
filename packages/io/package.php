@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.',
+    description: 'Binary buffers and non-blocking streams for PHP.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis IO',
@@ -25,4 +27,5 @@ return new Manifest(
         'testo/testo' => '^0.10.29',
     ],
     requireFullMsi: true,
+    documentation: new Documentation(group: ComponentGroup::Core, icon: 'binary'),
 );

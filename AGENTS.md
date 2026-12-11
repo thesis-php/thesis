@@ -116,7 +116,7 @@ the whole monorepo is for the final check.
 - `http`: Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing. Requires: async, exceptionally, time, io.
 - `http-client`: Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies. Requires: async, http, io, net.
 - `http-server`: Asynchronous HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, http, net, time, io.
-- `io`: Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader. Requires: async, time.
+- `io`: Binary buffers and non-blocking streams for PHP. Requires: async, time.
 - `logger`: A simple, non-blocking PSR-3 logger with JSON output. Requires: async, io, time.
 - `net`: Non-blocking TCP, UDP and Unix sockets for PHP. Requires: async, io, time.
 - `phpstan-extension`: PHPStan support for Thesis.
