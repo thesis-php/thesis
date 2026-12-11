@@ -537,8 +537,8 @@ final class ServerTest
             $next = new Deferred();
             $server = new Server(
                 config: new Config(
-                    endpoints: [new TcpEndpoint(new InetAddress('127.0.0.1', 0), maxConnections: 1)],
                     maxConnections: 2,
+                    endpoints: [new TcpEndpoint(new InetAddress('127.0.0.1', 0), maxConnections: 1)],
                 ),
                 handler: static function (Request $request) use ($entered, $release, $next) {
                     if ($request->uri->getRawPath() === '/first') {
