@@ -7,7 +7,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Async TCP and Unix sockets for PHP.',
+    description: 'Non-blocking TCP and Unix sockets for PHP.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'networking', 'sockets', 'tcp', 'unix-socket', 'tls', 'dns'],

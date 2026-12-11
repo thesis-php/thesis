@@ -1,6 +1,6 @@
 {
     "name": "thesis/net",
-    "description": "Async TCP and Unix sockets for PHP.",
+    "description": "Non-blocking TCP and Unix sockets for PHP.",
     "keywords": [
         "php",
         "async",

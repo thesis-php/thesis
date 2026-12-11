@@ -22,7 +22,7 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Async TCP and Unix sockets for PHP.
+Non-blocking TCP and Unix sockets for PHP.
 
 ```php
 use function Thesis\Net\socketPair;
