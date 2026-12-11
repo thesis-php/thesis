@@ -19,6 +19,9 @@ final readonly class Header implements \JsonSerializable
 
     public string $schema;
 
+    /**
+     * @throws \ValueError if $startedAt is not an RFC 3339 timestamp
+     */
     public function __construct(
         public string $startedAt,
         public ?Location $location = null,
@@ -28,7 +31,7 @@ final readonly class Header implements \JsonSerializable
 
         if (preg_match($pattern, $startedAt, $date) !== 1
             || !checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
-            throw new \InvalidArgumentException('Expected an RFC 3339 start time.');
+            throw new \ValueError('Expected an RFC 3339 start time.');
         }
 
         $this->format = 'thesis/async-trace';

@@ -39,7 +39,7 @@ final readonly class RouteSegment
         $regex = "\x01\\A(?:{$regex})\\z\x01sD";
 
         if (@preg_match($regex, '') === false) {
-            throw new \InvalidArgumentException("Invalid requirement in '{$pattern}'.");
+            throw new \ValueError("Invalid requirement in '{$pattern}'.");
         }
 
         return $regex;

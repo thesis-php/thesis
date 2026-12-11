@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The console and JSONL header identify the file and line that called `startTracing()` or `trace()`. Console messages identify each recording by number and show the JSONL path at startup and on export failure, followed by the host path when it differs.
 - The JSONL header gives the wall-clock time of the first event in `startedAt`. Its `$schema` field links to the JSON Schema describing the header and all task events.
 - `TaskEventCodec` encodes and decodes task events from `Thesis\Async\Event` directly.
+  When decoding a record, catch `JsonException` for invalid JSON and `ValueError` for invalid fields.
 - `Thesis\Async\Trace\trace()` writes task events to a file (mirroring the entry script’s path in `./var/traces/` by default, with a timestamp suffix when using `THESIS_TRACE_HISTORY=1`) and saves a standalone HTML snapshot with local PHP source snippets beside the recording. On `exit()` or a PHP fatal error a separate process exports the partial trace, with the JSONL path printed if export fails.
 - Trace Studio shows the task timeline, event journal and source pane in one edge-to-edge workspace. The viewer opens standalone HTML snapshots, including recordings stopped before the first event.
 - Click outside the settings, help or task selection dialog to close it.

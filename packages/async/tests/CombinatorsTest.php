@@ -353,7 +353,11 @@ final class CombinatorsTest
         $tasks = [];
         Assert::same(all($tasks), []);
         Assert::same(allSettled($tasks), []);
+    }
+
+    public function someRejectsFewerTasksThanRequested(): void
+    {
         Expect::exception(\ValueError::class);
-        race($tasks);
+        some(2, [static fn() => 1]);
     }
 }

@@ -156,7 +156,7 @@ to get the dispatcher if any of them has a listener. With no arguments, `for()` 
 
 ## Errors
 
-The constructor throws [`InvalidArgumentException`](https://www.php.net/InvalidArgumentException) when a listener
+The constructor throws [`ValueError`](https://www.php.net/ValueError) when a listener
 has no event parameter, takes it by reference, or makes it variadic. Use a type from the table above. Nullable
 declarations, scalar types, and unknown class or interface names are rejected. A listener cannot be a generator
 because calling it would leave its body unexecuted.

@@ -18,6 +18,9 @@ final class StaticFileCache
 
     private int $bytes = 0;
 
+    /**
+     * @param non-negative-int $capacity
+     */
     public function __construct(
         private readonly int $capacity,
         private readonly ?string $assetBuildId,

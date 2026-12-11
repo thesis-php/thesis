@@ -90,6 +90,7 @@ final class Server implements Service
     /**
      * @param Handler $handler
      * @param ?iterable<ContentDecoder> $decoders null enables all supported built-in decoders, an empty list disables them
+     * @throws \ValueError if a decoder name is invalid or already registered
      */
     public function __construct(
         public readonly Config $config,

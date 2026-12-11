@@ -28,14 +28,14 @@ final readonly class Listener
         $parameters = $function->getParameters();
 
         if ($function->isGenerator()) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s must not be a generator: its body would not run.',
                 formatReflectedFunction($function),
             ));
         }
 
         if ($parameters === []) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s must take the event as its first parameter.',
                 formatReflectedFunction($function),
             ));
@@ -44,14 +44,14 @@ final readonly class Listener
         $event = $parameters[0];
 
         if ($event->isVariadic()) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s must take the event as a plain parameter, not a variadic one.',
                 formatReflectedParameter($event),
             ));
         }
 
         if ($event->isPassedByReference()) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s must take the event by value, not by reference.',
                 formatReflectedParameter($event),
             ));
@@ -66,7 +66,7 @@ final readonly class Listener
      *
      * @param iterable<(callable(never, Dispatcher): void)|Subscriber> $listeners
      * @return list<self>
-     * @throws \InvalidArgumentException
+     * @throws \ValueError if a listener cannot take an event or is a generator
      */
     public static function all(iterable $listeners): array
     {
@@ -157,7 +157,7 @@ final readonly class Listener
     private static function class(\ReflectionParameter $event, \ReflectionType $type): string
     {
         if (!$type instanceof \ReflectionNamedType || $type->isBuiltin() || $type->allowsNull()) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s must be typed with classes, interfaces or object, got %s.',
                 formatReflectedParameter($event),
                 (string) $event->getType(),
@@ -172,7 +172,7 @@ final readonly class Listener
         };
 
         if (!\is_string($name) || !(class_exists($name) || interface_exists($name))) {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \ValueError(\sprintf(
                 '%s is typed with %s, which is not a class or an interface.',
                 formatReflectedParameter($event),
                 $type->getName(),

@@ -38,7 +38,7 @@ final readonly class Codings
 
             foreach ($names as $name) {
                 if (!isToken($name) || $name === '*' || $name === 'identity' || isset($canonical[$name])) {
-                    throw new \InvalidArgumentException("Invalid or duplicate content coding '{$name}'.");
+                    throw new \ValueError("Invalid or duplicate content coding '{$name}'.");
                 }
 
                 $canonical[$name] = $first;

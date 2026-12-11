@@ -12,7 +12,7 @@ use function Thesis\exceptionally;
 final class Descriptors
 {
     /**
-     * @param array<array-key, mixed> $descriptors
+     * @param array<int<0, 2147483647>, resource> $descriptors
      * @return array<non-negative-int, resource|array{'null'}>
      */
     public static function prepare(array $descriptors): array
@@ -20,11 +20,7 @@ final class Descriptors
         $spec = [];
 
         foreach ($descriptors as $fd => $stream) {
-            if (!\is_int($fd) || $fd < 0 || $fd > 0x7F_FF_FF_FF) {
-                throw new \ValueError('A descriptor number must fit in a non-negative C int.');
-            }
-
-            if (!\is_resource($stream) || get_resource_type($stream) !== 'stream') {
+            if (get_resource_type($stream) !== 'stream') {
                 throw new \ValueError("Descriptor {$fd} must be an open stream.");
             }
 

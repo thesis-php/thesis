@@ -30,10 +30,10 @@ final class Process
 
     /**
      * @param non-empty-list<string> $command executable followed by its arguments
-     * @param array<non-negative-int, resource> $descriptors child descriptor numbers mapped to the parent's streams.
+     * @param array<int<0, 2147483647>, resource> $descriptors child descriptor numbers mapped to the parent's streams.
      *     The caller keeps ownership. By default the child inherits standard input, output and error.
      * @param ?array<string, string> $env the whole child environment, or null to inherit the parent's
-     * @throws \ValueError if an argument contains a null byte or a descriptor is invalid
+     * @throws \ValueError if an argument contains a null byte or a descriptor is not an open native file, pipe or socket
      * @throws \LogicException if the group has closed
      * @throws ProcessException if the operating system cannot start the child
      * @throws TaskCancelled if the group is being cancelled or the daemon is cancelled before launch
@@ -92,7 +92,7 @@ final class Process
 
     /**
      * @param non-empty-list<string> $command
-     * @param array<non-negative-int, resource> $descriptors
+     * @param array<int<0, 2147483647>, resource> $descriptors
      * @param ?array<string, string> $env
      */
     private static function open(array $command, array $descriptors, ?string $cwd, ?array $env): self

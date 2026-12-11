@@ -11,6 +11,7 @@ use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\Trace\Tests\thrown;
+use function Thesis\exceptionally;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
@@ -47,6 +48,21 @@ final class TraceTest
             unlink($file);
             @unlink($file . '.jsonl');
             unlink($file . '.html');
+        }
+    }
+
+    public function snapshotPreservesARecordWithInvalidFields(): void
+    {
+        $file = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'record-test-'));
+        $record = '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"","message":"","file":"","line":0}}';
+
+        try {
+            exceptionally(static fn() => file_put_contents($file, $record));
+            Internal\HtmlRecording::save(path: $file, html: $file . '.html', deadline: null, mount: null);
+            Assert::same(self::snapshot($file)['contents'] ?? null, $record);
+        } finally {
+            @unlink($file);
+            @unlink($file . '.html');
         }
     }
 

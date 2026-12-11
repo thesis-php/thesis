@@ -34,7 +34,7 @@ final class Dispatcher
      * @param iterable<(callable(never, self): void)|Dispatcher\Subscriber> $listeners called in the order
      *                                                                                 of iteration, the keys
      *                                                                                 are ignored
-     * @throws \InvalidArgumentException if a listener cannot take an event or is a generator
+     * @throws \ValueError if a listener cannot take an event or is a generator
      */
     public function __construct(iterable $listeners = [])
     {

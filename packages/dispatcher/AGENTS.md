@@ -48,6 +48,8 @@ The dispatcher routes events by the type of each listener's first parameter. The
 
 ## Decisions
 
+- Keep the change from `InvalidArgumentException` to `ValueError` for invalid listeners in the 0.4 series.
+  The constructor accepts the same listeners. The changelog records which error callers should catch.
 - Rejected: PHP 8.2, like thesis/time. thesis/formatter and thesis/source-location require 8.4 (their `AGENTS.md`),
   and nobody below 8.4 has asked for the dispatcher. Its own code would need only loops instead of `array_any()`
   and `array_all()`.

@@ -77,7 +77,7 @@ final class ConfigTest
     public function rejectsAnotherScheme(): void
     {
         Expect
-            ::exception(\InvalidArgumentException::class)
+            ::exception(\ValueError::class)
             ->withMessage('The URI must start with amqp:// or amqps://.')
         ;
 
@@ -87,7 +87,7 @@ final class ConfigTest
     public function rejectsANumberThatIsNot(): void
     {
         Expect
-            ::exception(\InvalidArgumentException::class)
+            ::exception(\ValueError::class)
             ->withMessage('The heartbeat of the URI must be a non-negative integer, got "-1".')
         ;
 
@@ -97,7 +97,7 @@ final class ConfigTest
     public function rejectsAMalformedHost(): void
     {
         Expect
-            ::exception(\InvalidArgumentException::class)
+            ::exception(\ValueError::class)
             ->withMessage('The host "a:b:c" is malformed: use host, host:port or [ipv6]:port.')
         ;
 
@@ -107,7 +107,7 @@ final class ConfigTest
     public function rejectsAPortAbove65535(): void
     {
         Expect
-            ::exception(\InvalidArgumentException::class)
+            ::exception(\ValueError::class)
             ->withMessage('The port of the host "localhost:70000" is greater than 65535.')
         ;
 
@@ -116,7 +116,7 @@ final class ConfigTest
 
     public function rejectsAnUnknownMechanism(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Unknown auth mechanism "magic".');
+        Expect::exception(\ValueError::class)->withMessage('Unknown auth mechanism "magic".');
 
         Config::fromUri('amqp://localhost?auth_mechanism=magic');
     }

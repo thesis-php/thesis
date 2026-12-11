@@ -123,7 +123,7 @@ final readonly class CorsTest
 
     public function rejectsWildcardWithCredentials(): void
     {
-        Expect::exception(\InvalidArgumentException::class);
+        Expect::exception(\ValueError::class);
         new Cors(['*'], credentials: true);
     }
 }

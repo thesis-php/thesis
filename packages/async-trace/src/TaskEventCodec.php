@@ -23,7 +23,7 @@ final readonly class TaskEventCodec
     /**
      * Pass the first event's loop time as $firstEventAt when encoding live events.
      *
-     * @throws \InvalidArgumentException if the elapsed time is negative
+     * @throws \ValueError if the elapsed time is negative
      */
     public static function encode(Header|Event\TaskEvent $event, Duration $firstEventAt = ZERO_DURATION): string
     {
@@ -51,7 +51,7 @@ final readonly class TaskEventCodec
         }
 
         if ($at->negative) {
-            throw new \InvalidArgumentException('Expected a nonnegative elapsed time.');
+            throw new \ValueError('Expected a nonnegative elapsed time.');
         }
 
         return toNsString($at);
@@ -183,14 +183,14 @@ final readonly class TaskEventCodec
      * Event times are relative to the first observed event.
      *
      * @throws \JsonException if the line contains invalid JSON
-     * @throws \InvalidArgumentException if the header or event is invalid or its durations exceed the range of Time\Duration
+     * @throws \ValueError if the header or event is invalid or its durations exceed the range of Time\Duration
      */
     public static function decode(string $line): Header|Event\TaskEvent
     {
         $fields = json_decode($line, associative: true, flags: JSON_THROW_ON_ERROR);
 
         if (!\is_array($fields)) {
-            throw new \InvalidArgumentException('Expected a trace header or task event object.');
+            throw new \ValueError('Expected a trace header or task event object.');
         }
 
         return match ($fields['event'] ?? null) {
@@ -202,7 +202,7 @@ final readonly class TaskEventCodec
             'TaskBodyEnded' => self::decodeTaskBodyEnded($fields),
             'TaskEnded' => self::decodeTaskEnded($fields),
             null => self::decodeHeader($fields),
-            default => throw new \InvalidArgumentException('Unknown trace event.'),
+            default => throw new \ValueError('Unknown trace event.'),
         };
     }
 
@@ -217,7 +217,7 @@ final readonly class TaskEventCodec
         if (\count($fields) !== 4 || ($fields['format'] ?? null) !== 'thesis/async-trace'
             || ($fields['version'] ?? null) !== JsonWriter::VERSION || ($fields['$schema'] ?? null) !== Header::SCHEMA
             || !\is_string($fields['startedAt'] ?? null)) {
-            throw new \InvalidArgumentException('Invalid trace header.');
+            throw new \ValueError('Invalid trace header.');
         }
 
         return new Header($fields['startedAt'], $location);
@@ -236,7 +236,7 @@ final readonly class TaskEventCodec
             || ($fields['label'] !== null && !\is_string($fields['label']))
             || !\array_key_exists('limit', $fields)
             || !\array_key_exists('location', $fields)) {
-            throw new \InvalidArgumentException('Invalid TaskCreated fields.');
+            throw new \ValueError('Invalid TaskCreated fields.');
         }
 
         return new Event\TaskCreated(
@@ -256,7 +256,7 @@ final readonly class TaskEventCodec
     private static function decodeTaskStarted(array $fields): Event\TaskStarted
     {
         if (\count($fields) !== 3) {
-            throw new \InvalidArgumentException('Invalid TaskStarted fields.');
+            throw new \ValueError('Invalid TaskStarted fields.');
         }
 
         return new Event\TaskStarted(
@@ -273,7 +273,7 @@ final readonly class TaskEventCodec
         if (\count($fields) !== 5
             || !\array_key_exists('callSite', $fields)
             || !\array_key_exists('target', $fields)) {
-            throw new \InvalidArgumentException('Invalid TaskSuspended fields.');
+            throw new \ValueError('Invalid TaskSuspended fields.');
         }
 
         return new Event\TaskSuspended(
@@ -290,7 +290,7 @@ final readonly class TaskEventCodec
     private static function decodeTaskResumed(array $fields): Event\TaskResumed
     {
         if (\count($fields) !== 3) {
-            throw new \InvalidArgumentException('Invalid TaskResumed fields.');
+            throw new \ValueError('Invalid TaskResumed fields.');
         }
 
         return new Event\TaskResumed(
@@ -306,7 +306,7 @@ final readonly class TaskEventCodec
     {
         if (\count($fields) !== 5
             || !\array_key_exists('by', $fields)) {
-            throw new \InvalidArgumentException('Invalid TaskCancellationRequested fields.');
+            throw new \ValueError('Invalid TaskCancellationRequested fields.');
         }
 
         return new Event\TaskCancellationRequested(
@@ -324,7 +324,7 @@ final readonly class TaskEventCodec
     {
         if (\count($fields) !== 4
             || !\array_key_exists('error', $fields)) {
-            throw new \InvalidArgumentException('Invalid TaskBodyEnded fields.');
+            throw new \ValueError('Invalid TaskBodyEnded fields.');
         }
 
         return new Event\TaskBodyEnded(
@@ -341,7 +341,7 @@ final readonly class TaskEventCodec
     {
         if (\count($fields) !== 5
             || !\array_key_exists('error', $fields)) {
-            throw new \InvalidArgumentException('Invalid TaskEnded fields.');
+            throw new \ValueError('Invalid TaskEnded fields.');
         }
 
         return new Event\TaskEnded(
@@ -361,7 +361,7 @@ final readonly class TaskEventCodec
             'ChildFailure' => Event\CancelCause::ChildFailure,
             'Deadline' => Event\CancelCause::Deadline,
             'DaemonsAfterTasks' => Event\CancelCause::DaemonsAfterTasks,
-            default => throw new \InvalidArgumentException('Unknown task cause.'),
+            default => throw new \ValueError('Unknown task cause.'),
         };
     }
 
@@ -371,7 +371,7 @@ final readonly class TaskEventCodec
             'Returned' => Event\Outcome::Returned,
             'Failed' => Event\Outcome::Failed,
             'Cancelled' => Event\Outcome::Cancelled,
-            default => throw new \InvalidArgumentException('Unknown task outcome.'),
+            default => throw new \ValueError('Unknown task outcome.'),
         };
     }
 
@@ -379,7 +379,7 @@ final readonly class TaskEventCodec
     {
         if (!\is_array($fields) || \count($fields) !== 2
             || !\is_string($fields['file'] ?? null) || $fields['file'] === '') {
-            throw new \InvalidArgumentException('Invalid source location.');
+            throw new \ValueError('Invalid source location.');
         }
 
         return Location::of($fields['file'], self::positiveInt($fields['line'] ?? null));
@@ -391,7 +391,7 @@ final readonly class TaskEventCodec
             || ($fields['class'] !== null && (!\is_string($fields['class']) || $fields['class'] === ''))
             || !\is_string($fields['function'] ?? null)
             || $fields['function'] === '' || !\is_string($fields['file'] ?? null) || $fields['file'] === '') {
-            throw new \InvalidArgumentException('Invalid recorded call site.');
+            throw new \ValueError('Invalid recorded call site.');
         }
 
         return new CallSite(
@@ -403,10 +403,11 @@ final readonly class TaskEventCodec
 
     private static function error(mixed $fields): CapturedError
     {
-        if (!\is_array($fields) || \count($fields) !== 4 || !\is_string($fields['class'] ?? null)
+        if (!\is_array($fields) || \count($fields) !== 4
+            || !\is_string($fields['class'] ?? null) || $fields['class'] === ''
             || !\is_string($fields['message'] ?? null) || !\is_string($fields['file'] ?? null)
             || !\is_int($fields['line'] ?? null)) {
-            throw new \InvalidArgumentException('Invalid recorded error.');
+            throw new \ValueError('Invalid recorded error.');
         }
 
         return new CapturedError($fields['class'], $fields['message'], $fields['file'], $fields['line']);
@@ -418,7 +419,7 @@ final readonly class TaskEventCodec
     private static function positiveInt(mixed $value): int
     {
         if (!\is_int($value) || $value < 1) {
-            throw new \InvalidArgumentException('Expected a positive integer.');
+            throw new \ValueError('Expected a positive integer.');
         }
 
         return $value;
@@ -429,13 +430,13 @@ final readonly class TaskEventCodec
         $pattern = $signed ? '/\A(?:0|-?[1-9][0-9]*)\z/' : '/\A(?:0|[1-9][0-9]*)\z/';
 
         if (!\is_string($value) || preg_match($pattern, $value) !== 1) {
-            throw new \InvalidArgumentException('Expected decimal nanoseconds within the supported range.');
+            throw new \ValueError('Expected decimal nanoseconds within the supported range.');
         }
 
         try {
             return fromNsString($value);
         } catch (TimeException $error) {
-            throw new \InvalidArgumentException('Duration outside the supported range.', previous: $error);
+            throw new \ValueError('Duration outside the supported range.', previous: $error);
         }
     }
 }

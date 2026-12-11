@@ -113,7 +113,7 @@ final class SubscriberTest
             private static function onNothing(): void {}
         };
         Expect
-            ::exception(\InvalidArgumentException::class)
+            ::exception(\ValueError::class)
             ->withMessage(formatClass($subscriber) . '::onNothing() must take the event as its first parameter.')
         ;
 

@@ -167,7 +167,7 @@ final readonly class RouterTest
     public function rejectsDuplicateFallbackShapes(): void
     {
         $handler = static fn() => new Response();
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Duplicate fallback route /{b}.');
+        Expect::exception(\ValueError::class)->withMessage('Duplicate fallback route /{b}.');
         new Router([new Route(null, '/{a}', $handler), new Route(null, '/{b}', $handler)]);
     }
 
@@ -275,7 +275,7 @@ final readonly class RouterTest
 
     public function rejectsDuplicateShapesForTheSameMethod(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Duplicate route GET /{name}/sub/{part}.');
+        Expect::exception(\ValueError::class)->withMessage('Duplicate route GET /{name}/sub/{part}.');
         new Router([
             new Route(Method::GET, '/{id}/sub/{part}', static fn() => new Response()),
             new Route(Method::GET, '/{name}/sub/{part}', static fn() => new Response()),
@@ -310,13 +310,13 @@ final readonly class RouterTest
     #[DataProvider('invalidRoutes')]
     public function rejectsInvalidDefinitions(string $method, string $pattern, string $message): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage($message);
+        Expect::exception(\ValueError::class)->withMessage($message);
         new Router([new Route($method, $pattern, static fn() => new Response())]);
     }
 
     public function rejectsDuplicateStaticRoutes(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Duplicate route GET /about.');
+        Expect::exception(\ValueError::class)->withMessage('Duplicate route GET /about.');
         new Router([
             new Route(Method::GET, '/about', static fn() => new Response()),
             new Route(Method::GET, '/about', static fn() => new Response()),
@@ -325,7 +325,7 @@ final readonly class RouterTest
 
     public function rejectsDuplicateTrailingParameters(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Duplicate route GET /users/{name}.');
+        Expect::exception(\ValueError::class)->withMessage('Duplicate route GET /users/{name}.');
         new Router([
             new Route(Method::GET, '/users/{id}', static fn() => new Response()),
             new Route(Method::GET, '/users/{name}', static fn() => new Response()),
@@ -334,7 +334,7 @@ final readonly class RouterTest
 
     public function rejectsRepeatedParameterNamesAtStartup(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessage("Invalid parameter '{id}' in '/{id}/{id}'.");
+        Expect::exception(\ValueError::class)->withMessage("Invalid parameter '{id}' in '/{id}/{id}'.");
         new Router([new Route(Method::GET, '/{id}/{id}', static fn() => new Response())]);
     }
 
@@ -379,7 +379,7 @@ final readonly class RouterTest
     public function rejectsAnExplicitRouteCoveredByAnOptionalSlash(): void
     {
         $handler = static fn() => new Response();
-        Expect::exception(\InvalidArgumentException::class)->withMessage('Duplicate route GET /docs/{name}/.');
+        Expect::exception(\ValueError::class)->withMessage('Duplicate route GET /docs/{name}/.');
         new Router([
             new Route('GET', '/docs/{id}[/]', $handler),
             new Route('GET', '/docs/{name}/', $handler),

@@ -74,9 +74,6 @@ the decision to keep them. The list comes from a review of every package's `src/
 
 ## Deviations
 
-- `\InvalidArgumentException` instead of `\ValueError`: `Amqp\Config` (a malformed URI or host, an unknown
-  auth mechanism, also `Amqp\Internal\address()`), `Io\Stream::__construct()` (not a stream resource; that one
-  is rather a `\TypeError`).
 - `Amqp\ConnectionFailed` against `Net\ConnectFailed` for the same failure. Either it is renamed to
   `ConnectFailed`, or the pair `ConnectionClosed`/`ConnectionFailed` is the reason and goes to the "Decisions"
   of amqp.

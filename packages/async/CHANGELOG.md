@@ -42,7 +42,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Exchange values through a bounded FIFO `Channel` or use zero capacity for a rendezvous.
 
-- Run concurrent calls with `all()`, collect a keyed array of `Settled` outcomes with `allSettled()`, or take the first success with `race()`.
+- Run concurrent calls with `all()`, collect a keyed array of `Settled` outcomes with `allSettled()`, or take the first success from a non-empty array of tasks with `race()`.
 
 - Wait for stream readiness or a retry delay with `StreamWatcher::readable()`, `writable()` and `delay()`.
   Closing the watcher ends its pending waits.

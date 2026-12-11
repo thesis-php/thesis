@@ -198,7 +198,7 @@ Caller cancellation interrupts the operation.
 
 `race()` returns the first successful value after cancelling and joining the remaining tasks. If every task fails,
 it throws the first failure in completion order. Use `suppressed()` on that exception to read the other failures.
-An empty race throws `ValueError`.
+Pass at least one task to `race()`.
 
 `some($count, $tasks)` returns the first `$count` successes in completion order, preserving their keys.
 It cancels and joins the remaining tasks once enough have succeeded or too many have failed.

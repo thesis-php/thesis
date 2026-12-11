@@ -11,16 +11,15 @@ namespace Thesis\Async\Trace;
  */
 final class CapturedError extends \RuntimeException
 {
+    /**
+     * @param non-empty-string $class
+     */
     public function __construct(
         public readonly string $class,
         string $message,
         string $file,
         int $line,
     ) {
-        if ($class === '') {
-            throw new \InvalidArgumentException('Expected a recorded exception class.');
-        }
-
         parent::__construct($message);
         $this->file = $file;
         $this->line = $line;

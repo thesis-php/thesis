@@ -57,11 +57,12 @@ final class Stream extends ExclusiveReader implements Writer, Closer
 
     /**
      * @param resource $stream
+     * @throws \TypeError if $stream is not an open stream resource
      */
     public function __construct(mixed $stream)
     {
         if (!\is_resource($stream) || get_resource_type($stream) !== 'stream') {
-            throw new \InvalidArgumentException(\sprintf(
+            throw new \TypeError(\sprintf(
                 'Expected a stream resource, got %s.',
                 get_debug_type($stream),
             ));

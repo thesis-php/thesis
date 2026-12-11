@@ -54,7 +54,7 @@ final class RouteNode
     {
         if ($route->methods === null) {
             if ($this->fallback !== null) {
-                throw new \InvalidArgumentException("Duplicate fallback route {$route->pattern}.");
+                throw new \ValueError("Duplicate fallback route {$route->pattern}.");
             }
             $this->fallback = [$route, $names];
 
@@ -63,7 +63,7 @@ final class RouteNode
 
         foreach ($route->methods as $method) {
             if (isset($this->routes[$method])) {
-                throw new \InvalidArgumentException("Duplicate route {$method} {$route->pattern}.");
+                throw new \ValueError("Duplicate route {$method} {$route->pattern}.");
             }
             $this->routes[$method] = $names === []
                 ? new RouteMatch($route, $method, $route->defaults)

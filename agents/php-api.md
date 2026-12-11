@@ -27,6 +27,11 @@
 - PHPStan (`level: max`, strict rules) is part of the contract. A constraint expressed in a PHPDoc type
   (`non-empty-array`, `positive-int`, ...) needs no runtime guard and no test for violating it.
   Don't flag "PHPDoc isn't enforced at runtime" in reviews: tighten the type instead.
+  Validate external data where it enters typed code. For example, a JSON decoder checks that a recorded class name
+  is a non-empty string before passing it to a constructor that declares `non-empty-string`.
+- When the argument has the expected type but its value or combination with another argument is invalid,
+  throw `\ValueError`. For a type PHP cannot declare, such as an open stream resource, throw `\TypeError`.
+  An implementation follows the exception contract of its interface.
 - Use `@var` on a namespace-level constant to declare its type, including the key and value types of a `WeakMap`.
   The monorepo PHPStan extension reads the annotation. PHPStan's `dynamicConstantNames` skips object values.
 - Document a method or property in the interface or parent class that defines its contract. An override inherits

@@ -13,7 +13,7 @@ use Thesis\SourceLocation\CallSite;
  * @param non-empty-string|null $path output base path, or a directory ending in / to mirror the entry script
  * @param bool|null $history keep a timestamped recording for each run
  * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
- * @throws \InvalidArgumentException if the mount is invalid
+ * @throws \ValueError if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened
  */
 function startTracing(?string $path = null, ?bool $history = null, ?string $mount = null): Tracing
@@ -31,7 +31,7 @@ function startTracing(?string $path = null, ?bool $history = null, ?string $moun
  * @param bool|null $history keep a timestamped recording for each run
  * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
  * @return T
- * @throws \InvalidArgumentException if the mount is invalid
+ * @throws \ValueError if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened
  */
 function trace(callable $fn, ?string $path = null, ?bool $history = null, ?string $mount = null): mixed

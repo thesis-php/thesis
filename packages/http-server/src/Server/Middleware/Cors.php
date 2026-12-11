@@ -37,7 +37,7 @@ final readonly class Cors implements Middleware
      * @param list<non-empty-string> $headers request headers to allow in preflights
      * @param list<non-empty-string> $exposeHeaders response header names browser code may read
      * @param ?Duration $maxAge preflight cache lifetime in whole seconds (rounded down), or null to omit the header
-     * @throws \InvalidArgumentException for invalid tokens, an invalid wildcard policy or a negative cache lifetime
+     * @throws \ValueError for invalid tokens, an invalid wildcard policy or a negative cache lifetime
      */
     public function __construct(
         private array $origins,
@@ -48,17 +48,17 @@ final readonly class Cors implements Middleware
         ?Duration $maxAge = null,
     ) {
         if (\in_array('*', $origins, strict: true) && ($origins !== ['*'] || $credentials)) {
-            throw new \InvalidArgumentException('A wildcard origin must stand alone and cannot allow credentials.');
+            throw new \ValueError('A wildcard origin must stand alone and cannot allow credentials.');
         }
 
         foreach ([...$methods, ...$headers, ...$exposeHeaders] as $token) {
             if (!isToken($token) || $token === '*') {
-                throw new \InvalidArgumentException('CORS methods and header names must be explicit tokens.');
+                throw new \ValueError('CORS methods and header names must be explicit tokens.');
             }
         }
 
         if ($maxAge !== null && $maxAge < ZERO_DURATION) {
-            throw new \InvalidArgumentException('CORS max age must be non-negative.');
+            throw new \ValueError('CORS max age must be non-negative.');
         }
 
         $this->maxAgeSeconds = $maxAge === null ? null : toSec($maxAge, \RoundingMode::NegativeInfinity);

@@ -398,7 +398,7 @@ final class DispatcherTest
     public function rejectsAParameterThatCannotTakeAnEvent(callable $listener, ?string $parameter, string $error): void
     {
         $name = $parameter === null ? formatFunction($listener) : formatParameter($listener, $parameter);
-        Expect::exception(\InvalidArgumentException::class)->withMessage($name . $error);
+        Expect::exception(\ValueError::class)->withMessage($name . $error);
 
         new Dispatcher([$listener]);
     }

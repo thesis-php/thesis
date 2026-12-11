@@ -141,7 +141,7 @@ final class HtmlRecording
     {
         try {
             $event = TaskEventCodec::decode($line);
-        } catch (\InvalidArgumentException|\JsonException) {
+        } catch (\ValueError|\JsonException) {
             // Keep the original line in the snapshot even when its source is unknown.
             return null;
         }

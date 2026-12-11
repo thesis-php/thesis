@@ -14,6 +14,7 @@ and [thesis/net](https://github.com/thesis-php/net): the API of 1.x is gone, see
 ### Changed
 
 - **BC break:** The package now requires 64-bit PHP 8.6+.
+- Catch `ValueError` when `Config` rejects a host or AMQP URI.
 
 ### Fixed
 

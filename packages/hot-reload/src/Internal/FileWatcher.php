@@ -33,11 +33,7 @@ final class FileWatcher implements Watcher
         private readonly array $paths,
         private readonly Duration $debounce,
         private readonly Channel $reload,
-    ) {
-        if ($debounce->negative) {
-            throw new \InvalidArgumentException('The debounce duration must be non-negative.');
-        }
-    }
+    ) {}
 
     public function run(Group $group): void
     {

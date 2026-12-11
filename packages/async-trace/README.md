@@ -225,4 +225,4 @@ Encoding this event again preserves those four fields.
 `encode()` replaces invalid UTF-8 in strings with the Unicode replacement character (U+FFFD).
 
 Invalid JSON raises `JsonException`. An unsupported header, unknown event, missing or unexpected field,
-or invalid field value raises `InvalidArgumentException`. Task IDs and line numbers must fit a PHP integer.
+or invalid field value raises `ValueError`. Task IDs and line numbers must fit a PHP integer.

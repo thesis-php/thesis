@@ -33,7 +33,7 @@ final readonly class EncodeResponse implements Middleware
 
     /**
      * @param iterable<ContentEncoder> $encoders in server preference order
-     * @throws \InvalidArgumentException if a coding name is invalid or already registered
+     * @throws \ValueError if a coding name is invalid or already registered
      */
     public function __construct(iterable $encoders)
     {

@@ -444,7 +444,7 @@ final class StreamTest
 
     public function rejectsResourceThatIsNotAStream(): void
     {
-        Expect::exception(\InvalidArgumentException::class)->withMessageContaining('Expected a stream resource');
+        Expect::exception(\TypeError::class)->withMessageContaining('Expected a stream resource');
 
         new Stream(stream_context_create());
     }
@@ -453,7 +453,7 @@ final class StreamTest
     {
         $handle = self::open('php://memory', 'r');
         fclose($handle);
-        Expect::exception(\InvalidArgumentException::class)->withMessageContaining('Expected a stream resource');
+        Expect::exception(\TypeError::class)->withMessageContaining('Expected a stream resource');
 
         new Stream($handle);
     }

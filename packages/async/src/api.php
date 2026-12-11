@@ -157,9 +157,8 @@ function some(int $count, array $tasks): array
  *
  * @api
  * @template T
- * @param array<callable(Group): T> $tasks
+ * @param non-empty-array<callable(Group): T> $tasks
  * @return T
- * @throws \ValueError if the input is empty
  */
 function race(array $tasks): mixed
 {

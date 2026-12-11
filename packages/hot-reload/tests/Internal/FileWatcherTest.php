@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\HotReload\Internal;
 
 use Testo\Assert;
-use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
@@ -20,14 +19,6 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class FileWatcherTest
 {
-    public function rejectsNegativeDebounce(): void
-    {
-        /** @var Channel<true> */
-        $reload = new Channel(1);
-        Expect::exception(\InvalidArgumentException::class)->withMessage('The debounce duration must be non-negative.');
-        new FileWatcher([], ms(-1), $reload);
-    }
-
     public function noticesWhenAnotherProcessRepointsAWatchedSymlink(): void
     {
         $first = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'target-'));

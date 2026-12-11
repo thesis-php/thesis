@@ -45,7 +45,7 @@ final class Router
 
     /**
      * @param iterable<Route> $routes
-     * @throws \InvalidArgumentException for duplicate routes, invalid patterns or methods
+     * @throws \ValueError for duplicate routes, invalid patterns or methods
      */
     public function __construct(iterable $routes)
     {
@@ -179,12 +179,12 @@ final class Router
         $pattern = $route->pattern;
 
         if (!str_starts_with($pattern, '/') || str_contains($pattern, "\0")) {
-            throw new \InvalidArgumentException("Invalid route pattern '{$pattern}'.");
+            throw new \ValueError("Invalid route pattern '{$pattern}'.");
         }
 
         foreach ($route->methods ?? [] as $method) {
             if (!isToken($method)) {
-                throw new \InvalidArgumentException("Invalid HTTP method '{$method}'.");
+                throw new \ValueError("Invalid HTTP method '{$method}'.");
             }
         }
 
@@ -195,7 +195,7 @@ final class Router
             foreach ($optionalSlash ? [$path, $path . '/'] : [$path] as $literal) {
                 if ($route->methods === null) {
                     if (isset($this->exactFallback[$literal])) {
-                        throw new \InvalidArgumentException("Duplicate fallback route {$pattern}.");
+                        throw new \ValueError("Duplicate fallback route {$pattern}.");
                     }
                     $this->exact[$literal] ??= [];
                     $this->exactFallback[$literal] = $route;
@@ -205,7 +205,7 @@ final class Router
 
                 foreach ($route->methods as $method) {
                     if (isset($this->exact[$literal][$method])) {
-                        throw new \InvalidArgumentException("Duplicate route {$method} {$pattern}.");
+                        throw new \ValueError("Duplicate route {$method} {$pattern}.");
                     }
                     $this->exact[$literal][$method] = new RouteMatch($route, $method);
                 }
@@ -235,7 +235,7 @@ final class Router
                 $modifier = $suffix;
 
                 if (\in_array($name, $names, true) || ($modifier !== '' && $segment !== $token)) {
-                    throw new \InvalidArgumentException("Invalid parameter '{$segment}' in '{$pattern}'.");
+                    throw new \ValueError("Invalid parameter '{$segment}' in '{$pattern}'.");
                 }
                 $names[] = $name;
                 $literal = substr($segment, $end, $start - $end);
@@ -246,7 +246,7 @@ final class Router
             $literals[] = self::literal(substr($segment, $end), $segment, $pattern);
 
             if ($optional && $modifier !== '?') {
-                throw new \InvalidArgumentException("Optional parameters must be trailing in '{$pattern}'.");
+                throw new \ValueError("Optional parameters must be trailing in '{$pattern}'.");
             }
 
             if ($modifier === '?') {
@@ -267,7 +267,7 @@ final class Router
                 $node = $node->literals[$segment] ??= new RouteNode();
             } elseif ($modifier === '+' || $modifier === '*') {
                 if ($optionalSlash || $index !== array_key_last($segments)) {
-                    throw new \InvalidArgumentException("Invalid remainder in '{$pattern}'.");
+                    throw new \ValueError("Invalid remainder in '{$pattern}'.");
                 }
 
                 if (isset($requirements[0])) {
@@ -293,7 +293,7 @@ final class Router
         }
 
         if (array_diff(array_keys($route->requirements + $route->defaults), $names) !== []) {
-            throw new \InvalidArgumentException("Unknown parameter in '{$pattern}'.");
+            throw new \ValueError("Unknown parameter in '{$pattern}'.");
         }
         $node->register($route, $names);
 
@@ -305,7 +305,7 @@ final class Router
     private static function literal(string $literal, string $segment, string $pattern): string
     {
         if (strpbrk($literal, '{}') !== false) {
-            throw new \InvalidArgumentException("Invalid parameter '{$segment}' in '{$pattern}'.");
+            throw new \ValueError("Invalid parameter '{$segment}' in '{$pattern}'.");
         }
 
         return $literal;

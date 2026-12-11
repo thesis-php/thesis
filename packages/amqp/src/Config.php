@@ -28,12 +28,12 @@ final readonly class Config
      *
      * @see https://www.rabbitmq.com/docs/uri-spec
      * @see https://www.rabbitmq.com/docs/uri-query-parameters
-     * @throws \InvalidArgumentException if the URI is malformed, uses an unsupported scheme or has invalid options
+     * @throws \ValueError if the URI is malformed, uses an unsupported scheme or has invalid options
      */
     public static function fromUri(#[\SensitiveParameter] string $uri): self
     {
         if (preg_match('~^(amqps?)://([^/?#]*)(.*)$~i', $uri, $parts) !== 1) {
-            throw new \InvalidArgumentException('The URI must start with amqp:// or amqps://.');
+            throw new \ValueError('The URI must start with amqp:// or amqps://.');
         }
 
         [, $scheme, $authority, $rest] = $parts;
@@ -44,7 +44,7 @@ final readonly class Config
 
         // The WHATWG parser takes one host: the others are parsed on their own.
         $url = Url::parse("{$scheme}://{$userInfo}" . ($hosts[0] === '' ? 'localhost' : $hosts[0]) . $rest)
-            ?? throw new \InvalidArgumentException('The URI is malformed.');
+            ?? throw new \ValueError('The URI is malformed.');
         $query = self::query($url->getQuery() ?? '');
         $tls = $scheme === 'amqps' ? self::tls($query) : null;
 
@@ -52,7 +52,7 @@ final readonly class Config
 
         foreach ($query['auth_mechanism'] ?? [] as $mechanism) {
             $mechanisms[] = AuthMechanism::tryFrom(strtoupper($mechanism))
-                ?? throw new \InvalidArgumentException("Unknown auth mechanism \"{$mechanism}\".");
+                ?? throw new \ValueError("Unknown auth mechanism \"{$mechanism}\".");
         }
 
         $path = $url->getPath();
@@ -91,7 +91,7 @@ final readonly class Config
      * @param int<0, 4294967295> $frameMax 0 to take the limit of the server
      * @param ?string $connectionName shown in the management UI of RabbitMQ
      * @param bool $reconnect whether a lost connection is opened again, with a backoff from 100 ms to 30 s
-     * @throws \InvalidArgumentException if a host is malformed
+     * @throws \ValueError if a host is malformed
      */
     public function __construct(
         public array $hosts = ['localhost'],
@@ -153,7 +153,7 @@ final readonly class Config
         $int = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
 
         if ($int === false) {
-            throw new \InvalidArgumentException(
+            throw new \ValueError(
                 message: "The {$name} of the URI must be a non-negative integer, got \"{$value}\".",
             );
         }
@@ -191,11 +191,11 @@ final readonly class Config
         }
 
         $url = Url::parse("amqp://{$host}")
-            ?? throw new \InvalidArgumentException("The host \"{$host}\" is malformed.");
+            ?? throw new \ValueError("The host \"{$host}\" is malformed.");
         $name = $url->getAsciiHost();
 
         if ($name === null || $name === '') {
-            throw new \InvalidArgumentException("The host \"{$host}\" is malformed.");
+            throw new \ValueError("The host \"{$host}\" is malformed.");
         }
 
         $port = $url->getPort();

@@ -27,7 +27,7 @@ final readonly class Mount
 
         if (\count($parts) > 2 || !str_starts_with($host, '/') || !str_starts_with($local, '/')
             || str_contains($value, "\0")) {
-            throw new \InvalidArgumentException('Expected an absolute host path, optionally followed by :/local/path.');
+            throw new \ValueError('Expected an absolute host path, optionally followed by :/local/path.');
         }
 
         return new self(rtrim($host, '/'), rtrim($local, '/'));

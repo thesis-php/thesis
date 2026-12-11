@@ -34,9 +34,11 @@ final readonly class StaticFiles
     /**
      * @param list<string> $indexes index filenames in lookup order
      * @param array<string, string> $mimeTypes media types keyed by lowercase extension
+     * @param non-negative-int $cacheBytes
      * @param ?string $assetBuildId ID of an immutable asset build (e.g. a Git SHA). Workers on the same filesystem use
      *        this ID to keep large-file ETags stable across restarts. Null uses a random tag per cache entry.
-     * @throws \InvalidArgumentException for an invalid root, index filename or negative cache size
+     * @throws \ValueError for an invalid root or index filename
+     * @throws \RuntimeException if the working directory cannot be determined for a relative root
      */
     public function __construct(
         string $directory,
@@ -45,27 +47,23 @@ final readonly class StaticFiles
         int $cacheBytes = 4 * 1024 * 1024,
         ?string $assetBuildId = null,
     ) {
-        if ($cacheBytes < 0) {
-            throw new \InvalidArgumentException('The static file cache size must be non-negative.');
-        }
-
         foreach ($indexes as $index) {
             if (\in_array($index, ['', '.', '..'], strict: true) || strpbrk($index, "/\0") !== false) {
-                throw new \InvalidArgumentException('An index must be a filename.');
+                throw new \ValueError('An index must be a filename.');
             }
         }
 
         $this->cache = new StaticFileCache($cacheBytes, $assetBuildId);
 
         if ($directory === '' || !is_dir($directory)) {
-            throw new \InvalidArgumentException("Invalid document root '{$directory}'.");
+            throw new \ValueError("Invalid document root '{$directory}'.");
         }
 
         if (!str_starts_with($directory, '/')) {
             $cwd = getcwd();
 
             if ($cwd === false) {
-                throw new \InvalidArgumentException("Cannot resolve relative document root '{$directory}'.");
+                throw new \RuntimeException("Cannot resolve relative document root '{$directory}'.");
             }
             $directory = $cwd . '/' . $directory;
         }

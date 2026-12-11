@@ -11,6 +11,8 @@ Install `thesis/http-server` to use the server.
 
 ### Changed
 
+- Catch `ValueError` for invalid routes, CORS options, content coding registrations and static file roots or indexes.
+
 - Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 
 - Import route definitions, match results and the ROUTE_MATCH context key from `Thesis\Http\Server\Router`.

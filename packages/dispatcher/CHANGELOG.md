@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BC break:** Catch `ValueError` when the `Dispatcher` constructor rejects a listener.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added

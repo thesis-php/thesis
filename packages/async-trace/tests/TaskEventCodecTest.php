@@ -72,11 +72,12 @@ final class TaskEventCodecTest
             '{"event":"TaskEnded","taskId":1,"at":"0","outcome":"Unknown","error":null}',
             '{"event":"TaskSuspended","taskId":1,"at":"0","callSite":[],"target":null}',
             '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"Exception"}}',
+            '{"event":"TaskBodyEnded","taskId":1,"at":"0","error":{"class":"","message":"","file":"","line":0}}',
             '{"format":"thesis/async-trace","version":"0.1.0","startedAt":"2026-12-07T12:00:00Z"}',
             '{"format":"thesis/async-trace","version":"0.1.0","$schema":"wrong","startedAt":"2026-12-07T12:00:00Z"}',
             '{"format":"thesis/async-trace","version":"0.1.1","startedAt":"2026-12-07T12:00:00Z"}',
         ] as $json) {
-            Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode($json)), \InvalidArgumentException::class);
+            Assert::instanceOf(thrown(static fn() => TaskEventCodec::decode($json)), \ValueError::class);
         }
     }
 }
