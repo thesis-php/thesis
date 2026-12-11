@@ -41,7 +41,7 @@ final class Server
             address: $unixPath === null
                 ? address(stream_socket_get_name($stream, false), unix: false)
                 : new UnixAddress(path: $unixPath),
-            unixPath: $unixPath,
+            unixFile: $unixPath === null ? null : Internal\UnixSocketFile::capture($unixPath),
         );
     }
 
@@ -64,13 +64,12 @@ final class Server
     /**
      * @param resource $stream
      * @param Address $address where the server listens, with the port the OS chose if the requested port was 0
-     * @param ?non-empty-string $unixPath
      */
     private function __construct(
         mixed $stream,
         private readonly StreamWatcher $watcher,
         public readonly Address $address,
-        private readonly ?string $unixPath,
+        private readonly ?Internal\UnixSocketFile $unixFile,
     ) {
         $this->stream = $stream;
         $this->pacer = new Pacer(self::ACCEPTS_PER_TICK);
@@ -97,7 +96,7 @@ final class Server
             $client = @stream_socket_accept($this->stream, 0);
 
             if ($client !== false) {
-                return Socket::create($client, unix: $this->unixPath !== null);
+                return Socket::create($client, unix: $this->address instanceof UnixAddress);
             }
 
             if ($woken) {
@@ -131,7 +130,7 @@ final class Server
 
     /**
      * Stops listening: waiting {@see accept()} calls return null, accepted sockets stay open.
-     * The file of a Unix socket is removed. Idempotent.
+     * A Unix socket file is removed if its path still names the original socket. Idempotent.
      */
     public function close(): void
     {
@@ -143,11 +142,8 @@ final class Server
 
         $this->stream = null;
         $this->watcher->close();
+        $this->unixFile?->remove();
         @fclose($stream);
-
-        if ($this->unixPath !== null) {
-            @unlink($this->unixPath);
-        }
 
         $this->closed?->complete(null);
         $this->closed = null;

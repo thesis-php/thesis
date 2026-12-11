@@ -239,6 +239,49 @@ final class ServerTest
         Assert::false(file_exists($path));
     }
 
+    public function closingTheOldListenerPreservesItsReplacement(): void
+    {
+        $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
+        $old = listenUnix($path);
+        unlink($path);
+        $replacement = listenUnix($path);
+
+        try {
+            $old->close();
+            $client = connectUnix($path);
+            $accepted = $replacement->accept();
+            $client->write('new');
+            \assert($accepted !== null);
+            Assert::same(readExactly($accepted, 3), 'new');
+        } finally {
+            $replacement->close();
+        }
+    }
+
+    public function closesARelativeUnixPathAfterChangingDirectory(): void
+    {
+        $cwd = getcwd();
+        \assert($cwd !== false);
+        $dir = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4));
+        $name = 'thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
+        mkdir($dir);
+
+        try {
+            $server = listenUnix($name);
+            file_put_contents($dir . '/' . $name, 'keep');
+            chdir($dir);
+            $server->close();
+
+            Assert::false(file_exists($cwd . '/' . $name));
+            Assert::same(file_get_contents($dir . '/' . $name), 'keep');
+        } finally {
+            chdir($cwd);
+            @unlink($name);
+            @unlink($dir . '/' . $name);
+            rmdir($dir);
+        }
+    }
+
     public function failsToConnectToAMissingUnixSocket(): void
     {
         Expect::exception(ConnectFailed::class)->withMessage(

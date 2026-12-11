@@ -40,6 +40,7 @@ function connect(
     try {
         if ($ip !== null) {
             $ips = [$ip];
+            $host = $ip;
         } else {
             $ips = ($resolver ?? DnsResolver::system())->resolve($host);
             $host = Internal\asciiHost($host) ?? $host;
@@ -106,7 +107,7 @@ function listen(
 
 /**
  * Listens on a Unix socket. The file must not exist: remove a stale one first.
- * {@see Server::close()} removes it.
+ * {@see Server::close()} removes the file if the path still names this socket.
  *
  * @api
  * @param non-empty-string $path

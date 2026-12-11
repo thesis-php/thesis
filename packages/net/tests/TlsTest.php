@@ -51,6 +51,18 @@ final class TlsTest
         Assert::same($client->tls?->protocol, $server->tls?->protocol);
     }
 
+    /**
+     * @param non-empty-string $host
+     */
+    #[DataSet(['::1'])]
+    #[DataSet(['[::1]'])]
+    public function verifiesAnIpv6Address(string $host): void
+    {
+        [$client] = self::handshake(self::server('server.test'), self::trusting('server.test'), $host);
+
+        Assert::same(self::commonName($client->tls?->peerCertificate), 'server.test');
+    }
+
     public function deferredProbeReadsTheRestOfATlsRecord(): void
     {
         [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
@@ -543,7 +555,7 @@ final class TlsTest
     }
 
     /**
-     * Connects to $host (always 127.0.0.1), where a server does its side of the handshake.
+     * Connects to $host on loopback, where a server does its side of the handshake.
      * A failure of the server side is ignored: the client reports its own.
      *
      * @param non-empty-string $host
@@ -551,7 +563,7 @@ final class TlsTest
      */
     private static function handshake(ServerTls $serverTls, ClientTls $clientTls, string $host = '127.0.0.1'): array
     {
-        $server = listen('127.0.0.1', 0);
+        $server = listen(str_contains($host, ':') ? '::1' : '127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $port = $server->address->port;
 

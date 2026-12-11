@@ -10,7 +10,7 @@ use Thesis\Io\UnexpectedEof;
 use function Thesis\Async\async;
 
 /**
- * A self-signed certificate that is its own CA, valid for $name, localhost and 127.0.0.1.
+ * A self-signed certificate that is its own CA, valid for $name, localhost and both loopback IP addresses.
  * Pass the returned certificate's $certFile as the CA file for the TLS peer that verifies the certificate.
  * Generated once per process.
  *
@@ -40,7 +40,7 @@ function certificate(string $name): Certificate
     file_put_contents(
         filename: $config,
         data: "[req]\ndistinguished_name = dn\n[dn]\n[ext]\nbasicConstraints = CA:TRUE\n"
-        . "subjectAltName = DNS:{$name}, DNS:localhost, IP:127.0.0.1\n",
+        . "subjectAltName = DNS:{$name}, DNS:localhost, IP:127.0.0.1, IP:::1\n",
     );
     $options = [
         'config' => $config,

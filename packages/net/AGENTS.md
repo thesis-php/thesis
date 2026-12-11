@@ -79,6 +79,9 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   DNS and certificates know only the ASCII form, so the TLS peer name must be that form too.
 - `connect()` tries IPv6 first and has no connect timeout of its own: Happy Eyeballs makes a dead family cost 250 ms,
   not a timeout per address, and the caller bounds the whole call with `timeout()`.
+- Capture the absolute Unix socket path and its filesystem device and inode at bind time. Before closing the stream,
+  compare a fresh `lstat()` so a changed working directory or a replacement listener does not redirect cleanup.
+- A numeric IPv6 host uses its unbracketed form as the default TLS peer name. Brackets belong to the endpoint syntax.
 - `listen()` leaves `IPV6_V6ONLY` to the OS: `::` is dual-stack on Linux by default, which is what a server wants.
   `noDelay` is on by default, and the backlog is 511, as in nginx.
 - `InetAddress::fromString()` requires brackets around IPv6 so the address and port are distinct. The internal parser
@@ -122,7 +125,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `FakeDns` listens on TCP first and binds UDP to its port, trying another port if a UDP socket holds it.
 - A connection that hangs is a listener with `backlog: 1` and a full accept queue: Linux drops the SYNs.
 - Certificates are generated per process by `certificate()` in `tests/helpers.php`: self-signed CAs valid for
-  their name, `localhost` and `127.0.0.1`.
+  their name, `localhost` and both loopback IP addresses.
 - Keep both ends of a `socketPair()` or `tcpPair()` in variables: an end that goes out of scope closes,
   and the other sees EOF.
 - ClientTls and ServerTls cannot stop at TLS 1.2, so the tests of TLS 1.2 (ciphers, the cipher order, the minimum
