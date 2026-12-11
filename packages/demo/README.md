@@ -2,6 +2,10 @@
 # Thesis Demo
 <!-- #endregion title -->
 
+<!-- #region description -->
+A small HTTP server with console logging that shows how concurrent requests overlap.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/demo/php)](https://packagist.org/packages/thesis/demo)
 [![Release](https://img.shields.io/github/v/release/thesis-php/demo)](https://github.com/thesis-php/demo/releases)

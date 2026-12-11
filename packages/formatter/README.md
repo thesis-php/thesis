@@ -2,6 +2,10 @@
 # Thesis Formatter
 <!-- #endregion title -->
 
+<!-- #region description -->
+Formats PHP values and names for error messages.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/formatter/php)](https://packagist.org/packages/thesis/formatter)
 [![Release](https://img.shields.io/github/v/release/thesis-php/formatter)](https://github.com/thesis-php/formatter/releases)

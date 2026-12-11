@@ -2,6 +2,10 @@
 # Thesis Testo Plugin
 <!-- #endregion title -->
 
+<!-- #region description -->
+Virtual time and randomized scheduling for Testo.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/testo-plugin/php)](https://packagist.org/packages/thesis/testo-plugin)
 [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases)
@@ -22,8 +26,6 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-Virtual time and randomized scheduling for [Testo](https://php-testo.github.io/).
-
 ## Installation
 
 ```shell
@@ -34,7 +36,8 @@ composer require --dev thesis/testo-plugin
 
 `#[VirtualTime]` wraps the test and its hooks in `Thesis\Async\virtualTime()` so timers advance without sleeping.
 This test waits a minute on the loop's clock and returns
-as soon as the timer fires. Testo loads the attribute automatically. Put it on a class to apply it to every test
+as soon as the timer fires. [Testo](https://php-testo.github.io/) loads the attribute automatically.
+Put it on a class to apply it to every test
 in that class.
 
 ```php

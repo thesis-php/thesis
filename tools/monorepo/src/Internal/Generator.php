@@ -492,7 +492,7 @@ final class Generator
     }
 
     /**
-     * The head of README.md is generated: the title, the badges and a note that says where the package
+     * The head of README.md is generated: the title, description, badges and a note that says where the package
      * is developed, since the split repository has neither the tests nor pull requests (agents/repositories.md).
      * The badges say something already for a new package: the PHP of Packagist, the release of the split,
      * the license, the level of PHPStan, the coverage of the package by its own tests in Codecov
@@ -526,6 +526,10 @@ final class Generator
             <!-- #region title -->
             # {$package->title}
             <!-- #endregion title -->
+
+            <!-- #region description -->
+            {$package->manifest->description}
+            <!-- #endregion description -->
 
             <!-- #region badges -->
             [![PHP](https://img.shields.io/packagist/dependency-v/{$package->name}/php)]({$packagist})
@@ -839,7 +843,12 @@ final class Generator
         $end = strpos($readme, self::HEAD_END);
 
         if (str_starts_with($readme, '<!-- #region title -->')) {
-            foreach (['title', 'badges', 'repository'] as $region) {
+            // Older headers placed the description after the badges or omitted it.
+            foreach (['title', 'description', 'badges', 'description', 'repository'] as $region) {
+                if ($region === 'description' && !str_starts_with($readme, '<!-- #region description -->')) {
+                    continue;
+                }
+
                 $closing = "<!-- #endregion {$region} -->";
                 $offset = strpos($readme, $closing);
 

@@ -2,6 +2,10 @@
 # Thesis Dispatcher
 <!-- #endregion title -->
 
+<!-- #region description -->
+A straightforward event dispatcher for PHP.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/dispatcher/php)](https://packagist.org/packages/thesis/dispatcher)
 [![Release](https://img.shields.io/github/v/release/thesis-php/dispatcher)](https://github.com/thesis-php/dispatcher/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-A straightforward event dispatcher for PHP.
 
 ```php
 use Thesis\Dispatcher;

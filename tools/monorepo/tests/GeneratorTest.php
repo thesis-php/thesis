@@ -273,6 +273,10 @@ final readonly class GeneratorTest
             # Thesis Bytes
             <!-- #endregion title -->
 
+            <!-- #region description -->
+            Package bytes.
+            <!-- #endregion description -->
+
             <!-- #region badges -->
             [![PHP](https://img.shields.io/packagist/dependency-v/thesis/bytes/php)](https://packagist.org/packages/thesis/bytes)
             [![Release](https://img.shields.io/github/v/release/thesis-php/bytes)](https://github.com/thesis-php/bytes/releases)

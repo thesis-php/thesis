@@ -63,12 +63,12 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   which GitHub resolves from the root of the repository): it works only in the monorepo, the split repository
   and Packagist show the package alone. A package links another by `https://github.com/thesis-php/<name>`.
   Links in code (fenced blocks, inline code) are examples and are skipped.
-- `sync` generates the head of `README.md` of every package, in three adjacent Markdown regions at the top
-  (`title`, `badges`, `repository`): the title, the badges and a note that the package is a split, since the split repository
+- `sync` generates the head of `README.md` of every package in four adjacent Markdown regions
+  (`title`, `description`, `badges`, `repository`). The description comes from the manifest. The split note explains where to contribute since the split repository
   has neither the tests nor pull requests (`agents/repositories.md`). Everything generated is inside the markers,
   everything after them is written by hand. The title is `title` of the manifest or the words of the directory,
   so every package is named alike. A README without the markers gets them at the top, its title is replaced.
-  The site includes the named Markdown region `badges`. Published guides have a link in the README header.
+  The site includes the badges and the description when present in the tagged README. Published guides have a link in the README header.
   The badges are generated so that every package has the same set: the PHP of Packagist, the release
   of the split, the license, the level read from `phpstan.neon`, the coverage of the component of the package
   in Codecov, which `sync` writes to `.github/codecov.yaml`, and the mutation score of the module of the package

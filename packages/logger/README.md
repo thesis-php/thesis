@@ -2,6 +2,10 @@
 # Thesis Logger
 <!-- #endregion title -->
 
+<!-- #region description -->
+A simple, non-blocking PSR-3 logger with JSON output.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/logger/php)](https://packagist.org/packages/thesis/logger)
 [![Release](https://img.shields.io/github/v/release/thesis-php/logger)](https://github.com/thesis-php/logger/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-A simple, non-blocking [PSR-3](https://www.php-fig.org/psr/psr-3/) logger with JSON output.
 
 ```php
 use Thesis\Logger;

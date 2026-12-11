@@ -2,6 +2,10 @@
 # Thesis Async
 <!-- #endregion title -->
 
+<!-- #region description -->
+Native structured concurrency for PHP.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/async/php)](https://packagist.org/packages/thesis/async)
 [![Release](https://img.shields.io/github/v/release/thesis-php/async)](https://github.com/thesis-php/async/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Native structured concurrency for PHP.
 
 ```php
 use Thesis\Time\Stopwatch;

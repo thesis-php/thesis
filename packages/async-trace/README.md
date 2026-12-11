@@ -2,6 +2,10 @@
 # Thesis Async Trace
 <!-- #endregion title -->
 
+<!-- #region description -->
+Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/async-trace/php)](https://packagist.org/packages/thesis/async-trace)
 [![Release](https://img.shields.io/github/v/release/thesis-php/async-trace)](https://github.com/thesis-php/async-trace/releases)

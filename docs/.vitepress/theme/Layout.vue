@@ -22,7 +22,8 @@ import DefaultTheme from 'vitepress/theme';
 @media (min-width: 1280px) {
   .version-picker.inline-version { display: none; }
 
-  :global(.VPDocAside) {
+  :global(.aside-content > .VPDocAside) {
+    flex-grow: 0;
     border-inline-start: 1px solid var(--vp-c-divider);
     padding-inline-start: 16px;
   }
@@ -121,6 +122,13 @@ import DefaultTheme from 'vitepress/theme';
 
 :global(.vp-doc h2) {
   margin-top: 24px;
+}
+
+:global(.vp-doc .package-badges) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-block-end: calc((1lh - 1em) / 2);
 }
 
 :global(.vp-doc :not(pre) > code) {

@@ -2,6 +2,10 @@
 # Thesis Wasm
 <!-- #endregion title -->
 
+<!-- #region description -->
+Experimental browser build of PHP for running Thesis tasks in WebAssembly.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/wasm/php)](https://packagist.org/packages/thesis/wasm)
 [![Release](https://img.shields.io/github/v/release/thesis-php/wasm)](https://github.com/thesis-php/wasm/releases)

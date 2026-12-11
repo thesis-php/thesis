@@ -2,6 +2,10 @@
 # Thesis PHPStan Extension
 <!-- #endregion title -->
 
+<!-- #region description -->
+PHPStan support for Thesis.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/phpstan-extension/php)](https://packagist.org/packages/thesis/phpstan-extension)
 [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan-extension)](https://github.com/thesis-php/phpstan-extension/releases)
@@ -19,8 +23,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-PHPStan support for Thesis.
 
 ## Installation
 

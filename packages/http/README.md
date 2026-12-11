@@ -2,6 +2,10 @@
 # Thesis HTTP
 <!-- #endregion title -->
 
+<!-- #region description -->
+Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/http/php)](https://packagist.org/packages/thesis/http)
 [![Release](https://img.shields.io/github/v/release/thesis-php/http)](https://github.com/thesis-php/http/releases)
@@ -18,8 +22,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing.
 
 ## Installation
 

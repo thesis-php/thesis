@@ -2,6 +2,10 @@
 # Thesis Exceptionally
 <!-- #endregion title -->
 
+<!-- #region description -->
+Turns PHP errors into exceptions.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/exceptionally/php)](https://packagist.org/packages/thesis/exceptionally)
 [![Release](https://img.shields.io/github/v/release/thesis-php/exceptionally)](https://github.com/thesis-php/exceptionally/releases)

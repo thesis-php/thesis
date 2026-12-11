@@ -2,6 +2,10 @@
 # Thesis Hot Reload
 <!-- #endregion title -->
 
+<!-- #region description -->
+Restarts a command on file changes, preserving its TTY.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/hot-reload/php)](https://packagist.org/packages/thesis/hot-reload)
 [![Release](https://img.shields.io/github/v/release/thesis-php/hot-reload)](https://github.com/thesis-php/hot-reload/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Restarts a command on file changes, preserving its TTY.
 
 ```shell
 vendor/bin/hot-reload --watch server.php --watch src -- php server.php

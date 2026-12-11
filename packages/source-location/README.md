@@ -2,6 +2,10 @@
 # Thesis Source Location
 <!-- #endregion title -->
 
+<!-- #region description -->
+Locates call sites and declarations.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/source-location/php)](https://packagist.org/packages/thesis/source-location)
 [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases)

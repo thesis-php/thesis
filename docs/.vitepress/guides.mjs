@@ -43,7 +43,8 @@ async function componentPages({ dir, title, icon }, version, overview) {
   const sections = body?.trim() ? [
     '---\ntitleTemplate: false\n---',
     `<!--@include: ${source}/README.md#title-->`,
-    `<!--@include: ${source}/README.md#badges-->\n{style="display: flex; flex-wrap: wrap; gap: 4px"}`,
+    ...(header.includes('<!-- #region description -->') ? [`<!--@include: ${source}/README.md#description-->`] : []),
+    `<!--@include: ${source}/README.md#badges-->\n{.package-badges}`,
     `<!--@include: ${source}/README.md{${start},}-->`,
   ] : [`<!--@include: ${source}/README.md-->`];
   if (existsSync(resolve(root, 'docs/reference.md'))) {

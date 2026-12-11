@@ -2,6 +2,10 @@
 # Thesis Net
 <!-- #endregion title -->
 
+<!-- #region description -->
+Non-blocking TCP and Unix sockets for PHP.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/net/php)](https://packagist.org/packages/thesis/net)
 [![Release](https://img.shields.io/github/v/release/thesis-php/net)](https://github.com/thesis-php/net/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Non-blocking TCP and Unix sockets for PHP.
 
 ```php
 use function Thesis\Net\socketPair;

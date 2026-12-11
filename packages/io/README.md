@@ -2,6 +2,10 @@
 # Thesis IO
 <!-- #endregion title -->
 
+<!-- #region description -->
+Fast binary I/O: typed byte buffer, non-blocking streams, stdio and a string reader.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/io/php)](https://packagist.org/packages/thesis/io)
 [![Release](https://img.shields.io/github/v/release/thesis-php/io)](https://github.com/thesis-php/io/releases)

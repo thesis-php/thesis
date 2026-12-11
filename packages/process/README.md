@@ -2,6 +2,10 @@
 # Thesis Process
 <!-- #endregion title -->
 
+<!-- #region description -->
+Group-owned Unix worker processes with signal handling and inherited IPC descriptors.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/process/php)](https://packagist.org/packages/thesis/process)
 [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases)

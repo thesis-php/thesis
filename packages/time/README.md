@@ -2,6 +2,10 @@
 # Thesis Time
 <!-- #endregion title -->
 
+<!-- #region description -->
+Time\Duration polyfill, duration helpers and clocks.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/time/php)](https://packagist.org/packages/thesis/time)
 [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-[`Time\Duration`](https://www.php.net/time-duration) [polyfill](#duration-polyfill), duration helpers and clocks.
 
 ```php
 use Thesis\Time\{FrozenClock, Stopwatch};

@@ -2,6 +2,10 @@
 # Thesis Cache
 <!-- #endregion title -->
 
+<!-- #region description -->
+Pluggable fiber-safe caching with stampede protection.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/cache/php)](https://packagist.org/packages/thesis/cache)
 [![Release](https://img.shields.io/github/v/release/thesis-php/cache)](https://github.com/thesis-php/cache/releases)
@@ -21,8 +25,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Pluggable fiber-safe caching with stampede protection.
 
 ```php
 use Thesis\Cache\AtomicCache;

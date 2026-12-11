@@ -2,6 +2,10 @@
 # Thesis HTTP Client
 <!-- #endregion title -->
 
+<!-- #region description -->
+Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/http-client/php)](https://packagist.org/packages/thesis/http-client)
 [![Release](https://img.shields.io/github/v/release/thesis-php/http-client)](https://github.com/thesis-php/http-client/releases)
@@ -18,8 +22,6 @@
 > [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
-
-Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies.
 
 ## Installation
 

@@ -2,6 +2,10 @@
 # Thesis AMQP
 <!-- #endregion title -->
 
+<!-- #region description -->
+AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects.
+<!-- #endregion description -->
+
 <!-- #region badges -->
 [![PHP](https://img.shields.io/packagist/dependency-v/thesis/amqp/php)](https://packagist.org/packages/thesis/amqp)
 [![Release](https://img.shields.io/github/v/release/thesis-php/amqp)](https://github.com/thesis-php/amqp/releases)
