@@ -46,5 +46,5 @@ return new Manifest(
     ],
     dist: ['assets'],
     requireFullMsi: true,
-    documentation: new Documentation(group: ComponentGroup::Core, icon: 'workflow'),
+    documentation: new Documentation(group: ComponentGroup::Core, icon: 'cpu'),
 );

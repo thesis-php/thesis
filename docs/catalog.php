@@ -17,6 +17,7 @@ foreach ($monorepo->packages as $package) {
 
     $catalog[$package->manifest->documentation->group->name][] = [
         'dir' => $package->dir,
+        'title' => preg_replace('/^Thesis /', '', $package->title),
         'icon' => $package->manifest->documentation->icon,
         'description' => $package->manifest->description,
     ];

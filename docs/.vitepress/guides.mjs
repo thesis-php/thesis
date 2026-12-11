@@ -33,7 +33,7 @@ async function writePage(route, body) {
   await writeFile(file, body);
 }
 
-async function componentPages({ dir, icon }, version, overview) {
+async function componentPages({ dir, title, icon }, version, overview) {
   const root = version ? `.releases/${dir}/${version}` : `../packages/${dir}`;
   const readme = await readFile(resolve(root, 'README.md'), 'utf8');
   const [header, body] = readme.split('<!-- #endregion repository -->');
@@ -51,7 +51,7 @@ async function componentPages({ dir, icon }, version, overview) {
   }
   sections.push('[Changelog](CHANGELOG.md)');
   await writePage(overview, sections.join('\n\n') + '\n');
-  const item = { text: componentIcon(icon) + ' ' + dir, link: overview };
+  const item = { text: componentIcon(icon) + ' ' + title, link: overview };
   const chapters = resolve(root, 'docs/chapters');
   if (existsSync(chapters)) {
     item.collapsed = true;
@@ -124,8 +124,8 @@ export async function prepareGuides(groups, base) {
     '<main class="component-list">', '', '# Components', '',
     ...Object.entries(groups).flatMap(([group, members]) => [
       `## ${group}`, '',
-      ...members.map(({ dir, description, icon }) =>
-        `- [${componentIcon(icon).replaceAll('\n', '')} **${dir}** <span>${description}</span>](${defaults[dir]})`),
+      ...members.map(({ dir, title, description, icon }) =>
+        `- [${componentIcon(icon).replaceAll('\n', '')} **${title}** <span>${description}</span>](${defaults[dir]})`),
       '',
     ]),
     '', '</main>',

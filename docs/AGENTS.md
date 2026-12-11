@@ -9,6 +9,7 @@ In the agent worktree, run `make docs` to prepare and check the site. For a live
 If 5175 is occupied, choose another free host port. Stop only the preview you started.
 
 Use the monorepo tag of each package as the source of its versioned pages.
+The component index and sidebar use the package title without the leading “Thesis ”. URLs use the package directory.
 Build component pages for minor series and dev only. The version selector uses those same routes.
 Older tags can predate the README regions and still have a readable guide.
 Unversioned component and chapter URLs redirect to the highest stable minor series, or dev until one exists.

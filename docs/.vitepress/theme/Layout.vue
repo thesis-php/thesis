@@ -141,7 +141,7 @@ import DefaultTheme from 'vitepress/theme';
 :global(.component-icon) {
   display: inline-block;
   margin-right: 0.2em;
-  vertical-align: -0.15em;
+  vertical-align: -0.22em;
 }
 
 :global(.component-list) {
