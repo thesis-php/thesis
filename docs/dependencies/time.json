@@ -1,0 +1,5 @@
+{
+    "php": "Before PHP 8.2.2, shiftTime() could return a time shifted by its UTC offset.",
+    "psr/clock": "Provides the PSR-20 interface implemented by WallClock and FrozenClock.",
+    "symfony/polyfill-php84": "Provides RoundingMode on PHP versions below 8.4."
+}

@@ -4,9 +4,10 @@ import { globSync, readFileSync, statSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 
 const inputs = [
+  'docs/dependencies/*.json',
   'Makefile', 'compose.yaml', 'composer.json', 'composer.lock', 'monorepo.php',
   'docs/catalog.php', 'docs/releases.mjs', 'docs/package*.json', 'tools/monorepo/src/**/*.php',
-  'packages/*/package.php', 'packages/*/README.md', 'packages/*/docs/reference.md',
+  'packages/*/package.php', 'packages/*/composer.json', 'packages/*/README.md', 'packages/*/docs/reference.md',
   'packages/*/docs/chapters/*.md', 'docs/guides/*.md',
 ];
 const nativeInputs = ['docs/.vitepress/*.mjs', 'docs/.vitepress/theme/**/*', 'docs/public/**/*', 'CONTRIBUTING.md', 'SECURITY.md'];

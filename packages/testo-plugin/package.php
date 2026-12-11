@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
@@ -12,15 +13,19 @@ return new Manifest(
     version: '0.1',
     keywords: ['php', 'async', 'testing', 'testo', 'event-loop', 'virtual-time'],
     require: [
-        'internal/container' => '^1.1',
-        'testo/testo' => '^0.10.39',
-        'thesis/async' => '*',
+        new Dependency(
+            name: 'internal/container',
+            constraint: '^1.1',
+            purpose: 'Registers test interceptors with the Testo container.',
+        ),
+        new Dependency('testo/testo', '^0.10.39'),
+        new Dependency('thesis/async'),
     ],
     requireDev: [
-        'internal/path' => '^1.3',
-        'testo/assert' => '^0.1.17',
-        'testo/test' => '^0.1.8',
-        'thesis/time' => '*',
+        new Dependency('internal/path', '^1.3'),
+        new Dependency('testo/assert', '^0.1.17'),
+        new Dependency('testo/test', '^0.1.8'),
+        new Dependency('thesis/time'),
     ],
     requireFullMsi: true,
     documentation: new Documentation(group: ComponentGroup::Tooling, icon: 'testo'),

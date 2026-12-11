@@ -17,7 +17,7 @@ the minor of all.
   (`dev-main` is `0.1.x-dev`), merged with the `extra` of the manifest (`phpstan-extension`), which may not set
   `branch-alias` itself. The root `composer.json` replaces every package with its series (`0.1.x-dev`),
   not `self.version`: the root is `dev-main`, which no `^0.Y` of an external dependency would accept.
-- **Constraints from the series.** `'thesis/async' => '*'` is generated as the range of versions compatible
+- **Constraints from the series.** A monorepo dependency's default constraint (`*`) generates the range compatible
   with the series of the dependency: `^0.Y` below 1.0, `^X.0` above. A manifest may raise the lower bound
   (`^0.1.5`, `^2.1`) inside that range, `sync` fails outside it.
 - **Version each package by its own public API and behaviour.** Changing a dependency range alone can ship

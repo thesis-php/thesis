@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
@@ -12,21 +13,20 @@ return new Manifest(
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'networking', 'sockets', 'tcp', 'udp', 'unix-socket', 'tls', 'dns'],
     require: [
-        // The uint32 TTL of a DNS record fits in int only on 64-bit.
-        'php-64bit' => '*',
-        'ext-filter' => '*',
-        'ext-openssl' => '*',
-        'thesis/async' => '*',
-        'thesis/io' => '*',
-        'thesis/time' => '*',
+        new Dependency('php-64bit', purpose: 'Represents the full unsigned 32-bit DNS record TTL.'),
+        new Dependency('ext-filter', purpose: 'Validates network addresses.'),
+        new Dependency('ext-openssl'),
+        new Dependency('thesis/async'),
+        new Dependency('thesis/io'),
+        new Dependency('thesis/time'),
     ],
     requireDev: [
-        'ext-intl' => '*',
-        'ext-sockets' => '*',
-        'testo/assert' => '^0.1.17',
-        'testo/test' => '^0.1.8',
-        'testo/testo' => '^0.10.29',
-        'thesis/testo-plugin' => '*',
+        new Dependency('ext-intl', purpose: 'Converts internationalized DNS names to ASCII.'),
+        new Dependency('ext-sockets', purpose: 'Reads socket errors after failed connections.'),
+        new Dependency('testo/assert', '^0.1.17'),
+        new Dependency('testo/test', '^0.1.8'),
+        new Dependency('testo/testo', '^0.10.29'),
+        new Dependency('thesis/testo-plugin'),
     ],
     suggest: [
         'ext-intl' => 'To resolve internationalized host names (Пример.test)',

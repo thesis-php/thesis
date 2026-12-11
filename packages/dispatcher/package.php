@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
@@ -12,15 +13,14 @@ return new Manifest(
     version: '0.4',
     keywords: ['php', 'event-dispatcher', 'events'],
     require: [
-        // The PHP of thesis/formatter. The package itself needs 8.4 too: array_any() and array_all().
-        'php' => '^8.4',
-        'thesis/formatter' => '*',
+        new Dependency('php', '^8.4'),
+        new Dependency('thesis/formatter', purpose: 'Formats listener signatures in diagnostic messages.'),
     ],
     requireDev: [
-        'testo/assert' => '^0.1.17',
-        'testo/data' => '^0.1.10',
-        'testo/test' => '^0.1.8',
-        'testo/testo' => '^0.10.29',
+        new Dependency('testo/assert', '^0.1.17'),
+        new Dependency('testo/data', '^0.1.10'),
+        new Dependency('testo/test', '^0.1.8'),
+        new Dependency('testo/testo', '^0.10.29'),
     ],
     rootEntry: true,
     requireFullMsi: true,

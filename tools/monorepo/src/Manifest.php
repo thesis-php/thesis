@@ -12,6 +12,16 @@ namespace Thesis\Monorepo;
 final readonly class Manifest
 {
     /**
+     * @var array<non-empty-string, non-empty-string>
+     */
+    public array $runtimeConstraints;
+
+    /**
+     * @var array<non-empty-string, non-empty-string>
+     */
+    public array $devConstraints;
+
+    /**
      * @param non-empty-string $description one sentence, it also goes to the package catalog in AGENTS.md
      * @param positive-int $licenseSince the first year of the copyright in LICENSE
      * @param non-empty-string $version the current series of the package, X.Y: '0.1', '2.0'. Changed by hand
@@ -20,12 +30,8 @@ final readonly class Manifest
      *     of the directory: 'Thesis Async Trace'. Set where a word is an acronym or a name: 'Thesis AMQP'
      * @param list<non-empty-string> $keywords composer keywords, also the topics of the split repository on GitHub,
      *     so each is a topic: lowercase letters, digits and hyphens, at most 50 characters, at most 20 of them
-     * @param array<non-empty-string, non-empty-string> $require packages and platform requirements (php-64bit, ext-*).
-     *     A monorepo package is required as 'thesis/<dir>' => '*', the range of its series is written instead
-     *     (^0.Y below 1.0, ^X.0 above). A constraint within that range raises the lower bound: '^0.1.5'.
-     *     php defaults to the constraint of monorepo.php
-     * @param array<non-empty-string, non-empty-string> $requireDev package and platform requirements for development and tests.
-     *     Use the same constraint format as $require.
+     * @param list<Dependency> $require runtime packages and platform requirements
+     * @param list<Dependency> $requireDev additional requirements for development and tests
      * @param bool $rootEntry the entry point lives in the parent of the package namespace:
      *     the class Thesis\<PascalCaseDir> in src/<PascalCaseDir>.php or the function Thesis\<camelCaseDir>()
      *     in src/api.php. For a single segment the prefix is Thesis\; nested packages use its parent. Other types live
@@ -85,6 +91,26 @@ final readonly class Manifest
         public bool $bit32Testing = false,
         public bool $nestedNamespace = false,
         public ?Documentation $documentation = null,
-    ) {}
+    ) {
+        $this->runtimeConstraints = self::constraints(...$require);
+        $this->devConstraints = self::constraints(...$requireDev);
+    }
 
+    /**
+     * @return array<non-empty-string, non-empty-string>
+     */
+    private static function constraints(Dependency ...$dependencies): array
+    {
+        $constraints = [];
+
+        foreach ($dependencies as $dependency) {
+            if (isset($constraints[$dependency->name])) {
+                throw new \InvalidArgumentException("Duplicate dependency {$dependency->name}.");
+            }
+
+            $constraints[$dependency->name] = $dependency->constraint;
+        }
+
+        return $constraints;
+    }
 }

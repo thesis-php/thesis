@@ -59,6 +59,23 @@ export default defineConfig({
     ],
   },
   markdown: {
+    languages: ['jsonc'],
+    codeTransformers: [{
+      name: 'composer-dependency-links',
+      preprocess(source, options) {
+        if (options.meta?.__raw?.trim() !== 'composer-dependencies') return;
+        options.decorations = [];
+        for (const match of source.matchAll(/^ +"([\w.-]+\/[\w.-]+)": /gm)) {
+          const name = match[1];
+          const dir = name.split('/')[1];
+          const href = name === 'thesis/' + dir && Object.hasOwn(defaults, dir)
+            ? base + dir + '/'
+            : 'https://packagist.org/packages/' + name;
+          const start = match.index + match[0].indexOf('"') + 1;
+          options.decorations.push({ start, end: start + name.length, tagName: 'a', properties: { href }, alwaysWrap: true });
+        }
+      },
+    }],
     config(md) {
       const renderCode = md.renderer.rules.code_inline;
       md.renderer.rules.code_inline = (tokens, index, options, env, renderer) => {

@@ -28,7 +28,7 @@ final class Generator
 
             foreach ($this->monorepo->packages as $package) {
                 $manifest = $package->manifest;
-                $requires = $this->monorepo->packagesIn($manifest->require);
+                $requires = $this->monorepo->packagesIn($manifest->runtimeConstraints);
                 $lines[] = \sprintf(
                     '- `%s`: %s.%s%s',
                     $package->dir,
@@ -93,6 +93,14 @@ final class Generator
         ];
 
         foreach ($monorepo->packages as $package) {
+            if ($package->manifest->documentation !== null) {
+                $purposes = array_filter(
+                    array_column($package->manifest->require, 'purpose', 'name'),
+                    static fn(?string $purpose) => $purpose !== null,
+                );
+                $files["docs/dependencies/{$package->dir}.json"] = Json::encode((object) $purposes);
+            }
+
             $generator->checkReadmeLinks($package);
             $readme = $generator->packageReadme($package);
 
@@ -189,8 +197,8 @@ final class Generator
             ));
         }
 
-        $require = $this->versioned($package, $manifest->require);
-        $requireDev = $this->versioned($package, $manifest->requireDev);
+        $require = $this->versioned($package, $manifest->runtimeConstraints);
+        $requireDev = $this->versioned($package, $manifest->devConstraints);
 
         if ($manifest->devMain) {
             if ($manifest->type !== 'project') {
@@ -259,7 +267,7 @@ final class Generator
             }
 
             $require[$name] = $branch;
-            array_push($pending, ...array_keys($dependency->manifest->require));
+            array_push($pending, ...array_keys($dependency->manifest->runtimeConstraints));
         }
 
         return $require;

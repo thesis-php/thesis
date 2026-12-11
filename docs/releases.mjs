@@ -12,9 +12,10 @@ function git(...args) {
 
 function exportSeries(name, series, tag) {
   const root = `packages/${name}/`;
-  const paths = git('ls-tree', '-rz', '--name-only', tag, '--', root + 'README.md', root + 'docs', root + 'assets');
+  const purposes = `docs/dependencies/${name}.json`;
+  const paths = git('ls-tree', '-rz', '--name-only', tag, '--', root + 'README.md', root + 'composer.json', root + 'docs', root + 'assets', purposes);
   for (const path of paths.split('\0').filter(Boolean)) {
-    const target = `${archive}/${name}/${series}/${path.slice(root.length)}`;
+    const target = `${archive}/${name}/${series}/${path === purposes ? 'dependency-purposes.json' : path.slice(root.length)}`;
     mkdirSync(dirname(target), { recursive: true });
     const file = openSync(target, 'w');
     try {

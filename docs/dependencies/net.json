@@ -1,0 +1,4 @@
+{
+    "php-64bit": "Represents the full unsigned 32-bit DNS record TTL.",
+    "ext-filter": "Validates network addresses."
+}

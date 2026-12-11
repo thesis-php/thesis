@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
@@ -9,7 +10,10 @@ return new Manifest(
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'webassembly', 'browser'],
-    require: ['thesis/async' => '*', 'thesis/time' => '*'],
+    require: [
+        new Dependency('thesis/async'),
+        new Dependency('thesis/time'),
+    ],
     dist: ['Dockerfile', 'fibers.patch', 'index.html', 'platform.c', 'probe.php', 'worker.js'],
     type: 'project',
 );

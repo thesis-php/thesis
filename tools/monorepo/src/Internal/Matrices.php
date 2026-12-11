@@ -99,7 +99,7 @@ final readonly class Matrices
                 $coverage[] = $package->dir;
             }
 
-            $php = self::minor($package->manifest->require['php'] ?? $this->monorepo->config->php);
+            $php = self::minor($package->manifest->runtimeConstraints['php'] ?? $this->monorepo->config->php);
 
             foreach (self::minorsBetween($php, $monorepoPhp) as $version) {
                 $alone[] = "{package: {$package->dir}, php: '{$version}'}";

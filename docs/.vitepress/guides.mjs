@@ -33,6 +33,25 @@ async function writePage(route, body) {
   await writeFile(file, body);
 }
 
+function requirements({ require: required = {}, suggest = {} }, notes) {
+  const entries = Object.entries(required);
+  const properties = entries.map(([name, constraint]) => {
+    const comment = notes[name]?.split(/\r\n|[\r\n]/).map(line => '        // ' + line) ?? [];
+    return [...comment, `        ${JSON.stringify(name)}: ${JSON.stringify(constraint)}`].join('\n');
+  });
+  const blocks = [`    "require": {\n${properties.join(',\n')}\n    }`];
+  const optional = Object.entries(suggest).filter(([name]) => name.startsWith('ext-'));
+  if (optional.length) {
+    const suggestions = optional.map(([name, reason]) => `        ${JSON.stringify(name)}: ${JSON.stringify(reason)}`);
+    blocks.push(`    "suggest": {\n${suggestions.join(',\n')}\n    }`);
+  }
+  const sections = ['## Dependencies', '', '```jsonc composer-dependencies', '{', blocks.join(',\n'), '}', '```'];
+  if (!entries.some(([name]) => name.startsWith('ext-'))) {
+    sections.push('', 'This package declares no required PHP extensions.');
+  }
+  return sections.join('\n');
+}
+
 async function componentPages({ dir, title, icon }, version, overview) {
   const root = version ? `.releases/${dir}/${version}` : `../packages/${dir}`;
   const readme = await readFile(resolve(root, 'README.md'), 'utf8');
@@ -49,6 +68,12 @@ async function componentPages({ dir, title, icon }, version, overview) {
   ] : [`<!--@include: ${source}/README.md-->`];
   if (existsSync(resolve(root, 'docs/reference.md'))) {
     sections.push(`<!--@include: ${source}/docs/reference.md-->`);
+  }
+  const composer = resolve(root, 'composer.json');
+  if (existsSync(composer)) {
+    const purposes = version ? resolve(root, 'dependency-purposes.json') : resolve('dependencies', dir + '.json');
+    const notes = version && !existsSync(purposes) ? {} : JSON.parse(await readFile(purposes, 'utf8'));
+    sections.push(requirements(JSON.parse(await readFile(composer, 'utf8')), notes));
   }
   sections.push('[Changelog](CHANGELOG.md)');
   await writePage(overview, sections.join('\n\n') + '\n');

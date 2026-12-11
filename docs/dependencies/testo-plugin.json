@@ -1,0 +1,3 @@
+{
+    "internal/container": "Registers test interceptors with the Testo container."
+}

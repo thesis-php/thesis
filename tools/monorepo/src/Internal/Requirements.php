@@ -32,8 +32,8 @@ final class Requirements
 
         foreach ($monorepo->packages as $package) {
             $external = static fn(string $name) => $monorepo->package($name) === null;
-            $require = array_filter($package->manifest->require, $external, ARRAY_FILTER_USE_KEY);
-            $requireDev = array_filter($package->manifest->requireDev, $external, ARRAY_FILTER_USE_KEY);
+            $require = array_filter($package->manifest->runtimeConstraints, $external, ARRAY_FILTER_USE_KEY);
+            $requireDev = array_filter($package->manifest->devConstraints, $external, ARRAY_FILTER_USE_KEY);
             $requirements->add($package->path, $require, runtime: true);
             $requirements->add($package->path, $requireDev, runtime: false);
         }

@@ -64,6 +64,8 @@ final readonly class Fixture
         $this->file("packages/{$dir}/package.php", <<<PHP
             <?php
 
+            use Thesis\\Monorepo\\Dependency;
+
             return new Thesis\\Monorepo\\Manifest(
                 description: 'Package {$dir}.',
                 licenseSince: {$licenseSince},

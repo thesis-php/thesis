@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
@@ -13,12 +14,12 @@ return new Manifest(
     version: '0.5',
     keywords: ['php', 'error-handling', 'exceptions', 'warnings'],
     require: [
-        'php' => '^8.2',
+        new Dependency('php', '^8.2'),
     ],
     requireDev: [
-        'testo/assert' => '^0.1.17',
-        'testo/test' => '^0.1.8',
-        'testo/testo' => '^0.10.29',
+        new Dependency('testo/assert', '^0.1.17'),
+        new Dependency('testo/test', '^0.1.8'),
+        new Dependency('testo/testo', '^0.10.29'),
     ],
     rootEntry: true,
     skip: [

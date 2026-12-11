@@ -9,6 +9,10 @@ In the agent worktree, run `make docs` to prepare and check the site. For a live
 If 5175 is occupied, choose another free host port. Stop only the preview you started.
 
 Use the monorepo tag of each package as the source of its versioned pages.
+Show direct runtime requirements and suggested PHP extensions from the component's own `composer.json` at that revision.
+Read dependency purposes from the same revision's generated `docs/dependencies/<package>.json` when present.
+Render the Composer excerpt as JSONC. Add a comment above a requirement when its manifest gives a purpose.
+Package names link to their guide or Packagist.
 The component index and sidebar use the package title without the leading “Thesis ”. URLs use the package directory.
 Build component pages for minor series and dev only. The version selector uses those same routes.
 Older tags can predate the README regions and still have a readable guide.

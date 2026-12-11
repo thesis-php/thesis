@@ -20,7 +20,7 @@ final readonly class MatricesTest
             ->file('packages/clock/tests/ClockTest.php', "<?php\n")
             ->file('packages/wire/tests/WireTest.php', "<?php\n")
             ->package('bytes', 'requireFullMsi: true')
-            ->package('clock', "require: ['php' => '^8.3.1'], bit32Testing: true")
+            ->package('clock', "require: [new Dependency('php', '^8.3.1')], bit32Testing: true")
             ->package('stan')
             ->package('wire', 'mutationTesting: false')
         ;
@@ -120,7 +120,7 @@ final readonly class MatricesTest
 
     public static function failsOnPhpOfAnotherMajor(): void
     {
-        $fixture = new Fixture()->package('bytes', "require: ['php' => '^7.4']");
+        $fixture = new Fixture()->package('bytes', "require: [new Dependency('php', '^7.4')]");
 
         Expect::exception(MonorepoException::class)->withMessage('The minors of PHP between 7.4 and 8.5 are not known.');
 

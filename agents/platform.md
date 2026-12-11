@@ -5,8 +5,8 @@ Read before writing code that depends on the operating system or on the size of 
 ## Rules
 
 - `php-64bit` is required only by a package whose own code relies on 64-bit `int`: `int` nanoseconds (`toNs()`,
-  `Instant`, timers), `pack('J')`, a constant above 2^31 (`0xFF_FF_FF_FF`). Its manifest has `'php-64bit' => '*'`
-  in `require` with a comment on what needs it, even when a dependency already has it: the dependency may change,
+  `Instant`, timers), `pack('J')`, a constant above 2^31 (`0xFF_FF_FF_FF`). Its manifest requires `php-64bit`
+  and explains what needs it in the dependency's purpose, even when a dependency already has it: the dependency may change,
   the code does not. Such code does not check `PHP_INT_SIZE`. A package that gets 64-bit only through a dependency
   does not repeat it.
 - A package without `php-64bit` is not guaranteed on 32-bit unless its manifest has `bit32Testing: true`.

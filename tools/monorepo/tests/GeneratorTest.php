@@ -42,7 +42,14 @@ final readonly class GeneratorTest
         $fixture = new Fixture()
             ->package('time', version: '0.3')
             ->package('net', version: '2.1')
-            ->package('amqp', "require: ['thesis/net' => '*'], requireDev: ['thesis/time' => '*']", version: '2.4')
+            ->package(
+                dir: 'amqp',
+                arguments: <<<'PHP'
+                    require: [new Dependency('thesis/net')],
+                    requireDev: [new Dependency('thesis/time')],
+                    PHP,
+                version: '2.4',
+            )
         ;
 
         $files = Generator::generate($fixture->load());
@@ -59,19 +66,44 @@ final readonly class GeneratorTest
         );
     }
 
+    public static function documentsOnlyRuntimePurposes(): void
+    {
+        $fixture = new Fixture()->package('clock', <<<'PHP'
+            require: [
+                new Dependency('php', '^8.2'),
+                new Dependency('psr/clock', '^1.0', 'Defines the clock interface.'),
+            ],
+            requireDev: [new Dependency('testo/test', '^0.1', 'Declares test cases.')],
+            documentation: new Thesis\Monorepo\Documentation(Thesis\Monorepo\ComponentGroup::Utilities, 'timer'),
+            PHP);
+
+        $files = Generator::generate($fixture->load());
+
+        Assert::same(Json::decode($files['docs/dependencies/clock.json'] ?? '', 'clock'), [
+            'psr/clock' => 'Defines the clock interface.',
+        ]);
+    }
+
     public static function pinsTheProjectsDependenciesToDevMain(): void
     {
         $fixture = new Fixture()
             ->package('time')
-            ->package('io', "require: ['thesis/time' => '*']")
-            ->package('net', "require: ['thesis/io' => '*']")
+            ->package('io', "require: [new Dependency('thesis/time')]")
+            ->package('net', "require: [new Dependency('thesis/io')]")
             ->package('other')
-            ->package('process', "require: ['thesis/io' => '*']")
-            ->package('watch', "require: ['thesis/process' => '*']")
-            ->package('async', "require: ['thesis/net' => '*'], requireDev: ['thesis/other' => '*']")
+            ->package('process', "require: [new Dependency('thesis/io')]")
+            ->package('watch', "require: [new Dependency('thesis/process')]")
+            ->package('async', <<<'PHP'
+                require: [new Dependency('thesis/net')],
+                requireDev: [new Dependency('thesis/other')],
+                PHP)
             ->package('demo', <<<'PHP'
-                require: ['psr/log' => '^3.0', 'thesis/async' => '*', 'thesis/io' => '*'],
-                requireDev: ['psr/log' => '^3.1', 'thesis/watch' => '*'],
+                require: [
+                    new Dependency('psr/log', '^3.0'),
+                    new Dependency('thesis/async'),
+                    new Dependency('thesis/io'),
+                ],
+                requireDev: [new Dependency('psr/log', '^3.1'), new Dependency('thesis/watch')],
                 type: 'project',
                 devMain: true,
                 PHP)
@@ -105,7 +137,7 @@ final readonly class GeneratorTest
     {
         $fixture = new Fixture()
             ->package('time', version: '0.3')
-            ->package('async', "require: ['thesis/time' => '{$constraint}']")
+            ->package('async', "require: [new Dependency('thesis/time', '{$constraint}')]")
         ;
 
         $files = Generator::generate($fixture->load());
@@ -122,7 +154,7 @@ final readonly class GeneratorTest
     {
         $fixture = new Fixture()
             ->package('time', version: '0.3')
-            ->package('async', "require: ['thesis/time' => '{$constraint}']")
+            ->package('async', "require: [new Dependency('thesis/time', '{$constraint}')]")
         ;
 
         Expect::exception(MonorepoException::class)->withMessage(\sprintf(
@@ -214,7 +246,7 @@ final readonly class GeneratorTest
     public static function requiresPlatformOfAPackageInItsComposerJsonAndTheRoot(): void
     {
         $fixture = new Fixture()
-            ->package('bytes', "require: ['php-64bit' => '*']")
+            ->package('bytes', "require: [new Dependency('php-64bit')]")
             ->package('time')
         ;
 
@@ -775,10 +807,15 @@ final readonly class GeneratorTest
         return new Fixture()
             ->file('packages/async/tests/Internal/ScopeTest.php', "<?php\n\nfinal class ScopeTest {}\n")
             ->file('packages/bytes/tests/BytesTest.php', "<?php\n\nfinal class BytesTest {}\n")
-            ->package('bytes', "require: ['ext-bcmath' => '*', 'psr/clock' => '^1.0']")
+            ->package('bytes', <<<'PHP'
+                require: [new Dependency('ext-bcmath'), new Dependency('psr/clock', '^1.0')],
+                PHP)
             ->package('async', <<<'PHP'
-                require: ['psr/log' => '^3.0', 'thesis/bytes' => '*'],
-                requireDev: ['amphp/amp' => '^3.0', 'psr/clock' => '^1.1'],
+                require: [new Dependency('psr/log', '^3.0'), new Dependency('thesis/bytes')],
+                requireDev: [
+                    new Dependency('amphp/amp', '^3.0'),
+                    new Dependency('psr/clock', '^1.1'),
+                ],
                 PHP)
         ;
     }

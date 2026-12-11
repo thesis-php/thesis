@@ -11,6 +11,7 @@ on:
       - packages/*/docs/**
       - packages/*/assets/**
       - packages/*/package.php
+      - packages/*/composer.json
       - tools/monorepo/**
       - monorepo.php
       - composer.json

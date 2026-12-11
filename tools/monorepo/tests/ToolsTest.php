@@ -72,10 +72,14 @@ final readonly class ToolsTest
             ->file('packages/async/src/Bridge.php', "<?php\n")
             ->file('packages/bytes/src/Bytes.php', "<?php\n")
             ->package('async', <<<'PHP'
-                requireDev: ['amphp/amp' => '^3.0', 'ext-filter' => '*', 'ext-pcntl' => '*'],
+                requireDev: [
+                    new Dependency('amphp/amp', '^3.0'),
+                    new Dependency('ext-filter'),
+                    new Dependency('ext-pcntl'),
+                ],
                 optional: ['amphp/amp', 'ext-filter', 'ext-pcntl'],
                 PHP)
-            ->package('bytes', "require: ['ext-filter' => '*']")
+            ->package('bytes', "require: [new Dependency('ext-filter')]")
         ;
 
         $ignores = Tools::of($fixture->load())->ignoreOptionalDependencies(new Configuration())->getIgnoreList();

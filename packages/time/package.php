@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\FixerSkip;
 use Thesis\Monorepo\Manifest;
@@ -15,20 +16,30 @@ return new Manifest(
     version: '0.4',
     keywords: ['php', 'time', 'duration', 'clock', 'stopwatch', 'psr-20', 'polyfill'],
     require: [
-        // The polyfill runs where the rest of the monorepo does not: PHP 8.2 of Debian 12, the main 32-bit system.
-        // 8.2.2: before it modify('@...') of shiftTime() moved a time by its UTC offset (php-src GH-9891).
-        'php' => '^8.2.2',
-        'psr/clock' => '^1.0',
-        // \RoundingMode of PHP 8.4, which the functions take.
-        'symfony/polyfill-php84' => '^1.34',
+        // PHP 8.2 ships with Debian 12. Before 8.2.2, modify('@...') moved a time by its UTC offset (php-src GH-9891).
+        new Dependency(
+            name: 'php',
+            constraint: '^8.2.2',
+            purpose: 'Before PHP 8.2.2, shiftTime() could return a time shifted by its UTC offset.',
+        ),
+        new Dependency(
+            name: 'psr/clock',
+            constraint: '^1.0',
+            purpose: 'Provides the PSR-20 interface implemented by WallClock and FrozenClock.',
+        ),
+        new Dependency(
+            name: 'symfony/polyfill-php84',
+            constraint: '^1.34',
+            purpose: 'Provides RoundingMode on PHP versions below 8.4.',
+        ),
     ],
     requireDev: [
-        'ext-pcntl' => '*',
-        'testo/assert' => '^0.1.17',
-        'testo/codecov' => '^0.2.5',
-        'testo/data' => '^0.1.10',
-        'testo/test' => '^0.1.8',
-        'testo/testo' => '^0.10.60',
+        new Dependency('ext-pcntl'),
+        new Dependency('testo/assert', '^0.1.17'),
+        new Dependency('testo/codecov', '^0.2.5'),
+        new Dependency('testo/data', '^0.1.10'),
+        new Dependency('testo/test', '^0.1.8'),
+        new Dependency('testo/testo', '^0.10.60'),
     ],
     skip: [
         new FixerSkip(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Rector\Php55\Rector\String_\StringClassNameToClassConstantRector;
 use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
@@ -15,11 +16,11 @@ return new Manifest(
     title: 'Thesis PHPStan Extension',
     keywords: ['php', 'phpstan', 'phpstan-extension', 'static-analysis'],
     require: [
-        'phpstan/phpstan' => '^2.3',
+        new Dependency('phpstan/phpstan', '^2.3'),
     ],
     requireDev: [
-        'thesis/async' => '*',
-        'thesis/time' => '*',
+        new Dependency('thesis/async'),
+        new Dependency('thesis/time'),
     ],
     skip: [
         new RectorSkip(
