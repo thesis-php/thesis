@@ -31,6 +31,54 @@ final class DnsResolverTest
         Assert::same($queries, ['udp db.test AAAA', 'udp db.test A']);
     }
 
+    public function concurrentLookupsFillTheCacheOnce(): void
+    {
+        timeout(sec(2), static function (Group $group) {
+            $dns = FakeDns::start($group, ['db.test' => self::a('10.0.0.1')]);
+            $resolver = new DnsResolver([$dns->address]);
+            $tasks = [];
+
+            for ($i = 0; $i < 5; ++$i) {
+                $tasks[] = $group->task(static fn() => $resolver->resolve('db.test'));
+                $tasks[] = $group->task(static fn() => $resolver->resolve('DB.TEST'));
+            }
+
+            foreach ($tasks as $task) {
+                Assert::same($task->await(), ['10.0.0.1']);
+            }
+
+            Assert::same($dns->queries, ['udp db.test AAAA', 'udp db.test A']);
+        });
+    }
+
+    public function aWaiterRetriesAfterTheFirstLookupIsCancelled(): void
+    {
+        timeout(sec(2), static function (Group $group) {
+            $dns = FakeDns::start($group, [
+                'db.test' => new Zone(aaaa: ['fd00::1'], silentA: true),
+                'other.test' => self::a('10.0.0.2'),
+            ]);
+            $resolver = new DnsResolver([$dns->address], timeout: ms(250), attempts: 1);
+            $first = $group->task(static fn() => $resolver->resolve('db.test'));
+
+            while (!\in_array('udp db.test A', $dns->queries, strict: true)) {
+                checkpoint();
+            }
+
+            $leaving = $group->task(static fn() => $resolver->resolve('db.test'));
+            $waiting = $group->task(static fn() => $resolver->resolve('db.test'));
+            Assert::same($resolver->resolve('other.test'), ['10.0.0.2']);
+            $leaving->cancel();
+            Assert::instanceOf(thrown($leaving->await(...)), TaskCancelled::class);
+            Assert::false($first->isDone);
+            $first->cancel();
+            Assert::instanceOf(thrown($first->await(...)), TaskCancelled::class);
+
+            Assert::same($waiting->await(), ['fd00::1']);
+            Assert::same(array_count_values($dns->queries)['udp db.test A'] ?? 0, 2);
+        });
+    }
+
     public function takesTheAddressesBehindACname(): void
     {
         $zone = new Zone(a: ['10.0.0.1'], cname: 'web.test');

@@ -27,6 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TLS accepts bracketed and unbracketed IPv6 hosts with a matching IP certificate.
 - `connect()` accepts a custom `HostResolver` for host name lookups.
 - Socket writes and half-closes run in call order. Closing during a TLS handshake raises `SocketClosed`.
-- DNS cache entries expire when their earliest A or AAAA answer expires.
+- Concurrent lookups of a name fill one DNS cache entry, which expires with its earliest A or AAAA answer.
 - `Server::awaitClose()` waits for listener shutdown without accepting a socket.
 - `InetAddress::fromString()` parses a numeric IP address with a port.

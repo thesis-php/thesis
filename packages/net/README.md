@@ -204,6 +204,10 @@ If a server fails or does not reply, the resolver tries the next server. It cach
 up to one day. It always resolves `localhost` to loopback. A call to `gethostbyname()` would block the whole
 process during the lookup.
 
+On a cache miss, one caller looks up the name while other callers for that name wait. If it caches an answer,
+the waiters use it. If the lookup fails, is cancelled or returns an answer that has already expired,
+the next waiter starts a new lookup. Other names resolve independently.
+
 A name that does not exist is asked for again every time, never cached: in Docker or Kubernetes a service registers
 its name seconds after its clients start, and they must see it at once.
 
@@ -251,6 +255,5 @@ in the same event loop, without a network.
 
 - UDP sockets (DNS uses its own internally).
 - TCP keepalive options: PHP has no socket context option for them, they need ext-sockets.
-- Concurrent lookups of the same host share one query.
 - `TlsInfo::$peerCertificateChain`, for pinning an intermediate CA.
 - A pool of connections, for the protocol clients.

@@ -73,8 +73,9 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   it skips the search domains, so `db` and `db.` may resolve to different hosts.
 - DNS follows glibc: SERVFAIL and REFUSED move to the next server instead of failing the lookup; a name with
   at least `ndots` dots is asked as is first, then with the search domains, a shorter one the other way round.
-- Rejected for now: sharing one query between concurrent lookups of a host. If it is added, the query must run
-  in a scope of its own, not of the first caller: otherwise cancelling that caller fails every other one.
+- Serialize DNS cache fills by the normalized cache key and check expiry again after acquiring the lock.
+  Each lookup runs in its caller. After cancellation, an error or an uncacheable answer, the next waiter retries.
+  Rejected: a shared background query. It would need a separate owner so cancelling one caller could leave it running.
 - Internationalized names go through `Internal\asciiHost()` (UTS #46, ext-intl) in both the resolver and `connect()`:
   DNS and certificates know only the ASCII form, so the TLS peer name must be that form too.
 - `connect()` tries IPv6 first and has no connect timeout of its own: Happy Eyeballs makes a dead family cost 250 ms,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
+use Thesis\Async\LocalKeyedMutex;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
@@ -73,6 +74,8 @@ final class DnsResolver implements HostResolver
      */
     private array $cache = [];
 
+    private readonly LocalKeyedMutex $lookups;
+
     private readonly Duration $timeout;
 
     /**
@@ -92,6 +95,8 @@ final class DnsResolver implements HostResolver
         ?Duration $timeout = null,
         private readonly int $attempts = 2,
     ) {
+        $this->lookups = new LocalKeyedMutex();
+
         // A default value cannot call a function or a static method.
         // A test of the default would wait for seconds.
         // @infection-ignore DecrementInteger, IncrementInteger
@@ -129,12 +134,41 @@ final class DnsResolver implements HostResolver
         // Swapping the two private key formats keeps the two entries distinct.
         // @infection-ignore Ternary
         $cacheKey = $absolute ? "{$name}." : $name;
-        $cached = $this->cache[$cacheKey] ?? null;
+        $addresses = $this->cachedAddresses($cacheKey);
 
-        if ($cached !== null && $cached->expiresAt > toNs(now())) {
-            return $cached->addresses;
+        if ($addresses !== null) {
+            return $addresses;
         }
 
+        $lock = $this->lookups->acquire($cacheKey);
+
+        try {
+            return $this->cachedAddresses($cacheKey) ?? $this->lookup($host, $name, $absolute, $cacheKey);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @param non-empty-string $key
+     * @return ?non-empty-list<non-empty-string>
+     */
+    private function cachedAddresses(string $key): ?array
+    {
+        $cached = $this->cache[$key] ?? null;
+
+        return $cached !== null && $cached->expiresAt > toNs(now()) ? $cached->addresses : null;
+    }
+
+    /**
+     * @param non-empty-string $host
+     * @param non-empty-string $name
+     * @param non-empty-string $cacheKey
+     * @return non-empty-list<non-empty-string>
+     * @throws DnsFailed
+     */
+    private function lookup(string $host, string $name, bool $absolute, string $cacheKey): array
+    {
         $errors = [];
 
         foreach ($this->candidates($name, $absolute) as $candidate) {
