@@ -12,6 +12,8 @@
 <!-- #endregion badges -->
 
 <!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/net/)
+
 > This read-only repository mirrors
 > [`packages/net`](https://github.com/thesis-php/thesis/tree/main/packages/net).
 > Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
@@ -20,11 +22,23 @@
 > · [Contributing](CONTRIBUTING.md)
 <!-- #endregion repository -->
 
-This library gives [thesis/async](https://github.com/thesis-php/async) non-blocking TCP and Unix sockets.
-It supports TLS, asynchronous DNS and Happy Eyeballs. Clients and servers for protocols such as HTTP,
-Postgres, AMQP and NATS can use these sockets.
+Async TCP and Unix sockets for PHP.
 
-> **Experimental.** The API is unstable.
+```php
+use function Thesis\Net\socketPair;
+
+[$sender, $receiver] = socketPair();
+
+$sender->write("Hello!\n");
+$sender->close();
+
+while (null !== $chunk = $receiver->read(1024)) {
+    // Hello!
+    echo $chunk;
+}
+
+$receiver->close();
+```
 
 ## Installation
 
@@ -32,141 +46,81 @@ Postgres, AMQP and NATS can use these sockets.
 composer require thesis/net
 ```
 
-With ext-sockets, a failed connection says why (refused, unreachable).
+## Connecting
 
-## Usage
+Use `connect($host, $port)` for TCP or `connectUnix($path)` for a Unix socket.
+Both return a `Socket`. Its `localAddress` and `remoteAddress` identify the two ends of the connection.
+TCP sockets disable Nagle's algorithm by default so a small write can be sent immediately.
 
-Use `Thesis\Async\async()` for concurrent network operations. A wait in the main thread drives the event loop.
-
-### Connecting
+Pass a `ClientTls` to complete the TLS handshake before `connect()` returns. By default, the client checks the
+server's certificate against the system CA store and the host name you supplied.
 
 ```php
-use Thesis\Io\Buffer;
+use Thesis\Net\ClientTls;
 use function Thesis\Async\timeout;
 use function Thesis\Net\connect;
 use function Thesis\Time\sec;
 
-$socket = timeout(sec(5), static fn() => connect('rabbitmq', 5672));
-
-$out = new Buffer();
-$out->write("AMQP\x00\x00\x09\x01")->flush($socket);
-
-$in = new Buffer();
-$in->fill($socket, 7);
+$https = connect(?, 443, tls: new ClientTls());
+$socket = timeout(sec(5), $https('example.com', ...));
 ```
 
-`Socket` is a `Reader`, a `Writer` and a `Closer` of [thesis/io](https://github.com/thesis-php/io): a protocol encodes into a `Buffer`
-and flushes it, and fills a `Buffer` from the socket to decode.
+The five seconds cover DNS, connection attempts and the handshake together. To include the exchange that follows,
+put the writes and reads inside the same timeout callback. Socket operations inherit cancellation from the calling task.
 
-There is no timeout parameter anywhere. Every wait is a wait of thesis/async: it is cancelled with its scope,
-so `timeout()` bounds a connect, a handshake or a read like anything else, and a cancelled group stops its connections.
+## Reading and writing
 
-A host name is resolved without blocking the event loop (see [DNS](#dns)). If it has several addresses, they are tried
-as [RFC 8305](https://www.rfc-editor.org/rfc/rfc8305) recommends: IPv6 and IPv4 alternate, the next attempt starts
-once the previous one fails or after 250 ms, and the first to connect wins. A host without IPv6 connectivity
-costs nothing, one that drops packets costs 250 ms instead of a minute.
+A socket carries a stream of bytes. One `read($max)` can return part of a message or several messages together.
+It waits for at least one byte and returns `null` after the peer finishes sending and you have read the last byte.
+For a field of known length, use `Thesis\Io\Buffer::fill()` to collect the required bytes. A cancelled read consumes
+no bytes.
 
-With `DnsResolver`, a positive AAAA answer can start a connection while the A query is pending.
-If A arrives first, IPv4 waits up to 50 ms for IPv6. Addresses arriving later join the pending attempts.
-A successful connection cancels any remaining lookup. Only a completed lookup fills the DNS cache.
+One fiber at a time may read a socket. An overlapping read throws `Thesis\Io\ConcurrentRead`.
+Other fibers can write while a read is pending. Each `write($bytes)` sends the whole string before the next writer
+takes its turn. Submit a frame in one call to keep its bytes together.
 
-Nagle's algorithm is off (`noDelay: true`): writes are batched in a `Buffer` anyway,
-and Nagle would hold back the last packet of every request.
+Use these methods when you need to manage partial reads or writes.
 
-`connectUnix('/run/postgresql/.s.PGSQL.5432')` connects to a Unix socket.
+| Operation | Result |
+| --- | --- |
+| `tryRead($max)` | Returns available bytes immediately, or `null` if none are ready. Throws `UnexpectedEof` at EOF. |
+| `writeSome($bytes)` | Waits until it can send part of a non-empty string and returns the byte count. |
+| `tryWrite($bytes)` | Returns the byte count immediately. Returns zero when busy or when TLS is in use. |
 
-### Reading and writing
+On plaintext sockets, `closeWrite()` tells the peer you have finished sending and lets you read its reply.
+Use `close()` to release the local socket. Pending reads and writes then throw `SocketClosed`.
 
-- `read(int $max)` returns the bytes that have arrived, 1 to `$max`, and waits only if there are none.
-  It returns `null` once the peer closes the connection or shuts down writes and all received bytes have
-  been read. A read error such as a connection reset or a TLS error throws `ReadFailed`. Calling `close()` on the
-  socket makes pending and subsequent reads throw `SocketClosed`. A cancelled read consumes no bytes.
-  A peer that sends without a pause does not starve the process: after a few reads that found bytes at once,
-  `read()` lets the other tasks run for a tick.
-- `awaitReadHangUp()` waits for possible peer shutdown in the current fiber. Local close returns false.
-- `onReadHangUp($probe)` calls a non-blocking probe on possible peer shutdown. Confirm with `tryRead()`:
-  the stream can still contain bytes. TLS and backends without a shutdown event use read readiness.
-  The callback runs once. Register it again to wait for the next event. Closing the socket suppresses delivery.
-- `tryRead(int $max)` returns `null` when no bytes are ready and throws `UnexpectedEof` at EOF.
-- `write(string $bytes)` returns once every byte is handed to the OS. Any number of fibers may write: writes go
-  one after another, never interleaved, so a frame written by one call stays whole.
-  A write cancelled or failed after the OS accepts part of its bytes
-  **closes the socket**, because the peer may have only part of a message. A pending TLS record counts as committed.
-- `writeSome(string $bytes)` waits until the socket accepts part of a non-empty string and returns the number of bytes
-  accepted. Use it when one fiber owns the upload and cancellation must leave the socket open for reading.
-  If cancellation leaves a TLS record pending during `writeSome()`, further non-empty writes through `write()` or
-  `writeSome()` throw `WriteFailed`. You can still read the response.
-- `tryWrite(string $bytes)` returns how many bytes a plaintext socket accepted immediately. Pass the remainder
-  to `write()` before yielding to another writer. During and after a TLS handshake it returns zero.
-- Different fibers may take turns reading from the socket. An overlapping read throws `Thesis\Io\ConcurrentRead`.
-  Writes may proceed during a pending read.
-- `close()` closes at once; reads and writes waiting in other fibers throw `SocketClosed`.
-  `closeWrite()` sends the end of the stream and keeps reading (not over TLS: PHP cannot do it).
+To monitor a peer between messages, `awaitReadHangUp()` waits for possible shutdown and returns false on local close.
+Use `onReadHangUp($callback)` for a one-shot notification. The stream may still hold data when it fires.
+Probe with `tryRead()` and keep any bytes it returns.
 
-### TLS
+## Accepting connections
 
-```php
-use Thesis\Net\ClientTls;
+Bind a TCP listener to an IP address. Use `127.0.0.1` for local clients, `0.0.0.0` for all IPv4 interfaces,
+or `::` for IPv6. An IPv6 listener also accepts IPv4 when the OS enables dual-stack sockets.
 
-$socket = connect('rabbitmq', 5671, tls: new ClientTls());
-```
-
-`ClientTls` verifies the certificate against the system CA store and the host passed to `connect()`.
-`caFile` trusts a private CA, `certificate` is a client certificate, `alpnProtocols` negotiates a protocol:
-
-```php
-use Thesis\Net\Certificate;
-
-$tls = new ClientTls(
-    caFile: '/etc/ssl/internal-ca.pem',
-    certificate: new Certificate(certFile: '/etc/app/client.pem', keyFile: '/etc/app/client.key'),
-    alpnProtocols: ['h2', 'http/1.1'],
-);
-
-$socket = connect('api.internal', 443, tls: $tls);
-$socket->tls?->alpnProtocol; // 'h2'
-```
-
-Protocols that start in plaintext and switch (Postgres `SSLRequest`, STARTTLS, NATS) call `enableTls()` themselves:
-
-```php
-$socket = connect($host, 5432);
-$socket->write(pack('NN', 8, 80877103)); // SSLRequest
-
-if ($socket->read(1) === 'S') {
-    $socket->enableTls(new ClientTls());
-}
-```
-
-A handshake that fails or is cancelled closes the socket. Nothing else may read or write during it.
-
-### Servers
+This echo server gives each connection its own task so a client waiting for data leaves the listener free to accept:
 
 ```php
 use Thesis\Async\Group;
-use Thesis\Net\Certificate;
-use Thesis\Net\ServerTls;
-use Thesis\Net\Socket;
+use Thesis\Io\IoException;
 use function Thesis\Async\async;
-use function Thesis\Async\timeout;
 use function Thesis\Net\listen;
-use function Thesis\Time\sec;
 
-$server = listen('0.0.0.0', 8443);
-$tls = new ServerTls(
-    certificate: new Certificate(certFile: '/etc/app/server.pem'),
-    alpnProtocols: ['h2', 'http/1.1'],
-);
+$server = listen('127.0.0.1', 9000);
 
 try {
-    async(static function (Group $group) use ($server, $tls) {
-        while (null !== $socket = $server->accept()) {
-            $group->task(static function () use ($socket, $tls) {
+    async(static function (Group $group) use ($server) {
+        while (null !== $client = $server->accept()) {
+            $group->task(static function () use ($client) {
                 try {
-                    timeout(sec(10), static fn() => $socket->enableTls($tls));
-                    handle($socket); // catches its own errors: a failure would fail the whole group
+                    while (null !== $chunk = $client->read(8192)) {
+                        $client->write($chunk);
+                    }
+                } catch (IoException $error) {
+                    error_log($error->getMessage());
                 } finally {
-                    $socket->close();
+                    $client->close();
                 }
             });
         }
@@ -176,94 +130,89 @@ try {
 }
 ```
 
-`accept()` returns `null` once the server is closed, a wait in progress included, so the loop ends by itself;
-cancelling the group stops it as well. It performs no handshake: one slow client must not hold up the others.
-A process out of file descriptors does not spin: `accept()` backs off for up to a second and tries again.
-A flood of connections does not starve the connections already accepted: `accept()` yields now and then too.
+Closing the listener wakes a pending `accept()` and makes it return `null`. Existing clients can finish their work.
+A supervisor can wait for the listener with `$server->awaitClose()`. To share a port across processes,
+pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose a free port;
+read it from `$server->address`.
 
-`$server->awaitClose()` lets a supervisor wait for shutdown even while the accept loop is waiting for a free slot.
+Use `listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
+Closing the listener checks the socket file’s identity before removing it. Processes sharing a path must coordinate
+replacement with binding and closing the listener because checking and removing the file take separate operations.
+For a protocol test, `[$client, $server] = socketPair()` gives you two connected sockets in the same process.
 
-To limit the connections, take a `LocalSemaphore` before `accept()` and release it when the task of the connection
-ends.
+## TLS
 
-`listen('::', ...)` accepts IPv4 too, unless the OS is configured otherwise (`net.ipv6.bindv6only` on Linux).
-
-`listen()` takes an IP address: `'0.0.0.0'`, `'::'` (every interface, IPv4 too on most systems), `'127.0.0.1'`.
-`reusePort: true` lets several processes share a port.
-`listenUnix($path)` records the socket file's identity after binding. On `close()` the server checks that identity
-before removing the file. Processes sharing a path must coordinate replacement with bind and close because the
-filesystem checks and updates are separate operations.
-
-> [!TIP]
-> In tests, use `listen('127.0.0.1', 0)` to let the OS choose a free port. Read the bound address from
-> `$server->address`.
-
-`ServerTls` takes certificates per host name (`sniCertificates`) and requires client certificates with `clientCaFile`;
-the client's certificate is then in `$socket->tls->peerCertificate`.
-
-### DNS
-
-`DnsResolver::system()` is the default resolver for `connect()`. This stub resolver follows glibc's lookup
-order and reads `/etc/hosts` and `/etc/resolv.conf` (`nameserver`, `search`, `ndots`, `timeout`, `attempts`).
-It sends AAAA and A queries together over UDP and retries over TCP if a reply does not fit.
-If a server fails or does not reply, the resolver tries the next server. It caches answers for their TTL
-up to one day. A cached alias also expires when its CNAME expires. It always resolves `localhost` to loopback. A call to `gethostbyname()` would block the whole
-process during the lookup.
-
-On a cache miss, one caller looks up the name while other callers for that name wait. If it caches an answer,
-the waiters use it. If the lookup fails, is cancelled or returns an answer that has already expired,
-the next waiter starts a new lookup. Other names resolve independently.
-
-A name that does not exist is asked for again every time, never cached: in Docker or Kubernetes a service registers
-its name seconds after its clients start, and they must see it at once.
-
-An internationalized name (`Пример.test`) is asked for in its ASCII form (`xn--e1afmkfd.test`, UTS #46), and
-`connect()` verifies the TLS certificate against that form. This needs ext-intl; without it, such a name fails
-with `DnsFailed`.
-
-`DnsResolver::resolve($host, onAddresses: $callback)` reports each positive DNS family answer before returning
-the complete list. Local and cached results return directly. The callback runs during lookup and must finish
-without waiting for another lookup of the same key on this resolver.
-
-Another resolver implements `HostResolver` (service discovery, a fixed map in tests) and is passed to `connect()`:
+For a private CA, pass its PEM file as `ClientTls::$caFile`. For mutual TLS, also supply a client certificate:
 
 ```php
-$socket = connect('db', 5432, resolver: DnsResolver::fromFiles('/etc/app/resolv.conf'));
+use Thesis\Net\Certificate;
+use Thesis\Net\ClientTls;
+
+$tls = new ClientTls(
+    caFile: '/etc/app/ca.pem',
+    certificate: new Certificate(
+        certFile: '/etc/app/client.pem',
+        keyFile: '/etc/app/client.key',
+    ),
+    alpnProtocols: ['h2', 'http/1.1'],
+);
 ```
 
-### Tests
+After the handshake, `$socket->tls->alpnProtocol` gives the negotiated protocol, or `null` if none was agreed.
+For a protocol such as STARTTLS, connect in plaintext, exchange the upgrade messages, then call
+`$socket->enableTls($tls)` before sending encrypted data. Give the handshake exclusive access to the socket.
 
-`socketPair()` returns two connected sockets in the process: a protocol client is tested against a fake server
-in the same event loop, without a network.
+On a server, run the handshake in the client task after `accept()`, before reading application data:
 
-## API
+```php
+use Thesis\Net\ServerTls;
 
-| | |
-|---|---|
-| `connect(string $host, int $port, ?ClientTls $tls, bool $noDelay = true, ?HostResolver $resolver): Socket` | TCP, Happy Eyeballs, TLS |
-| `connectUnix(string $path): Socket` | Unix socket |
-| `listen(string $host, int $port, int $backlog = 511, bool $reusePort = false, bool $noDelay = true): Server` | TCP server on an IP address |
-| `listenUnix(string $path, int $backlog = 511): Server` | Unix server |
-| `socketPair(): array{Socket, Socket}` | two connected sockets |
-| `Socket`: `read()`, `tryRead()`, `awaitReadHangUp()`, `onReadHangUp()`, `write()`, `writeSome()`, `tryWrite()`, `closeWrite()`, `enableTls()`, `close()`, `$tls`, `$localAddress`, `$remoteAddress`, `$isClosed` | a connection |
-| `Server`: `accept(): ?Socket`, `awaitClose()`, `close()`, `$address`, `$isClosed` | a listening socket |
-| `ClientTls`, `ServerTls`, `Certificate`, `TlsVersion`, `TlsInfo` | TLS |
-| `HostResolver`, `DnsResolver`: `system()`, `fromFiles()` | DNS |
-| `Address`: `InetAddress`, `UnixAddress` | ends of a socket |
-| `InetAddress::fromString(string $address): InetAddress` | parses `127.0.0.1:80` or `[::1]:80` |
-| `ConnectFailed`, `ListenFailed`, `TlsFailed`, `DnsFailed`, `SocketClosed` extend `Thesis\Io\IoException` | exceptions |
+$tls = new ServerTls(certificate: new Certificate('/etc/app/site.pem'));
+$client->enableTls($tls);
+```
 
-## Limitations
+The PEM file can contain both the certificate and its key. Set `clientCaFile` to require a client certificate.
+Read the peer's leaf certificate from `$client->tls->peerCertificate`. If you use `sniCertificates` to select
+a certificate by host name, PHP loses ALPN on connections that select an alternate certificate.
+Use a certificate covering all the names when those clients need ALPN. TLS sockets do not support `closeWrite()`.
 
-- ALPN is not negotiated on a connection that gets one of `ServerTls::$sniCertificates`: PHP loses it when it switches
-  the certificate, so such a client falls back to its default (HTTP/1.1 for HTTP). Use one certificate for several names.
-- A TLS socket cannot be half-closed.
-- A reset of a plain TCP connection is reported without the OS error: PHP raises none for a non-blocking read.
-- `TlsInfo` holds the certificate of the peer, not its chain.
+## DNS
 
-## TODO
+By default, `connect()` uses `DnsResolver::system()` for host names. It reads `/etc/hosts` and `/etc/resolv.conf`,
+including search domains, and queries IPv6 and IPv4 addresses concurrently. A truncated UDP reply is retried over TCP.
+Internationalized names require ext-intl for conversion to ASCII, including for TLS verification.
 
-- UDP sockets (DNS uses its own internally).
-- TCP keepalive options: PHP has no socket context option for them, they need ext-sockets.
-- `TlsInfo::$peerCertificateChain`, for pinning an intermediate CA.
-- A pool of connections, for the protocol clients.
+The first address family can start connecting while the other lookup is still running. If IPv4 answers first,
+it waits up to 50 ms for IPv6. Connection attempts alternate families and start 250 ms apart, or sooner
+if an attempt fails. The first success cancels the outstanding attempts and lookup.
+
+Completed positive lookups are cached for their DNS TTL, up to one day. An alias expires with its earliest
+CNAME or address record. A failed or incomplete lookup leaves the name available for an immediate retry.
+Concurrent callers looking up the same name share a cached result once it is available.
+
+To use a different resolver configuration or resolve addresses without opening a socket:
+
+```php
+use Thesis\Net\DnsResolver;
+
+$resolver = DnsResolver::fromFiles('/etc/app/resolv.conf');
+$addresses = $resolver->resolve('db');
+```
+
+Pass `resolver: $resolver` to `connect()` to use it for connections. A custom service directory can implement
+`HostResolver`. To receive fresh addresses as each family answers, pass `onAddresses` to `DnsResolver::resolve()`.
+Local and cached results return directly.
+Waiting inside the callback for the same resolver to look up that name again will deadlock.
+
+## Handling failures
+
+- Catch `ConnectFailed` when opening a connection and `ListenFailed` when binding a listener.
+  Installing ext-sockets adds the OS reason to TCP connection errors. A direct DNS lookup throws `DnsFailed`;
+  `connect()` wraps it in `ConnectFailed`.
+- A failed handshake throws `TlsFailed`. A failed or cancelled handshake closes the socket.
+- A failed read throws `Thesis\Io\ReadFailed`. A plaintext TCP reset may carry no OS error message.
+- If `write()` fails or is cancelled after committing bytes, it closes the socket because the peer may have received
+  only part of the message. A pending TLS record counts as committed.
+- For an upload you may cancel while still reading a response, use `writeSome()` and track the count yourself.
+  If cancellation leaves a TLS record pending, reads remain available. Later non-empty writes throw
+  `Thesis\Io\WriteFailed`.

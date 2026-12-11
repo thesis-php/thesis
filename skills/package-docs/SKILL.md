@@ -10,7 +10,8 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 
 ## Writing a guide
 
-- Keep a small package's whole guide in its README. For a larger guide, follow `docs/README.md`.
+- Keep single-page documentation entirely in the package README. Use a package-level `docs/` directory
+  only for multi-page documentation, following `docs/README.md`.
   Preserve the generated header. Write the guide in English and wrap its Markdown source at 120 characters.
 - Keep lines in fenced code blocks within 72 characters, including indentation and comments.
 - Format PHP examples in READMEs using the same rules as package code (`agents/php.md` and `.php-cs-fixer.php`).

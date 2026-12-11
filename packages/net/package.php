@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Thesis\Monorepo\ComponentGroup;
+use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree.',
+    description: 'Async TCP and Unix sockets for PHP.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'networking', 'sockets', 'tcp', 'unix-socket', 'tls', 'dns'],
@@ -32,4 +34,5 @@ return new Manifest(
     ],
     optional: ['ext-intl', 'ext-sockets'],
     requireFullMsi: true,
+    documentation: new Documentation(group: ComponentGroup::Core, icon: 'globe'),
 );

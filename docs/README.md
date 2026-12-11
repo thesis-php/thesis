@@ -1,17 +1,18 @@
 # Thesis documentation
 
 From the monorepo root, run `make docs-dev` and open <http://localhost:5174>.
-VitePress updates the open page when you edit the text of a README, reference, chapter or guide.
+VitePress updates the open page when you edit the text of a README, chapter or guide.
 The watcher uses Node.js 22.13 or later on the host and restarts the server when it needs to regenerate pages or navigation, for example when you move the README's repository end marker to another line, rename a chapter or guide heading, or add or remove a source file. Changes to package manifests, catalog tooling and dependency files also restart the server.
 
 `make docs` builds the static site in `docs/.vitepress/dist/`.
 
 Set `documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'timer')` (using the package’s Lucide icon) in a package manifest and run `make sync` to add the documentation link to its README.
-Keep the installation and a working example in the README. VitePress includes its badges and quick start.
-For longer guides, add `docs/reference.md` inside the package. Its sections follow the quick start on the same page.
-For a multi-page component reference, put chapters in `docs/chapters/01-topic.md`, numbered in reading order.
+Keep single-page documentation entirely in the package README. VitePress renders it as the component page.
+Create a package-level `docs/` directory only when the documentation spans multiple pages.
+Keep installation and a working example in the README, and put chapters in `docs/chapters/01-topic.md`,
+numbered in reading order.
 Each chapter gets its sidebar label from its first heading and its URL from the filename without the number.
-Put walkthroughs in `docs/guides/topic.md`. The Guides sidebar uses the first heading as the title.
+Put site-wide walkthroughs in the monorepo's `docs/guides/topic.md`. The Guides sidebar uses the first heading as the title.
 The home page and top navigation link to the component index and the first guide.
 The site uses the default VitePress theme and builds its search index locally.
 

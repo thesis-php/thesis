@@ -1,6 +1,6 @@
 {
     "name": "thesis/net",
-    "description": "Non-blocking TCP and Unix sockets with TLS and an async DNS resolver, cancelled by the task tree.",
+    "description": "Async TCP and Unix sockets for PHP.",
     "keywords": [
         "php",
         "async",
