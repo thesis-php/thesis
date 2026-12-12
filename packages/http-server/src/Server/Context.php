@@ -15,17 +15,14 @@ final readonly class Context
 {
     /**
      * @var array<int, mixed>
+     * @phpstan-ignore property.uninitializedReadonly (Only a derived context has bindings.)
      */
     private array $values;
 
     public function __construct(
         public ErrorHandler $errorHandler,
         public Dispatcher $dispatcher,
-    ) {
-        /** @var array<int, mixed> */
-        $values = [];
-        $this->values = $values;
-    }
+    ) {}
 
     /**
      * @template T
@@ -34,10 +31,14 @@ final readonly class Context
      */
     public function with(ContextKey $key, mixed $value): self
     {
-        $values = $this->values;
+        $values = $this->values ?? [];
         $values[spl_object_id($key)] = $value;
 
-        return clone($this, ['values' => $values]);
+        $context = new self($this->errorHandler, $this->dispatcher);
+        // @phpstan-ignore property.readOnlyAssignNotInConstructor (Initializes the new context before returning it.)
+        $context->values = $values;
+
+        return $context;
     }
 
     /**
@@ -49,7 +50,7 @@ final readonly class Context
     {
         $id = spl_object_id($key);
 
-        if (!\array_key_exists($id, $this->values)) {
+        if (!\array_key_exists($id, $this->values ?? [])) {
             return $key->default;
         }
 
@@ -64,6 +65,6 @@ final readonly class Context
      */
     public function has(ContextKey $key): bool
     {
-        return \array_key_exists(spl_object_id($key), $this->values);
+        return \array_key_exists(spl_object_id($key), $this->values ?? []);
     }
 }

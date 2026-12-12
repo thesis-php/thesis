@@ -61,7 +61,8 @@ final class ResponseWriter implements Writer, Closer
                 && $response->status === $head->status
                 && $body->size === $head->length && $request->version === $head->version
                 && ($isPersistent && $request->isPersistent) === $head->isPersistent
-                && $response->headers->toArray() === $head->headers->toArray() && !$body->mayHaveTrailers) {
+                && ($response->headers === $head->headers || $response->headers->toArray() === $head->headers->toArray())
+                && !$body->mayHaveTrailers) {
                 return $cached;
             }
         }

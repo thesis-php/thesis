@@ -98,6 +98,7 @@ final class Connection
             fromTrustedProxy: $fromTrustedProxy,
         );
         $reused = false;
+        $bodyInput = null;
 
         while (true) {
             $head = $this->readHead($headReader, $reused);
@@ -111,7 +112,7 @@ final class Connection
             }
 
             try {
-                $bodyInput = new BodyInput(
+                $bodyInput ??= new BodyInput(
                     buffer: $this->buffer,
                     input: $this->input,
                     idleTimeout: $this->config->bodyIdleTimeout,
@@ -121,6 +122,10 @@ final class Connection
                 $exchange = $this->exchange = new Exchange($head, $bodyInput, $this->output, $this, $socket);
                 // Only the exchange needs this head. A long head must be released before the next idle wait.
                 unset($head);
+
+                if ($this->config->minBodyBytesPerSecond !== null) {
+                    $bodyInput = null;
+                }
 
                 if ($this->recheckOnNextRequest) {
                     $this->scheduleDisconnectProbe();

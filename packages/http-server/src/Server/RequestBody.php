@@ -39,7 +39,7 @@ final class RequestBody implements \IteratorAggregate
      */
     public function __construct(
         string|BodyReader $body,
-        private readonly ?string $contentType,
+        private readonly Headers $headers,
     ) {
         $this->body = match (true) {
             $body === '' => EMPTY_BODY,
@@ -189,7 +189,7 @@ final class RequestBody implements \IteratorAggregate
      */
     public function readMultipartForm(int $maxParts = 1000, int $maxHeaderBytes = 16 * 1024): \Traversable
     {
-        return MultipartReader::parts($this->transferBody(), $this->contentType, $maxParts, $maxHeaderBytes);
+        return MultipartReader::parts($this->transferBody(), $this->headers->get('content-type'), $maxParts, $maxHeaderBytes);
     }
 
     /**

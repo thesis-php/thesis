@@ -112,7 +112,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   framing fail. Multipart streams have no trailers so HTTP/1.0 can use close-delimited framing.
   Arena checks the extension-based types `text/css`, `application/javascript` and `application/json`.
 
-- The server sets the body size limit and minimum transport rate. Methods that collect a body can set a smaller limit. Each exchange owns its rate allowance. Its transport reader never retains the request.
+- The server sets the body size limit and minimum transport rate. Methods that collect a body can set a smaller limit.
+  A connection can reuse its body input while the minimum rate is disabled. With a configured rate, every
+  exchange starts with a fresh allowance. Its transport reader never retains the request.
   For a stream at the limit, read once more to distinguish EOF and trailers from an extra byte.
 - Codecs declare the canonical name first and any aliases after it. Match all names case-insensitively and advertise only canonical names.
 - Skip identity and empty list elements when counting request coding layers.

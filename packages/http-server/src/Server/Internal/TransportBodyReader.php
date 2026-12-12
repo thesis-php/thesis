@@ -49,10 +49,30 @@ final class TransportBodyReader extends ExclusiveReader implements BodyReader
             throw $this->failure;
         }
 
-        $this->sendContinue();
+        if ($this->continue !== null) {
+            $this->continue->send();
+            $this->continue = null;
+        }
 
         try {
-            return $this->readBody($max);
+            if ($this->remaining === null) {
+                return $this->body->read($max);
+            }
+
+            // At the limit the decoder must still consume the last chunk and its trailers.
+            $bytes = $this->body->read(max(1, min($max, $this->remaining)));
+
+            if ($bytes !== null) {
+                $remaining = $this->remaining - \strlen($bytes);
+
+                if ($remaining < 0) {
+                    throw new MalformedMessage('The request body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
+                }
+
+                $this->remaining = $remaining;
+            }
+
+            return $bytes;
         } catch (IoException $failure) {
             $this->failure = $failure;
 
@@ -68,43 +88,5 @@ final class TransportBodyReader extends ExclusiveReader implements BodyReader
     public function close(): void
     {
         $this->body->close();
-    }
-
-    private function sendContinue(): void
-    {
-        if ($this->continue !== null) {
-            $this->continue->send();
-            $this->continue = null;
-        }
-    }
-
-    /**
-     * @param positive-int $max
-     * @return ?non-empty-string
-     */
-    private function readBody(int $max): ?string
-    {
-        if ($this->remaining === null) {
-            return $this->body->read($max);
-        }
-
-        if ($this->remaining === 0) {
-            // The decoder still needs to read the final chunk and trailers at the limit.
-            if ($this->body->read(1) !== null) {
-                throw new MalformedMessage('The request body exceeds its byte limit.', Status::CONTENT_TOO_LARGE);
-            }
-
-            return null;
-        }
-
-        $bytes = $this->body->read(min($max, $this->remaining));
-
-        if ($bytes !== null) {
-            /** @var non-negative-int a reader returns at most the requested bytes */
-            $remaining = $this->remaining - \strlen($bytes);
-            $this->remaining = $remaining;
-        }
-
-        return $bytes;
     }
 }

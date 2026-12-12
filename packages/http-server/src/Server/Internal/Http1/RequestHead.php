@@ -39,6 +39,12 @@ final readonly class RequestHead
     private const array DEFAULT_PORTS = ['http' => 80, 'https' => 443];
     private const int MAX_PORT = 65535;
 
+    public Headers $requestHeaders;
+
+    public ?string $expect;
+
+    public ?string $contentEncoding;
+
     /**
      * `parse()` parses the head of a request read from a connection. Any input that two recipients could understand
      * differently is rejected, never guessed: a bare CR or LF, a folded line, a space before a colon,
@@ -165,7 +171,13 @@ final readonly class RequestHead
         public ?int $length,
         public bool $isPersistent,
         public array $upgrade,
-    ) {}
+    ) {
+        $this->requestHeaders = $framing === Framing::Length
+            ? $headers->with('content-length', (string) $length)
+            : $headers;
+        $this->expect = $headers->get('expect');
+        $this->contentEncoding = $headers->get('content-encoding');
+    }
 
     /**
      * @throws MalformedMessage

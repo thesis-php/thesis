@@ -6,6 +6,7 @@ namespace Thesis\Http\Internal;
 
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
+use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\IoException;
 use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
@@ -75,6 +76,10 @@ function quote(string $bytes): string
  */
 function collectBody(BodyReader $body, int $limit = DEFAULT_BUFFER_LIMIT): string
 {
+    if ($body instanceof FixedLengthReader && $body->remaining <= $limit && $body->isFullyBuffered) {
+        return $body->read(max(1, $body->remaining)) ?? '';
+    }
+
     $chunkSize = $body instanceof InMemory ? max(1, $limit) : 8192;
     $remaining = $limit;
     $bytes = '';

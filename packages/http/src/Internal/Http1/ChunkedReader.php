@@ -244,23 +244,24 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
             $this->maxSizeLineLength,
         ));
         $digits = strspn($line, '0123456789abcdefABCDEF');
-        $extensions = substr($line, $digits);
 
-        // hexdec() silently skips characters that are not hex digits, and returns a float for a longer number.
-        if (
-            $digits === 0
-            || $digits > self::MAX_SIZE_DIGITS
-            || ($extensions !== '' && !self::validExtensions($extensions))
-        ) {
-            throw new MalformedMessage(\sprintf(
-                'A chunk size must be a hexadecimal number of at most %d digits, got %s.',
-                self::MAX_SIZE_DIGITS,
-                quote($line),
-            ));
+        if ($digits > 0 && $digits <= self::MAX_SIZE_DIGITS) {
+            if ($digits === \strlen($line)) {
+                /** @var non-negative-int */
+                return (int) hexdec($line);
+            }
+
+            if (self::validExtensions(substr($line, $digits))) {
+                /** @var non-negative-int */
+                return (int) hexdec(substr($line, 0, $digits));
+            }
         }
 
-        /** @var non-negative-int */
-        return (int) hexdec(substr($line, 0, $digits));
+        throw new MalformedMessage(\sprintf(
+            'A chunk size must be a hexadecimal number of at most %d digits, got %s.',
+            self::MAX_SIZE_DIGITS,
+            quote($line),
+        ));
     }
 
     private static function validExtensions(string $extensions): bool

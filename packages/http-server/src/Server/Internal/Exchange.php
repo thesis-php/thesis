@@ -22,7 +22,6 @@ use Thesis\Http\Server\ErrorHandler;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Request;
-use Thesis\Http\Server\RequestBody;
 use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Status;
@@ -83,7 +82,7 @@ final class Exchange
             $startedAt = now();
         }
 
-        $expect = $this->head->headers->get('expect');
+        $expect = $this->head->expect;
         $rejection = match (true) {
             $this->head->length !== null && $this->head->length > $this->input->maxBodyBytes => Status::CONTENT_TOO_LARGE,
             $expect !== null && strcasecmp($expect, '100-continue') !== 0 => Status::EXPECTATION_FAILED,
@@ -91,7 +90,7 @@ final class Exchange
         };
 
         $layers = [];
-        $encoding = $this->head->headers->get('content-encoding');
+        $encoding = $this->head->contentEncoding;
 
         if ($rejection === null && $encoding !== null) {
             foreach (explode(',', $encoding) as $token) {
@@ -113,15 +112,15 @@ final class Exchange
             }
         }
 
-        if ($rejection === null) {
+        if ($rejection === null && $this->head->length !== 0) {
             $this->prepareBody($expect);
         }
 
         $body = $this->bodyReader ?? $this->decoder ?? EMPTY_BODY;
 
         try {
-            foreach (array_reverse($layers) as $decoder) {
-                $body = $decoder->decode($body, $config->maxBodyBytes);
+            while ($layers !== []) {
+                $body = array_pop($layers)->decode($body, $config->maxBodyBytes);
             }
         } catch (DecodingFailed $error) {
             $body->close();
@@ -136,9 +135,7 @@ final class Exchange
         $request = new Request(
             method: $this->head->method,
             uri: $this->head->uri,
-            headers: $this->head->framing === Framing::Length
-                ? $this->head->headers->with('content-length', (string) $this->head->length)
-                : $this->head->headers,
+            headers: $this->head->requestHeaders,
             body: $body,
             localAddress: $this->socket?->localAddress,
             remoteAddress: $this->socket?->remoteAddress,
@@ -187,7 +184,7 @@ final class Exchange
             $response = $handler($request, $context);
             $body = $response->takeBody();
 
-            return $this->sendResponse($response, $body, $request->body);
+            return $this->sendResponse($response, $body, $request);
         } catch (Cancelled $error) {
             throw $error;
         } catch (\Throwable $error) {
@@ -227,7 +224,7 @@ final class Exchange
         }
     }
 
-    private function sendResponse(Response $response, BodyReader $body, RequestBody $requestBody): bool
+    private function sendResponse(Response $response, BodyReader $body, Request $request): bool
     {
         if ($this->continue?->failure !== null) {
             throw $this->continue->failure;
@@ -265,7 +262,7 @@ final class Exchange
             ? $this->decoder
             : null;
         $mustClose = $this->continue?->isPending === true || !$this->connection->canAcceptNextRequest
-            || ($ignoresBody && !$this->isBodyComplete && ($bufferedInput === null || $requestBody->isClaimed));
+            || ($ignoresBody && !$this->isBodyComplete && ($bufferedInput === null || $request->body->isClaimed));
 
         $reframe = $reply->isPersistent && $mustClose;
 
@@ -291,8 +288,8 @@ final class Exchange
         $this->responseWritten = true;
 
         // A streaming response can claim the request body during writeResponse().
-        if ($reply->isPersistent && $bufferedInput !== null && !$requestBody->isClaimed) {
-            $requestBody->transferBody();
+        if ($reply->isPersistent && $bufferedInput !== null && !$request->body->isClaimed) {
+            $request->body->transferBody();
             $bufferedInput->skipBuffered();
         }
 

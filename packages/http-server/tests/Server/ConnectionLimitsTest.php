@@ -83,6 +83,24 @@ final class ConnectionLimitsTest
     }
 
     #[VirtualTime, RandomizeSchedule]
+    public function eachKeepAliveRequestStartsWithItsOwnRateAllowance(): void
+    {
+        $head = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 1\r\n\r\n";
+        $input = new TimedReader([
+            [null, $head],
+            [ms(750), 'a'],
+            [null, $head],
+            [ms(750), 'b'],
+        ]);
+        $output = new RecordingWriter();
+        $connection = new Connection($input, $output, new Config('/test.sock', minBodyBytesPerSecond: 10));
+
+        $connection->run(serverContext(), static fn(Request $request) => Response::text($request->body->readBytes()));
+
+        Assert::same(substr_count($output->bytes, 'HTTP/1.1 200 OK'), 2);
+    }
+
+    #[VirtualTime, RandomizeSchedule]
     public function headDeadlineCoversMultipleReads(): void
     {
         $input = new TimedReader([

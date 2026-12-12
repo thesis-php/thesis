@@ -731,6 +731,70 @@ an unexplained client EOF. All 24 samples in the subsequent four-way TLS compari
   In six one-vCPU in-memory controls, chunked POST took 6.26 vs 6.93 µs of process CPU per request
   at the base and final medians (+10.04% at the paired median). The extra CPU cost persists without sockets.
 
+#### Published entry against the Composer entry
+
+The published Arena entry in [#1878](https://github.com/http-arena/HttpArena/pull/1878)
+bundled `3ce5af0b` with two patches. Compare its committed runtime archive and handler with the
+locked packages and handler of [#1976](https://github.com/http-arena/HttpArena/pull/1976)
+at `63212d09`. On the same Linux arm64 PHP 8.6.0 ZTS with tracing JIT, one worker pinned to a vCPU
+served the three Arena baseline templates over loopback. gcannon used two other vCPUs, 192 connections
+and pipeline depth one. Four alternating pairs (1 s warmup, 4 s measured) lost 25.4%, 12.5%, 8.7% and
+11.9% RPS on the Composer entry. The short local samples establish the direction.
+
+To separate routing and HTTP exchange work from socket scheduling, pass 256 identical raw requests
+through one in-memory connection and the Arena router. Warm once, then count native instructions
+with Tally's Callgrind and JIT off. The writer counts the 256 HTTP 200 responses. Rounded per request:
+
+| Arena template | Published | Composer |
+| --- | ---: | ---: |
+| Baseline GET | 136,431 | 144,730 |
+| Baseline POST, Content-Length | 146,829 | 163,871 |
+| Baseline POST, chunked | 159,628 | 171,618 |
+| Pipeline GET | 129,137 | 137,564 |
+
+- In `bd3540ac`, Exchange started rebuilding the application-visible Content-Length on every
+  fixed-length request. Computing the same immutable headers once per parsed head saved 6,316
+  instructions per repeated fixed-length POST on the Composer entry. The connection can reuse that
+  head. Across six local TCP pairs on that POST, the change ranged from −2.9% to +15.1% RPS.
+- The same commit moved BodyInput from the connection to each exchange. Reusing it in an isolated
+  probe with the minimum body rate disabled saved about 3,330 instructions on each template,
+  including GET. A configured rate allowance belongs to the exchange.
+- At `b0a18936`, passing the route match through a derived Context added about 1,450–1,600
+  instructions per request against its parent. The Arena handlers for these templates do not read
+  the match. Bypassing the binding in a diagnostic copy saved about 2,400 instructions on the
+  Composer entry. Handlers that read route parameters need the binding.
+- Against their respective parents, the body reader refactor in `72f1eb57` added about 3,170
+  instructions per chunked POST and 1,380 per fixed-length POST. Lazy request IDs in `fa153e9b`
+  added about 730–880 instructions per request on these templates, which never read the ID.
+
+These counts cover the repeated-head exchange. They do not measure the latency tail under a
+fixed arrival rate or the cost of a request whose head changes on every read.
+
+With the same Composer handler, local changes to the exchange, request body and shared codecs gave
+the following native instructions per HTTP 200. The last row rotates GET, fixed POST and chunked
+POST on a single connection so each request misses the last-head cache.
+
+| Template | Published entry | Before fixes | After fixes |
+| --- | ---: | ---: | ---: |
+| Baseline GET | 136,431 | 144,808 | 136,052 |
+| Baseline POST, Content-Length | 146,829 | 163,871 | 152,609 |
+| Baseline POST, chunked | 159,628 | 171,645 | 166,354 |
+| Pipeline GET | 129,137 | 137,550 | 128,806 |
+| Rotating baseline templates | 179,680 | 192,165 | 187,676 |
+
+On loopback, two warmed ZTS workers took turns on the same vCPU. Across 20 alternating pairs of
+four-second samples, the median paired change was −8.0% in throughput and +9.1% in worker CPU
+time per response. A repeat with the ports exchanged and ten eight-second pairs gave +7.7% and
+−7.1% respectively. The paired changes in closed-loop p99 were −1.5% and −2.4%. All 9,170,092
+responses were 2xx. The throughput gain depends on the run on this host.
+
+A three-way loopback run used the same port for all workers. Six blocks covered all six orders
+of the three versions. Each worker restarted, warmed for three seconds and served the baseline mix
+for seven seconds. Median throughput was 38,415 RPS for the published entry, 34,667 before the
+fixes and 38,555 after. Within each block the fixed worker gained a median 13.4% against the
+unfixed one (five wins in six blocks) and was 1.1% below the published entry (three wins in six).
+All 4,594,727 responses were 2xx with zero reconnects or errors.
+
 #### Experiments with the corrected router handler on the Xeon
 
 - The measured variant used the raw string handoff at `e99888a`, shared

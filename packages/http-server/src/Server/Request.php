@@ -41,7 +41,12 @@ final class Request
 
     public readonly Headers $headers;
 
-    public readonly RequestBody $body;
+    /**
+     * @phpstan-ignore property.uninitialized (An empty body gets its own handoff on first access.)
+     */
+    public private(set) RequestBody $body {
+        get => $this->body ??= new RequestBody(EMPTY_BODY, $this->headers);
+    }
 
     public readonly Uri $uri;
 
@@ -97,7 +102,10 @@ final class Request
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
         $this->headers = Headers::normalize($headers);
-        $this->body = new RequestBody($body, $this->headers->get('content-type'));
+
+        if ($body !== EMPTY_BODY && $body !== '') {
+            $this->body = new RequestBody($body, $this->headers);
+        }
     }
 
     /**
