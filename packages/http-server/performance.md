@@ -1192,7 +1192,9 @@ The PR bot reported 30 of 39 for its own comparison.
 
 #### One read attempt after the keep-alive checkpoint
 
-At `c4ee4fea`, a contended idle read called `Socket::tryRead()` after the checkpoint.
+These measurements used `be29b65e` with the buffered chunked POST change above,
+before the HTTP and epoll changes in `dee78d0c` and `72bc0e46`.
+A contended idle read called `Socket::tryRead()` after the checkpoint.
 If no bytes were ready, `Socket::read()` tried the socket again before waiting. Both attempts
 called `fread()` and checked EOF. Keep the checkpoint and the same deadline, then call
 `Socket::read()` directly. This still reads any bytes already available, including TLS plaintext.
@@ -1257,6 +1259,58 @@ With pipelines, depth-one throughput fell in all four pairs (16,444 → 15,947 r
 At saturation most clients already have bytes ready after the checkpoint. Avoiding a
 second empty read offers little there. The savings in empty reads at a fixed rate come
 with a throughput cost at saturation.
+
+#### How much does the keep-alive connection split matter?
+
+With the same base and both optimizations above, start 64 copies of
+`examples/http-arena.php` on one Linux port with
+`SO_REUSEPORT`. Use the PHP and zrk versions above. Count the extra socket descriptors
+in each worker's `/proc/<pid>/fd` one second into each run. The host had a four-CPU
+quota, so use this test only to measure how Linux distributes the connections.
+
+Run zrk 12 times with `-t 64 -c 1024 -R 64000 -d 3s` on the same GET. Two snapshots
+accounted for only 99 and 1008 connections during startup. Across the ten complete
+snapshots, the busiest worker held 25–31 connections and the least busy held 5–9.
+Of 640 worker observations, 30 had at least 24 connections. They accounted for 770
+of 10,240 connections (7.5%). Two held at least 28.
+
+To isolate the split, give two workers separate ports and one vCPU each. Pin one
+single-threaded zrk process per port to two other vCPUs. Keep 32 connections and
+31,250 GET/s in total, the average share of two Arena workers. Divide the rate in
+proportion to the connection count. Start fresh workers, warm both at 15,625 GET/s
+for two seconds, then measure for 12 seconds. Alternate AB and BA and swap which
+worker receives the larger share. Merge the two zrk histograms before taking p99.
+
+| Connections | Pairs | Median replies/s | Median scheduled p99 | Pairs with higher p99 under uneven load |
+| --- | ---: | ---: | ---: | ---: |
+| 16/16 → 24/8 | 6 | 31,238 → 31,244 | 58.90 → 102.85 ms | 4 |
+| 16/16 → 28/4 | 4 | 31,242 → 31,239 | 40.91 → 90.91 ms | 3 |
+
+In the first series, the median worker used 74% of a vCPU with 16 connections.
+With 24 and 8, the respective medians were 92% and 45%. The largest p99 of that
+series (603 ms) occurred with 16 connections each. On one of those workers zrk
+reported 619 ms of schedule lag. In the second series the worker with 28 connections
+used a median 96% of a vCPU. In one run it reached 99.6% and served 23,478 of
+27,344 offered GET/s. The combined rate fell to 27,384 replies/s with p99 of 1.73 s.
+That run is included in the table as an overload case. All 7,444,513 replies were 2xx.
+
+On a single port, compare Linux's normal split with a prototype that accepted TCP
+connections in a separate process and handed each socket to the next worker over a
+Unix datagram socket (`SCM_RIGHTS`). HTTP traffic went directly to the worker.
+Use one zrk thread, 32 connections and 31,250 GET/s. Warm fresh processes for two
+seconds and measure for eight. Run four pairs in BAAB BAAB order with the prototype
+as B. Count calls in the GET handler and include the acceptor in server CPU time.
+
+| Assignment | Connections per worker | Median replies/s | CPU µs/reply | Scheduled p99 |
+| --- | ---: | ---: | ---: | ---: |
+| SO_REUSEPORT | 10–22 | 31,239 | 36.22 | 30.58 ms |
+| Round robin | 16 | 31,237 | 37.39 | 36.06 ms |
+
+All 1,999,545 replies were 2xx. Round robin improved p99 in one pair, when Linux
+assigned 10 and 22 connections. Even with 16 connections and 15,620 GET/s each,
+one pair of workers used 69% and 52% of their vCPUs. Keep `SO_REUSEPORT` in the
+Arena example. The local tests show that a busy worker can fall behind. They do
+not establish what caused the tail on the official host.
 
 ### TLS echo on the Arena 8gbit profile
 

@@ -190,6 +190,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 ### Decisions
 
+- Keep `SO_REUSEPORT` in the Arena example. A round-robin acceptor evened out connection counts
+  but improved scheduled p99 in only one of four pairs on two workers. See
+  [the keep-alive measurements](performance.md#how-much-does-the-keep-alive-connection-split-matter).
+
 - Exact paths have their own table. Dynamic paths share segment prefixes. Try literal children before
   expressions, ordinary parameters and the remainder. Only try another branch after an incomplete path.
   After registration, index a final plain parameter by prefix only when its parent has no literal or expression children.
