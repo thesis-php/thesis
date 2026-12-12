@@ -34,7 +34,7 @@ final class SocketDeadlines
 
     /**
      * @param positive-int $max
-     * @return ?non-empty-string null when the socket's idle wait expires
+     * @return ?non-empty-string null at EOF or when the socket's idle wait expires
      */
     public function read(Socket $socket, int $max): ?string
     {
@@ -50,13 +50,9 @@ final class SocketDeadlines
             if ($contended) {
                 // Serve other ready clients while this one receives the response and sends its next request.
                 checkpoint();
-                $bytes = $socket->tryRead($max);
-
-                if ($bytes !== null) {
-                    return $bytes;
-                }
             }
 
+            // read() already tries the socket once before waiting for readability.
             return $socket->read($max);
         } catch (SocketClosed $error) {
             // expire() removes the socket before closing it. A close by another owner still propagates.

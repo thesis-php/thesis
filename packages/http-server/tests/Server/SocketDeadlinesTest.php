@@ -28,6 +28,24 @@ use function Thesis\Time\sec;
 #[Covers(SocketDeadlines::class)]
 final class SocketDeadlinesTest
 {
+    public function aContendedIdleReadReturnsNullAtImmediateEof(): void
+    {
+        async(static function (Group $group) {
+            $idle = new SocketDeadlines($group, sec(3));
+            [$first, $peer] = socketPair();
+            [$second, $other] = socketPair();
+            $pending = $group->task(static fn() => $idle->read($first, 1));
+            delay(sec(1));
+            $other->closeWrite();
+
+            Assert::null($idle->read($second, 1));
+            Assert::false($second->isClosed);
+            Assert::false($pending->isDone);
+            $peer->write('a');
+            Assert::same($pending->await(), 'a');
+        });
+    }
+
     public function closingAReadingSocketPropagatesTheOwnersClose(): void
     {
         async(static function (Group $group) {

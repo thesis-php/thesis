@@ -245,8 +245,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   consuming bytes. Limit immediate probes to two per connection per tick to keep short requests responsive.
 - Give other tasks a turn before reading each request head. For a keep-alive socket with an empty buffer and a shared
   deadline queue, let the idle reader yield. When another socket operation is pending, start the idle
-  deadline before yielding and try one immediate read afterwards. This gives the peer time to send its
-  next request while other clients run. A lone read starts its deadline after yielding.
+  deadline before yielding. This gives the peer time to send its next request while other clients run.
+  A lone read starts its deadline after yielding. Use `Socket::read()` in both cases. It tries the socket
+  before waiting for readability. A separate `tryRead()` repeats the empty read and EOF check on a miss.
   If the first bytes match the last head including its final delimiter,
   keep only the trailing bytes in the buffer. They may include a body and a pipelined request.
   Read up to 16 KiB at the start of each keep-alive request, bounded by the configured head limit.

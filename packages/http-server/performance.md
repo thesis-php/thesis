@@ -1190,6 +1190,74 @@ Bootgly scored 2245.5. With Flagship, Emerging and Experimental selected, their 
 ranks were 75 and 77 of 154 with Tuned shown, or 57 and 59 of 126 with Tuned hidden.
 The PR bot reported 30 of 39 for its own comparison.
 
+#### One read attempt after the keep-alive checkpoint
+
+At `c4ee4fea`, a contended idle read called `Socket::tryRead()` after the checkpoint.
+If no bytes were ready, `Socket::read()` tried the socket again before waiting. Both attempts
+called `fread()` and checked EOF. Keep the checkpoint and the same deadline, then call
+`Socket::read()` directly. This still reads any bytes already available, including TLS plaintext.
+
+Run `examples/http-arena.php` on Linux x86_64 in Docker with one PHP 8.6.0 ZTS worker,
+CLI OPcache, tracing JIT (128 MiB), `zend.assertions=-1` and `XDEBUG_MODE=off`. Pin zrk 2.3.0
+and PHP to separate vCPUs. Start a fresh worker per sample, warm it at 15,000 GET/s on 128
+connections for two seconds, then run in ABBA ABBA order. Use the same URL for both phases.
+
+```sh
+ulimit -n 16384
+zrk -t 1 -c 16 -R 15625 -d 20s --format json 'http://127.0.0.1:8080/baseline11?a=1&b=2'
+```
+
+The first row divides the Arena rate and connection count by 64 to model the average
+load per worker. The other rows keep all 1024 connections on one worker. CPU is the change
+in the worker's Linux `schedstat` runtime per completed reply. These are arm medians over
+four pairs. zrk includes schedule lag in p99.
+
+| Offered GET/s | Connections | Seconds | Replies/s before → after | CPU µs/reply | Scheduled p99 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 15,625 | 16 | 20 | 15,624 → 15,623 | 37.27 → 37.75 | 15.83 → 11.19 |
+| 15,625 | 1024 | 10 | 15,390 → 15,432 | 51.24 → 50.92 | 30.60 → 18.79 |
+| 10,000 | 1024 | 10 | 9836 → 9853 | 57.29 → 56.55 | 29.04 → 39.44 |
+
+At 15,625 GET/s, p99 fell in three pairs at each connection count. With 16 connections the
+fourth pair went from 4.79 to 14.79 ms. Two earlier ten-second pairs on different vCPUs both
+had higher p99 after the change, with one run reaching 186 ms. At 10,000 GET/s each version
+won two pairs on p99. All 4,525,013 timed replies were 2xx. The tail varies too much to
+predict the effect on the 64-worker Arena run.
+
+Separate four-second runs at 15,625 GET/s with 1024 connections counted empty reads
+excluding EOF in `Socket::readAvailable()` and waits for readability over the worker lifetime.
+Empty reads fell from 119,134 for 60,049 replies to 62,256 for 61,542 replies (1.98 → 1.01
+per reply). Readiness waits stayed close to one per reply (60,018 → 62,256).
+With 16 connections over six seconds, empty reads per reply fell from 1.83 to 0.96.
+The number of waits per reply rose from 0.92 to 0.96.
+
+For saturation controls, repeat the simultaneous wrk setup from
+[the chunked POST comparison](#collecting-a-buffered-chunked-post) on the same host.
+Use three threads per client and swap the ports in ABBA order. The mix assigns one
+thread each to GET, Content-Length POST and chunked POST. Run the mix for five seconds
+after a two-second warm-up. With 126 connections per arm, the paired throughput change
+was −1.47% over four pairs. On another pair of vCPUs with normal class loading, throughput
+fell in six of eight pairs (paired median −0.86%). A ready read now also runs the socket's
+pacer and exclusive read guard.
+
+The first row below shows medians for the eight pairs. Each other row uses four pairs
+of four-second runs. Close after one response with `Connection: close` on 63 connections.
+For mixed depth, add six clients per arm sending `pipeline.raw` in batches of 16 to the
+126 depth-one clients. That row reports combined throughput and CPU, with p99 for depth
+one alone. All timed replies in the table passed the status, length and body checks.
+
+| Workload | Replies/s before → after | CPU µs/reply | Depth-one p99 ms |
+| --- | ---: | ---: | ---: |
+| Persistent mix | 19,333 → 19,157 | 24.75 → 25.20 | 19.95 → 19.87 |
+| Persistent GET | 19,308 → 18,390 | 25.96 → 26.83 | 50.20 → 83.66 |
+| Mix, one reply per connection | 6345 → 6405 | 77.83 → 77.24 | 43.04 → 41.69 |
+| Mix with pipelines | 17,249 → 16,841 | 29.41 → 29.93 | 23.89 → 25.36 |
+
+With pipelines, depth-one throughput fell in all four pairs (16,444 → 15,947 replies/s).
+At saturation most clients already have bytes ready after the checkpoint. Avoiding a
+second empty read offers little there. The savings in empty reads at a fixed rate come
+with a throughput cost at saturation.
+
 ### TLS echo on the Arena 8gbit profile
 
 The Arena fixture sends 10,240 bytes to `POST /echo` and reads them back. On M1 Pro,
