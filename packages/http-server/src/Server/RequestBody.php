@@ -8,6 +8,7 @@ use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
+use Thesis\Http\Server\Internal\TransportBodyReader;
 use Thesis\Io\IoException;
 use function Thesis\exceptionally;
 use function Thesis\Http\Internal\collectBody;
@@ -58,7 +59,8 @@ final class RequestBody implements \IteratorAggregate
         $body = $this->claimBody();
 
         try {
-            $bytes = collectBody($body, $limit);
+            $bytes = $body instanceof TransportBodyReader ? $body->tryReadBufferedBody($limit) : null;
+            $bytes ??= collectBody($body, $limit);
             $this->finalTrailers = $body->trailers();
 
             return $bytes;

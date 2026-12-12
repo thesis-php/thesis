@@ -25,6 +25,73 @@ final class ChunkedTest
 {
     private const string HELLO_WORLD = "5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n";
 
+    public function collectsOneBufferedChunkThroughItsEmptyTrailers(): void
+    {
+        $payload = "a\0\r\n0\r\n\r\nb";
+        $next = "1\r\nx\r\n0\r\n\r\n";
+        $buffer = new Buffer(bytes: "00000000000000A\r\n{$payload}\r\n0\r\n\r\n{$next}");
+        $reader = new ChunkedReader($buffer, new ScriptedReader(''), maxSizeLineLength: 17, maxTrailersLength: 2);
+
+        Assert::same($reader->tryReadBufferedBody(10), $payload);
+        Assert::true($reader->isComplete);
+        Assert::same($reader->trailers(), EMPTY_HEADERS);
+        Assert::null($reader->tryReadBufferedBody(10));
+        Assert::null($reader->read(1));
+        Assert::same($buffer->drain(), $next);
+    }
+
+    public function leavesOtherFramingAndOversizedChunksForTheStreamingParser(): void
+    {
+        foreach ([
+            "0\r\n\r\n0\r\n\r\n",
+            "1\r\nx\r\n0\r\n\r",
+            "1\r\nx\r\n0\r\nX-End: yes\r\n\r\n",
+            "1;ext\r\nx\r\n0\r\n\r\n",
+            "1\r\nx\r\n1\r\ny\r\n0\r\n\r\n",
+            "1\r\nx!\n0\r\n\r\n",
+            "1\nx\r\n0\r\n\r\n",
+            "0000000000000001\r\nx\r\n0\r\n\r\n",
+            "2\r\nxy\r\n0\r\n\r\n",
+        ] as $wire) {
+            $buffer = new Buffer(bytes: $wire);
+            $reader = new ChunkedReader($buffer, new ScriptedReader(''));
+            Assert::null($reader->tryReadBufferedBody(1));
+            Assert::false($reader->isComplete);
+            Assert::same($buffer->drain(), $wire);
+        }
+    }
+
+    public function bufferedCollectionHonoursFramingLimitsAndCompletionCallbacks(): void
+    {
+        $wire = "1\r\nx\r\n0\r\n\r\n";
+        $buffer = new Buffer(bytes: $wire);
+        $source = new ScriptedReader('');
+        $shortLine = new ChunkedReader($buffer, $source, maxSizeLineLength: 2);
+        $shortTrailers = new ChunkedReader($buffer, $source, maxTrailersLength: 1);
+        Assert::null($shortLine->tryReadBufferedBody(1));
+        Assert::null($shortTrailers->tryReadBufferedBody(1));
+
+        $reader = new ChunkedReader($buffer, $source);
+        $completed = 0;
+        $reader->onComplete = static function () use (&$completed) {
+            ++$completed;
+        };
+        Assert::null($reader->tryReadBufferedBody(1));
+        Assert::same($completed, 0);
+        Assert::same(readAll($reader), 'x');
+        Assert::same($completed, 1);
+    }
+
+    public function doesNotTreatPayloadAsANewBody(): void
+    {
+        $wire = "1\r\nx\r\n0\r\n\r\n";
+        $buffer = new Buffer(bytes: encodeChunk('!' . $wire) . encodeLastChunk());
+        $reader = new ChunkedReader($buffer, new ScriptedReader(''));
+        Assert::same($reader->read(1), '!');
+        Assert::null($reader->tryReadBufferedBody(1));
+        Assert::same(readAll($reader), $wire);
+    }
+
     public function readsTrailersAfterTheLastChunk(): void
     {
         $reader = chunked("5\r\nhello\r\n0\r\nX-End: yes\r\n\r\n");
@@ -46,15 +113,16 @@ final class ChunkedTest
     public function rejectsAConcurrentReadWhileReadingTheChunkSize(): void
     {
         $buffer = new Buffer();
-        $source = new ScriptedReader("hello\r\n0\r\n\r\n");
+        $source = new ScriptedReader('next');
         $reader = new ChunkedReader($buffer, $source);
         $source->beforeRead = static function () {
             \Fiber::suspend();
         };
         $reading = new \Fiber(static fn() => $reader->read(1));
         $reading->start();
-        $buffer->write("5\r\n");
+        $buffer->write("5\r\nhello\r\n0\r\n\r\n");
         $source->beforeRead = null;
+        Assert::null($reader->tryReadBufferedBody(5));
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         try {
@@ -398,10 +466,11 @@ final class ChunkedTest
 
     public function keepsMalformedChunkFailureOnLaterReads(): void
     {
-        $reader = chunked("invalid\r\n0\r\n\r\n");
+        $reader = chunked("invalid\r\n1\r\nx\r\n0\r\n\r\n");
         $expected = '400: A chunk size must be a hexadecimal number of at most 15 digits, got "invalid".';
 
         Assert::same(rejection(static fn() => $reader->read(1)), $expected);
+        Assert::null($reader->tryReadBufferedBody(1));
         Assert::same(rejection(static fn() => $reader->read(1)), $expected);
         Assert::false($reader->isComplete);
     }

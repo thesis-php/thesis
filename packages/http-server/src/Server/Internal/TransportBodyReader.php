@@ -43,6 +43,19 @@ final class TransportBodyReader extends ExclusiveReader implements BodyReader
 
     private function __clone() {}
 
+    /**
+     * @param non-negative-int $limit
+     * @return ?non-empty-string
+     */
+    public function tryReadBufferedBody(int $limit): ?string
+    {
+        if ($this->continue !== null || $this->failure !== null || !$this->body instanceof ChunkedReader) {
+            return null;
+        }
+
+        return $this->body->tryReadBufferedBody(min($limit, $this->remaining ?? $limit));
+    }
+
     protected function doRead(int $max): ?string
     {
         if ($this->failure !== null) {

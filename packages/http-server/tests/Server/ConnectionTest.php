@@ -106,6 +106,49 @@ final class ConnectionTest
         );
     }
 
+    public function collectsChunkedRequestsAcrossEveryBodySplit(): void
+    {
+        $head = "POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n";
+        $body = "2\r\nab\r\n0\r\n\r\n";
+        $next = $head . "1;ext\r\nc\r\n1\r\nd\r\n0\r\nX-End: yes\r\n\r\n";
+
+        for ($split = 0; $split <= \strlen($body); ++$split) {
+            $input = new TimedReader([
+                [null, $head . substr($body, 0, $split)],
+                [null, substr($body, $split) . $next],
+            ]);
+            $output = new RecordingWriter();
+            $connection = new Connection($input, $output, new Config('/test.sock'));
+            $connection->run(serverContext(), static function (Request $request) {
+                $bytes = $request->body->readBytes(limit: 2);
+
+                return new Response(body: $bytes . $request->body->trailers()->get('x-end'));
+            });
+
+            Assert::same(
+                actual: withoutResponseDate($output->bytes),
+                expected: "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab"
+                    . "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\ncdyes",
+            );
+        }
+    }
+
+    public function sendsContinueBeforeCollectingABufferedChunk(): void
+    {
+        $wire = "POST / HTTP/1.1\r\nHost: local\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+            . "1\r\nx\r\n0\r\n\r\n";
+        $output = new RecordingWriter();
+        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection->run(serverContext(), static function (Request $request) use ($output) {
+            $bytes = $request->body->readBytes();
+            Assert::same($output->bytes, "HTTP/1.1 100 Continue\r\n\r\n");
+
+            return new Response(body: $bytes);
+        });
+
+        Assert::string($output->bytes)->endsWith("\r\n\r\nx");
+    }
+
     public function writesBufferedEchoBeforeTheNextRequest(): void
     {
         $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\none"

@@ -34,6 +34,7 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
      * Any 15-digit hexadecimal size fits in a signed 64-bit integer.
      */
     private const int MAX_SIZE_DIGITS = 15;
+    private const string HEX_DIGITS = '0123456789abcdefABCDEF';
     private const string EMPTY_END = "\r\n0\r\n\r\n";
 
     public bool $isBuffered {
@@ -96,6 +97,56 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
     ) {}
 
     private function __clone() {}
+
+    /**
+     * Collects a single buffered chunk with no extensions or trailers.
+     * On a miss, leave the cursor and all framing checks to read().
+     *
+     * @param non-negative-int $limit
+     * @return ?non-empty-string
+     */
+    public function tryReadBufferedBody(int $limit): ?string
+    {
+        if (
+            $this->isReading || $this->failure !== null || $this->hasPendingChunkTerminator
+            || $this->isLastChunkRead || $this->trailers !== null || $this->onComplete !== null
+            || $this->maxTrailersLength < 2
+        ) {
+            return null;
+        }
+
+        $buffered = $this->buffer->count();
+        $prefix = $this->buffer->peek(min($buffered, $this->maxSizeLineLength, self::MAX_SIZE_DIGITS + 2));
+        $digits = strspn($prefix, self::HEX_DIGITS);
+
+        if ($digits === 0 || substr($prefix, $digits, 2) !== "\r\n") {
+            return null;
+        }
+
+        // The CRLF fits in the prefix, so at most MAX_SIZE_DIGITS precede it.
+        $size = (int) hexdec(substr($prefix, 0, $digits));
+
+        if ($size <= 0 || $size > $limit) {
+            return null;
+        }
+
+        $offset = $digits + 2;
+        $end = $offset + $size;
+
+        if (
+            $end + \strlen(self::EMPTY_END) > $buffered
+            || $this->buffer->peek(\strlen(self::EMPTY_END), $end) !== self::EMPTY_END
+        ) {
+            return null;
+        }
+
+        /** @var non-empty-string */
+        $bytes = $this->buffer->peek($size, $offset);
+        $this->buffer->skip($end + \strlen(self::EMPTY_END));
+        $this->trailers = EMPTY_HEADERS;
+
+        return $bytes;
+    }
 
     /**
      * Invalid chunk framing or trailers cause MalformedMessage on this and every later read.
@@ -243,7 +294,7 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
             'A chunk size line must be at most %d bytes.',
             $this->maxSizeLineLength,
         ));
-        $digits = strspn($line, '0123456789abcdefABCDEF');
+        $digits = strspn($line, self::HEX_DIGITS);
 
         if ($digits > 0 && $digits <= self::MAX_SIZE_DIGITS) {
             if ($digits === \strlen($line)) {

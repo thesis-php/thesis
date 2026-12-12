@@ -795,6 +795,75 @@ fixes and 38,555 after. Within each block the fixed worker gained a median 13.4%
 unfixed one (five wins in six blocks) and was 1.1% below the published entry (three wins in six).
 All 4,594,727 responses were 2xx with zero reconnects or errors.
 
+#### Collecting a buffered chunked POST
+
+The Arena POST sends one two-byte chunk. At `be29b65e`, `readBytes()` passed through
+both the transport reader and the chunk decoder twice, once for data and once for EOF.
+When the entire chunk and an empty trailer section are buffered, check the plain size line
+and the exact terminator at the declared offset before moving the cursor. This saves both
+reads and leaves streaming, error reporting and partial input to the existing parser.
+
+On Linux x86_64 in Docker, run `examples/http-arena.php` on one pinned vCPU with PHP 8.6.0
+ZTS, CLI OPcache, tracing JIT (128 MiB), `zend.assertions=-1` and `XDEBUG_MODE=off`.
+Use wrk 4.2.0 over loopback on three separate vCPUs. The cloud host denied io_uring
+to gcannon. Return the Arena raw file from wrk's request callback, one template per
+thread for the mix. Check status 200, Content-Length and body on every response.
+Use 255 connections, three threads, a two-second warm-up and a five-second measurement
+with a fresh server for each sample. Alternate AB and BA. CPU is the change in the
+worker's Linux `schedstat` runtime per completed response.
+
+| Workload | Pairs | Replies/s before → after | CPU µs/reply | wrk p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Chunked POST | 8 | 29,037 → 30,428 | 34.32 → 32.80 | 25.23 → 21.87 |
+| GET | 4 | 33,717 → 32,862 | 29.54 → 30.39 | 19.90 → 32.77 |
+| Content-Length POST | 4 | 31,216 → 29,732 | 31.91 → 33.55 | 17.66 → 22.87 |
+| Equal mix | 4 | 27,029 → 30,347 | 36.92 → 32.90 | 40.58 → 20.59 |
+| Pipeline, depth 16 | 4 | 36,947 → 42,545 | 26.92 → 23.52 | unavailable |
+
+These are arm medians. All 7,484,586 timed replies passed. Chunked POST gained throughput
+in six pairs. The host varied widely even on the controls. Baseline Content-Length POST
+ranged from 12.0k to 34.2k replies/s. For the pipeline, repeat `pipeline.raw` 16 times
+per write. wrk's corrected histogram reported zero p99 for those batches.
+
+To reduce variation over time, run both versions simultaneously on the same server vCPU.
+Pin both wrk processes to one other vCPU. Using two different client vCPUs favoured the
+same client by over 20% in all four GET pairs, even after swapping versions.
+Use 126 connections per version and swap the ports in ABBA order. Keep the same warm-up,
+duration and checks. For pipeline latency only, omit wrk's `stats_correct` call to measure
+the time to the last response in each batch. Rates below are per worker sharing one vCPU.
+
+| Workload | Pairs | Replies/s before → after | CPU µs/reply | p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Chunked POST | 8 | 17,051 → 17,954 | 29.47 → 27.90 | 15.63 → 15.39 |
+| GET | 4 | 19,576 → 20,397 | 25.49 → 24.68 | 14.36 → 15.43 |
+| Content-Length POST | 4 | 17,615 → 17,307 | 28.36 → 28.63 | 31.92 → 32.79 |
+| Equal mix | 4 | 17,926 → 18,500 | 27.91 → 27.05 | 15.20 → 14.95 |
+| Pipeline, depth 16 | 4 | 23,517 → 23,776 | 21.21 → 21.01 | 125.58 → 124.61 |
+
+All 4,605,718 replies passed. Chunked POST gained 4.41–8.19% in all eight pairs,
+with paired medians of +6.46% throughput and −5.63% CPU. Its p99 rose in two pairs.
+Content-Length POST lost 1.60% at the paired median. Both series loaded the three
+changed classes before starting the server to check their source paths.
+
+Repeating both POSTs with normal class loading gave these medians over eight simultaneous
+pairs each. All 2,897,977 replies passed. The chunked request was Arena's `post_chunked.raw`
+with `a=13&b=42`, a single chunk containing `20` and an expected body of `75`.
+
+| POST | Replies/s before → after | CPU µs/reply | p99 ms | Paired throughput change |
+| --- | ---: | ---: | ---: | ---: |
+| Chunked | 17,639 → 18,649 | 28.49 → 26.86 | 15.89 → 15.29 | +6.15% |
+| Content-Length | 17,926 → 17,641 | 28.00 → 28.32 | 16.54 → 14.85 | −0.46% |
+
+Chunked POST improved throughput and CPU in all eight pairs. The throughput changes
+were +6.66%, +7.42%, +4.78%, +8.27%, +6.13%, +3.95%, +6.18% and +2.27%.
+Content-Length POST gained throughput in four pairs. Its paired CPU change was +0.41%.
+
+Run `make bench P=http-server ARGS=--filter=benchChunkedPost` with the same benchmark
+on both revisions. For 512 requests on one in-memory connection, Tally counted
+73.13M → 67.73M instructions (−7.39%) and 93,392 bytes of peak memory in both runs.
+The plaintext GET control changed by +0.06%. A temporary copy of the POST benchmark
+with Content-Length framing changed by +0.34%.
+
 #### Experiments with the corrected router handler on the Xeon
 
 - The measured variant used the raw string handoff at `e99888a`, shared

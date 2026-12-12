@@ -300,6 +300,33 @@ final class ConnectionLimitsTest
         Assert::string($output->bytes)->startsWith('HTTP/1.1 413 ');
     }
 
+    public function bufferedChunkRespectsBothBodyLimits(): void
+    {
+        $wire = "POST / HTTP/1.1\r\nHost: local\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n0\r\n\r\n";
+
+        foreach ([1 => 413, 2 => 200] as $limit => $status) {
+            $output = new RecordingWriter();
+            $config = new Config('/test.sock', maxBodyBytes: $limit);
+            $connection = new Connection(new StringReader($wire), $output, $config);
+            $connection->run(serverContext(), static fn(Request $request) => new Response(
+                body: $request->body->readBytes(limit: 2),
+            ));
+
+            Assert::string($output->bytes)->startsWith("HTTP/1.1 {$status} ");
+        }
+
+        $output = new RecordingWriter();
+        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection->run(serverContext(), static function (Request $request) {
+            Assert::instanceOf(thrown(static fn() => $request->body->readBytes(limit: 1)), \OverflowException::class);
+            Assert::instanceOf(thrown(static fn() => $request->body->readBytes()), \LogicException::class);
+
+            return new Response();
+        });
+
+        Assert::string($output->bytes)->contains('Connection: close');
+    }
+
     public function defaultAllowsMoreThanAThousandRequestsOnOneConnection(): void
     {
         $wire = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";

@@ -269,6 +269,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - A partially buffered fixed-length body still needs failure tracking and may need to send 100 Continue.
   Its declared length has passed the size limit, so the server passes a running decoded-byte budget to
   `BodyReader` only for chunked input.
+- Only try to collect a buffered chunk after `readBytes()` claims the request body. Use the smaller of the
+  server and collection limits. Leave pending Continue responses, completion callbacks and oversized bodies
+  to the streaming reader so it preserves the order of writes, notifications and errors.
 - Keep full duplex implicit. Echo already transfers the reader, and a response wrapper can keep reading it.
   Defer a public opt-in on the request, body or context until another use case needs one.
 - After writing a persistent response, skip an unclaimed fixed-length body already in the connection buffer.
