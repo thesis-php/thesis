@@ -42,6 +42,7 @@ jobs:
             formatter
             hot-reload
             http
+            http-client
             io
             logger
             net

@@ -19,3 +19,10 @@ Keep server classes out of this package.
   Pool ownership and cookie sessions are independent.
 - Refresh `resources/public_suffix_list.dat` from https://publicsuffix.org/list/public_suffix_list.dat.
   Keep the license, version, ICANN and PRIVATE rules, wildcard and exception markers. Encode Unicode labels as A-labels.
+
+## Tests
+
+- Keep the client alive when asserting that a failed response read closes its socket. Destroying the pool also closes
+  sockets returned to it by mistake.
+- The first test to load the public suffix list checks that the jar rejects a cookie for a public suffix and accepts
+  a cookie for its registrable domain. Infection attributes the memoized load only to that test.

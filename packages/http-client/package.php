@@ -29,5 +29,6 @@ return new Manifest(
     rootEntry: true,
     suggest: ['ext-zlib' => 'To decode gzip and deflate responses'],
     dist: ['resources'],
+    requireFullMsi: true,
     nestedNamespace: true,
 );

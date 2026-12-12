@@ -626,7 +626,8 @@ final class ClientTest
             $framing = $truncated ? "Content-Length: 2\r\n" : '';
             $peer->write("HTTP/1.1 200 OK\r\n{$framing}\r\na");
             $peer->closeWrite();
-            $body = new Client(connector: static fn() => $socket)->send(new Request('GET', 'http://example.test'))->body;
+            $client = new Client(connector: static fn() => $socket);
+            $body = $client->send(new Request('GET', 'http://example.test'))->body;
             Assert::same($body->read(1), 'a');
 
             if ($truncated) {
