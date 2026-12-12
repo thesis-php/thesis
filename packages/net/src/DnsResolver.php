@@ -327,7 +327,7 @@ final class DnsResolver implements HostResolver
 
         try {
             stream_set_blocking($stream, false);
-            $watcher = new StreamWatcher($stream);
+            $watcher = new StreamWatcher($stream, unbuffered: true);
             // A failed fwrite() of a socket reports its own warning, which replaces the last error.
             // @infection-ignore FunctionCallRemoval
             error_clear_last();

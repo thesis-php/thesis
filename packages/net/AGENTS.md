@@ -18,6 +18,9 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   where the event loop cannot see them, so waiting for readability first would hang with data pending.
   The PHP read buffer is off (`stream_set_read_buffer(0)`) for the same reason and so that `enableTls()` finds
   no plaintext bytes read ahead.
+- Use an unbuffered StreamWatcher for sockets. A listener accepts connections, UDP receives whole datagrams
+  and connected stream sockets disable PHP read buffering. One buffered read subscription makes PHP 8.6
+  scan every watcher on each poll, even after that subscription ends.
 - Every stream gets a context of its own (`stream_context_create()`): without one PHP uses the default context,
   shared by every stream, and `enableTls()` setting options on it leaks them (trusted CAs!) into other connections.
   Accepted sockets share the context of their server: `ServerTls` captures the peer certificate only when the handshake

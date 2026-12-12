@@ -16,14 +16,66 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class StreamsTest
 {
+    public function unbufferedReadsRearmEvenWhenTheSocketStaysReadable(): void
+    {
+        [$stream, $peer] = socketPair();
+        $poll = new Context();
+        $streams = new Streams($poll);
+        $noop = static fn() => null;
+
+        try {
+            fwrite($peer, 'x');
+            $first = $streams->add($stream, Event::Read, $noop, unbuffered: true);
+            $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
+            $events = $poll->getBackend() === Backend::Epoll ? [Event::Read, Event::EdgeTriggered] : [Event::Read];
+            Assert::same($watcher->getWatchedEvents(), $events);
+            $streams->wakeReady(get_resource_id($stream));
+            Assert::false($streams->cancel($first));
+            $second = $streams->add($stream, Event::Read, $noop, unbuffered: true);
+            $streams->flush();
+            Assert::same($poll->wait(ZERO_DURATION), [$watcher]);
+            Assert::true($streams->cancel($second));
+            \Thesis\Async\checkpoint();
+        } finally {
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function aBufferedReaderSharingAWatcherSeesBytesAlreadyInPhp(): void
+    {
+        [$stream, $peer] = socketPair();
+        $poll = new Context();
+        $streams = new Streams($poll);
+        $noop = static fn() => null;
+
+        try {
+            fwrite($peer, 'xy');
+            Assert::same(fread($stream, 1), 'x');
+            Assert::same(stream_get_meta_data($stream)['unread_bytes'], 1);
+            $writer = $streams->add($stream, Event::Write, $noop, unbuffered: true);
+            $reader = $streams->add($stream, Event::Read, $noop);
+            $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
+            Assert::same($watcher->getWatchedEvents(), [Event::Read, Event::Write]);
+            Assert::true($streams->cancel($writer));
+            Assert::same($poll->wait(ZERO_DURATION), [$watcher]);
+            Assert::same($watcher->getWatchedEvents(), [Event::Read]);
+            Assert::true($streams->cancel($reader));
+        } finally {
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
     public function cancellingOneOfTwoReadsKeepsTheDirectionRegistered(): void
     {
         [$stream, $peer] = socketPair();
 
         try {
-            $watched = new Loop\WatchedStream(new Context(), $stream, Event::Read);
-            $watched->add('first', Event::Read, static fn() => null);
-            $watched->add('second', Event::Read, static fn() => null);
+            $noop = static fn() => null;
+            $poll = new Context();
+            $watched = new Loop\WatchedStream($poll, $stream, Event::Read, 'first', $noop, edgeTriggered: false);
+            $watched->add('second', Event::Read, $noop, edgeTriggered: false);
             Assert::false($watched->remove('first'));
             Assert::false($watched->remove('first'));
             Assert::true($watched->remove('second'));
@@ -86,6 +138,8 @@ final class StreamsTest
                 $streams->add($stream, $direction, static function () use (&$called) {
                     $called = true;
                 });
+                $other = $direction === Event::Read ? Event::Write : Event::Read;
+                $streams->add($stream, $other, static fn() => null);
                 Assert::count($poll->wait(ZERO_DURATION), 1);
                 $streams->wakeReady(get_resource_id($stream));
                 $streams->flush();
@@ -128,7 +182,7 @@ final class StreamsTest
         $streams = new Streams($poll);
 
         try {
-            $id = $streams->add($stream, Event::ReadHangUp, static fn() => null);
+            $id = $streams->add($stream, Event::ReadHangUp, static fn() => null, unbuffered: true);
             fwrite($peer, 'x');
             $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
             Assert::same($watcher->getWatchedEvents(), [Event::Read]);

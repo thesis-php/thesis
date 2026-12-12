@@ -17,31 +17,46 @@ use const Thesis\Async\Internal\LOOP;
  */
 final class WatchedStream
 {
+    private const array DIRECTIONS = [Event::Read, Event::Write, Event::ReadHangUp];
+
     private readonly Watcher $watcher;
 
     /**
      * @var array<string, array<string, Suspension|(\Closure(): void)>>
      */
-    private array $waiters = [];
+    private array $waiters;
 
     /**
      * @param resource $stream
+     * @param Suspension|(\Closure(): void) $waiter
      */
-    public function __construct(Context $poll, mixed $stream, Event $event)
-    {
+    public function __construct(
+        Context $poll,
+        mixed $stream,
+        Event $event,
+        string $id,
+        Suspension|\Closure $waiter,
+        private bool $edgeTriggered,
+    ) {
         $this->watcher = $poll->add(
             handle: new \StreamPollHandle($stream),
-            events: [$event],
+            events: $edgeTriggered ? [$event, Event::EdgeTriggered] : [$event],
             data: get_resource_id($stream),
         );
+        $this->waiters = [$event->name => [$id => $waiter]];
     }
 
     /**
      * @param Suspension|(\Closure(): void) $waiter
      */
-    public function add(string $id, Event $event, Suspension|\Closure $waiter): void
+    public function add(string $id, Event $event, Suspension|\Closure $waiter, bool $edgeTriggered): void
     {
-        if (!isset($this->waiters[$event->name])) {
+        if ($this->edgeTriggered && !$edgeTriggered) {
+            // A second owner may need bytes already in PHP's read buffer.
+            $this->watcher->modifyEvents($this->directions($event));
+            $this->edgeTriggered = false;
+        } elseif ($this->waiters !== [] && !isset($this->waiters[$event->name])) {
+            // After the last wait wakes, flush() applies the next wait's directions before polling.
             $events = $this->watcher->getWatchedEvents();
 
             if (!\in_array($event, $events, strict: true)) {
@@ -54,7 +69,7 @@ final class WatchedStream
 
     public function remove(string $id): bool
     {
-        foreach ([Event::Read, Event::Write, Event::ReadHangUp] as $event) {
+        foreach (self::DIRECTIONS as $event) {
             $direction = $event->name;
 
             if (isset($this->waiters[$direction][$id])) {
@@ -84,12 +99,12 @@ final class WatchedStream
             return false;
         }
 
-        $events = $this->watcher->getWatchedEvents();
-        // modifyEvents() takes a list. At runtime it reads the values regardless of their keys.
-        // @infection-ignore UnwrapArrayValues
-        $needed = array_values(array_filter($events, fn(Event $event) => isset($this->waiters[$event->name])));
+        $needed = $this->directions();
 
-        if ($needed !== $events) {
+        if ($this->edgeTriggered) {
+            // EPOLL_CTL_MOD checks readiness again even if a new wait needs exactly the same events.
+            $this->watcher->modifyEvents([...$needed, Event::EdgeTriggered]);
+        } elseif ($needed !== $this->watcher->getWatchedEvents()) {
             $this->watcher->modifyEvents($needed);
         }
 
@@ -101,21 +116,54 @@ final class WatchedStream
      */
     public function wakeReady(array &$registrations): void
     {
+        // With only one direction, both readiness and a failure wake every waiter.
+        if (\count($this->waiters) === 1) {
+            $this->wake(array_key_first($this->waiters), $registrations);
+
+            return;
+        }
+
         $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
 
-        foreach ($this->watcher->getWatchedEvents() as $event) {
-            if ($failed || $this->watcher->hasTriggered($event)) {
-                foreach ($this->waiters[$event->name] ?? [] as $id => $waiter) {
-                    unset($registrations[$id]);
-
-                    if ($waiter instanceof Suspension) {
-                        $waiter->wake();
-                    } else {
-                        LOOP->queue($waiter);
-                    }
-                }
-                unset($this->waiters[$event->name]);
+        foreach (self::DIRECTIONS as $event) {
+            if (isset($this->waiters[$event->name]) && ($failed || $this->watcher->hasTriggered($event))) {
+                $this->wake($event->name, $registrations);
             }
         }
+    }
+
+    /**
+     * @param array<string, int> $registrations
+     */
+    private function wake(string $direction, array &$registrations): void
+    {
+        \assert(isset($this->waiters[$direction]));
+
+        foreach ($this->waiters[$direction] as $id => $waiter) {
+            unset($registrations[$id]);
+
+            if ($waiter instanceof Suspension) {
+                $waiter->wake();
+            } else {
+                LOOP->queue($waiter);
+            }
+        }
+        unset($this->waiters[$direction]);
+    }
+
+    /**
+     * @return list<Event>
+     */
+    private function directions(?Event $added = null): array
+    {
+        $events = [];
+
+        foreach (self::DIRECTIONS as $event) {
+            if ($event === $added || isset($this->waiters[$event->name])) {
+                $events[] = $event;
+            }
+        }
+
+        return $events;
     }
 }

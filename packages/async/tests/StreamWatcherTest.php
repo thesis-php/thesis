@@ -16,6 +16,59 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class StreamWatcherTest
 {
+    public function aReadCallbackSeesPhpReadAheadByDefault(): void
+    {
+        [$stream, $peer] = socketPair();
+        stream_set_blocking($stream, false);
+        $watcher = new StreamWatcher($stream);
+        $bytes = '';
+
+        try {
+            fwrite($peer, 'xy');
+            Assert::same(fread($stream, 1), 'x');
+            Assert::same(stream_get_meta_data($stream)['unread_bytes'], 1);
+            $watcher->onReadable(static function () use ($stream, &$bytes) {
+                $bytes = fread($stream, 1);
+            });
+            pollAndResume();
+            Assert::same($bytes, 'y');
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function unbufferedWaitsSeeRemainingBytesAndEofAcrossChangesOfDirection(): void
+    {
+        [$stream, $peer] = socketPair();
+        stream_set_blocking($stream, false);
+        stream_set_read_buffer($stream, 0);
+        $watcher = new StreamWatcher($stream, unbuffered: true);
+
+        try {
+            fwrite($peer, 'xy');
+            stream_socket_shutdown($peer, STREAM_SHUT_WR);
+
+            virtualTime(static function () use ($watcher, $stream) {
+                timeout(\Thesis\Time\sec(1), static function () use ($watcher, $stream) {
+                    Assert::true($watcher->readable());
+                    Assert::same(fread($stream, 1), 'x');
+                    Assert::true($watcher->readable());
+                    Assert::same(fread($stream, 1), 'y');
+                    Assert::true($watcher->writable());
+                    Assert::true($watcher->readable());
+                    Assert::same(fread($stream, 1), '');
+                    Assert::true(feof($stream));
+                });
+            });
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
     public function interruptedAndClosedWaitsReleaseEveryPollRegistration(): void
     {
         [$stream, $peer] = socketPair();

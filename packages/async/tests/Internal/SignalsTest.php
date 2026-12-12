@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Internal;
 
+use Io\Poll\Backend;
 use Io\Poll\Context;
+use Io\Poll\Event;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Internal\Loop\Signals;
@@ -106,10 +108,17 @@ final class SignalsTest
             posix_kill(posix_getpid(), SIGUSR1);
             $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
             Assert::true($watcher->isActive());
+            $events = $poll->getBackend() === Backend::Epoll ? [Event::Read, Event::EdgeTriggered] : [Event::Read];
+            Assert::same($watcher->getWatchedEvents(), $events);
             Assert::true($signals->dispatch(false));
             Assert::same($calls, [SIGUSR1]);
             Assert::count($poll->wait(ZERO_DURATION), 0);
             Assert::false($signals->dispatch(false));
+            posix_kill(posix_getpid(), SIGUSR1);
+            Assert::same($poll->wait(ZERO_DURATION), [$watcher]);
+            Assert::true($signals->dispatch(true));
+            Assert::same($calls, [SIGUSR1, SIGUSR1]);
+            Assert::count($poll->wait(ZERO_DURATION), 0);
             Assert::true($signals->dispatch(true));
             $signals->cancel($id);
             Assert::false($watcher->isActive());

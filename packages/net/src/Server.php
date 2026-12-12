@@ -37,7 +37,7 @@ final class Server
 
         return new self(
             stream: $stream,
-            watcher: new StreamWatcher($stream),
+            watcher: new StreamWatcher($stream, unbuffered: true),
             address: $unixPath === null
                 ? address(stream_socket_get_name($stream, false), unix: false)
                 : new UnixAddress(path: $unixPath),

@@ -49,7 +49,7 @@ final class UdpSocket implements Closer
         \assert($name !== false);
         $this->localAddress = inetAddress($name);
         $this->stream = $stream;
-        $this->watcher = new StreamWatcher($stream);
+        $this->watcher = new StreamWatcher($stream, unbuffered: true);
     }
 
     /**

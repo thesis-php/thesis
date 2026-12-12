@@ -119,9 +119,13 @@ final class Loop
      * @param Event::Read|Event::ReadHangUp|Event::Write $event
      * @param Suspension|(\Closure(): void) $waiter
      */
-    public function watchStream(mixed $stream, Event $event, Suspension|\Closure $waiter): string
-    {
-        return $this->streams->add($stream, $event, $waiter);
+    public function watchStream(
+        mixed $stream,
+        Event $event,
+        Suspension|\Closure $waiter,
+        bool $unbuffered = false,
+    ): string {
+        return $this->streams->add($stream, $event, $waiter, $unbuffered);
     }
 
     /**

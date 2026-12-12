@@ -38,9 +38,11 @@ final class StreamWatcher
 
     /**
      * @param resource $stream
+     * @param bool $unbuffered true if reads never leave bytes in the PHP stream buffer
      */
     public function __construct(
         private readonly mixed $stream,
+        private readonly bool $unbuffered = false,
     ) {}
 
     /**
@@ -79,7 +81,7 @@ final class StreamWatcher
         }
 
         $event = $hangUpOnly ? Event::ReadHangUp : Event::Read;
-        $this->readCallbackId = LOOP->watchStream($this->stream, $event, $this->notifyReadable(...));
+        $this->readCallbackId = LOOP->watchStream($this->stream, $event, $this->notifyReadable(...), $this->unbuffered);
         $this->readCallback = $callback(...);
     }
 
@@ -135,7 +137,7 @@ final class StreamWatcher
 
         $suspension = new Suspension();
 
-        $id = LOOP->watchStream($this->stream, $event, $suspension);
+        $id = LOOP->watchStream($this->stream, $event, $suspension, $this->unbuffered);
         $this->registrations ??= new \WeakMap();
         $this->registrations[$suspension] = $id;
 

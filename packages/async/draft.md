@@ -216,6 +216,10 @@ may already have buffered data. When the operation would block, wait with `reada
 and retry. Read readiness also includes EOF. Several tasks can wait on the same stream in either direction.
 Cancelling a task interrupts its own wait. Closing one watcher ends only its own waits.
 
+If the stream never buffers input in PHP, use `new StreamWatcher($stream, unbuffered: true)`.
+This lets the loop skip PHP buffer checks on epoll. The option does not change the stream's buffering.
+Leave it off if PHP can read ahead, or a wait may stall with unread bytes in the buffer.
+
 Call `$watcher->close()` before `fclose($stream)`. Pending and subsequent waits return false.
 You can call `close()` more than once. A wait on a closed watcher returns immediately.
 

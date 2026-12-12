@@ -53,6 +53,19 @@
   Wake the waiters before releasing the callback on close
   because destroying a captured object can throw.
 - A StreamWatcher keeps weak references to pending waits.
+- On epoll use edge notifications for unbuffered streams and the signal pipe. In PHP 8.6.0 the first
+  level-triggered read enables a scan of all watchers on every Context::wait(), even after removal.
+  With 1024 idle socket pairs on Linux x86_64 a zero-timeout wait took 7.93 µs with level reads,
+  0.21 µs with edge reads and 2.37 µs with edge reads after removing one level reader.
+  The signal handler writes to a pipe that dispatch drains. Stream waits can leave bytes unread.
+  Reapply the epoll interest after a wake even when the directions match so the kernel checks again.
+  When an owner needs PHP buffer checks, switch the shared registration to level notifications.
+  Keep level notifications on other backends.
+  Against `dee78d0c` on Linux x86_64 with tracing JIT, one pinned worker served 15,625 GET/s
+  over 1024 loopback connections. Median server CPU fell from 53.65 to 35.79 µs per reply.
+  With 64-byte TCP echoes at the same rate it fell from 24.89 to 15.14 µs. Both improved in all
+  four pairs (two seconds to warm up, five to measure). Actual-send p99 improved in two pairs
+  on each workload. With 16 connections, GET CPU changed from 28.46 to 28.05 µs per reply.
 - Each loop owns one poll registration per stream. A stream owner closes only its own waits.
   StreamWatcher cancels an interrupted wait by ID. Readiness already removes the ID on success.
   Rejected: cancelling the ID in finally. Across eight paired runs on PHP 8.6 aarch64, the median time for
@@ -63,7 +76,9 @@
   A resumed fiber can reuse the registration; a completed wait in {main} releases it before returning.
   On PHP 8.6 aarch64, detaching ready waits in the loop cut wall time for 5000 socket-pair echo exchanges
   from 28.6 to 27.1 ms, and from 35.9 to 32.7 ms with a concurrent writer wait.
-  Read the watched directions from the native watcher. Keeping a second copy as a nullable event was faster:
+  Wake a single waiting direction directly, including on error or hangup. For several directions check
+  the native events in read, write and read-hangup order. Read the current interest from the native
+  watcher when extending it. Keeping a second copy as a nullable event was faster:
   in eight paired series on PHP 8.6 aarch64, using getWatchedEvents() instead raised the median time for 5000
   socket-pair echo exchanges from 27.3 to 29.2 ms, and from 33.4 to 34.7 ms with a concurrent writer wait.
 - A task completes after its body and all its children finish. The synchronous entry point `async()` returns the body result once its group finishes.

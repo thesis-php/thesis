@@ -64,7 +64,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
         return new self(
             stream: $stream,
-            watcher: new StreamWatcher($stream),
+            watcher: new StreamWatcher($stream, unbuffered: true),
             localAddress: address(stream_socket_get_name($stream, false), $unix),
             remoteAddress: address(stream_socket_get_name($stream, true), $unix),
             host: $host,

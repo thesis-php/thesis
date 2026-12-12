@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Internal\Loop;
 
+use Io\Poll\Backend;
 use Io\Poll\Context;
 use Io\Poll\Event;
 use Io\Poll\Watcher;
@@ -154,9 +155,10 @@ final class Signals
             throw new \RuntimeException('Could not make the signal pipe non-blocking.');
         }
 
+        // dispatch() drains the pipe. A level read would enable PHP's buffer scan for the entire context.
         $this->watcher = $this->poll->add(
             handle: new \StreamPollHandle($pipe[0]),
-            events: [Event::Read],
+            events: $this->poll->getBackend() === Backend::Epoll ? [Event::Read, Event::EdgeTriggered] : [Event::Read],
             data: null,
         );
         $this->pipe = $pipe;

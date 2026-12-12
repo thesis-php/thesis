@@ -30,29 +30,39 @@ final class Streams
      */
     private array $registrations = [];
 
+    private readonly bool $epoll;
+
     public bool $isEmpty {
         get => $this->streams === [];
     }
 
     public function __construct(
         private readonly Context $poll,
-    ) {}
+    ) {
+        $this->epoll = $poll->getBackend() === Backend::Epoll;
+    }
 
     /**
      * @param resource $stream
      * @param Event::Read|Event::ReadHangUp|Event::Write $event
      * @param Suspension|(\Closure(): void) $waiter
      */
-    public function add(mixed $stream, Event $event, Suspension|\Closure $waiter): string
+    public function add(mixed $stream, Event $event, Suspension|\Closure $waiter, bool $unbuffered = false): string
     {
-        if ($event === Event::ReadHangUp && $this->poll->getBackend() !== Backend::Epoll) {
+        if ($event === Event::ReadHangUp && !$this->epoll) {
             $event = Event::Read;
         }
 
         $streamId = get_resource_id($stream);
-        $registration = $this->streams[$streamId] ??= new WatchedStream($this->poll, $stream, $event);
         $id = nextWatcherId();
-        $registration->add($id, $event, $waiter);
+        $edgeTriggered = $this->epoll && $unbuffered;
+
+        if (isset($this->streams[$streamId])) {
+            $this->streams[$streamId]->add($id, $event, $waiter, $edgeTriggered);
+        } else {
+            $this->streams[$streamId] = new WatchedStream($this->poll, $stream, $event, $id, $waiter, $edgeTriggered);
+        }
+
         $this->registrations[$id] = $streamId;
 
         return $id;
