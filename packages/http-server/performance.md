@@ -1312,6 +1312,53 @@ one pair of workers used 69% and 52% of their vCPUs. Keep `SO_REUSEPORT` in the
 Arena example. The local tests show that a busy worker can fall behind. They do
 not establish what caused the tail on the official host.
 
+### Cycle collection on idle HTTP connections
+
+On Linux with PHP 8.6.0 ZTS at `a29cf8b0`, one worker held 15,625 loopback TCP connections
+to a separate client process. This is one worker's share of a million connections split evenly
+64 ways. Each row used a fresh process. With automatic cycle collection disabled, retain the
+live objects and the loop in an array. Before each call to `gc_collect_cycles()`, copy the array
+by assignment and unset the copy so the collector sees the array as a possible root.
+Measure elapsed time with `hrtime()` and PHP heap use with `memory_get_usage()`.
+
+| Live objects | Heap (MiB) | First collection (ms) | Median of next five (ms) |
+| --- | ---: | ---: | ---: |
+| TCP streams | 9.7 | 0.14 | 0.01 |
+| Streams registered with edge-triggered `Io\Poll` | 19.2 | 18.46 | 0.39 |
+| `StreamWatcher::onReadable()` with an empty callback | 42.6 | 28.44 | 16.80 |
+| Poll registrations and a suspended Fiber per stream | 281.3 | 25.24 | 13.43 |
+| Poll registrations and a task awaiting its own Deferred per stream | 297.2 | 87.51 | 85.08 |
+| Tasks waiting in `StreamWatcher::readable()` | 314.7 | 112.61 | 131.99 |
+| Tasks waiting in `Socket::read(1)` | 323.2 | 176.06 | 158.38 |
+| HTTP keep-alive after one GET per connection | 376.5 | 548.32 | 337.89 |
+
+These are alternative ways to wait. Subtracting adjacent rows cannot isolate the cost of a
+class. Every collection returned zero. Suspended Fibers account for much of the heap, while
+the collector spent more time traversing tasks and their waiting state. The forced passes
+measure traversal cost. They do not predict how often automatic collection runs.
+
+#### Releasing the task between requests
+
+A prototype ended the task after a response when the input buffer was empty. A one-shot
+readable callback started another task on the same connection. In a separate comparison
+each client received two consecutive HTTP 200 responses before measurement.
+
+| Idle state | Heap (MiB) | First collection (ms) | Median of next five (ms) |
+| --- | ---: | ---: | ---: |
+| Connection task waiting for input | 377.2 | 268.49 | 505.97 |
+| Readable callback | 85.4 | 254.40 | 98.29 |
+
+With automatic GC and tracing JIT, schedule one GET per connection every four seconds.
+After five seconds measure ten seconds from scheduled send to reply. In the first pair,
+scheduled p99 was 623 ms with callbacks and 708 ms with connection tasks. The next task
+run measured 847 ms. The callback run and both runs of a further pair overran the client
+schedule. Only three of six runs completed, so the latency comparison is inconclusive.
+
+The prototype handled sequential plaintext GETs with immediate responses. It skipped the
+idle deadline and repeated connection setup on wake. Before considering a change, preserve
+connection events, timeouts, cancellation, shutdown and disconnect monitoring. Check buffered
+TLS and pipelined input, then measure task creation cost on busy connections as well as idle heap.
+
 ### TLS echo on the Arena 8gbit profile
 
 The Arena fixture sends 10,240 bytes to `POST /echo` and reads them back. On M1 Pro,

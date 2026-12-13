@@ -190,6 +190,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 
 ### Decisions
 
+- Keep the connection task across idle reads for now. A readiness callback reduced idle heap use,
+  but the prototype skipped idle deadlines and two of its three paced runs overran the client
+  schedule. See [idle connection GC measurements](performance.md#cycle-collection-on-idle-http-connections).
+
 - Keep `SO_REUSEPORT` in the Arena example. A round-robin acceptor evened out connection counts
   but improved scheduled p99 in only one of four pairs on two workers. See
   [the keep-alive measurements](performance.md#how-much-does-the-keep-alive-connection-split-matter).
