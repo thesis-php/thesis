@@ -98,7 +98,10 @@
   On PHP 8.6.0 aarch64 this saved 112 bytes of PHP heap per childless task, both queued and suspended at a checkpoint.
   Release `Children` after collecting failures. A retained task handle otherwise keeps the empty child tables
   and their allocated capacity alive.
-  A completed child releases its parent. The parent's own failure table lets it consume the error later.
+- The caller holds the root and each group holds its unfinished children. Keep the link back to the parent
+  weak and release the local reference to `TASKS` before calling the body. Either strong path lets the cycle
+  collector visit siblings from a single waiting task. Shared waiters and application objects can still
+  connect tasks. A completed child clears its parent link. The parent's failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.

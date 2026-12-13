@@ -401,6 +401,24 @@ final class NestedAsyncTest
         Assert::same(async(static fn() => \Fiber::getCurrent()), end($idle));
     }
 
+    public function childFailureReachesTheRootAfterTheParentBodyReturns(): void
+    {
+        $error = new \DomainException();
+        $run = static function (Group $root) use ($error) {
+            $root->task(static function (Group $parent) use ($error) {
+                $reference = \WeakReference::create($parent);
+                $parent->task(static function () use ($reference, $error) {
+                    gc_collect_cycles();
+                    Assert::instanceOf($reference->get(), Group::class);
+
+                    throw $error;
+                });
+            });
+        };
+
+        Assert::same(thrown(static fn() => async($run)), $error);
+    }
+
     public function completedChildReleasesItsParent(): void
     {
         async(static function (Group $scope) {

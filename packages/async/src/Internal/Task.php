@@ -110,6 +110,14 @@ final class Task implements TaskI, Group, Scope
         return $task->outcome();
     }
 
+    /**
+     * The root is held by its caller and each group owns its unfinished children.
+     * A strong link back would let GC reach every sibling through a single waiting task.
+     *
+     * @var ?\WeakReference<self<mixed>>
+     */
+    private ?\WeakReference $parent;
+
     private ?Duration $deadline;
 
     private ?Suspension $suspension = null;
@@ -144,15 +152,17 @@ final class Task implements TaskI, Group, Scope
 
     /**
      * @param \Closure(Group): T $body
+     * @param ?self<mixed> $parent
      * @param ?non-empty-string $label
      */
     private function __construct(
         private \Closure $body,
-        private ?self $parent,
+        ?self $parent,
         private readonly bool $daemon,
         ?string $label,
         ?Duration $limit,
     ) {
+        $this->parent = $parent === null ? null : \WeakReference::create($parent);
         $this->deadline = $parent?->deadline;
         inheritScopedValues($this);
         LOOP->queue($this);
@@ -172,6 +182,8 @@ final class Task implements TaskI, Group, Scope
     {
         $tasks = TASKS;
         $tasks[fiberKey()] = $this;
+        // A suspended worker would otherwise keep the entire task map on its stack.
+        unset($tasks);
         Tracer::$active?->taskStarted($this);
 
         try {
@@ -192,6 +204,7 @@ final class Task implements TaskI, Group, Scope
             } catch (\Throwable $error) {
                 $this->recordFailure($error);
             } finally {
+                $tasks = TASKS;
                 unset($tasks[fiberKey()]);
             }
         }
@@ -225,17 +238,19 @@ final class Task implements TaskI, Group, Scope
 
     private function reportFailureToParent(): void
     {
-        if ($this->parent === null || $this->reportedToParent) {
+        $parent = $this->parent?->get();
+
+        if ($parent === null || $this->reportedToParent) {
             return;
         }
 
         if (isset($this->joinSuspensions['parent'])) {
-            $this->failureWaiter = $this->parent;
+            $this->failureWaiter = $parent;
 
             return;
         }
 
-        $this->cancelParentOnFailure($this->parent);
+        $this->cancelParentOnFailure($parent);
     }
 
     private function cancelParentOnFailure(self $parent): void
@@ -305,7 +320,7 @@ final class Task implements TaskI, Group, Scope
             return $this->result;
         }
 
-        $this->join($scope, $scope === $this->parent);
+        $this->join($scope, $scope === $this->parent?->get());
 
         return $this->outcome();
     }
@@ -467,7 +482,7 @@ final class Task implements TaskI, Group, Scope
 
     private function beginCancellation(CancelCause $cause, ?self $by): Cancelled
     {
-        $cancellation = $this->cancellation = $this->parent->cancellation ?? new Cancelled();
+        $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();
         $this->children?->requestCancellation(CancelCause::Parent, $this);
@@ -510,7 +525,7 @@ final class Task implements TaskI, Group, Scope
             $suspension->wake();
         }
 
-        $this->parent?->onChildFinished($this);
+        $this->parent?->get()?->onChildFinished($this);
         $this->parent = null;
     }
 
