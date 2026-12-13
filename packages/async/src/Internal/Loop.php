@@ -150,21 +150,21 @@ final class Loop
     /**
      * Runs at least one tick and propagates any failure to the caller.
      *
-     * @param \Closure(): bool $isFinished
+     * @param Task|(\Closure(): bool) $until
      */
-    public function runUntil(\Closure $isFinished): void
+    public function runUntil(Task|\Closure $until): void
     {
         try {
             do {
                 $this->tickId = str_increment($this->tickId);
                 $this->runReady();
 
-                $wait = $this->queue->isEmpty() && !$isFinished();
+                $wait = $this->queue->isEmpty() && !($until instanceof Task ? $until->isDone : $until());
 
                 if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
                     $this->poll($wait);
                 }
-            } while (!$isFinished());
+            } while (!($until instanceof Task ? $until->isDone : $until()));
         } finally {
             $this->streams->flush();
         }

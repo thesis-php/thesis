@@ -123,7 +123,7 @@ final class Task implements TaskI, Group, Scope
     private ?Suspension $suspension = null;
 
     /**
-     * @var array<int|'parent', Suspension>
+     * @var array<int|'parent', Suspension|\WeakReference<Suspension>>
      */
     private array $joinSuspensions = [];
 
@@ -409,14 +409,19 @@ final class Task implements TaskI, Group, Scope
         }
 
         if (\Fiber::getCurrent() === null) {
-            LOOP->runUntil(fn() => $this->isDone);
+            // Calling a closure bound to the root task makes its whole tree a possible GC root on every tick.
+            LOOP->runUntil($this);
 
             return;
         }
 
         $suspension = new Suspension(Tracer::$active === null ? null : $this);
         $key = $awaitedByParent ? 'parent' : $suspension->id;
-        $this->joinSuspensions[$key] = $suspension;
+        // Only an unshielded parent holds this wait in its own suspension slot.
+        // A strong link back through its fiber would let GC reach every sibling.
+        $this->joinSuspensions[$key] = $awaitedByParent && $scope instanceof self && !$scope->isShielded
+            ? \WeakReference::create($suspension)
+            : $suspension;
 
         try {
             $scope->waitFor($suspension);
@@ -522,6 +527,11 @@ final class Task implements TaskI, Group, Scope
         Tracer::$active?->taskEnded($this, $this->cancellation !== null, $outcomeError);
 
         foreach ($this->joinSuspensions as $suspension) {
+            if ($suspension instanceof \WeakReference) {
+                $suspension = $suspension->get();
+                \assert($suspension !== null);
+            }
+
             $suspension->wake();
         }
 

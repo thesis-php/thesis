@@ -8,11 +8,14 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Cancelled;
+use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\shield;
+use function Thesis\Async\timeout;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -162,6 +165,93 @@ final class SuspensionTest
         });
     }
 
+    public function childBorrowsTheParentWaitUntilTheLoopResumesTheParent(): void
+    {
+        async(static function (Group $parent) {
+            $child = $parent->task(static function (Group $child) {
+                gc_collect_cycles();
+                $wait = self::parentWait($child);
+                Assert::instanceOf($wait, \WeakReference::class);
+                Assert::true($wait->get() instanceof Suspension);
+
+                return $wait;
+            });
+
+            $wait = $child->await();
+            // The loop holds the current suspension until resumeFiber() returns.
+            checkpoint();
+            Assert::null($wait->get());
+        });
+    }
+
+    public function shieldedParentSurvivesCollectionUntilItsChildWakesIt(): void
+    {
+        async(static function (Group $parent) {
+            $child = $parent->task(self::collectDuringStrongWait(...));
+            $wait = shield($child->await(...));
+            checkpoint();
+            Assert::null($wait->get());
+        });
+    }
+
+    public function deadlineBodyKeepsTheCallerAliveUntilTheJoinEnds(): void
+    {
+        async(static function () {
+            $wait = timeout(sec(60), self::collectDuringStrongWait(...));
+            checkpoint();
+            Assert::null($wait->get());
+        });
+    }
+
+    public function cancelledParentReleasesItsWaitBeforeTheChildFinishes(): void
+    {
+        async(static function (Group $root) {
+            /** @var Deferred<null> */
+            $release = new Deferred();
+            $parent = $root->task(static function (Group $parent) use ($root, $release) {
+                $child = $parent->task(static function () use ($root, $release) {
+                    $root->cancelChildren();
+                    shield($release->await(...));
+                });
+
+                try {
+                    $child->await();
+                } finally {
+                    $release->complete(null);
+                    Assert::false($child->isDone);
+                    Assert::same(new \ReflectionProperty(Task::class, 'joinSuspensions')->getValue($child), []);
+                }
+            });
+
+            Expect::exception(TaskCancelled::class);
+            $parent->await();
+        });
+    }
+
+    public function siblingWaitSurvivesCollectionUntilTheTargetFinishes(): void
+    {
+        async(static function (Group $group) {
+            /** @var Deferred<null> */
+            $ready = new Deferred();
+            $target = $group->task(static function (Group $target) use ($ready) {
+                $ready->await();
+                gc_collect_cycles();
+                $waits = new \ReflectionProperty(Task::class, 'joinSuspensions')->getValue($target);
+                \assert(\is_array($waits));
+                Assert::true(array_first($waits) instanceof Suspension);
+
+                return 42;
+            });
+            $waiter = $group->task(static function () use ($ready, $target) {
+                $ready->complete(null);
+
+                return $target->await();
+            });
+
+            Assert::same($waiter->await(), 42);
+        });
+    }
+
     public function cancelledTaskCannotContinuePastACheckpoint(): void
     {
         async(static function (Group $scope) {
@@ -204,7 +294,11 @@ final class SuspensionTest
                 $target = $group->task(static fn() => null);
                 $fiber = new \Fiber($target->await(...));
                 $fiber->start();
+                $reference = \WeakReference::create($fiber);
+                unset($fiber);
+                gc_collect_cycles();
 
+                Assert::true($reference->get() instanceof \Fiber);
                 Assert::instanceOf($original, Suspension::class);
                 Assert::same($active->getValue($parent), $original);
             })->await();
@@ -255,5 +349,25 @@ final class SuspensionTest
         $suspensions->dequeue()->wake();
         async(static fn() => null);
         Assert::true($fiber->isTerminated());
+    }
+
+    private static function parentWait(Group $child): mixed
+    {
+        $waits = new \ReflectionProperty(Task::class, 'joinSuspensions')->getValue($child);
+        \assert(\is_array($waits));
+
+        return $waits['parent'] ?? null;
+    }
+
+    /**
+     * @return \WeakReference<Suspension>
+     */
+    private static function collectDuringStrongWait(Group $child): \WeakReference
+    {
+        gc_collect_cycles();
+        $wait = self::parentWait($child);
+        Assert::instanceOf($wait, Suspension::class);
+
+        return \WeakReference::create($wait);
     }
 }

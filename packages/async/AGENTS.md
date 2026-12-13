@@ -140,12 +140,17 @@
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
 - When joining a task from {main}, drive the loop until the task completes. Use runUntil() for all waits in {main}.
+  Pass the task directly. Calling a closure that captures it makes the whole tree reachable from a possible
+  GC root on every tick, even when only one child runs.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
   Skip polling when the loop can continue or return and has no streams, timers or pending watcher updates.
   An unfinished wait with an empty ready queue still enters the poller so it can report a deadlock.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each fiber wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
+- A child may hold a weak reference to its parent's join suspension only when the parent stores it in
+  `Task::$suspension`. Shielded waits and deadline joins through `Main` skip that slot. Keep those waits
+  and foreign waiters strongly referenced until the join ends.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
 - Every channel owns a buffer. A zero capacity prevents enqueueing. On PHP 8.6 aarch64 the empty queue added
