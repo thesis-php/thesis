@@ -119,11 +119,13 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
         $prefix = $this->buffer->peek(min($buffered, $this->maxSizeLineLength, self::MAX_SIZE_DIGITS + 2));
         $digits = strspn($prefix, self::HEX_DIGITS);
 
-        if ($digits === 0 || substr($prefix, $digits, 2) !== "\r\n") {
+        if (substr($prefix, $digits, 2) !== "\r\n") {
             return null;
         }
 
         // The CRLF fits in the prefix, so at most MAX_SIZE_DIGITS precede it.
+        // That many hex digits fit in an int. The cast narrows hexdec()'s declared return type.
+        // @infection-ignore CastInt
         $size = (int) hexdec(substr($prefix, 0, $digits));
 
         if ($size <= 0 || $size > $limit) {

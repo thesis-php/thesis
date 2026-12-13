@@ -67,6 +67,33 @@ final class StreamsTest
         }
     }
 
+    public function appliesNewDirectionsAtFlushAfterTheLastWaitWakes(): void
+    {
+        [$stream, $peer] = socketPair();
+        $poll = new Context(Backend::Poll);
+        $streams = new Streams($poll);
+        $noop = static fn() => null;
+
+        try {
+            fwrite($peer, 'x');
+            $reader = $streams->add($stream, Event::Read, $noop);
+            $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
+            $streams->wakeReady(get_resource_id($stream));
+            Assert::false($streams->cancel($reader));
+            $writer = $streams->add($stream, Event::Write, $noop);
+            Assert::same($watcher->getWatchedEvents(), [Event::Read]);
+
+            $streams->flush();
+
+            Assert::same($watcher->getWatchedEvents(), [Event::Write]);
+            Assert::true($streams->cancel($writer));
+            \Thesis\Async\checkpoint();
+        } finally {
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
     public function cancellingOneOfTwoReadsKeepsTheDirectionRegistered(): void
     {
         [$stream, $peer] = socketPair();
@@ -93,21 +120,26 @@ final class StreamsTest
         $noop = static fn() => null;
 
         try {
-            $first = $streams->add($stream, Event::Read, $noop);
-            $second = $streams->add($stream, Event::Read, $noop);
-            $writer = $streams->add($stream, Event::Write, $noop);
-            $hangUp = $streams->add($stream, Event::ReadHangUp, $noop);
+            $first = $streams->add($stream, Event::Read, $noop, unbuffered: true);
+            $second = $streams->add($stream, Event::Read, $noop, unbuffered: true);
+            $writer = $streams->add($stream, Event::Write, $noop, unbuffered: true);
+            $hangUp = $streams->add($stream, Event::ReadHangUp, $noop, unbuffered: true);
             $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
             $events = $watcher->getWatchedEvents();
+            $edgeTriggered = $poll->getBackend() === Backend::Epoll;
             Assert::true(\in_array(Event::Read, $events, true));
             Assert::true(\in_array(Event::Write, $events, true));
-            Assert::same(\in_array(Event::ReadHangUp, $events, true), $poll->getBackend() === Backend::Epoll);
+            Assert::same(\in_array(Event::ReadHangUp, $events, true), $edgeTriggered);
+            Assert::same(\in_array(Event::EdgeTriggered, $events, true), $edgeTriggered);
             Assert::true($streams->cancel($first));
             Assert::false($streams->cancel($first));
             Assert::same($watcher->getWatchedEvents(), $events);
             Assert::true($streams->cancel($hangUp));
+            $events = $edgeTriggered ? [Event::Read, Event::Write, Event::EdgeTriggered] : [Event::Read, Event::Write];
+            Assert::same($watcher->getWatchedEvents(), $events);
             Assert::true($streams->cancel($writer));
-            Assert::same($watcher->getWatchedEvents(), [Event::Read]);
+            $events = $edgeTriggered ? [Event::Read, Event::EdgeTriggered] : [Event::Read];
+            Assert::same($watcher->getWatchedEvents(), $events);
             Assert::true($streams->cancel($second));
             Assert::true($streams->isEmpty);
             Assert::false($watcher->isActive());

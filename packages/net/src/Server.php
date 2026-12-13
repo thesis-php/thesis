@@ -37,7 +37,8 @@ final class Server
 
         return new self(
             stream: $stream,
-            watcher: new StreamWatcher($stream, unbuffered: true),
+            // Accept has no PHP read buffer. Level reads would only add a buffer scan to polling.
+            watcher: new StreamWatcher($stream, unbuffered: /* @infection-ignore TrueValue */ true),
             address: $unixPath === null
                 ? address(stream_socket_get_name($stream, false), unix: false)
                 : new UnixAddress(path: $unixPath),

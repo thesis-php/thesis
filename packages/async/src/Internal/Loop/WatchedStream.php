@@ -120,6 +120,8 @@ final class WatchedStream
         if (\count($this->waiters) === 1) {
             $this->wake(array_key_first($this->waiters), $registrations);
 
+            // The remaining checks would walk an empty waiter map.
+            // @infection-ignore ReturnRemoval
             return;
         }
 

@@ -18,6 +18,17 @@ use function Thesis\Http\thrown;
 #[Covers(TransportBodyReader::class)]
 final class TransportBodyReaderTest
 {
+    public function collectsBufferedChunksWithinTheRemainingBodyBudget(): void
+    {
+        $buffer = new Buffer(bytes: "2\r\nab\r\n0\r\n\r\n");
+        $chunks = new ChunkedReader($buffer, new StringReader(''));
+        $body = new TransportBodyReader($chunks, continue: null, remaining: 2);
+
+        Assert::null($body->tryReadBufferedBody(1));
+        Assert::same($body->tryReadBufferedBody(3), 'ab');
+        Assert::null($body->read(8192));
+    }
+
     public function consumesOnlyOneBytePastTheBodyLimit(): void
     {
         $buffer = new Buffer(bytes: "4\r\nabcd\r\n0\r\n\r\n");

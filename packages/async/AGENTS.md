@@ -58,6 +58,7 @@
   With 1024 idle socket pairs on Linux x86_64 a zero-timeout wait took 7.93 µs with level reads,
   0.21 µs with edge reads and 2.37 µs with edge reads after removing one level reader.
   The signal handler writes to a pipe that dispatch drains. Stream waits can leave bytes unread.
+  Test the drain by reading the pipe directly. A second edge-triggered poll can be empty while bytes remain.
   Reapply the epoll interest after a wake even when the directions match so the kernel checks again.
   When an owner needs PHP buffer checks, switch the shared registration to level notifications.
   Keep level notifications on other backends.

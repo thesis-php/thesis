@@ -64,7 +64,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
         return new self(
             stream: $stream,
-            watcher: new StreamWatcher($stream, unbuffered: true),
+            // The read buffer is disabled. Level reads would only add a buffer scan to polling.
+            watcher: new StreamWatcher($stream, unbuffered: /* @infection-ignore TrueValue */ true),
             localAddress: address(stream_socket_get_name($stream, false), $unix),
             remoteAddress: address(stream_socket_get_name($stream, true), $unix),
             host: $host,

@@ -327,6 +327,8 @@ final class DnsResolver implements HostResolver
 
         try {
             stream_set_blocking($stream, false);
+            // A read takes a whole datagram. Level reads would only add PHP's buffer scan to polling.
+            // @infection-ignore TrueValue
             $watcher = new StreamWatcher($stream, unbuffered: true);
             // A failed fwrite() of a socket reports its own warning, which replaces the last error.
             // @infection-ignore FunctionCallRemoval

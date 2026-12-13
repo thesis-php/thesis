@@ -83,12 +83,18 @@ final class SignalTest
         $poll = new \ReflectionMethod(Internal\Loop::class, 'pollEvents');
 
         try {
+            $signals = new \ReflectionProperty(Internal\Loop::class, 'signals')->getValue(Internal\LOOP);
+            \assert($signals instanceof Internal\Loop\Signals);
+            $pipe = new \ReflectionProperty(Internal\Loop\Signals::class, 'pipe')->getValue($signals);
+            \assert(\is_array($pipe) && \is_resource($pipe[0] ?? null));
+
             posix_kill(posix_getpid(), SIGUSR1);
             $pending();
             fwrite($writer, 'x');
             Assert::same($poll->invoke(Internal\LOOP, \Thesis\Time\ZERO_DURATION), true);
             Assert::false($read->wake());
             Assert::same(fread($reader, 1), 'x');
+            Assert::same(stream_get_contents($pipe[0]), '');
             checkpoint();
             Assert::same($poll->invoke(Internal\LOOP, \Thesis\Time\ZERO_DURATION), false);
         } finally {

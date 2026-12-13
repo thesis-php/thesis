@@ -40,9 +40,20 @@ final class ChunkedTest
         Assert::same($buffer->drain(), $next);
     }
 
+    public function collectsABufferContainingExactlyOneCompleteChunkedBody(): void
+    {
+        $buffer = new Buffer(bytes: "1\r\nA\r\n0\r\n\r\n");
+        $reader = new ChunkedReader($buffer, new ScriptedReader(''));
+
+        Assert::same($reader->tryReadBufferedBody(1), 'A');
+        Assert::true($reader->isComplete);
+        Assert::same($buffer->count(), 0);
+    }
+
     public function leavesOtherFramingAndOversizedChunksForTheStreamingParser(): void
     {
         foreach ([
+            "\r\nx\r\n0\r\n\r\n",
             "0\r\n\r\n0\r\n\r\n",
             "1\r\nx\r\n0\r\n\r",
             "1\r\nx\r\n0\r\nX-End: yes\r\n\r\n",

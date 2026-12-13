@@ -98,7 +98,7 @@ final class SignalsTest
 
         try {
             $pipe = new \ReflectionProperty(Signals::class, 'pipe')->getValue($signals);
-            \assert(\is_array($pipe));
+            \assert(\is_array($pipe) && \is_resource($pipe[0] ?? null));
 
             foreach ($pipe as $stream) {
                 \assert(\is_resource($stream));
@@ -112,6 +112,7 @@ final class SignalsTest
             Assert::same($watcher->getWatchedEvents(), $events);
             Assert::true($signals->dispatch(false));
             Assert::same($calls, [SIGUSR1]);
+            Assert::same(stream_get_contents($pipe[0]), '');
             Assert::count($poll->wait(ZERO_DURATION), 0);
             Assert::false($signals->dispatch(false));
             posix_kill(posix_getpid(), SIGUSR1);
@@ -122,6 +123,23 @@ final class SignalsTest
             Assert::true($signals->dispatch(true));
             $signals->cancel($id);
             Assert::false($watcher->isActive());
+        } finally {
+            $signals->cancel($id);
+        }
+    }
+
+    public function signalPipeRemainsReadableOnThePollBackend(): void
+    {
+        $poll = new Context(Backend::Poll);
+        $signals = new Signals($poll);
+        $id = $signals->add(SIGUSR1, static fn() => null);
+
+        try {
+            posix_kill(posix_getpid(), SIGUSR1);
+            $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
+            Assert::same($watcher->getWatchedEvents(), [Event::Read]);
+            Assert::true($signals->dispatch(true));
+            Assert::count($poll->wait(ZERO_DURATION), 0);
         } finally {
             $signals->cancel($id);
         }

@@ -49,6 +49,8 @@ final class UdpSocket implements Closer
         \assert($name !== false);
         $this->localAddress = inetAddress($name);
         $this->stream = $stream;
+        // recvfrom reads whole datagrams. Level reads would only add PHP's buffer scan to polling.
+        // @infection-ignore TrueValue
         $this->watcher = new StreamWatcher($stream, unbuffered: true);
     }
 
