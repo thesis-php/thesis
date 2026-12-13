@@ -30,7 +30,8 @@ final readonly class MultipartFile implements \IteratorAggregate
 
             $part = $this->version->slice($first, $length);
 
-            while (($chunk = $part->read(8192)) !== null) {
+            // Other read sizes split the same bytes into legal body chunks.
+            while (($chunk = $part->read(/* @infection-ignore DecrementInteger, IncrementInteger */ 8192)) !== null) {
                 yield $chunk;
             }
 

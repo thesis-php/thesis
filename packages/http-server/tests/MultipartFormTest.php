@@ -14,6 +14,8 @@ use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;
 use Thesis\Http\Server\Request;
+use Thesis\Http\Server\Stub\CallbackReader;
+use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Io\StreamClosed;
 use function Thesis\Http\Internal\collectBody;
 
@@ -68,12 +70,16 @@ final class MultipartFormTest
     {
         $body = new Chunks(["--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n", 'first', 'second']);
         $parts = self::request($body)->body->readMultipartForm();
+        $retained = null;
 
         foreach ($parts as $part) {
             Assert::same($part->name, 'x');
+            $retained = $part;
             break;
         }
         unset($parts);
+        \assert($retained instanceof MultipartPart);
+        Assert::same(thrown(static fn() => $retained->read(1))->getMessage(), 'The multipart form is closed.');
         Expect::exception(StreamClosed::class);
         $body->read(1);
     }
@@ -142,10 +148,12 @@ final class MultipartFormTest
         }
     }
 
-    public function readsAFalseDelimiterWithoutWaitingForAnotherByte(): void
+    #[DataSet(['X'], 'invalid delimiter suffix')]
+    #[DataSet(['-X'], 'invalid closing suffix')]
+    public function readsAFalseDelimiterWithoutWaitingForAnotherByte(string $suffix): void
     {
-        $body = new Chunks(static function () {
-            yield "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n--a:bX";
+        $body = new Chunks(static function () use ($suffix) {
+            yield "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\n\r\n--a:b{$suffix}";
 
             throw new \LogicException('The delimiter already has an invalid suffix.');
         });
@@ -156,11 +164,41 @@ final class MultipartFormTest
         }
     }
 
+    public function endsTheCurrentPartBeforeReadingTheNextPart(): void
+    {
+        $body = new Chunks(static function () {
+            yield "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\npayload\r\n--a:b\r\n";
+
+            throw new \LogicException('The consumer has not requested the next part.');
+        });
+
+        foreach (self::request($body)->body->readMultipartForm() as $part) {
+            Assert::same(collectBody($part), 'payload');
+            break;
+        }
+    }
+
     public function rejectsTruncationDuringAutomaticDiscard(): void
     {
         $request = self::request("--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\nunfinished");
         Expect::exception(InvalidMultipartForm::class);
         iterator_to_array($request->body->readMultipartForm());
+    }
+
+    public function retainsEofWhenTheSourceReleasesItself(): void
+    {
+        $reads = 0;
+        $source = new CallbackReader(static function () use (&$reads) {
+            return match (++$reads) {
+                1 => "--a:b\r\nContent-Disposition: form-data; name=x\r\n\r\npayload\r\n--a:b",
+                2 => null,
+                default => throw new StreamClosed('The source has released its stream.'),
+            };
+        });
+        $body = new StubBodyReader($source, size: null);
+
+        Expect::exception(InvalidMultipartForm::class)->withMessage('Unexpected end of multipart form.');
+        iterator_to_array(self::request($body)->body->readMultipartForm());
     }
 
     public function limitsPartHeaders(): void
@@ -182,6 +220,30 @@ final class MultipartFormTest
         $request = self::request($message);
         Expect::exception(InvalidMultipartForm::class)->withMessage('The multipart headers exceed their byte limit.');
         iterator_to_array($request->body->readMultipartForm(maxHeaderBytes: \strlen($head) - 1));
+    }
+
+    public function stopsReadingWhenUnterminatedPartHeadersReachTheByteLimit(): void
+    {
+        $head = 'Content-Disposition: form-data; name=x';
+        $body = new Chunks(static function () use ($head) {
+            yield "--a:b\r\n{$head}";
+
+            throw new \LogicException('The part headers already exhausted the byte limit.');
+        });
+
+        Expect::exception(InvalidMultipartForm::class)->withMessage('The multipart headers exceed their byte limit.');
+        iterator_to_array(self::request($body)->body->readMultipartForm(maxHeaderBytes: \strlen($head)));
+    }
+
+    public function rejectsAnEmptyPartHeaderBlock(): void
+    {
+        $body = new Chunks(["--a:b\r\n", "\r\n\r\npayload\r\n--a:b--"]);
+
+        Expect
+            ::exception(InvalidMultipartForm::class)
+            ->withMessage('A field line must be a token, a colon and a value, got "".')
+        ;
+        iterator_to_array(self::request($body)->body->readMultipartForm());
     }
 
     public function requiresANameOnEveryPart(): void

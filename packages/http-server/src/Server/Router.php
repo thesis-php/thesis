@@ -65,6 +65,8 @@ final class Router
         }
 
         foreach ($this->trailing as $prefix => $parent) {
+            // Each candidate has a parameter. Discarding the index leaves the tree lookup available.
+            // @infection-ignore Identical, LogicalOrAllSubExprNegation
             if ($parent->literals !== [] || $parent->expressions !== [] || $parent->parameter === null) {
                 unset($this->trailing[$prefix]);
             } else {
@@ -117,19 +119,28 @@ final class Router
             return RouteFailure::NotFound;
         }
 
-        if ($this->trailing !== []) {
+        // The prefix index only saves a tree lookup.
+        if (/* @infection-ignore NotIdentical */ $this->trailing !== []) {
             $slash = strrpos($path, '/');
+            \assert($slash !== false);
 
-            if ($slash !== false) {
-                $node = $this->trailing[substr($path, 0, $slash + 1)] ?? null;
+            // A longer prefix ends inside the final segment, so the tree handles that match.
+            // @infection-ignore IncrementInteger
+            $offset = $slash + 1;
+            // A matching prefix ends at the last slash, with a nonempty segment still to read.
+            // @infection-ignore DecrementInteger, IncrementInteger, UnwrapSubstr
+            $node = $this->trailing[substr($path, 0, $offset)] ?? null;
 
-                if ($node !== null && $slash + 1 < \strlen($path)) {
-                    return $node->select([substr($path, $slash + 1)], $request->method);
-                }
+            if ($node !== null && $offset < \strlen($path)) {
+                // The tree selects the same final parameter.
+                // @infection-ignore ReturnRemoval
+                return $node->select([substr($path, $offset)], $request->method);
             }
         }
 
         if ($path === '/') {
+            // An empty segment list reaches the endpoint at any offset.
+            // @infection-ignore DecrementInteger, IncrementInteger
             return ($this->root->literals[''] ?? null)?->find([], 0, [], $request->method)
                 ?? $this->root->find([], 0, [], $request->method)
                 ?? RouteFailure::NotFound;
@@ -223,6 +234,8 @@ final class Router
                 }
             }
 
+            // The exact table handles these paths before the tree can use a duplicate entry.
+            // @infection-ignore ReturnRemoval
             return;
         }
         $segments = $path === '/' ? [] : explode('/', substr($path, 1));
@@ -294,6 +307,8 @@ final class Router
                 }
             } elseif ($segment === $tokens[0][0][0] && !isset($route->requirements[$tokens[0][1][0]])) {
                 if ($before === [] && $index === array_key_last($segments)) {
+                    // A negative start or the full pattern cannot create a key used by the prefix lookup.
+                    // @infection-ignore DecrementInteger, UnwrapSubstr
                     $this->trailing[substr($path, 0, -\strlen($segment))] = $node;
                 }
                 $node = $node->parameter ??= new RouteNode();

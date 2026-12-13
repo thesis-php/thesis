@@ -37,16 +37,13 @@ final class RequestBody implements \IteratorAggregate
 
     /**
      * @internal
+     * @param non-empty-string|BodyReader $body
      */
     public function __construct(
         string|BodyReader $body,
         private readonly Headers $headers,
     ) {
-        $this->body = match (true) {
-            $body === '' => EMPTY_BODY,
-            \is_string($body) => new InMemory($body),
-            default => $body,
-        };
+        $this->body = \is_string($body) ? new InMemory($body) : $body;
     }
 
     /**
@@ -80,6 +77,8 @@ final class RequestBody implements \IteratorAggregate
         $body = $this->claimBody();
 
         if ($body === EMPTY_BODY) {
+            // Reading the shared empty body gives EOF and the same empty trailers, and closing it has no effect.
+            // @infection-ignore ReturnRemoval
             return;
         }
 
@@ -155,7 +154,8 @@ final class RequestBody implements \IteratorAggregate
         // PHP only warns about excessive nesting when display_errors is off.
         $display = null;
 
-        if ((bool) \ini_get('display_errors')) {
+        // An if condition performs the same boolean conversion as the cast required by static analysis.
+        if (/* @infection-ignore CastBool */ (bool) \ini_get('display_errors')) {
             $display = ini_set('display_errors', '0');
 
             if ($display === false) {

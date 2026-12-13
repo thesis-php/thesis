@@ -196,13 +196,17 @@ final class ResponseWriter implements Writer, Closer
             return;
         }
 
-        $written = ioTimeoutOr($this->timeout, function () use ($bytes) {
-            $this->output->write($bytes);
+        $written = ioTimeoutOr(
+            limit: $this->timeout,
+            body: function () use ($bytes) {
+                $this->output->write($bytes);
 
-            return true;
-        });
+                return true;
+            },
+            default: false,
+        );
 
-        if ($written === null) {
+        if (!$written) {
             throw new WriteFailed('The response write did not complete in time.');
         }
     }

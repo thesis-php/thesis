@@ -51,7 +51,12 @@ final class ServerTest
     public function selectsBuiltInOrExplicitRequestDecoders(): void
     {
         timeout(sec(2), static fn() => async(static function (Group $group) {
-            foreach ([[null, 204], [[], 415], [[new Gzip()], 415]] as [$decoders, $status]) {
+            foreach ([
+                [null, 'deflate', 204],
+                [null, 'gzip', 204],
+                [[], 'deflate', 415],
+                [[new Gzip()], 'deflate', 415],
+            ] as [$decoders, $coding, $status]) {
                 $handler = static function (Request $request) {
                     Assert::same($request->body->readBytes(), 'upload');
 
@@ -64,10 +69,10 @@ final class ServerTest
                 $socket = connect('127.0.0.1', $address->port);
 
                 try {
-                    $body = gzcompress('upload');
+                    $body = $coding === 'gzip' ? gzencode('upload') : gzcompress('upload');
                     \assert($body !== false);
                     $length = \strlen($body);
-                    $socket->write("POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: deflate\r\n"
+                    $socket->write("POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: {$coding}\r\n"
                         . "Content-Length: {$length}\r\nConnection: close\r\n\r\n{$body}");
                     $response = '';
 
@@ -806,6 +811,32 @@ final class ServerTest
                     $client->close();
                 }
 
+                $overridden = new Server(
+                    config: new Config(
+                        tls: new ServerTls(certificate: $certificate, alpnProtocols: ['h2']),
+                        endpoints: [new TcpEndpoint(new InetAddress('127.0.0.1', 0), tls: $tls)],
+                    ),
+                    handler: static fn() => new Response(Status::NO_CONTENT),
+                );
+                $overridden->start($group);
+                $address = $overridden->address;
+                \assert($address instanceof InetAddress);
+                $client = connect(
+                    host: '127.0.0.1',
+                    port: $address->port,
+                    tls: new ClientTls(
+                        peerName: 'localhost',
+                        caFile: $certificate->certFile,
+                        alpnProtocols: ['http/1.1', 'h2'],
+                    ),
+                );
+
+                try {
+                    Assert::same($client->tls?->alpnProtocol, 'http/1.1');
+                } finally {
+                    $client->close();
+                    $overridden->stop();
+                }
             }));
         } finally {
             @unlink($file);

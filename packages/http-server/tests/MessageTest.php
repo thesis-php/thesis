@@ -12,7 +12,10 @@ use Thesis\Http\Body\InMemory;
 use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
+use Thesis\Http\Server\Stub\CallbackReader;
+use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Io\Buffer;
+use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Io\StringReader;
 use Uri\Rfc3986\Uri;
@@ -153,11 +156,13 @@ final class MessageTest
         $trailers = new Headers(['x-count' => '1']);
         $body = new InMemory('payload', $trailers);
         $original = new Response(body: $body);
-        $copy = $original->withAddedHeader('set-cookie', 'a=1')->withAddedHeader('set-cookie', 'b=2');
+        $copy = $original->withAddedHeader('set-cookie', 'a=1')->withAddedHeader('set-cookie', 'b=2')->withStatus(201);
         $taken = $copy->takeBody();
         Assert::same($taken, $body);
         Assert::same($taken->trailers(), $trailers);
         Assert::same($copy->headers->all('set-cookie'), ['a=1', 'b=2']);
+        Assert::same($copy->status, Status::CREATED);
+        Assert::same($original->status, Status::OK);
         $replacement = $copy->withBody('new')->takeBody();
         Assert::same(collectBody($replacement), 'new');
         Assert::same($replacement->trailers(), EMPTY_HEADERS);
@@ -214,6 +219,35 @@ final class MessageTest
         $body = new Request('POST', '/', body: $source)->body;
         Assert::instanceOf(thrown(static fn() => $body->readBytes(1)), \OverflowException::class);
         Assert::instanceOf(thrown(static fn() => $source->read(1)), StreamClosed::class);
+    }
+
+    public function drainingKeepsTrailersAfterClosingTheReader(): void
+    {
+        $limits = [];
+        $reader = new CallbackReader(static function (int $max) use (&$limits) {
+            $limits[] = $max;
+
+            return \count($limits) === 1 ? 'x' : null;
+        });
+        $fields = new Headers(['x-end' => 'yes']);
+        $source = new StubBodyReader($reader, size: null, fields: $fields);
+        $body = new Request('POST', '/', body: $source)->body;
+
+        $body->drain();
+
+        Assert::same($limits, [8192, 8192]);
+        Assert::true($source->isClosed);
+        Assert::same($body->trailers(), $fields);
+    }
+
+    public function drainingClosesTheReaderWhenItFails(): void
+    {
+        $error = new ReadFailed('The request body failed.');
+        $source = new StubBodyReader(new CallbackReader(static fn() => throw $error), size: null);
+        $body = new Request('POST', '/', body: $source)->body;
+
+        Assert::same(thrown($body->drain(...)), $error);
+        Assert::true($source->isClosed);
     }
 
     public function abandoningARequestIteratorClosesItsSource(): void

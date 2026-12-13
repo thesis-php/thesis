@@ -22,6 +22,7 @@ use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\Net\TlsFailed;
+use Thesis\Net\TlsInfo;
 use Time\Duration;
 use function Thesis\Async\async;
 use function Thesis\Async\now;
@@ -122,7 +123,7 @@ final class Listener
         $writes = ($this->config->writeTimeout <=> $this->config->idleTimeout) === 0
             ? $idle
             : self::deadlines($group, $this->config->writeTimeout);
-        $acceptor = $group->daemon(fn() => $this->accept($group, $idle, $writes), label: 'HTTP accept');
+        $group->daemon(fn() => $this->accept($group, $idle, $writes), label: 'HTTP accept');
 
         try {
             $this->isReady = true;
@@ -141,13 +142,14 @@ final class Listener
                     timeout: $this->config->shutdownTimeout,
                 ));
             }
-            $acceptor->cancel();
 
             if ($this->connections->count() > 0) {
                 $this->drained = new Deferred();
                 \assert($this->shutdownStarted !== null);
                 $remaining = $this->config->shutdownTimeout->sub(now()->sub($this->shutdownStarted));
 
+                // A zero timeout cancels the task before it can await the drain.
+                // @infection-ignore GreaterThan
                 if ($remaining > ZERO_DURATION) {
                     timeoutOr($remaining, $this->drained->await(...));
                 }
@@ -160,7 +162,6 @@ final class Listener
             }
         } finally {
             $this->socketListener->close();
-            $group->cancelChildren();
 
             foreach ($this->connections as $connection) {
                 $connection->close();
@@ -179,6 +180,8 @@ final class Listener
             if ($this->connections->count() >= $this->maxConnections) {
                 $this->slotAvailable = new Deferred();
 
+                // On cancellation this acceptor exits for good. Clearing the field only releases the abandoned wait.
+                // @infection-ignore UnwrapFinally
                 try {
                     $this->slotAvailable->await();
                 } finally {
@@ -237,6 +240,8 @@ final class Listener
                 requestIdGenerator: $this->requestIdGenerator,
             );
         } catch (Cancelled $cancelled) {
+            // The task already records its cancellation. Either exit runs the same connection cleanup.
+            // @infection-ignore Throw_
             throw $cancelled;
         } catch (\Throwable $error) {
             if (!($error instanceof SocketClosed && $this->socketListener->isClosed)) {
@@ -272,7 +277,10 @@ final class Listener
         try {
             timeout($this->config->tlsHandshakeTimeout, static fn() => $socket->enableTls($tls));
 
-            $protocol = $socket->tls?->alpnProtocol;
+            // A successful enableTls() has set the TLS information.
+            /** @var TlsInfo */
+            $info = $socket->tls;
+            $protocol = $info->alpnProtocol;
 
             if ($protocol !== null && $protocol !== 'http/1.1') {
                 throw new TlsFailed('The negotiated TLS application protocol is not HTTP/1.1.');
@@ -283,6 +291,8 @@ final class Listener
             }
 
             if ($error instanceof SocketClosed && $this->socketListener->isClosed) {
+                // Closing the connection sets its remaining request count to zero, so run() would return immediately.
+                // @infection-ignore FalseValue
                 return false;
             }
 
@@ -303,9 +313,11 @@ final class Listener
     ): void {
         try {
             $this->context->dispatcher->dispatch($event);
-        } catch (Cancelled $error) {
-            throw $error;
         } catch (\Throwable $error) {
+            if ($error instanceof Cancelled) {
+                throw $error;
+            }
+
             $message = \sprintf(
                 '%s subscriber failed: %s %s',
                 $event::class,
@@ -318,6 +330,8 @@ final class Listener
                 $message .= \sprintf('; original error: %s %s', get_debug_type($cause), quote($cause->getMessage()));
             }
 
+            // If a PHP log handler observes cancellation, the task still ends cancelled after connection cleanup.
+            // @infection-ignore CatchBlockRemoval
             try {
                 error_log($message);
             } catch (Cancelled $cancelled) {

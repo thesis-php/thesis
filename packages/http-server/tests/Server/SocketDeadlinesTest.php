@@ -7,8 +7,11 @@ namespace Thesis\Http\Server;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
+use Thesis\Async\Deferred;
+use Thesis\Async\Event\TaskCreated;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
+use Thesis\Dispatcher;
 use Thesis\Http\Server\Internal\SocketDeadlines;
 use Thesis\Io\Buffer;
 use Thesis\Io\WriteFailed;
@@ -16,8 +19,10 @@ use Thesis\Net\SocketClosed;
 use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
+use function Thesis\Async\block;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
+use function Thesis\Async\observe;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Http\thrown;
 use function Thesis\Net\socketPair;
@@ -43,6 +48,85 @@ final class SocketDeadlinesTest
             Assert::false($pending->isDone);
             $peer->write('a');
             Assert::same($pending->await(), 'a');
+        });
+    }
+
+    public function runsOneTimerOnlyWhileOperationsWait(): void
+    {
+        $timers = 0;
+        $onTask = static function (TaskCreated $event) use (&$timers) {
+            if ($event->label === 'HTTP socket deadlines') {
+                ++$timers;
+            }
+        };
+        $run = static function () use (&$timers) {
+            async(static function (Group $group) use (&$timers) {
+                $deadlines = new SocketDeadlines($group, sec(3));
+                [$first, $firstPeer] = socketPair();
+                [$second, $secondPeer] = socketPair();
+
+                try {
+                    $deadlines->write($first, 'x');
+                    Assert::same($firstPeer->read(1), 'x');
+                    Assert::same($timers, 0);
+
+                    $reading = $group->task(static fn() => $deadlines->read($first, 1));
+                    delay(sec(1));
+
+                    Assert::null($deadlines->read($second, 1));
+                    Assert::null($reading->await());
+                } finally {
+                    $firstPeer->close();
+                    $secondPeer->close();
+                }
+            });
+        };
+
+        observe(new Dispatcher([$onTask]), $run);
+
+        Assert::same($timers, 1);
+    }
+
+    public function anUncontendedReadStartsItsDeadlineAfterYielding(): void
+    {
+        async(static function (Group $group) {
+            $idle = new SocketDeadlines($group, sec(3));
+            [$socket, $peer] = socketPair();
+            /** @var Deferred<?non-empty-string> */
+            $done = new Deferred();
+            $reading = new \Fiber(static fn() => $done->complete($idle->read($socket, 1)));
+            $start = now();
+
+            $reading->start();
+            block(sec(1));
+
+            Assert::null($done->await());
+            Assert::equals(now()->sub($start), sec(4));
+            $peer->close();
+        });
+    }
+
+    public function aContendedReadYieldsBeforeTakingAvailableBytes(): void
+    {
+        async(static function (Group $group) {
+            $idle = new SocketDeadlines($group, sec(3));
+            [$waiting, $other] = socketPair();
+            [$socket, $peer] = socketPair();
+            $first = $group->task(static fn() => $idle->read($waiting, 1));
+            delay(sec(1));
+            $peer->write('a');
+
+            /** @var Deferred<?non-empty-string> */
+            $done = new Deferred();
+            $reading = new \Fiber(static fn() => $done->complete($idle->read($socket, 1)));
+            $reading->start();
+            Assert::false($done->isDone);
+
+            Assert::same($done->await(), 'a');
+            Assert::null($first->await());
+            $other->close();
+            $socket->close();
+            $peer->close();
         });
     }
 
@@ -161,6 +245,41 @@ final class SocketDeadlinesTest
 
             Assert::equals(sec(3), now()->sub($start));
             Assert::true($owner->await());
+            $peer->close();
+        });
+    }
+
+    public function reportsASocketErrorAfterAnImmediatePartialWrite(): void
+    {
+        async(static function (Group $group) {
+            $writes = new SocketDeadlines($group, sec(3));
+            [$socket, $peer] = socketPair();
+            $payload = str_repeat('x', 2 * 1024 * 1024);
+            $write = $group->task(static fn() => thrown(static fn() => $writes->write($socket, $payload)));
+            delay(sec(1));
+            Assert::false($write->isDone);
+            $peer->close();
+
+            Assert::instanceOf($write->await(), WriteFailed::class);
+            Assert::true($socket->isClosed);
+        });
+    }
+
+    public function startsANewTimerAfterCancellation(): void
+    {
+        async(static function (Group $group) {
+            $idle = new SocketDeadlines($group, sec(3));
+            [$socket, $peer] = socketPair();
+            $reading = $group->task(static fn() => $idle->read($socket, 1));
+            delay(sec(1));
+            $group->cancelChildren();
+            Assert::instanceOf(thrown($reading->await(...)), TaskCancelled::class);
+            $start = now();
+
+            $result = timeoutOr(sec(5), static fn() => $idle->read($socket, 1), 'No socket deadline fired.');
+
+            Assert::null($result);
+            Assert::equals(now()->sub($start), sec(3));
             $peer->close();
         });
     }

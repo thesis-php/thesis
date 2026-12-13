@@ -60,5 +60,6 @@ return new Manifest(
         new Dependency('testo/testo', '^0.10.29'),
     ],
     rootEntry: true,
+    requireFullMsi: true,
     nestedNamespace: true,
 );

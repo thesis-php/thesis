@@ -85,6 +85,14 @@ final readonly class PipelineTest
         Assert::true($anonymous->has($key));
         Assert::null($anonymous->get($key));
         Assert::same($guest->get($key), 'guest');
+
+        /** @var ContextKey<string> */
+        $locale = new ContextKey('en');
+        $localized = $anonymous->with($locale, 'de');
+        Assert::true($localized->has($key));
+        Assert::null($localized->get($key));
+        Assert::same($localized->get($locale), 'de');
+        Assert::false($anonymous->has($locale));
     }
 
     public function passesBindingsOnlyToTheSelectedInvocation(): void

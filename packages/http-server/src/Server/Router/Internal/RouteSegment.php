@@ -31,6 +31,8 @@ final readonly class RouteSegment
             $compiled[] = $fragment === null ? null : self::requirement($fragment, $pattern);
         }
         $this->requirements = $compiled;
+        // A single capture has the same value with either matcher.
+        // @infection-ignore GreaterThan
         $this->compound = \count($requirements) > 1 ? $this->compoundExpression($requirements) : null;
     }
 
@@ -66,10 +68,12 @@ final readonly class RouteSegment
             if (preg_match($simple, $fragment, $parts) !== 1) {
                 return null;
             }
-            $regex .= '(' . $fragment . (isset($parts[1]) ? '?' : '') . ')';
+            $lazy = isset($parts[1]) ? '?' : '';
+            $regex .= "({$fragment}{$lazy})";
         }
         $suffix = $this->literals[\count($requirements)] ?? '';
-        $regex = '~' . $regex . preg_quote($suffix, '~') . '\z~sD';
+        $regex .= preg_quote($suffix, '~');
+        $regex = "~{$regex}\\z~sD";
 
         return @preg_match($regex, '') === false ? null : $regex;
     }
@@ -82,9 +86,11 @@ final readonly class RouteSegment
         if ($this->compound !== null) {
             $matched = preg_match($this->compound, $segment, $captures);
 
-            if ($matched === 1) {
+            // On a successful match, the independent matcher selects the same captures.
+            if (/* @infection-ignore IncrementInteger */ $matched === 1) {
                 // The generated expression contains only numbered captures.
                 /** @var non-empty-list<string> $captures */
+                // @infection-ignore ReturnRemoval
                 return \array_slice($captures, 1);
             }
 
@@ -109,6 +115,8 @@ final readonly class RouteSegment
             }
             $value = $prefix === '' && $suffix === '' ? $segment : substr($segment, \strlen($prefix), $length);
 
+            // The recursive matcher takes the same slice for a single capture.
+            // @infection-ignore ReturnRemoval
             return $this->accepts(0, $value) ? [$value] : null;
         }
 
@@ -124,6 +132,8 @@ final readonly class RouteSegment
      */
     private function capture(string $segment, int $index, int $start, array &$values, array &$failed): bool
     {
+        // At the end of the segment the loop cannot run. Revisiting a known failure repeats the same search.
+        // @infection-ignore GreaterThanOrEqualTo, LogicalOr
         if (isset($failed[$index][$start]) || $start >= \strlen($segment)) {
             return false;
         }
@@ -162,6 +172,8 @@ final readonly class RouteSegment
             }
             ++$end;
         }
+        // The lookup tests only whether this entry exists.
+        // @infection-ignore TrueValue
         $failed[$index][$start] = true;
 
         return false;

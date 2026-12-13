@@ -18,6 +18,7 @@ use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\StaticFiles\Internal\FilePreconditions;
 use Thesis\Http\Status;
+use function Thesis\exceptionally;
 use function Thesis\Http\Internal\collectBody;
 
 #[Test]
@@ -42,6 +43,7 @@ final class StaticFilesTest
     public static function interpretsAllThreeHttpDateFormatsAtTheFileTimestamp(): void
     {
         $modified = 784_111_777;
+        $now = new \DateTimeImmutable('2026-12-12 12:00:00 GMT')->getTimestamp();
 
         foreach ([
             'Sun, 06 Nov 1994 08:49:37 GMT',
@@ -49,12 +51,12 @@ final class StaticFilesTest
             'Sun Nov  6 08:49:37 1994',
         ] as $date) {
             $request = new Request('GET', '/', ['If-Modified-Since' => $date]);
-            Assert::same(FilePreconditions::evaluate($request, '"v1"', $modified), Status::NOT_MODIFIED);
-            Assert::null(FilePreconditions::evaluate($request, '"v1"', $modified + 1));
+            Assert::same(FilePreconditions::evaluate($request, '"v1"', $modified, $now), Status::NOT_MODIFIED);
+            Assert::null(FilePreconditions::evaluate($request, '"v1"', $modified + 1, $now));
         }
 
         $invalid = new Request('GET', '/', ['If-Modified-Since' => '?Sunday, 06-Nov-94 08:49:37 GMT']);
-        Assert::null(FilePreconditions::evaluate($invalid, '"v1"', $modified));
+        Assert::null(FilePreconditions::evaluate($invalid, '"v1"', $modified, $now));
     }
 
     public static function revalidatesFilesAndStreamsOneRange(): void
@@ -140,13 +142,17 @@ final class StaticFilesTest
 
     public static function interpretsTwoDigitYearsOnBothSidesOfTheFiftyYearLimit(): void
     {
-        $utc = new \DateTimeZone('GMT');
-        $limit = new \DateTimeImmutable('now', $utc)->modify('+50 years');
+        $now = new \DateTimeImmutable('2026-12-12 12:00:00 GMT');
+        $limit = $now->modify('+50 years');
 
-        foreach ([$limit->modify('-2 days'), $limit->modify('+2 days')->modify('-100 years')] as $date) {
+        foreach ([$limit->modify('-1 second'), $limit, $limit->modify('+1 second')->modify('-100 years')] as $date) {
             $request = new Request('GET', '/', ['If-Modified-Since' => $date->format('l, d-M-y H:i:s \G\M\T')]);
-            Assert::same(FilePreconditions::evaluate($request, '"v"', $date->getTimestamp()), Status::NOT_MODIFIED);
-            Assert::null(FilePreconditions::evaluate($request, '"v"', $date->getTimestamp() + 1));
+            $modified = $date->getTimestamp();
+            Assert::same(
+                actual: FilePreconditions::evaluate($request, '"v"', $modified, $now->getTimestamp()),
+                expected: Status::NOT_MODIFIED,
+            );
+            Assert::null(FilePreconditions::evaluate($request, '"v"', $modified + 1, $now->getTimestamp()));
         }
     }
 
@@ -208,9 +214,13 @@ final class StaticFilesTest
                 indexes: ['outside', 'home.CSS'],
                 mimeTypes: ['css' => 'text/css; charset=utf-8'],
             );
-            $router = new Router([$files->mount('/docs/'), $files->mountFile('/home', 'home.CSS')]);
+            $mount = $files->mount('/docs/');
+            $router = new Router([$mount, $files->mountFile('/home', 'home.CSS')]);
 
-            foreach (['/docs/', '/home'] as $uri) {
+            $withoutMatch = ($mount->handler)(new Request(Method::GET, '/docs/'), $context);
+            Assert::same(collectBody($withoutMatch->takeBody()), 'first');
+
+            foreach (['/docs', '/docs/', '/docs/home.CSS', '/home'] as $uri) {
                 $response = $router(new Request(Method::GET, $uri), $context);
                 Assert::same($response->headers->get('content-type'), 'text/css; charset=utf-8');
                 $body = $response->takeBody();
@@ -237,6 +247,19 @@ final class StaticFilesTest
             @unlink($directory . '/home.CSS');
             rmdir($directory);
         }
+    }
+
+    public static function servesFilesFromTheFilesystemRoot(): void
+    {
+        $size = exceptionally(static fn() => filesize(__FILE__));
+        $path = implode('/', array_map(rawurlencode(...), explode('/', __FILE__)));
+        $files = new StaticFiles('/');
+        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+
+        $response = $files(new Request(Method::HEAD, $path), $context);
+
+        Assert::same($response->status, Status::OK);
+        Assert::same($response->headers->get('Content-Length'), (string) $size);
     }
 
     public static function checksStrongConditionsBeforeCacheAndRangeConditions(): void
@@ -292,7 +315,7 @@ final class StaticFilesTest
             Assert::null($response->headers->get('content-encoding'));
             Assert::null($response->headers->get('content-range'));
             $type = $response->headers->get('content-type') ?? '';
-            Assert::string($type)->startsWith('multipart/byteranges; boundary=');
+            Assert::string($type)->matchesRegex('~\Amultipart/byteranges; boundary=[0-9a-f]{36}\z~');
             $boundary = substr($type, \strlen('multipart/byteranges; boundary='));
 
             file_put_contents($path . '.next', 'abcdefghij');
@@ -375,7 +398,15 @@ final class StaticFilesTest
             Assert::same(collectBody($root($get, $context)->takeBody()), 'old');
 
             symlink('second', $directory . '/next');
-            rename($directory . '/next', $directory . '/current');
+            $replace = exceptionally(static fn() => proc_open(
+                command: [
+                    PHP_BINARY, '-r', 'exit(rename($argv[1], $argv[2]) ? 0 : 1);',
+                    $directory . '/next', $directory . '/current',
+                ],
+                descriptor_spec: [],
+                pipes: $pipes,
+            ));
+            Assert::same(proc_close($replace), 0);
             $head = $root(new Request(Method::HEAD, '/message'), $context);
             Assert::same($head->headers->get('Content-Length'), '11');
             Assert::same(collectBody($root($get, $context)->takeBody()), 'new release');

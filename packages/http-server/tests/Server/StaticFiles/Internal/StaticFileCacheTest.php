@@ -8,6 +8,7 @@ use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
 use Thesis\Http\Body\Internal\OpenedFile;
+use function Thesis\exceptionally;
 
 #[Test]
 #[Covers(StaticFileCache::class)]
@@ -95,7 +96,16 @@ final class StaticFileCacheTest
             Assert::notSame($cache->lookup($third), $thirdVersion);
 
             $exact = new StaticFileCache(capacity: 2, assetBuildId: null);
-            Assert::same($exact->lookup($first)->buffer, 'ab');
+            $stable = $exact->lookup($first);
+            Assert::same($stable->buffer, 'ab');
+
+            do {
+                exceptionally(static fn() => touch($files[2]));
+                $changed = OpenedFile::open($files[2]);
+            } while ($changed->canCache);
+
+            Assert::same($exact->lookup($changed)->buffer, 'ef');
+            Assert::same($exact->lookup($first), $stable);
             $small = new StaticFileCache(capacity: 1, assetBuildId: null);
             Assert::null($small->lookup($first)->buffer);
             Assert::same($small->lookup($first)->etag, $a->etag);

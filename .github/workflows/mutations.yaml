@@ -43,6 +43,7 @@ jobs:
             hot-reload
             http
             http-client
+            http-server
             io
             logger
             net

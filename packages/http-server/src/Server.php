@@ -189,15 +189,11 @@ final class Server implements Service
 
     private function run(): void
     {
-        try {
-            async(function (Group $group) {
-                foreach ($this->listeners as $listener) {
-                    $group->task($listener->run(...), label: 'HTTP listener');
-                }
-            }, label: 'HTTP listeners');
-        } finally {
-            $this->closeListeners();
-        }
+        async(function (Group $group) {
+            foreach ($this->listeners as $listener) {
+                $group->task($listener->run(...), label: 'HTTP listener');
+            }
+        }, label: 'HTTP listeners');
     }
 
     private function bind(TcpEndpoint|UnixEndpoint $endpoint): Listener

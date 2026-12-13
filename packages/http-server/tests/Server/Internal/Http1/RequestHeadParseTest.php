@@ -285,6 +285,21 @@ final class RequestHeadParseTest
         Assert::same($head->uri->getScheme(), 'http');
     }
 
+    public function rejectsAnAbsoluteTargetThatConflictsWithTheForwardedScheme(): void
+    {
+        $request = head(
+            'GET http://example.com/ HTTP/1.1',
+            'Host: example.com',
+            'X-Forwarded-For: 192.0.2.1',
+            'X-Forwarded-Proto: https',
+        );
+
+        Assert::same(
+            actual: rejection(static fn() => RequestHead::parse($request, fromTrustedProxy: true)),
+            expected: '400: The absolute request target conflicts with X-Forwarded-Proto.',
+        );
+    }
+
     public function rejectsAmbiguousOrMissingProxyFields(): void
     {
         $ip = 'X-Forwarded-For: 192.0.2.1';

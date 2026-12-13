@@ -227,6 +227,8 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   to keep running after the handler returns until the server finishes writing the response.
 
 - The listener registers each connection before spawning its task so shutdown sees it even before TLS negotiation.
+  Startup failure closes bound listeners, including those whose tasks have yet to start. A successful start has
+  entered every listener's run loop, where each listener closes its own listening socket on exit.
   It drains active exchanges on shutdown.
   Each connection closes its own transport. Report a connection subscriber failure within that connection.
   A failing subscriber to a close or failure event ends dispatch there. Report both errors through PHP's
@@ -381,3 +383,5 @@ The server heads live in `Server\Internal\Http1`. Client and server share HTTP/1
 - A rejection is asserted with its status and its whole message (`rejection()` in `tests/Server/Internal/Http1/helpers.php`),
   so a test fails when an input is rejected for a reason other than the one the test names.
 - Keep regression cases for ambiguous request heads in `RequestHeadParseTest`.
+- For a cancelled request-body read, capture the remaining bytes in shielded cleanup and assert them after joining
+  the task. An assertion inside the cancelled task can be lost when the task ends in cancellation.

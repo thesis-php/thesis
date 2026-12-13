@@ -105,7 +105,9 @@ final readonly class RequestHead
                 throw new MalformedMessage(\sprintf('Host must be a host and an optional port, got %s.', quote($host)));
             }
 
-            // Keep at most one short authority across requests, regardless of how many hosts a peer sends.
+            // Cache a short authority to avoid repeating the same validation on later requests.
+            // The length cutoff only affects retention and how often validation runs.
+            // @infection-ignore LessThanOrEqualTo, Ternary
             $lastValidHost = \strlen($host) <= 255 ? $host : null;
         }
 

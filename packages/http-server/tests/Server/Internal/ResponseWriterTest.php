@@ -15,9 +15,11 @@ use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
+use Thesis\Http\Status;
 use Thesis\Io\StringReader;
 use Thesis\Time\FrozenClock;
 use function Thesis\Http\Server\Internal\Http1\requestHead;
+use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -73,6 +75,19 @@ final class ResponseWriterTest
         Assert::same(ResponseWriter::readBody($body, remaining: 4, max: 3), 'xxx');
     }
 
+    public function combinesTheHeadWithAtMostEightKibibytesOfAChunkedBody(): void
+    {
+        $payload = str_repeat('x', 8192);
+        $body = new StubBodyReader(new StringReader($payload . 'y'), null);
+        $output = new RecordingWriter();
+        $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
+        [$head, $bytes] = $writer->encodeHead(new Response(), $body, requestHead('GET / HTTP/1.1'), isPersistent: true);
+
+        $writer->writeResponse($body, $head, $bytes, buffered: true);
+
+        Assert::same($output->bytes, $bytes . "2000\r\n{$payload}\r\n1\r\ny\r\n0\r\n\r\n");
+    }
+
     public function cachesAHeadOnlyUpToOneKibibyte(): void
     {
         $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
@@ -88,6 +103,51 @@ final class ResponseWriterTest
         $large = $response->withHeader('X-Pad', $pad . 'x');
         [$second] = $writer->encodeHead($large, $body, $request, true);
         Assert::notSame($writer->encodeHead($large, $body, $request, true)[0], $second);
+    }
+
+    public function reusesTheHeadForDistinctHeadersWithTheSameFields(): void
+    {
+        $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
+        $request = requestHead('GET / HTTP/1.1');
+        $first = new Response(headers: ['X-Tag' => ['a', 'b']], body: 'abc');
+        $second = new Response(headers: ['X-Tag' => ['a', 'b']], body: 'xyz');
+        Assert::notSame($first->headers, $second->headers);
+
+        [$head] = $writer->encodeHead($first, $first->takeBody(), $request, isPersistent: true);
+        [$cached] = $writer->encodeHead($second, $second->takeBody(), $request, isPersistent: true);
+
+        Assert::same($cached, $head);
+    }
+
+    public function encodesAConnectResponseWithoutReplacingTheCachedGetHead(): void
+    {
+        $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
+        $body = new InMemory('abc');
+        $get = requestHead('GET / HTTP/1.1');
+        $connect = RequestHead::parse("CONNECT example.test:443 HTTP/1.1\r\nHost: example.test:443");
+        $response = new Response(Status::MULTIPLE_CHOICES);
+
+        [$first] = $writer->encodeHead($response, $body, $get, isPersistent: true);
+        [$tunnel] = $writer->encodeHead($response, $body, $connect, isPersistent: true);
+        [$cached] = $writer->encodeHead($response, $body, $get, isPersistent: true);
+
+        Assert::notSame($tunnel, $first);
+        Assert::same($cached, $first);
+    }
+
+    public function writesToASocketWithoutSharedDeadlines(): void
+    {
+        [$socket, $peer] = socketPair();
+        $writer = new ResponseWriter($socket, sec(1), null, new FrozenClock());
+
+        try {
+            $writer->write('body');
+
+            Assert::same($peer->read(4), 'body');
+        } finally {
+            $socket->close();
+            $peer->close();
+        }
     }
 
     /**

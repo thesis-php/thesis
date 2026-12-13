@@ -127,6 +127,37 @@ final readonly class EncodeResponseTest
     }
 
     /**
+     * @param StatusCode $status
+     */
+    #[DataSet([200, 'bytes=0-0'], 'range with a successful response')]
+    #[DataSet([412, null], 'precondition failure without a range')]
+    public function preservesOtherPreEncodedResponses(int $status, ?string $range): void
+    {
+        $headers = ['Accept-Encoding' => '*;q=0'];
+
+        if ($range !== null) {
+            $headers['Range'] = $range;
+        }
+        $request = new Request('GET', '/', $headers);
+        $original = new Response($status, ['accept-ranges' => 'bytes', 'content-encoding' => 'gzip']);
+        $handle = Pipeline::wrap(static fn() => $original, [new EncodeResponse([new Gzip()])]);
+
+        Assert::same($handle($request, $this->context), $original);
+    }
+
+    public function preservesVaryWhenEncodingWeakensAnIfMatchValidator(): void
+    {
+        $request = new Request('GET', '/', ['accept-encoding' => 'gzip', 'if-match' => '"version"']);
+        $original = new Response(headers: ['etag' => '"version"', 'vary' => 'Origin']);
+        $handle = Pipeline::wrap(static fn() => $original, [new EncodeResponse([new Gzip()])]);
+
+        $response = $handle($request, $this->context);
+
+        Assert::same($response->status, Status::PRECONDITION_FAILED);
+        Assert::same($response->headers->get('vary'), 'Origin, Accept-Encoding');
+    }
+
+    /**
      * @param non-empty-string $method
      * @param StatusCode $status
      */

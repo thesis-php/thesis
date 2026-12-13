@@ -9,24 +9,38 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Async\Deferred;
+use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
+use Thesis\Dispatcher;
 use Thesis\Http\Body\Chunks;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
+use Thesis\Http\Server\Event\RequestEnded;
+use Thesis\Http\Server\Event\RequestStarted;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\PrefixedBodyReader;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Server\Stub\TimedReader;
+use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Io\StringReader;
 use Thesis\Io\Writer;
+use Thesis\TestoPlugin\VirtualTime;
+use function Thesis\Async\async;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
 use function Thesis\Http\serverContext;
+use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
 use function Thesis\Net\socketPair;
+use function Thesis\Time\sec;
 
 #[Test]
 final class ConnectionTest
@@ -41,6 +55,212 @@ final class ConnectionTest
         Assert::true($output->isClosed);
         Assert::false($connection->canAcceptNextRequest);
         $connection->run(serverContext(), static fn() => throw new \LogicException('Closed connection reached handler.'));
+    }
+
+    public function stoppingWhileReadingABufferedHeadPreventsTheNextDispatch(): void
+    {
+        $first = "GET /first HTTP/1.1\r\nHost: local\r\n\r\n";
+        $second = "GET /second HTTP/1.1\r\nHost: local\r\n\r\n";
+        $output = new RecordingWriter();
+        /** @var Deferred<null> */
+        $finished = new Deferred();
+        $onEnd = static function (RequestEnded $event) use ($finished) {
+            if ($event->request->uri->getRawPath() === '/first') {
+                $finished->complete(null);
+            }
+        };
+        $connection = new Connection(
+            input: new StringReader($first . $second),
+            output: $output,
+            config: new Config('/test.sock'),
+            requestEnded: new Dispatcher([$onEnd]),
+        );
+        $paths = [];
+
+        async(static function (Group $group) use ($connection, $finished, &$paths) {
+            $group->task(static function () use ($connection, $finished) {
+                $finished->await();
+                $connection->stop();
+            });
+            $connection->run(serverContext(), static function (Request $request) use (&$paths) {
+                $paths[] = $request->uri->getRawPath();
+
+                return new Response();
+            });
+        });
+
+        Assert::same($paths, ['/first']);
+        Assert::false($connection->canAcceptNextRequest);
+    }
+
+    public function stopsAnIdleConnectionAfterAHandlerFails(): void
+    {
+        [$socket, $peer] = socketPair();
+        $connection = new Connection($socket, new RecordingWriter(), new Config(0));
+        $peer->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $expected = new \RuntimeException('Handler failed.');
+
+        $error = thrown(static fn() => $connection->run(serverContext(), static fn() => throw $expected));
+        $connection->stop();
+
+        Assert::same($error, $expected);
+        Assert::true($socket->isClosed);
+    }
+
+    public function ignoresALocalCloseDuringADisconnectProbe(): void
+    {
+        async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $output = new RecordingWriter();
+            $connection = new Connection($socket, $output, new Config(0));
+            $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+            $serving = $group->task(static fn() => $connection->run(serverContext(), static function () use ($socket) {
+                $socket->close();
+                checkpoint();
+
+                return new Response(body: 'handled');
+            }));
+            $connection->task = $serving;
+
+            $serving->await();
+
+            Assert::string($output->bytes)->endsWith("\r\n\r\nhandled");
+            $connection->close();
+        });
+    }
+
+    #[VirtualTime]
+    public function leavesAnInProgressReadWithTheRequestBody(): void
+    {
+        timeout(sec(5), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $output = new RecordingWriter();
+            $connection = new Connection($socket, $output, new Config(0));
+            /** @var Deferred<null> */
+            $entered = new Deferred();
+            $handler = static function (Request $request) use ($entered) {
+                $entered->complete(null);
+
+                return new Response(body: $request->body->readBytes());
+            };
+            $serving = $group->task(static fn() => $connection->run(serverContext(), $handler));
+            $connection->task = $serving;
+            $peer->write("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\nConnection: close\r\n\r\n");
+            $entered->await();
+            $peer->write('ab');
+            $serving->await();
+
+            Assert::string($output->bytes)->endsWith("\r\n\r\nab");
+            $connection->close();
+        }));
+    }
+
+    #[VirtualTime]
+    public function preservesAPipelinedHeadFoundByTheDisconnectProbe(): void
+    {
+        timeout(sec(5), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $output = new RecordingWriter();
+            /** @var Deferred<null> */
+            $entered = new Deferred();
+            $onStart = static function (RequestStarted $event) use ($peer) {
+                if ($event->request->uri->getRawPath() === '/first') {
+                    $wire = "GET /second HTTP/1.1\r\nHost: local\r\n\r\n";
+                    Assert::same($peer->tryWrite($wire), \strlen($wire));
+                }
+            };
+            $connection = new Connection(
+                input: $socket,
+                output: $output,
+                config: new Config(0),
+                requestStarted: new Dispatcher([$onStart]),
+            );
+            $handler = static function (Request $request) use ($entered) {
+                checkpoint();
+
+                if ($request->uri->getRawPath() === '/second') {
+                    Assert::same($request->method, 'GET');
+                    $entered->complete(null);
+                    delay(sec(20));
+                }
+
+                return new Response(body: $request->uri->getRawPath());
+            };
+            $serving = $group->task(static fn() => $connection->run(serverContext(), $handler));
+            $connection->task = $serving;
+            $peer->write("GET /first HTTP/1.1\r\nHost: local\r\n\r\n");
+
+            $entered->await();
+            $peer->closeWrite();
+
+            Assert::instanceOf(thrown($serving->await(...)), TaskCancelled::class);
+            Assert::string($output->bytes)->endsWith("\r\n\r\n/first");
+            $connection->close();
+        }));
+    }
+
+    #[VirtualTime]
+    public function keepsReadingBufferedRequestsAfterThePeerClosesItsWriteSide(): void
+    {
+        async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $output = new RecordingWriter();
+            $connection = new Connection($socket, $output, new Config(0));
+            $peer->write("GET /first HTTP/1.1\r\nHost: local\r\n\r\n"
+                . "GET /second HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+            $peer->closeWrite();
+            $paths = [];
+            $serving = $group->task(static function () use ($connection, &$paths) {
+                $connection->run(serverContext(), static function (Request $request) use (&$paths) {
+                    if ($request->uri->getRawPath() === '/first') {
+                        checkpoint();
+                    }
+                    $paths[] = $request->uri->getRawPath();
+
+                    return new Response();
+                });
+            });
+            $connection->task = $serving;
+
+            Assert::instanceOf(thrown($serving->await(...)), TaskCancelled::class);
+            Assert::same($paths, ['/first', '/second']);
+            $connection->close();
+        });
+    }
+
+    #[VirtualTime]
+    public function keepsWatchingTheSameSocketAcrossKeepAliveRequests(): void
+    {
+        timeout(sec(5), static fn() => async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $connection = new Connection($socket, $socket, new Config(0));
+            $handler = static function (Request $request) {
+                checkpoint();
+
+                return new Response(body: $request->uri->getRawPath());
+            };
+            $serving = $group->task(static fn() => $connection->run(serverContext(), $handler));
+            $connection->task = $serving;
+
+            try {
+                $wire = new Buffer();
+                $peer->write("GET /first HTTP/1.1\r\nHost: local\r\n\r\n");
+                $wire->fillUntil($peer, "\r\n\r\n");
+                $wire->readUntil("\r\n\r\n");
+                $wire->fill($peer, 6);
+                Assert::same($wire->read(6), '/first');
+
+                $peer->write("GET /second HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+                $wire->fillUntil($peer, "\r\n\r\n");
+                $wire->readUntil("\r\n\r\n");
+                $wire->fill($peer, 7);
+                Assert::same($wire->read(7), '/second');
+                $serving->await();
+            } finally {
+                $connection->close();
+                $peer->close();
+            }
+        }));
     }
 
     public function echoesTwoRequests(): void

@@ -44,7 +44,7 @@ final class SocketDeadlines
             checkpoint();
         }
 
-        $key = $this->start($socket);
+        $key = $this->start($socket, now());
 
         try {
             if ($contended) {
@@ -99,14 +99,14 @@ final class SocketDeadlines
         }
     }
 
-    private function start(Socket $socket, ?Duration $start = null): int
+    private function start(Socket $socket, Duration $start): int
     {
         if (!$this->running) {
             $this->group->daemon($this->expire(...), label: 'HTTP socket deadlines');
             $this->running = true;
         }
 
-        $this->waiting[] = [$start ?? now(), $socket];
+        $this->waiting[] = [$start, $socket];
 
         return array_key_last($this->waiting);
     }

@@ -78,6 +78,8 @@ final readonly class FileRanges
         [, $start, $end] = $parts;
 
         if ($start === '') {
+            // If the suffix exceeds PHP_INT_MAX, both forms clamp the negative offset to zero.
+            // @infection-ignore CastInt
             return $end === '' ? null : [max(0, $size - (int) $end), $size - 1];
         }
 

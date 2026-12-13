@@ -68,7 +68,7 @@ final readonly class EncodeResponse implements Middleware
         // The encoded variant has a weak validator, so only the wildcard can satisfy If-Match.
         $match = $request->headers->get('if-match');
 
-        if ($encoder instanceof ContentEncoder && $match !== null && trim($match) !== '*'
+        if ($encoder instanceof ContentEncoder && $match !== null && $match !== '*'
             && $response->headers->has('etag')
             && \in_array($request->method, [Method::GET, Method::HEAD], strict: true)
             && \in_array($response->status, [Status::OK, Status::NOT_MODIFIED], strict: true)) {
@@ -129,6 +129,8 @@ final readonly class EncodeResponse implements Middleware
     private function negotiate(string $field, bool $allowEncoding): null|ContentEncoder|false
     {
         if ($field === '') {
+            // Parsing an empty field also selects identity.
+            // @infection-ignore ReturnRemoval
             return false;
         }
 
@@ -176,7 +178,7 @@ final readonly class EncodeResponse implements Middleware
             $weight = 1.0;
 
             if (isset($parts[1])) {
-                $weight = preg_match('/^q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)$/D', trim($parts[1]), $match) === 1
+                $weight = preg_match('/^q=(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/', trim($parts[1]), $match) === 1
                     ? (float) $match[1]
                     : 0.0;
             }

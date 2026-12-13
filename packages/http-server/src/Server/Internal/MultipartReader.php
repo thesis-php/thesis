@@ -17,6 +17,10 @@ use Thesis\Io\StreamClosed;
  */
 final class MultipartReader
 {
+    // The block size controls buffering while scanning or draining the same bytes.
+    // @infection-ignore DecrementInteger, IncrementInteger
+    private const int READ_SIZE = 8192;
+
     // A virtual CRLF lets the first delimiter use the same scanner as every later delimiter.
     private string $buffer = "\r\n";
 
@@ -42,7 +46,7 @@ final class MultipartReader
             $parameters = self::parameters($contentType ?? '', 'multipart/form-data');
             $boundary = $parameters['boundary'] ?? '';
 
-            if (preg_match("~^[0-9A-Za-z'()+_,./:=? -]{1,70}$~D", $boundary) !== 1 || str_ends_with($boundary, ' ')) {
+            if (preg_match("~^[0-9A-Za-z'()+_,./:=? -]{1,70}\\z~", $boundary) !== 1 || str_ends_with($boundary, ' ')) {
                 throw new InvalidMultipartForm('Invalid multipart boundary.');
             }
 
@@ -62,7 +66,7 @@ final class MultipartReader
     private function iterate(int $maxParts, int $maxHeaderBytes): \Generator
     {
         try {
-            while ($this->readPart(8192) !== null) {
+            while ($this->readPart(self::READ_SIZE) !== null) {
                 // Skip the preamble.
             }
 
@@ -82,11 +86,11 @@ final class MultipartReader
 
                 yield $part;
 
-                while ($part->read(8192) !== null);
+                while ($part->read(self::READ_SIZE) !== null);
             }
 
             // The HTTP body can contain an epilogue after the closing multipart boundary.
-            while ($this->body->read(8192) !== null);
+            while ($this->body->read(self::READ_SIZE) !== null);
         } finally {
             $this->close();
         }
@@ -110,6 +114,8 @@ final class MultipartReader
                     return null;
                 }
 
+                // The rejected marker starts with CRLF. Skipping the LF too only changes the short read size.
+                // @infection-ignore IncrementInteger
                 $offset = 1;
             }
 
@@ -118,7 +124,8 @@ final class MultipartReader
                 $offset = \strlen($this->buffer);
                 $cr = strrpos($this->buffer, "\r");
 
-                if ($cr !== false && $offset - $cr < \strlen($this->marker)
+                // A complete marker would already have been found by strpos().
+                if ($cr !== false && /* @infection-ignore LessThan */ $offset - $cr < \strlen($this->marker)
                     && str_starts_with($this->marker, substr($this->buffer, $cr))) {
                     $offset = $cr;
                 }
@@ -198,7 +205,8 @@ final class MultipartReader
             if (\strlen($this->buffer) >= $limit) {
                 throw new InvalidMultipartForm('The multipart headers exceed their byte limit.');
             }
-            $start = max(0, \strlen($this->buffer) - 3);
+            // Three bytes of overlap can start a split delimiter. A fourth byte only repeats the previous scan.
+            $start = max(0, \strlen($this->buffer) - /* @infection-ignore IncrementInteger */ 3);
             $this->requireMore();
         }
 
@@ -241,6 +249,8 @@ final class MultipartReader
                 throw new InvalidMultipartForm("Duplicate {$expected} parameter.");
             }
             $value = $match[2];
+            // The fixed unescape pattern matches one byte at a time and returns a string.
+            // @infection-ignore CastString
             $parameters[$name] = $value[0] === '"'
                 ? (string) preg_replace('~\\\(.)~s', '$1', substr($value, 1, -1))
                 : $value;
@@ -256,7 +266,7 @@ final class MultipartReader
             return false;
         }
 
-        $bytes = $this->body->read(8192);
+        $bytes = $this->body->read(self::READ_SIZE);
 
         if ($this->closed) {
             throw new StreamClosed('The multipart form is closed.');
@@ -265,6 +275,8 @@ final class MultipartReader
         if ($bytes === null) {
             $this->eof = true;
 
+            // Reporting one more fill at EOF leaves the buffer unchanged and the next fill returns false.
+            // @infection-ignore FalseValue, ReturnRemoval
             return false;
         }
 

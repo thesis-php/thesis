@@ -98,8 +98,6 @@ final class TransportBodyReader extends ExclusiveReader implements BodyReader
         return $this->body->trailers();
     }
 
-    public function close(): void
-    {
-        $this->body->close();
-    }
+    // The connection owns the transport. Closing either HTTP/1 decoder has no effect.
+    public function close(): void {}
 }

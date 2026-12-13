@@ -46,6 +46,8 @@ final class HeadReader
 
         try {
             if ($isKeepAlive && $this->buffer->count() === 0) {
+                // An empty buffer has no readable bytes. Drain releases the storage of the previous request.
+                // @infection-ignore MethodCallRemoval
                 $this->buffer->drain();
                 // Once a byte arrives, the entire remainder shares one deadline.
                 $max = min(16 * 1024, $this->config->maxHeadBytes);
@@ -58,8 +60,11 @@ final class HeadReader
                 }
 
                 // The delimiter is part of the match. Everything after it belongs to the body or the next request.
-                if ($this->lastWire !== null && $this->lastHead !== null && str_starts_with($first, $this->lastWire)) {
-                    $this->buffer->write(substr($first, \strlen($this->lastWire)));
+                $lastWire = $this->lastWire;
+
+                if ($lastWire !== null && str_starts_with($first, $lastWire)) {
+                    \assert($this->lastHead !== null);
+                    $this->buffer->write(substr($first, \strlen($lastWire)));
 
                     return $this->lastHead;
                 }
@@ -80,7 +85,7 @@ final class HeadReader
             $filled = ioTimeoutOr($this->config->headTimeout, function () {
                 $this->buffer->fillUntil($this->input, self::END, $this->config->maxHeadBytes);
 
-                return true;
+                return $this->buffer;
             });
 
             if ($filled === null) {
@@ -105,7 +110,8 @@ final class HeadReader
             );
         }
 
-        $bytes = $this->buffer->readUntil(self::END) ?? throw new \LogicException('The request head is missing.');
+        $bytes = $this->buffer->readUntil(self::END);
+        \assert($bytes !== null);
 
         return $this->parse($bytes);
     }
@@ -121,7 +127,9 @@ final class HeadReader
 
         $wire = $bytes . self::END;
 
-        if ($wire === $this->lastWire && $this->lastHead !== null) {
+        if ($wire === $this->lastWire) {
+            \assert($this->lastHead !== null);
+
             return $this->lastHead;
         }
 

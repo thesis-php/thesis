@@ -96,7 +96,10 @@ final class RouteNode
             $hasRemainder = $node->remainder !== null || $node->remainderExpressions !== [];
 
             if ($literal !== null) {
-                if (!$hasRemainder && ($segment === '' || ($node->parameter === null && $node->expressions === []))) {
+                // A stricter condition only uses the recursive lookup for more literal children.
+                if (!$hasRemainder && (/* @infection-ignore LogicalOr */ $segment === ''
+                    || ($node->parameter === null && $node->expressions === []))
+                ) {
                     $node = $literal;
 
                     continue;
@@ -137,6 +140,8 @@ final class RouteNode
             }
 
             if (!$hasRemainder) {
+                // Without any remainder routes, matchRemainder() also returns null.
+                // @infection-ignore ReturnRemoval
                 return null;
             }
 

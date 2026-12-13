@@ -114,6 +114,8 @@ final readonly class StaticFiles
             return $context->errorHandler->handleError(Status::NOT_FOUND, $request);
         }
 
+        // The filesystem resolves the same path if the root and name supply consecutive separators.
+        // @infection-ignore DecrementInteger, UnwrapSubstr
         return $this->serve(substr($path, 1), $request, $context);
     }
 
@@ -141,6 +143,8 @@ final readonly class StaticFiles
                 if ($candidate !== false && str_starts_with($candidate, $prefix) && is_file($candidate)) {
                     $file = $candidate;
                     $name = $index;
+                    // Once $file is a regular file, further lookups beneath it cannot find an index.
+                    // @infection-ignore Break_
                     break;
                 }
             }
@@ -161,14 +165,15 @@ final readonly class StaticFiles
 
         $version = $this->cache->lookup($opened);
         $etag = $version->etag;
-        $modified = min($opened->modified, time());
+        $now = time();
+        $modified = min($opened->modified, $now);
         $headers = [
             'Accept-Ranges' => 'bytes',
             'ETag' => $etag,
             'Last-Modified' => gmdate(FilePreconditions::DATE_FORMAT, $modified),
         ];
 
-        $condition = FilePreconditions::evaluate($request, $etag, $modified);
+        $condition = FilePreconditions::evaluate($request, $etag, $modified, $now);
 
         if ($condition === Status::PRECONDITION_FAILED) {
             return $context->errorHandler->handleError($condition, $request)->withHeader('Accept-Ranges', 'bytes');
