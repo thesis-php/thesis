@@ -19,6 +19,42 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class VirtualTimeTest
 {
+    public function interruptingADelayReleasesItsFiberBeforeTheDeadline(): void
+    {
+        $fiber = new \Fiber(static function () {
+            try {
+                delay(sec(60));
+            } catch (\DomainException) {
+                return;
+            }
+
+            Assert::fail('The timer expired before the interruption.');
+        });
+        $fiber->start();
+        $reference = \WeakReference::create($fiber);
+        $fiber->throw(new \DomainException());
+        unset($fiber);
+        gc_collect_cycles();
+        Assert::null($reference->get());
+    }
+
+    public function aShieldedTimerSurvivesCollectionWithoutACancellableWait(): void
+    {
+        $finished = false;
+        virtualTime(static function () use (&$finished) {
+            async(static function (Group $group) use (&$finished) {
+                $group->task(static function () use (&$finished) {
+                    shield(static fn() => delay(sec(2)));
+                    $finished = true;
+                });
+                delay(sec(1));
+                gc_collect_cycles();
+            });
+        });
+
+        Assert::true($finished);
+    }
+
     public function theLastVirtualCallRestoresRealTimeAfterAnException(): void
     {
         $clock = new Internal\Loop\Clock();

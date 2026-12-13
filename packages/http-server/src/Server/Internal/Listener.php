@@ -176,6 +176,9 @@ final class Listener
 
     private function accept(Group $group, ?SocketDeadlines $idle, ?SocketDeadlines $writes): void
     {
+        // run() owns the listener until the group joins its last connection.
+        $owner = \WeakReference::create($this);
+
         while (!$this->socketListener->isClosed) {
             if ($this->connections->count() >= $this->maxConnections) {
                 $this->slotAvailable = new Deferred();
@@ -207,16 +210,22 @@ final class Listener
             );
             $this->connections[$connection] = $socket;
             $connection->task = $group->daemon(
-                body: fn() => $this->serveConnection($socket, $connection),
+                body: static fn() => self::serveConnection($owner, $socket, $connection),
                 label: 'HTTP connection',
             );
         }
     }
 
-    private function serveConnection(Socket $socket, Connection $connection): void
+    /**
+     * @param \WeakReference<self> $owner
+     */
+    private static function serveConnection(\WeakReference $owner, Socket $socket, Connection $connection): void
     {
+        $listener = $owner->get();
+        \assert($listener !== null);
+
         try {
-            $this->connectionAccepted?->dispatch(new Event\ConnectionAccepted(
+            $listener->connectionAccepted?->dispatch(new Event\ConnectionAccepted(
                 localAddress: $socket->localAddress,
                 remoteAddress: $socket->remoteAddress,
             ));
@@ -225,46 +234,60 @@ final class Listener
                 return;
             }
 
-            $tls = $this->tls;
+            $tls = $listener->tls;
 
-            if ($tls !== null && !$this->negotiateTls($socket, $tls)) {
+            if ($tls !== null && !$listener->negotiateTls($socket, $tls)) {
                 return;
             }
 
+            // The fiber can wait here for the entire keep-alive interval.
+            // Keeping the listener on its stack would let GC reach every other connection.
+            $context = $listener->context;
+            $handler = $listener->handler;
+            $trustedProxy = $listener->trustedProxy;
+            $decoders = $listener->decoders;
+            $requestIdGenerator = $listener->requestIdGenerator;
+            unset($listener);
+
             $connection->run(
-                context: $this->context,
-                handler: $this->handler,
+                context: $context,
+                handler: $handler,
                 scheme: $socket->tls === null ? 'http' : 'https',
-                fromTrustedProxy: $this->trustedProxy?->matches($socket->remoteAddress) ?? false,
-                decoders: $this->decoders,
-                requestIdGenerator: $this->requestIdGenerator,
+                fromTrustedProxy: $trustedProxy?->matches($socket->remoteAddress) ?? false,
+                decoders: $decoders,
+                requestIdGenerator: $requestIdGenerator,
             );
         } catch (Cancelled $cancelled) {
             // The task already records its cancellation. Either exit runs the same connection cleanup.
             // @infection-ignore Throw_
             throw $cancelled;
         } catch (\Throwable $error) {
-            if (!($error instanceof SocketClosed && $this->socketListener->isClosed)) {
-                $this->notifyConnectionEnd(new Event\ConnectionHandlingFailed(
+            $listener = $owner->get();
+            \assert($listener !== null);
+
+            if (!($error instanceof SocketClosed && $listener->socketListener->isClosed)) {
+                $listener->notifyConnectionEnd(new Event\ConnectionHandlingFailed(
                     localAddress: $socket->localAddress,
                     remoteAddress: $socket->remoteAddress,
                     error: $error,
                 ));
             }
         } finally {
+            $listener = $owner->get();
+            \assert($listener !== null);
             $connection->close();
-            unset($this->connections[$connection]);
+            unset($listener->connections[$connection]);
 
-            if ($this->slotAvailable !== null && !$this->slotAvailable->isDone) {
-                $this->slotAvailable->complete(null);
+            if ($listener->slotAvailable !== null && !$listener->slotAvailable->isDone) {
+                $listener->slotAvailable->complete(null);
             }
 
-            if ($this->connections->count() === 0) {
-                $this->drained?->complete(null);
+            if ($listener->connections->count() === 0) {
+                $listener->drained?->complete(null);
             }
 
-            if ($this->connectionClosed !== null) {
-                $this->notifyConnectionEnd(new Event\ConnectionClosed(
+            if ($listener->connectionClosed !== null) {
+                $listener->notifyConnectionEnd(new Event\ConnectionClosed(
                     localAddress: $socket->localAddress,
                     remoteAddress: $socket->remoteAddress,
                 ));

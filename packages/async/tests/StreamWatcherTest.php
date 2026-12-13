@@ -16,6 +16,37 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class StreamWatcherTest
 {
+    public function aReaderSurvivesCollectionUntilReadinessAndReleasesItsTask(): void
+    {
+        [$stream, $peer] = socketPair();
+        $watcher = new StreamWatcher($stream);
+
+        try {
+            $reference = async(static function (Group $group) use ($watcher, $peer) {
+                // The Group argument and the extra require frame reproduce premature collection on PHP 8.6.
+                $task = $group->task(static function (Group $reader) use ($watcher) {
+                    Assert::true(require __DIR__ . '/fixtures/readable.inc');
+                });
+                $reference = \WeakReference::create($task);
+                unset($task);
+                $group->task(static function () use ($peer, $reference) {
+                    gc_collect_cycles();
+                    Assert::instanceOf($reference->get(), Task::class);
+                    fwrite($peer, 'x');
+                });
+
+                return $reference;
+            });
+
+            gc_collect_cycles();
+            Assert::null($reference->get());
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
     public function aReadCallbackSeesPhpReadAheadByDefault(): void
     {
         [$stream, $peer] = socketPair();

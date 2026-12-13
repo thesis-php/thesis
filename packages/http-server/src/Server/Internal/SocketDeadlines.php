@@ -25,12 +25,22 @@ final class SocketDeadlines
      */
     private array $waiting = [];
 
+    /**
+     * The listener keeps the group alive until all socket operations finish.
+     * A strong link here would connect every pending read to every child in the group.
+     *
+     * @var \WeakReference<Group>
+     */
+    private readonly \WeakReference $group;
+
     private bool $running = false;
 
     public function __construct(
-        private readonly Group $group,
+        Group $group,
         private readonly Duration $timeout,
-    ) {}
+    ) {
+        $this->group = \WeakReference::create($group);
+    }
 
     /**
      * @param positive-int $max
@@ -102,7 +112,9 @@ final class SocketDeadlines
     private function start(Socket $socket, Duration $start): int
     {
         if (!$this->running) {
-            $this->group->daemon($this->expire(...), label: 'HTTP socket deadlines');
+            $group = $this->group->get();
+            \assert($group !== null);
+            $group->daemon($this->expire(...), label: 'HTTP socket deadlines');
             $this->running = true;
         }
 

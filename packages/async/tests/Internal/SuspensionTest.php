@@ -16,11 +16,28 @@ use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
+use function Thesis\Async\virtualTime;
 use function Thesis\Time\sec;
 
 #[Test]
 final class SuspensionTest
 {
+    public function aTimerKeepsATaskStartedFromAnUnreferencedFiberAlive(): void
+    {
+        virtualTime(static function () {
+            $finished = false;
+            new \Fiber(static function () use (&$finished) {
+                async(static fn() => delay(sec(2)));
+                $finished = true;
+            })->start();
+
+            delay(sec(1));
+            gc_collect_cycles();
+            delay(sec(2));
+            Assert::true($finished);
+        });
+    }
+
     public function cancellationBetweenSelectingTheScopeAndRegisteringTheWaitDoesNotPark(): void
     {
         $checked = false;

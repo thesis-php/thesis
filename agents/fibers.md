@@ -27,3 +27,27 @@ The model of tasks, scopes and cancellation is in `packages/async/README.md`.
   Compare sets (sort before comparing) or move the events to different times. A failure prints the seed
   for replay with `THESIS_SEED`. When a test needs FIFO, put `#[RandomizeSchedule]` only on methods
   that allow shuffled work.
+
+## Ownership across waits and cycle collection
+
+- Trace strong references in both directions before changing a wait, a task body or a shared registry.
+  Include bound closures, method receivers, locals on suspended stacks and callbacks stored by timers.
+  A single connection can reach all its peers through its listener or a deadline queue's group.
+  Keep ownership with the group or service. Pass a worker only the values it needs while suspended.
+  A static closure still retains every captured object. Release temporary references before yielding.
+- Use a weak reference only when an independent owner keeps the target alive until wake or cancellation.
+  Check the whole path back to a live root. A task and its suspended fiber can form an unreachable cycle.
+  Stream and timer waits must keep their fibers alive even in a shield or a user-created fiber. On PHP 8.6
+  we saw collection unwind a live task suspended in a required file when its stream held only a weak wait.
+  Keep those fibers in a separate table for the duration of the wait and remove them in `finally`.
+  Never put arbitrary waits there. A cycle with no external owner must remain collectible.
+  Test collection while suspended, wake, cancellation and release after completion. Drop spare handles first.
+- PHP can mark a method receiver as a possible cycle root even when the method returns immediately.
+  Releasing a local copy of a shared object can do the same. For example, write to the task map directly
+  through its static property. Copying the map into a local and unsetting it on task start or finish
+  lets an unrelated task trigger a scan of all the workers.
+  Measure the next collection separately from the operation. Zero objects collected can still mean a full
+  traversal. Check independent paths through stream watchers, timers, task maps and service registries.
+  When investigating scaling, vary the idle population while holding active work fixed. Compare an idle
+  tick, one operation on an existing connection and opening a new connection. Keep the measuring task
+  independent of the service. Report GC time separately from request latency.

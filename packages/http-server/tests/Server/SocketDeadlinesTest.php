@@ -33,6 +33,18 @@ use function Thesis\Time\sec;
 #[Covers(SocketDeadlines::class)]
 final class SocketDeadlinesTest
 {
+    public function keepingDeadlinesDoesNotKeepTheFinishedGroupAlive(): void
+    {
+        [$deadlines, $owner] = async(static fn(Group $group) => [
+            new SocketDeadlines($group, sec(3)),
+            \WeakReference::create($group),
+        ]);
+
+        gc_collect_cycles();
+        Assert::null($owner->get());
+        unset($deadlines);
+    }
+
     public function aContendedIdleReadReturnsNullAtImmediateEof(): void
     {
         async(static function (Group $group) {

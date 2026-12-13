@@ -16,6 +16,15 @@ namespace Thesis\Async\Internal;
  */
 final class Suspension
 {
+    /**
+     * Stream and timer registrations must keep their fibers alive, even across collection.
+     * Store those fibers outside the loop's object graph so polling cannot reach every waiting stack.
+     * Other waits can become unreachable as a cycle and must stay collectible.
+     *
+     * @var array<int, \Fiber<*, *, *, *>>
+     */
+    private static array $loopFibers = [];
+
     public int $id {
         get => spl_object_id($this);
     }
@@ -29,6 +38,7 @@ final class Suspension
 
     public function __construct(
         private ?Task $target = null,
+        private readonly bool $loopWait = false,
     ) {}
 
     /**
@@ -47,6 +57,11 @@ final class Suspension
             if ($this->fiber === null) {
                 LOOP->runUntil(fn() => $this->isFinished);
             } else {
+                if ($this->loopWait) {
+                    self::$loopFibers[$this->id] = $this->fiber;
+                    $this->fiber = null;
+                }
+
                 Tracer::$active?->taskSuspended($this->target);
                 $this->target = null;
 
@@ -58,7 +73,12 @@ final class Suspension
             }
         } finally {
             $this->isFinished = true;
-            $this->fiber = null;
+
+            if ($this->loopWait) {
+                unset(self::$loopFibers[$this->id]);
+            } else {
+                $this->fiber = null;
+            }
         }
     }
 
@@ -70,7 +90,7 @@ final class Suspension
     public function resumeFiber(): void
     {
         $this->isFinished = true;
-        $this->fiber?->resume();
+        ($this->fiber ?? self::$loopFibers[$this->id] ?? null)?->resume();
     }
 
     /**
@@ -83,7 +103,7 @@ final class Suspension
             return false;
         }
 
-        if ($this->fiber !== null) {
+        if ($this->fiber !== null || isset(self::$loopFibers[$this->id])) {
             LOOP->queue($this);
         }
 
