@@ -1,0 +1,6 @@
+{"arm":"main","n":200,"result":"ok"}
+{"arm":"fast","n":200,"result":"ok"}
+{"arm":"weak","n":200,"result":"ok"}
+{"arm":"direct","n":200,"result":"ok"}
+{"arm":"numeric","n":200,"result":"ok"}
+{"arm":"flat","n":200,"result":"ok"}

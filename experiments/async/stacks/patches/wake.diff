@@ -1,0 +1,33 @@
+diff --git a/packages/async/src/Internal/Suspension.php b/packages/async/src/Internal/Suspension.php
+index fb5d339..a1c8a5e 100644
+--- a/packages/async/src/Internal/Suspension.php
++++ b/packages/async/src/Internal/Suspension.php
+@@ -105,6 +105,9 @@ final class Suspension
+ 
+         if ($this->fiber !== null || isset(self::$loopFibers[$this->id])) {
+             LOOP->queue($this);
++            if ($this->fiber !== null) {
++                (TASKS[$this->fiber] ?? null)?->queued($this);
++            }
+         }
+ 
+         $this->isFinished = true;
+diff --git a/packages/async/src/Internal/Task.php b/packages/async/src/Internal/Task.php
+index 9a4a274..8953c20 100644
+--- a/packages/async/src/Internal/Task.php
++++ b/packages/async/src/Internal/Task.php
+@@ -393,6 +393,14 @@ final class Task implements TaskI, Group
+         return $child;
+     }
+ 
++    // The queue now owns the wait. Cancellation is checked when waitFor returns.
++    public function queued(Suspension $suspension): void
++    {
++        if ($this->suspension === $suspension) {
++            $this->suspension = null;
++        }
++    }
++
+     public function waitFor(Suspension $suspension): void
+     {
+         if ($this->isShielded) {

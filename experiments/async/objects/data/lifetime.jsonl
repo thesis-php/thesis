@@ -1,0 +1,4 @@
+{"arm":"main","n":200,"result":"ok"}
+{"arm":"small","n":200,"result":"ok"}
+{"arm":"named","n":200,"result":"ok"}
+{"arm":"sparse","n":200,"result":"ok"}

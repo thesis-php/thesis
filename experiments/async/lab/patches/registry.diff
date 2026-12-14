@@ -1,0 +1,195 @@
+diff -ruN main/packages/async/src/Internal/Children.php registry/packages/async/src/Internal/Children.php
+--- a/packages/async/src/Internal/Children.php
++++ b/packages/async/src/Internal/Children.php
+@@ -12,12 +12,12 @@
+ final class Children
+ {
+     /**
+-     * @var array<int, Task>
++     * @var array<int, int|Task>
+      */
+     private array $tasks = [];
+ 
+     /**
+-     * @var array<int, Task>
++     * @var array<int, int|Task>
+      */
+     private array $daemons = [];
+ 
+@@ -36,14 +36,54 @@
+         get => $this->daemons !== [];
+     }
+ 
++    private static array $owners = [];
++    private static array $live = [];
++
++    public function __construct(private ?int $tree)
++    {
++        if ($tree !== null) {
++            self::$owners[$tree][spl_object_id($this)] = $this;
++        }
++    }
++
++    public function detach(): void
++    {
++        if ($this->tree !== null) {
++            unset(self::$owners[$this->tree][spl_object_id($this)]);
++        }
++    }
++
++    // Restore direct ownership on exceptional exit from the synchronous root.
++    public static function release(int $tree): void
++    {
++        foreach (self::$live[$tree] ?? [] as $child) {
++            $child->restoreOwnership();
++        }
++        foreach (self::$owners[$tree] ?? [] as $owner) {
++            foreach ($owner->tasks as $id => $_) {
++                $owner->tasks[$id] = self::$live[$tree][$id];
++            }
++            foreach ($owner->daemons as $id => $_) {
++                $owner->daemons[$id] = self::$live[$tree][$id];
++            }
++            $owner->tree = null;
++        }
++        unset(self::$owners[$tree], self::$live[$tree]);
++    }
++
+     public function add(Task $child, bool $daemon): void
+     {
+         $this->isCancellationRequested = false;
+ 
++        $id = spl_object_id($child);
++        if ($this->tree !== null) {
++            self::$live[$this->tree][$id] = $child;
++        }
++
+         if ($daemon) {
+-            $this->daemons[spl_object_id($child)] = $child;
++            $this->daemons[$id] = $this->tree === null ? $child : $id;
+         } else {
+-            $this->tasks[spl_object_id($child)] = $child;
++            $this->tasks[$id] = $this->tree === null ? $child : $id;
+         }
+     }
+ 
+@@ -52,6 +92,10 @@
+         $id = spl_object_id($child);
+         unset($this->tasks[$id], $this->daemons[$id]);
+ 
++        if ($this->tree !== null) {
++            unset(self::$live[$this->tree][$id]);
++        }
++
+         if ($child->error !== null) {
+             $this->unhandledChildFailures[$id] = $child;
+         }
+@@ -89,11 +133,11 @@
+         $this->isCancellationRequested = true;
+ 
+         foreach ($this->tasks as $task) {
+-            $task->cancelExplicitly(CancelCause::CancelChildren, $by);
++            (\is_int($task) ? self::$live[$this->tree][$task] : $task)->cancelExplicitly(CancelCause::CancelChildren, $by);
+         }
+ 
+         foreach ($this->daemons as $daemon) {
+-            $daemon->cancelExplicitly(CancelCause::CancelChildren, $by);
++            (\is_int($daemon) ? self::$live[$this->tree][$daemon] : $daemon)->cancelExplicitly(CancelCause::CancelChildren, $by);
+         }
+     }
+ 
+@@ -110,11 +154,11 @@
+         $this->isCancellationRequested = true;
+ 
+         foreach ($this->tasks as $task) {
+-            $task->requestCancellation($cause, $by);
++            (\is_int($task) ? self::$live[$this->tree][$task] : $task)->requestCancellation($cause, $by);
+         }
+ 
+         foreach ($this->daemons as $daemon) {
+-            $daemon->requestCancellation($cause, $by);
++            (\is_int($daemon) ? self::$live[$this->tree][$daemon] : $daemon)->requestCancellation($cause, $by);
+         }
+     }
+ }
+diff -ruN main/packages/async/src/Internal/Task.php registry/packages/async/src/Internal/Task.php
+--- a/packages/async/src/Internal/Task.php
++++ b/packages/async/src/Internal/Task.php
+@@ -40,10 +40,22 @@
+     {
+         $task = self::start($body, $label);
+ 
++        $root = \Fiber::getCurrent() === null;
++        if ($root) {
++            $task->tree = spl_object_id($task);
++        }
++
+         try {
+-            return $task->await();
++            try {
++                return $task->await();
++            } finally {
++                $task->cancelAndJoinIfRunning();
++            }
+         } finally {
+-            $task->cancelAndJoinIfRunning();
++            if ($root) {
++                Children::release(spl_object_id($task));
++                $task->tree = null;
++            }
+         }
+     }
+ 
+@@ -135,6 +147,8 @@
+      */
+     private array $joinSuspensions = [];
+ 
++    private ?int $tree = null;
++
+     private ?Children $children = null;
+ 
+     /**
+@@ -171,12 +185,18 @@
+         ?Duration $limit,
+     ) {
+         $this->parent = $parent === null ? null : \WeakReference::create($parent);
++        $this->tree = $parent?->tree;
+         $this->deadline = $parent?->deadline;
+         inheritScopedValues($this);
+         LOOP->queue($this);
+         Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
+     }
+ 
++    public function restoreOwnership(): void
++    {
++        $this->tree = null;
++    }
++
+     public function remaining(): ?Duration
+     {
+         if ($this->deadline === null || $this->isShielded) {
+@@ -381,7 +401,7 @@
+         }
+ 
+         $child = new self($body, $this, $daemon, $label, $limit);
+-        $this->children ??= new Children();
++        $this->children ??= new Children($this->tree);
+         $this->children->add($child, $daemon);
+ 
+         return $child;
+@@ -509,6 +529,7 @@
+ 
+         if ($this->children !== null) {
+             $this->error = $this->children->collectFailures($this->error);
++            $this->children->detach();
+             $this->children = null;
+         }
+ 
+@@ -541,6 +562,7 @@
+ 
+         $this->parent?->get()?->onChildFinished($this);
+         $this->parent = null;
++        $this->tree = null;
+     }
+ 
+     private function onChildFinished(self $child): void

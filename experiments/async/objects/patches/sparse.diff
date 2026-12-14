@@ -1,0 +1,631 @@
+diff --git a/packages/async/src/Internal/Children.php b/packages/async/src/Internal/Children.php
+deleted file mode 100644
+index 47bf152..0000000
+--- a/packages/async/src/Internal/Children.php
++++ /dev/null
+@@ -1,120 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Thesis\Async\Internal;
+-
+-use Thesis\Async\Event\CancelCause;
+-
+-/**
+- * @internal
+- */
+-final class Children
+-{
+-    /**
+-     * @var array<int, Task>
+-     */
+-    private array $tasks = [];
+-
+-    /**
+-     * @var array<int, Task>
+-     */
+-    private array $daemons = [];
+-
+-    /**
+-     * @var array<int, Task> in completion order
+-     */
+-    private array $unhandledChildFailures = [];
+-
+-    private bool $isCancellationRequested = false;
+-
+-    public bool $hasTasks {
+-        get => $this->tasks !== [];
+-    }
+-
+-    public bool $hasDaemons {
+-        get => $this->daemons !== [];
+-    }
+-
+-    public function add(Task $child, bool $daemon): void
+-    {
+-        $this->isCancellationRequested = false;
+-
+-        if ($daemon) {
+-            $this->daemons[spl_object_id($child)] = $child;
+-        } else {
+-            $this->tasks[spl_object_id($child)] = $child;
+-        }
+-    }
+-
+-    public function remove(Task $child): void
+-    {
+-        $id = spl_object_id($child);
+-        unset($this->tasks[$id], $this->daemons[$id]);
+-
+-        if ($child->error !== null) {
+-            $this->unhandledChildFailures[$id] = $child;
+-        }
+-    }
+-
+-    public function acknowledgeFailure(Task $child): void
+-    {
+-        unset($this->unhandledChildFailures[spl_object_id($child)]);
+-    }
+-
+-    public function collectFailures(?\Throwable $primary): ?\Throwable
+-    {
+-        foreach ($this->unhandledChildFailures as $child) {
+-            $error = $child->error;
+-            \assert($error !== null);
+-
+-            $primary = combineFailures($primary, $error);
+-        }
+-
+-        $this->unhandledChildFailures = [];
+-
+-        return $primary;
+-    }
+-
+-    public function cancelExplicitly(?Task $by): void
+-    {
+-        if ($this->isCancellationRequested) {
+-            // Every child already ignores repeated cancellation. Skip a second walk.
+-            // @infection-ignore ReturnRemoval
+-            return;
+-        }
+-
+-        // The flag only saves another walk through children already cancelled.
+-        // @infection-ignore TrueValue
+-        $this->isCancellationRequested = true;
+-
+-        foreach ($this->tasks as $task) {
+-            $task->cancelExplicitly(CancelCause::CancelChildren, $by);
+-        }
+-
+-        foreach ($this->daemons as $daemon) {
+-            $daemon->cancelExplicitly(CancelCause::CancelChildren, $by);
+-        }
+-    }
+-
+-    public function requestCancellation(CancelCause $cause, ?Task $by): void
+-    {
+-        if ($this->isCancellationRequested) {
+-            // Every child already ignores repeated cancellation. Skip a second walk.
+-            // @infection-ignore ReturnRemoval
+-            return;
+-        }
+-
+-        // The flag only saves another walk through children already cancelled.
+-        // @infection-ignore TrueValue
+-        $this->isCancellationRequested = true;
+-
+-        foreach ($this->tasks as $task) {
+-            $task->requestCancellation($cause, $by);
+-        }
+-
+-        foreach ($this->daemons as $daemon) {
+-            $daemon->requestCancellation($cause, $by);
+-        }
+-    }
+-}
+diff --git a/packages/async/src/Internal/Loop/WorkerPool.php b/packages/async/src/Internal/Loop/WorkerPool.php
+deleted file mode 100644
+index cd39456..0000000
+--- a/packages/async/src/Internal/Loop/WorkerPool.php
++++ /dev/null
+@@ -1,50 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Thesis\Async\Internal\Loop;
+-
+-use Thesis\Async\Internal\Task;
+-
+-/**
+- * @internal
+- */
+-final class WorkerPool
+-{
+-    private const int MAX_IDLE_FIBERS = 128;
+-
+-    /**
+-     * @var list<\Fiber<Task|self, Task, void, mixed>>
+-     */
+-    private array $idleFibers = [];
+-
+-    public function run(Task $task): void
+-    {
+-        $fiber = array_pop($this->idleFibers);
+-
+-        if ($fiber !== null) {
+-            $fiber->resume($task);
+-
+-            return;
+-        }
+-
+-        new \Fiber(static function (Task $task, self $pool) {
+-            while (true) {
+-                $task->run();
+-                unset($task);
+-
+-                if (\count($pool->idleFibers) >= self::MAX_IDLE_FIBERS) {
+-                    return;
+-                }
+-
+-                /** @var \Fiber<Task|self, Task, void, mixed> */
+-                $fiber = \Fiber::getCurrent();
+-                $pool->idleFibers[] = $fiber;
+-                unset($fiber);
+-
+-                /** @var Task */
+-                $task = \Fiber::suspend();
+-            }
+-        })->start($task, $this);
+-    }
+-}
+diff --git a/packages/async/src/Internal/Loop.php b/packages/async/src/Internal/Loop.php
+index f6d331d..87e94d5 100644
+--- a/packages/async/src/Internal/Loop.php
++++ b/packages/async/src/Internal/Loop.php
+@@ -14,7 +14,6 @@ use Thesis\Async\Internal\Loop\Clock;
+ use Thesis\Async\Internal\Loop\Signals;
+ use Thesis\Async\Internal\Loop\Streams;
+ use Thesis\Async\Internal\Loop\Timers;
+-use Thesis\Async\Internal\Loop\WorkerPool;
+ use Time\Duration;
+ use const Thesis\Time\ZERO_DURATION;
+ 
+@@ -36,7 +35,10 @@ final class Loop
+      */
+     public private(set) string $tickId = 'a';
+ 
+-    private readonly WorkerPool $workers;
++    private const int MAX_IDLE_WORKERS = 128;
++
++    /** @var list<\Fiber> Workers must not capture the loop or each other. */
++    private static array $idleWorkers = [];
+ 
+     private readonly Timers $timers;
+ 
+@@ -67,7 +69,6 @@ final class Loop
+         $this->streams = new Streams($this->poll);
+         $this->queue = new \SplQueue();
+         $this->timers = new Timers();
+-        $this->workers = new WorkerPool();
+     }
+ 
+     public function now(): Duration
+@@ -142,6 +143,12 @@ final class Loop
+         return $this->timers->cancel($id) || $this->streams->cancel($id) || $this->signals->cancel($id);
+     }
+ 
++    /** Outside a task, or when joining cleanup, cancellation cannot interrupt the wait. */
++    public function waitFor(Suspension $suspension): void
++    {
++        $suspension->suspend();
++    }
++
+     public function tick(): void
+     {
+         $this->runUntil(static fn() => true);
+@@ -221,7 +228,7 @@ final class Loop
+             $work = $this->queue->dequeue();
+ 
+             if ($work instanceof Task) {
+-                $this->workers->run($work);
++                self::runTask($work);
+             } elseif ($work instanceof Suspension) {
+                 $work->resumeFiber();
+             } else {
+@@ -232,6 +239,32 @@ final class Loop
+         }
+     }
+ 
++    private static function runTask(Task $task): void
++    {
++        $worker = array_pop(self::$idleWorkers);
++        if ($worker === null) {
++            static $work = self::work(...);
++            new \Fiber($work)->start($task);
++        } else {
++            $worker->resume($task);
++        }
++    }
++
++    private static function work(Task $task): void
++    {
++        while (true) {
++            $task->run();
++            unset($task);
++
++            if (\count(self::$idleWorkers) >= self::MAX_IDLE_WORKERS) {
++                return;
++            }
++
++            self::$idleWorkers[] = \Fiber::getCurrent();
++            $task = \Fiber::suspend();
++        }
++    }
++
+     private function poll(bool $wait): void
+     {
+         $this->streams->flush();
+diff --git a/packages/async/src/Internal/Main.php b/packages/async/src/Internal/Main.php
+deleted file mode 100644
+index 265fe6e..0000000
+--- a/packages/async/src/Internal/Main.php
++++ /dev/null
+@@ -1,18 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Thesis\Async\Internal;
+-
+-/**
+- * @internal
+- */
+-enum Main implements Scope
+-{
+-    case Instance;
+-
+-    public function waitFor(Suspension $suspension): void
+-    {
+-        $suspension->suspend();
+-    }
+-}
+diff --git a/packages/async/src/Internal/Scope.php b/packages/async/src/Internal/Scope.php
+deleted file mode 100644
+index be083e3..0000000
+--- a/packages/async/src/Internal/Scope.php
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-namespace Thesis\Async\Internal;
+-
+-/**
+- * @internal
+- * @phpstan-sealed Main|Task
+- */
+-interface Scope
+-{
+-    public function waitFor(Suspension $suspension): void;
+-}
+diff --git a/packages/async/src/Internal/Task.php b/packages/async/src/Internal/Task.php
+index 5999d3c..213df1c 100644
+--- a/packages/async/src/Internal/Task.php
++++ b/packages/async/src/Internal/Task.php
+@@ -20,7 +20,7 @@ use const Thesis\Time\ZERO_DURATION;
+  * @template-covariant T = mixed
+  * @implements TaskI<T>
+  */
+-final class Task implements TaskI, Group, Scope
++final class Task implements TaskI, Group
+ {
+     /**
+      * Write directly to the same map that current() reads. Releasing a local copy on each
+@@ -100,7 +100,7 @@ final class Task implements TaskI, Group, Scope
+             }
+ 
+             // Cancellation already reaches this child through its owner. Only completion should wake the join.
+-            $task->join(Main::Instance, $task->parent !== null);
++            $task->join(LOOP, $task->parent !== null);
+         } finally {
+             if ($timerId !== null) {
+                 LOOP->cancel($timerId);
+@@ -135,7 +135,16 @@ final class Task implements TaskI, Group, Scope
+      */
+     private array $joinSuspensions = [];
+ 
+-    private ?Children $children = null;
++    /** @var array<int, self> Unfinished ordinary children. */
++    private array $children = [];
++
++    /** @var array<int, self> Cancel these once the ordinary children finish. */
++    private array $daemons = [];
++
++    /** @var array<int, self> Keep failed children alive in completion order until acknowledged. */
++    private array $failures = [];
++
++    private bool $childrenCancelled = false;
+ 
+     /**
+      * @var T|null
+@@ -172,7 +181,9 @@ final class Task implements TaskI, Group, Scope
+     ) {
+         $this->parent = $parent === null ? null : \WeakReference::create($parent);
+         $this->deadline = $parent?->deadline;
+-        inheritScopedValues($this);
++        if (\count(SCOPED_VALUES) !== 0) {
++            inheritScopedValues($this);
++        }
+         LOOP->queue($this);
+         Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
+     }
+@@ -188,35 +199,41 @@ final class Task implements TaskI, Group, Scope
+ 
+     public function run(): void
+     {
+-        self::$tasks[fiberKey()] = $this;
++        self::$tasks[\Fiber::getCurrent()] = $this;
+         Tracer::$active?->taskStarted($this);
+ 
++        // Only the running worker needs the closure and the objects it captures.
++        $body = $this->body;
++        unset($this->body);
++
+         try {
+             try {
+                 $this->throwIfCancelled();
+-                $this->result = ($this->body)($this);
++                $this->result = $body($this);
+             } catch (\Throwable $error) {
+                 $this->recordFailure($error);
+             } finally {
+                 // A destructor owned by the body can suspend or fail before the task completes.
+-                unset($this->body);
++                unset($body);
+             }
+         } catch (\Throwable $error) {
+             $this->recordFailure($error);
+         } finally {
+             try {
+-                SCOPED_VALUES->offsetUnset($this);
++                if (\count(SCOPED_VALUES) !== 0) {
++                    SCOPED_VALUES->offsetUnset($this);
++                }
+             } catch (\Throwable $error) {
+                 $this->recordFailure($error);
+             } finally {
+-                unset(self::$tasks[fiberKey()]);
++                unset(self::$tasks[\Fiber::getCurrent()]);
+             }
+         }
+ 
+         $this->isBodyFinished = true;
+         Tracer::$active?->taskBodyEnded($this, $this->error);
+ 
+-        if ($this->children?->hasTasks !== true) {
++        if ($this->children === []) {
+             $this->finishAfterTasks();
+         }
+     }
+@@ -266,19 +283,34 @@ final class Task implements TaskI, Group, Scope
+ 
+     public function cancel(): void
+     {
+-        $this->cancelExplicitly(CancelCause::Handle, self::current());
++        $this->requestCancellation(CancelCause::Handle, self::current(), explicit: true);
+     }
+ 
+     public function cancelChildren(): void
+     {
+-        $this->children?->cancelExplicitly(self::current());
++        $this->cancelDescendants(CancelCause::CancelChildren, self::current(), explicit: true);
+     }
+ 
+     public function cancelChildrenForCleanup(): void
+     {
+-        // Only a running worker calls this on its owner.
+-        \assert($this->children !== null);
+-        $this->children->requestCancellation(CancelCause::CancelChildren, self::current());
++        $this->cancelDescendants(CancelCause::CancelChildren, self::current());
++    }
++
++    private function cancelDescendants(CancelCause $cause, ?self $by, bool $explicit = false): void
++    {
++        if ($this->childrenCancelled) {
++            return;
++        }
++
++        $this->childrenCancelled = true;
++
++        foreach ($this->children as $child) {
++            $child->requestCancellation($cause, $by, $explicit);
++        }
++
++        foreach ($this->daemons as $daemon) {
++            $daemon->requestCancellation($cause, $by);
++        }
+     }
+ 
+     private function cancelAndJoinIfRunning(): void
+@@ -291,7 +323,7 @@ final class Task implements TaskI, Group, Scope
+ 
+         $this->requestCancellation(CancelCause::Handle, self::current());
+ 
+-        $this->join(Main::Instance);
++        $this->join(LOOP);
+     }
+ 
+     /**
+@@ -374,15 +406,20 @@ final class Task implements TaskI, Group, Scope
+             throw new TaskCancelled($this->cancellation);
+         }
+ 
+-        if ($this->isBodyFinished && $this->children?->hasTasks !== true) {
++        if ($this->isBodyFinished && $this->children === []) {
+             throw new \LogicException(
+                 'Cannot start a child after the group body and all non-daemon children have finished.',
+             );
+         }
+ 
+         $child = new self($body, $this, $daemon, $label, $limit);
+-        $this->children ??= new Children();
+-        $this->children->add($child, $daemon);
++        $this->childrenCancelled = false;
++
++        if ($daemon) {
++            $this->daemons[spl_object_id($child)] = $child;
++        } else {
++            $this->children[spl_object_id($child)] = $child;
++        }
+ 
+         return $child;
+     }
+@@ -406,7 +443,7 @@ final class Task implements TaskI, Group, Scope
+         }
+     }
+ 
+-    private function join(Scope $scope, bool $awaitedByParent = false): void
++    private function join(self|Loop $scope, bool $awaitedByParent = false): void
+     {
+         if ($this->isDone) {
+             return;
+@@ -433,9 +470,7 @@ final class Task implements TaskI, Group, Scope
+             if ($awaitedByParent && $this->failureWaiter !== null) {
+                 // A deadline joins through cleanup even if its caller has been cancelled.
+                 $this->failureWaiter->throwIfCancelledUnlessShielded();
+-                // The awaiting parent keeps its children until its body finishes.
+-                \assert($this->failureWaiter->children !== null);
+-                $this->failureWaiter->children->acknowledgeFailure($this);
++                unset($this->failureWaiter->failures[spl_object_id($this)]);
+             }
+         } catch (\Throwable $error) {
+             if ($awaitedByParent && $this->failureWaiter !== null) {
+@@ -469,49 +504,42 @@ final class Task implements TaskI, Group, Scope
+         }
+     }
+ 
+-    public function cancelExplicitly(CancelCause $cause, ?self $by): void
+-    {
+-        if ($this->cancellation === null && !$this->isDone) {
+-            $this->reportCancellation = !$this->daemon;
+-            $this->beginCancellation($cause, $by);
+-        }
+-    }
+-
+     /**
+      * Returns the cancellation if this request cancelled the task.
+      */
+-    public function requestCancellation(CancelCause $cause, ?self $by): ?Cancelled
++    private function requestCancellation(CancelCause $cause, ?self $by, bool $explicit = false): ?Cancelled
+     {
+         if ($this->cancellation !== null || $this->isDone) {
+             return null;
+         }
+ 
+-        return $this->beginCancellation($cause, $by);
+-    }
+-
+-    private function beginCancellation(CancelCause $cause, ?self $by): Cancelled
+-    {
++        $this->reportCancellation = $explicit && !$this->daemon;
+         $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
+         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
+         $this->suspension?->wake();
+-        $this->children?->requestCancellation(CancelCause::Parent, $this);
++        if ($this->children !== [] || $this->daemons !== []) {
++            $this->cancelDescendants(CancelCause::Parent, $this);
++        }
+ 
+         return $cancellation;
+     }
+ 
+     private function finishAfterTasks(): void
+     {
+-        if ($this->children?->hasDaemons === true) {
+-            $this->children->requestCancellation(CancelCause::DaemonsAfterTasks, $this);
++        if ($this->daemons !== []) {
++            $this->cancelDescendants(CancelCause::DaemonsAfterTasks, $this);
+ 
+             return;
+         }
+ 
+-        if ($this->children !== null) {
+-            $this->error = $this->children->collectFailures($this->error);
+-            $this->children = null;
++        foreach ($this->failures as $failed) {
++            \assert($failed->error !== null);
++            $this->error = combineFailures($this->error, $failed->error);
+         }
+ 
++        // A retained handle must not keep the storage of a completed group.
++        $this->children = $this->daemons = $this->failures = [];
++
+         if ($this->error !== null || $this->cancellation !== null) {
+             try {
+                 $this->result = null;
+@@ -545,10 +573,18 @@ final class Task implements TaskI, Group, Scope
+ 
+     private function onChildFinished(self $child): void
+     {
+-        \assert($this->children !== null);
+-        $this->children->remove($child);
++        $id = spl_object_id($child);
++        if ($child->daemon) {
++            unset($this->daemons[$id]);
++        } else {
++            unset($this->children[$id]);
++        }
++
++        if ($child->error !== null) {
++            $this->failures[$id] = $child;
++        }
+ 
+-        if ($this->isBodyFinished && !$this->children->hasTasks) {
++        if ($this->isBodyFinished && $this->children === []) {
+             $this->finishAfterTasks();
+         }
+     }
+diff --git a/packages/async/src/Internal/internal.php b/packages/async/src/Internal/internal.php
+index 3bacd1b..478cc14 100644
+--- a/packages/async/src/Internal/internal.php
++++ b/packages/async/src/Internal/internal.php
+@@ -79,12 +79,12 @@ function inheritScopedValues(Task $target): void
+  * @internal
+  * @throws Cancelled if the current task is cancelled outside a shield
+  */
+-function scope(): Scope
++function scope(): Task|Loop
+ {
+     $task = Task::current();
+     $task?->throwIfCancelledUnlessShielded();
+ 
+-    return $task ?? Main::Instance;
++    return $task ?? LOOP;
+ }
+ 
+ /**
+diff --git a/packages/async/src/api.php b/packages/async/src/api.php
+index 354942d..f972e82 100644
+--- a/packages/async/src/api.php
++++ b/packages/async/src/api.php
+@@ -298,11 +298,15 @@ function checkpoint(): void
+         return;
+     }
+ 
+-    $scope = scope();
++    $task = Internal\Task::current();
++    $task?->throwIfCancelledUnlessShielded();
+ 
++    // Already queued. Cancellation only has to be checked when we resume.
+     $suspension = new Suspension();
+     LOOP->queue($suspension);
+-    $scope->waitFor($suspension);
++    $suspension->suspend();
++
++    $task?->throwIfCancelledUnlessShielded();
+ }
+ 
+ /**

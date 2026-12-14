@@ -1,0 +1,45 @@
+diff -ruN main/packages/async/src/Internal/Loop/Streams.php isolate/packages/async/src/Internal/Loop/Streams.php
+--- a/packages/async/src/Internal/Loop/Streams.php
++++ b/packages/async/src/Internal/Loop/Streams.php
+@@ -18,7 +18,20 @@
+     /**
+      * @var array<int, WatchedStream>
+      */
+-    private array $streams = [];
++    private static array $persistent = [];
++
++    private array $local = [];
++
++    // Only the permanent Loop may own permanent storage. Temporary pollers remain collectible.
++    private array $streams {
++        &get {
++            if ($this->singleton) {
++                return self::$persistent;
++            }
++
++            return $this->local;
++        }
++    }
+ 
+     /**
+      * @var array<int, WatchedStream>
+@@ -38,6 +51,7 @@
+ 
+     public function __construct(
+         private readonly Context $poll,
++        private readonly bool $singleton = false,
+     ) {
+         $this->epoll = $poll->getBackend() === Backend::Epoll;
+     }
+diff -ruN main/packages/async/src/Internal/Loop.php isolate/packages/async/src/Internal/Loop.php
+--- a/packages/async/src/Internal/Loop.php
++++ b/packages/async/src/Internal/Loop.php
+@@ -64,7 +64,7 @@
+         $this->clock = new Clock();
+         $this->poll = new Context();
+         $this->signals = new Signals($this->poll);
+-        $this->streams = new Streams($this->poll);
++        $this->streams = new Streams($this->poll, singleton: true);
+         $this->queue = new \SplQueue();
+         $this->timers = new Timers();
+         $this->workers = new WorkerPool();

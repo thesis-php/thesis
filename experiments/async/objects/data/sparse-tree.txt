@@ -1,0 +1,21 @@
+{
+    "state": "running or ready",
+    "tasks": [
+        {
+            "state": "joining children",
+            "tasks": [
+                {
+                    "state": "waiting"
+                }
+            ]
+        }
+    ],
+    "daemons": [
+        {
+            "state": "waiting"
+        }
+    ]
+}
+{
+    "state": "done"
+}

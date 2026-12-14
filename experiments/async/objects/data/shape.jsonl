@@ -1,0 +1,12 @@
+{"arm":"main","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":15842.009,"roots":20497,"cycles":0}}
+{"arm":"plain","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":435173.943,"roots":20494,"cycles":0}}
+{"arm":"sparse","n":4096,"width":1,"parents":4096,"queued":5644840,"heap":75653008,"pass":{"us":15173.062,"roots":16397,"cycles":0}}
+{"arm":"small","n":4096,"width":1,"parents":4096,"queued":6661024,"heap":76669192,"pass":{"us":13315.535,"roots":16397,"cycles":0}}
+{"arm":"main","n":4096,"width":8,"parents":512,"queued":2015992,"heap":71917664,"pass":{"us":7083.663,"roots":13329,"cycles":0}}
+{"arm":"plain","n":4096,"width":8,"parents":512,"queued":2015992,"heap":71917664,"pass":{"us":4600.297,"roots":13326,"cycles":0}}
+{"arm":"sparse","n":4096,"width":8,"parents":512,"queued":2253352,"heap":72155024,"pass":{"us":8087.388,"roots":12813,"cycles":0}}
+{"arm":"small","n":4096,"width":8,"parents":512,"queued":2151328,"heap":72053000,"pass":{"us":7334.243,"roots":12813,"cycles":0}}
+{"arm":"main","n":4096,"width":64,"parents":64,"queued":1725176,"heap":71659616,"pass":{"us":5808.615,"roots":12433,"cycles":0}}
+{"arm":"plain","n":4096,"width":64,"parents":64,"queued":1725176,"heap":71659616,"pass":{"us":4240.926,"roots":12430,"cycles":0}}
+{"arm":"sparse","n":4096,"width":64,"parents":64,"queued":1984040,"heap":71918480,"pass":{"us":6013.469,"roots":12365,"cycles":0}}
+{"arm":"small","n":4096,"width":64,"parents":64,"queued":1742240,"heap":71676680,"pass":{"us":4357.177,"roots":12365,"cycles":0}}

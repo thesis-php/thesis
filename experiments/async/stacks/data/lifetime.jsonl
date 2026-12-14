@@ -1,0 +1,7 @@
+{"arm":"main","n":300,"result":"ok"}
+{"arm":"plain","n":300,"result":"ok"}
+{"arm":"anchor","n":300,"result":"ok"}
+{"arm":"owned","n":300,"result":"ok"}
+{"arm":"wake","n":300,"result":"ok"}
+{"arm":"solo","n":300,"result":"ok"}
+{"arm":"lanes","n":300,"result":"ok"}

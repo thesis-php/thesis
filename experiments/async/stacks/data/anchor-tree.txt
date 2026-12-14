@@ -1,0 +1,35 @@
+{
+    "state": "running or ready",
+    "tasks": [
+        {
+            "state": "joining children",
+            "tasks": [
+                {
+                    "state": "waiting",
+                    "stack": [
+                        "Fiber::suspend",
+                        "Thesis\\Async\\Internal\\Suspension->suspend",
+                        "Thesis\\Async\\Internal\\Task->waitFor",
+                        "Thesis\\Async\\Deferred->await",
+                        "Thesis\\Async\\Internal\\Task->run"
+                    ]
+                }
+            ]
+        }
+    ],
+    "daemons": [
+        {
+            "state": "waiting",
+            "stack": [
+                "Fiber::suspend",
+                "Thesis\\Async\\Internal\\Suspension->suspend",
+                "Thesis\\Async\\Internal\\Task->waitFor",
+                "Thesis\\Async\\Deferred->await",
+                "{closure:{closure:\/lab\/stacks\/inspect.php:49}:53}"
+            ]
+        }
+    ]
+}
+{
+    "state": "done"
+}

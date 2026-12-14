@@ -1,0 +1,219 @@
+diff -ruN main/packages/http-server/src/Server/Internal/Listener.php transport/packages/http-server/src/Server/Internal/Listener.php
+--- a/packages/http-server/src/Server/Internal/Listener.php
++++ b/packages/http-server/src/Server/Internal/Listener.php
+@@ -44,9 +44,11 @@
+     public private(set) bool $isReady = false;
+ 
+     /**
+-     * @var \SplObjectStorage<Connection, Socket>
++     * @var array<int, array<int, array{Connection, Socket}>>
+      */
+-    private readonly \SplObjectStorage $connections;
++    private static array $connections = [];
++
++    private readonly int $index;
+ 
+     /**
+      * @var ?Deferred<null>
+@@ -87,7 +89,7 @@
+         private readonly RequestIdGenerator $requestIdGenerator,
+         private readonly ?TrustedProxy $trustedProxy = null,
+     ) {
+-        $this->connections = new \SplObjectStorage();
++        $this->index = spl_object_id($this);
+         $this->connectionAccepted = $context->dispatcher->for(Event\ConnectionAccepted::class);
+         $this->connectionClosed = $context->dispatcher->for(Event\ConnectionClosed::class);
+         $this->requestStarted = $context->dispatcher->for(Event\RequestStarted::class);
+@@ -97,8 +99,10 @@
+     public function run(): void
+     {
+         try {
++            self::$connections[$this->index] = [];
+             async($this->serve(...), label: 'HTTP listener tasks');
+         } finally {
++            unset(self::$connections[$this->index]);
+             $this->socketListener->close();
+             $this->context->dispatcher->dispatch(new Event\ServerStopped(
+                 address: $this->socketListener->address,
+@@ -112,7 +116,7 @@
+         $this->shutdownStarted ??= $shutdownStarted ?? now();
+         $this->socketListener->close();
+ 
+-        foreach ($this->connections as $connection) {
++        foreach (self::$connections[$this->index] ?? [] as [$connection, $socket]) {
+             $connection->stop();
+         }
+     }
+@@ -138,12 +142,12 @@
+                 $this->stop();
+                 $this->context->dispatcher->dispatch(new Event\ServerStopping(
+                     address: $this->socketListener->address,
+-                    connections: $this->connections->count(),
++                    connections: count(self::$connections[$this->index]),
+                     timeout: $this->config->shutdownTimeout,
+                 ));
+             }
+ 
+-            if ($this->connections->count() > 0) {
++            if (count(self::$connections[$this->index]) > 0) {
+                 $this->drained = new Deferred();
+                 \assert($this->shutdownStarted !== null);
+                 $remaining = $this->config->shutdownTimeout->sub(now()->sub($this->shutdownStarted));
+@@ -154,8 +158,8 @@
+                     timeoutOr($remaining, $this->drained->await(...));
+                 }
+ 
+-                foreach ($this->connections as $connection) {
+-                    if (!$this->connections[$connection]->isClosed) {
++                foreach (self::$connections[$this->index] ?? [] as [$connection, $socket]) {
++                    if (!$socket->isClosed) {
+                         ++$this->forcedConnections;
+                     }
+                 }
+@@ -163,7 +167,7 @@
+         } finally {
+             $this->socketListener->close();
+ 
+-            foreach ($this->connections as $connection) {
++            foreach (self::$connections[$this->index] ?? [] as [$connection, $socket]) {
+                 $connection->close();
+             }
+         }
+@@ -180,7 +184,7 @@
+         $owner = \WeakReference::create($this);
+ 
+         while (!$this->socketListener->isClosed) {
+-            if ($this->connections->count() >= $this->maxConnections) {
++            if (count(self::$connections[$this->index]) >= $this->maxConnections) {
+                 $this->slotAvailable = new Deferred();
+ 
+                 // On cancellation this acceptor exits for good. Clearing the field only releases the abandoned wait.
+@@ -208,7 +212,7 @@
+                 dispatcher: $this->context->dispatcher,
+                 clock: $this->clock,
+             );
+-            $this->connections[$connection] = $socket;
++            self::$connections[$this->index][spl_object_id($connection)] = [$connection, $socket];
+             $connection->task = $group->daemon(
+                 body: static fn() => self::serveConnection($owner, $socket, $connection),
+                 label: 'HTTP connection',
+@@ -276,13 +280,13 @@
+             $listener = $owner->get();
+             \assert($listener !== null);
+             $connection->close();
+-            unset($listener->connections[$connection]);
++            unset(self::$connections[$listener->index][spl_object_id($connection)]);
+ 
+             if ($listener->slotAvailable !== null && !$listener->slotAvailable->isDone) {
+                 $listener->slotAvailable->complete(null);
+             }
+ 
+-            if ($listener->connections->count() === 0) {
++            if (count(self::$connections[$listener->index]) === 0) {
+                 $listener->drained?->complete(null);
+             }
+ 
+diff -ruN main/packages/http-server/src/Server/Internal/SocketDeadlines.php transport/packages/http-server/src/Server/Internal/SocketDeadlines.php
+--- a/packages/http-server/src/Server/Internal/SocketDeadlines.php
++++ b/packages/http-server/src/Server/Internal/SocketDeadlines.php
+@@ -23,7 +23,9 @@
+     /**
+      * @var array<int, array{Duration, Socket}> keyed by operation, as writes on the same socket may overlap
+      */
+-    private array $waiting = [];
++    private static array $waiting = [];
++
++    private readonly int $index;
+ 
+     /**
+      * The listener keeps the group alive until all socket operations finish.
+@@ -39,6 +41,8 @@
+         Group $group,
+         private readonly Duration $timeout,
+     ) {
++        $this->index = spl_object_id($this);
++        self::$waiting[$this->index] = [];
+         $this->group = \WeakReference::create($group);
+     }
+ 
+@@ -48,7 +52,7 @@
+      */
+     public function read(Socket $socket, int $max): ?string
+     {
+-        $contended = $this->waiting !== [];
++        $contended = self::$waiting[$this->index] !== [];
+ 
+         if (!$contended) {
+             checkpoint();
+@@ -66,13 +70,13 @@
+             return $socket->read($max);
+         } catch (SocketClosed $error) {
+             // expire() removes the socket before closing it. A close by another owner still propagates.
+-            if (\array_key_exists($key, $this->waiting)) {
++            if (\array_key_exists($key, self::$waiting[$this->index])) {
+                 throw $error;
+             }
+ 
+             return null;
+         } finally {
+-            unset($this->waiting[$key]);
++            unset(self::$waiting[$this->index][$key]);
+         }
+     }
+ 
+@@ -91,7 +95,7 @@
+             $key = $this->start($socket, $start);
+             $socket->write(substr($bytes, $sent));
+         } catch (SocketClosed $error) {
+-            if (\array_key_exists($key, $this->waiting)) {
++            if (\array_key_exists($key, self::$waiting[$this->index])) {
+                 throw $error;
+             }
+ 
+@@ -104,7 +108,7 @@
+             throw $error;
+         } finally {
+             if ($key !== null) {
+-                unset($this->waiting[$key]);
++                unset(self::$waiting[$this->index][$key]);
+             }
+         }
+     }
+@@ -118,15 +122,15 @@
+             $this->running = true;
+         }
+ 
+-        $this->waiting[] = [$start, $socket];
++        self::$waiting[$this->index][] = [$start, $socket];
+ 
+-        return array_key_last($this->waiting);
++        return array_key_last(self::$waiting[$this->index]);
+     }
+ 
+     private function expire(): void
+     {
+         try {
+-            while (($first = array_first($this->waiting)) !== null) {
++            while (($first = array_first(self::$waiting[$this->index])) !== null) {
+                 $elapsed = now()->sub($first[0]);
+ 
+                 if ($elapsed < $this->timeout) {
+@@ -138,12 +142,16 @@
+                 }
+ 
+                 /** @var int the queue still holds $first */
+-                $key = array_key_first($this->waiting);
+-                unset($this->waiting[$key]);
++                $key = array_key_first(self::$waiting[$this->index]);
++                unset(self::$waiting[$this->index][$key]);
+                 $first[1]->close();
+             }
+         } finally {
+             $this->running = false;
+         }
+     }
++    public function __destruct()
++    {
++        unset(self::$waiting[$this->index]);
++    }
+ }

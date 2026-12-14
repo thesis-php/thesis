@@ -1,0 +1,6 @@
+source,arm,n,type,policy,phase,samples,touch_us,touch_roots,touch_cycles,add_us,add_roots,add_cycles
+reach,main,15000,,,children,5,801.622,1,0,0.161,0,0
+reach,main,15000,,,weakMap,5,617.33,1,0,0.14,0,0
+reach,main,15000,,,indirect,5,0.16,1,0,0.17,1,0
+reach,main,15000,,,weak,5,0.19,1,0,0.16,1,0
+reach,main,15000,,,external,5,0.191,1,0,0.09,0,0

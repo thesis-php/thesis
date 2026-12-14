@@ -1,0 +1,15 @@
+{"arm":"plain","n":5000,"kind":"deferred","width":32,"i":0,"first":{"us":32221.942,"roots":25019,"cycles":0},"touch":{"us":32357.264,"roots":2,"cycles":0}}
+{"arm":"plain","n":5000,"kind":"deferred","width":32,"i":1,"first":{"us":32221.942,"roots":25019,"cycles":0},"touch":{"us":32504.085,"roots":2,"cycles":0}}
+{"arm":"plain","n":5000,"kind":"deferred","width":32,"i":2,"first":{"us":32221.942,"roots":25019,"cycles":0},"touch":{"us":25437.101,"roots":2,"cycles":0}}
+{"arm":"plain","n":5000,"kind":"deferred","width":32,"i":3,"first":{"us":32221.942,"roots":25019,"cycles":0},"touch":{"us":16699.049,"roots":2,"cycles":0}}
+{"arm":"plain","n":5000,"kind":"deferred","width":32,"i":4,"first":{"us":32221.942,"roots":25019,"cycles":0},"touch":{"us":14839.928,"roots":2,"cycles":0}}
+{"arm":"owned","n":5000,"kind":"deferred","width":32,"i":0,"first":{"us":11597.062,"roots":25020,"cycles":0},"touch":{"us":620.601,"roots":2,"cycles":0}}
+{"arm":"owned","n":5000,"kind":"deferred","width":32,"i":1,"first":{"us":11597.062,"roots":25020,"cycles":0},"touch":{"us":239.74,"roots":2,"cycles":0}}
+{"arm":"owned","n":5000,"kind":"deferred","width":32,"i":2,"first":{"us":11597.062,"roots":25020,"cycles":0},"touch":{"us":236.114,"roots":2,"cycles":0}}
+{"arm":"owned","n":5000,"kind":"deferred","width":32,"i":3,"first":{"us":11597.062,"roots":25020,"cycles":0},"touch":{"us":235.634,"roots":2,"cycles":0}}
+{"arm":"owned","n":5000,"kind":"deferred","width":32,"i":4,"first":{"us":11597.062,"roots":25020,"cycles":0},"touch":{"us":253.049,"roots":2,"cycles":0}}
+{"arm":"wake","n":5000,"kind":"deferred","width":32,"i":0,"first":{"us":14286.579,"roots":25019,"cycles":0},"touch":{"us":10246.546,"roots":2,"cycles":0}}
+{"arm":"wake","n":5000,"kind":"deferred","width":32,"i":1,"first":{"us":14286.579,"roots":25019,"cycles":0},"touch":{"us":8722.509,"roots":2,"cycles":0}}
+{"arm":"wake","n":5000,"kind":"deferred","width":32,"i":2,"first":{"us":14286.579,"roots":25019,"cycles":0},"touch":{"us":12434.018,"roots":2,"cycles":0}}
+{"arm":"wake","n":5000,"kind":"deferred","width":32,"i":3,"first":{"us":14286.579,"roots":25019,"cycles":0},"touch":{"us":13782.681,"roots":2,"cycles":0}}
+{"arm":"wake","n":5000,"kind":"deferred","width":32,"i":4,"first":{"us":14286.579,"roots":25019,"cycles":0},"touch":{"us":13197.724,"roots":2,"cycles":0}}

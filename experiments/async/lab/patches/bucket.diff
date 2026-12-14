@@ -1,0 +1,195 @@
+diff -ruN main/packages/async/src/Internal/Children.php bucket/packages/async/src/Internal/Children.php
+--- a/packages/async/src/Internal/Children.php
++++ b/packages/async/src/Internal/Children.php
+@@ -28,18 +28,67 @@
+ 
+     private bool $isCancellationRequested = false;
+ 
++    private static array $owners = [];
++    private static array $ordinary = [];
++    private static array $services = [];
++
++    private ?int $index = null;
++
++    public function __construct(private ?int $tree)
++    {
++        if ($tree !== null) {
++            $this->index = spl_object_id($this);
++            self::$owners[$tree][$this->index] = $this;
++            self::$ordinary[$this->index] = self::$services[$this->index] = [];
++        }
++    }
++
++    public function detach(): void
++    {
++        if ($this->index !== null) {
++            unset(self::$owners[$this->tree][$this->index], self::$ordinary[$this->index], self::$services[$this->index]);
++            $this->index = null;
++        }
++    }
++
++    public static function release(int $tree): void
++    {
++        foreach (self::$owners[$tree] ?? [] as $id => $owner) {
++            $owner->tasks = self::$ordinary[$id];
++            $owner->daemons = self::$services[$id];
++            foreach ($owner->tasks as $task) {
++                $task->restoreOwnership();
++            }
++            foreach ($owner->daemons as $daemon) {
++                $daemon->restoreOwnership();
++            }
++            $owner->detach();
++        }
++        unset(self::$owners[$tree]);
++    }
++
+     public bool $hasTasks {
+-        get => $this->tasks !== [];
++        get => $this->index === null ? $this->tasks !== [] : self::$ordinary[$this->index] !== [];
+     }
+ 
+     public bool $hasDaemons {
+-        get => $this->daemons !== [];
++        get => $this->index === null ? $this->daemons !== [] : self::$services[$this->index] !== [];
+     }
+ 
+     public function add(Task $child, bool $daemon): void
+     {
+         $this->isCancellationRequested = false;
+ 
++        if ($this->index !== null) {
++            if ($daemon) {
++                self::$services[$this->index][spl_object_id($child)] = $child;
++            } else {
++                self::$ordinary[$this->index][spl_object_id($child)] = $child;
++            }
++
++            return;
++        }
++
+         if ($daemon) {
+             $this->daemons[spl_object_id($child)] = $child;
+         } else {
+@@ -50,7 +99,11 @@
+     public function remove(Task $child): void
+     {
+         $id = spl_object_id($child);
+-        unset($this->tasks[$id], $this->daemons[$id]);
++        if ($this->index === null) {
++            unset($this->tasks[$id], $this->daemons[$id]);
++        } else {
++            unset(self::$ordinary[$this->index][$id], self::$services[$this->index][$id]);
++        }
+ 
+         if ($child->error !== null) {
+             $this->unhandledChildFailures[$id] = $child;
+@@ -88,11 +141,11 @@
+         // @infection-ignore TrueValue
+         $this->isCancellationRequested = true;
+ 
+-        foreach ($this->tasks as $task) {
++        foreach (($this->index === null ? $this->tasks : self::$ordinary[$this->index]) as $task) {
+             $task->cancelExplicitly(CancelCause::CancelChildren, $by);
+         }
+ 
+-        foreach ($this->daemons as $daemon) {
++        foreach (($this->index === null ? $this->daemons : self::$services[$this->index]) as $daemon) {
+             $daemon->cancelExplicitly(CancelCause::CancelChildren, $by);
+         }
+     }
+@@ -109,11 +162,11 @@
+         // @infection-ignore TrueValue
+         $this->isCancellationRequested = true;
+ 
+-        foreach ($this->tasks as $task) {
++        foreach (($this->index === null ? $this->tasks : self::$ordinary[$this->index]) as $task) {
+             $task->requestCancellation($cause, $by);
+         }
+ 
+-        foreach ($this->daemons as $daemon) {
++        foreach (($this->index === null ? $this->daemons : self::$services[$this->index]) as $daemon) {
+             $daemon->requestCancellation($cause, $by);
+         }
+     }
+diff -ruN main/packages/async/src/Internal/Task.php bucket/packages/async/src/Internal/Task.php
+--- a/packages/async/src/Internal/Task.php
++++ b/packages/async/src/Internal/Task.php
+@@ -40,10 +40,22 @@
+     {
+         $task = self::start($body, $label);
+ 
++        $root = \Fiber::getCurrent() === null;
++        if ($root) {
++            $task->tree = spl_object_id($task);
++        }
++
+         try {
+-            return $task->await();
++            try {
++                return $task->await();
++            } finally {
++                $task->cancelAndJoinIfRunning();
++            }
+         } finally {
+-            $task->cancelAndJoinIfRunning();
++            if ($root) {
++                Children::release(spl_object_id($task));
++                $task->tree = null;
++            }
+         }
+     }
+ 
+@@ -135,6 +147,8 @@
+      */
+     private array $joinSuspensions = [];
+ 
++    private ?int $tree = null;
++
+     private ?Children $children = null;
+ 
+     /**
+@@ -171,12 +185,18 @@
+         ?Duration $limit,
+     ) {
+         $this->parent = $parent === null ? null : \WeakReference::create($parent);
++        $this->tree = $parent?->tree;
+         $this->deadline = $parent?->deadline;
+         inheritScopedValues($this);
+         LOOP->queue($this);
+         Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
+     }
+ 
++    public function restoreOwnership(): void
++    {
++        $this->tree = null;
++    }
++
+     public function remaining(): ?Duration
+     {
+         if ($this->deadline === null || $this->isShielded) {
+@@ -381,7 +401,7 @@
+         }
+ 
+         $child = new self($body, $this, $daemon, $label, $limit);
+-        $this->children ??= new Children();
++        $this->children ??= new Children($this->tree);
+         $this->children->add($child, $daemon);
+ 
+         return $child;
+@@ -509,6 +529,7 @@
+ 
+         if ($this->children !== null) {
+             $this->error = $this->children->collectFailures($this->error);
++            $this->children->detach();
+             $this->children = null;
+         }
+ 
+@@ -541,6 +562,7 @@
+ 
+         $this->parent?->get()?->onChildFinished($this);
+         $this->parent = null;
++        $this->tree = null;
+     }
+ 
+     private function onChildFinished(self $child): void

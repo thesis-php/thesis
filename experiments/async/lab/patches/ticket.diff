@@ -1,0 +1,63 @@
+diff -ruN main/packages/async/src/Internal/Loop.php ticket/packages/async/src/Internal/Loop.php
+--- a/packages/async/src/Internal/Loop.php
++++ b/packages/async/src/Internal/Loop.php
+@@ -200,6 +200,28 @@
+         }
+     }
+ 
++    /** @var array<int, \Fiber> */
++    private static array $sleepers = [];
++
++    public function checkpoint(): void
++    {
++        // Never reuse a key while a stale entry could still be queued.
++        static $serial = 0;
++        $ticket = ++$serial;
++        self::$sleepers[$ticket] = \Fiber::getCurrent();
++        try {
++            $this->queue->enqueue($ticket);
++            Tracer::$active?->taskSuspended(null);
++            try {
++                \Fiber::suspend();
++            } finally {
++                Tracer::$active?->taskResumed();
++            }
++        } finally {
++            unset(self::$sleepers[$ticket]);
++        }
++    }
++
+     private function runReady(): void
+     {
+         $ready = $this->queue->count();
+@@ -220,7 +242,11 @@
+             --$ready;
+             $work = $this->queue->dequeue();
+ 
+-            if ($work instanceof Task) {
++            if (\is_int($work)) {
++                if (isset(self::$sleepers[$work])) {
++                    self::$sleepers[$work]->resume();
++                }
++            } elseif ($work instanceof Task) {
+                 $this->workers->run($work);
+             } elseif ($work instanceof Suspension) {
+                 $work->resumeFiber();
+diff -ruN main/packages/async/src/api.php ticket/packages/async/src/api.php
+--- a/packages/async/src/api.php
++++ b/packages/async/src/api.php
+@@ -299,10 +299,10 @@
+     }
+ 
+     $scope = scope();
+-
+-    $suspension = new Suspension();
+-    LOOP->queue($suspension);
+-    $scope->waitFor($suspension);
++    LOOP->checkpoint();
++    if ($scope instanceof Internal\Task) {
++        $scope->throwIfCancelledUnlessShielded();
++    }
+ }
+ 
+ /**

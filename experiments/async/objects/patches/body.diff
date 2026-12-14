@@ -1,0 +1,26 @@
+diff --git a/packages/async/src/Internal/Task.php b/packages/async/src/Internal/Task.php
+index 5999d3c..a7a2313 100644
+--- a/packages/async/src/Internal/Task.php
++++ b/packages/async/src/Internal/Task.php
+@@ -191,15 +191,19 @@ final class Task implements TaskI, Group, Scope
+         self::$tasks[fiberKey()] = $this;
+         Tracer::$active?->taskStarted($this);
+ 
++        // Only the running worker needs the closure and the objects it captures.
++        $body = $this->body;
++        unset($this->body);
++
+         try {
+             try {
+                 $this->throwIfCancelled();
+-                $this->result = ($this->body)($this);
++                $this->result = $body($this);
+             } catch (\Throwable $error) {
+                 $this->recordFailure($error);
+             } finally {
+                 // A destructor owned by the body can suspend or fail before the task completes.
+-                unset($this->body);
++                unset($body);
+             }
+         } catch (\Throwable $error) {
+             $this->recordFailure($error);

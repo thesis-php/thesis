@@ -1,0 +1,6 @@
+{"arm":"plain","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":9404.13,"roots":20494,"cycles":0}}
+{"arm":"main","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":10372.228,"roots":20497,"cycles":0}}
+{"arm":"main","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":8532.375,"roots":20497,"cycles":0}}
+{"arm":"plain","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":7434.004,"roots":20494,"cycles":0}}
+{"arm":"plain","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":8192.543,"roots":20494,"cycles":0}}
+{"arm":"main","n":4096,"width":1,"parents":4096,"queued":5710584,"heap":75587680,"pass":{"us":11528.414,"roots":20497,"cycles":0}}

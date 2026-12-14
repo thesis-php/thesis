@@ -1,0 +1,6 @@
+{"arm":"main","n":500,"result":"ok"}
+{"arm":"slot","n":500,"result":"ok"}
+{"arm":"direct","n":500,"result":"ok"}
+{"arm":"ticket","n":500,"result":"ok"}
+{"arm":"core","n":500,"result":"ok"}
+{"arm":"next","n":500,"result":"ok"}

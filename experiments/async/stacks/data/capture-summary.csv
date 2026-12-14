@@ -1,0 +1,12 @@
+source,arm,n,type,policy,phase,samples,width,first_us,first_roots,first_cycles,touch_us,touch_roots,touch_cycles
+capture,main,5000,,,timer-32,15,32,20633.965,40024,0,4153.036,2,0
+capture,main,5000,,,deferred-32,15,32,15644.941,25021,0,12440.581,2,0
+capture,plain,5000,,,timer-32,15,32,14428.276,40022,0,485.456,2,0
+capture,plain,5000,,,deferred-32,15,32,16599.298,25019,0,14514.122,2,0
+capture,owned,5000,,,timer-32,15,32,14103.659,40022,0,509.952,2,0
+capture,owned,5000,,,deferred-32,15,32,12682.299,25020,0,243.059,2,0
+capture,anchor,5000,,,timer-32,15,32,16442.077,40023,0,587.498,2,0
+capture,anchor,5000,,,deferred-32,15,32,13656.218,25020,0,255.779,2,0
+pilot-capture,plain,5000,,,deferred-32,5,32,32221.942,25019,0,25437.101,2,0
+pilot-capture,owned,5000,,,deferred-32,5,32,11597.062,25020,0,239.74,2,0
+pilot-capture,wake,5000,,,deferred-32,5,32,14286.579,25019,0,12434.018,2,0
