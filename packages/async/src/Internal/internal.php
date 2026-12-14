@@ -20,12 +20,6 @@ use function Thesis\Async\shield;
 );
 
 /**
- * @internal
- * @var \WeakMap<\Fiber<*, *, *, *>, Task>
- */
-const TASKS = new \WeakMap();
-
-/**
  * Returns the current fiber or a stable key for {main}.
  * Fetch the key again after suspension to avoid keeping the fiber alive on its own stack.
  *
@@ -53,9 +47,7 @@ const SCOPED_VALUES = new \WeakMap();
  */
 function scopedValueKey(): Task|\Fiber
 {
-    $fiber = fiberKey();
-
-    return TASKS[$fiber] ?? $fiber;
+    return Task::current() ?? fiberKey();
 }
 
 /**

@@ -23,12 +23,12 @@ use const Thesis\Time\ZERO_DURATION;
 final class Task implements TaskI, Group
 {
     /**
-     * Write directly to the same map that current() reads. Releasing a local copy on each
-     * start or finish makes the whole map a possible GC root, including unrelated tasks.
+     * Releasing a local copy on each start or finish makes the whole map a possible GC root,
+     * including unrelated tasks.
      *
      * @var \WeakMap<\Fiber<*, *, *, *>, Task>
      */
-    private static \WeakMap $tasks = TASKS;
+    private static \WeakMap $tasks;
 
     /**
      * @template R
@@ -49,7 +49,23 @@ final class Task implements TaskI, Group
     {
         $fiber = \Fiber::getCurrent();
 
-        return $fiber === null ? null : (TASKS[$fiber] ?? null);
+        if ($fiber === null) {
+            return null;
+        }
+
+        return self::$tasks[$fiber] ?? null;
+    }
+
+    /**
+     * @return \Generator<int, \Fiber<*, *, *, *>, void, void>
+     */
+    public static function suspendedFibers(): \Generator
+    {
+        foreach (self::$tasks ?? [] as $fiber => $_) {
+            if ($fiber->isSuspended()) {
+                yield $fiber;
+            }
+        }
     }
 
     /**
@@ -182,6 +198,7 @@ final class Task implements TaskI, Group
 
     public function run(): void
     {
+        self::$tasks ??= new \WeakMap();
         self::$tasks[fiberKey()] = $this;
         Tracer::$active?->taskStarted($this);
 

@@ -47,6 +47,16 @@ final class DeadlockTest
         Assert::same($error->getMessage(), $expected);
     }
 
+    public function theRunningTaskIsNotListedAsSuspended(): void
+    {
+        async(static function () {
+            $line = __LINE__ + 1;
+            $error = Deadlock::inLoop();
+            $expected = "The loop has no work that can complete the wait.\n" . __FILE__ . ':' . $line;
+            Assert::same($error->getMessage(), $expected);
+        });
+    }
+
     public function deadlockShowsTheTaskWaitAndJoinsItsCleanup(): void
     {
         $cleaned = false;
@@ -120,26 +130,28 @@ final class DeadlockTest
         /** @var Deferred<null> */
         $deferred = new Deferred();
         $finished = 0;
-        $before = \count(Internal\TASKS);
-        $body = static function (Group $group) use ($deferred, &$finished) {
+        $tasks = new \WeakMap();
+        $body = static function (Group $group) use ($deferred, $tasks, &$finished) {
             for ($i = 0; $i < 8; ++$i) {
-                $group->task(static function () use ($deferred, &$finished) {
+                $task = $group->task(static function () use ($deferred, &$finished) {
                     shield($deferred->await(...));
                     ++$finished;
                 });
+                $tasks[$task] = true;
             }
         };
 
         try {
             Assert::instanceOf(thrown(static fn() => async($body)), Deadlock::class);
             Assert::same($finished, 0);
+            Assert::count($tasks, 8);
         } finally {
             $deferred->complete(null);
             checkpoint();
         }
 
         Assert::same($finished, 8);
-        Assert::count(Internal\TASKS, $before);
+        Assert::count($tasks, 0);
     }
 
     public function aChildCanFailAfterTheDeadlockedParentHasBeenReleased(): void

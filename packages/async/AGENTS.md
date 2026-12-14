@@ -109,10 +109,9 @@
 - The body's failure takes precedence over child failures. Store child exceptions in completion order.
   Rejected: indexing failures by child object ID. PHP can reuse an ID unless the group retains the finished child.
   A failed task drops its `Cancelled` at completion. Its trace can keep the parent alive through a retained handle.
-- The caller holds the root and each group holds its unfinished children. Keep the link back to the parent
-  weak and write to the task map directly. A strong parent link or a local copy of `TASKS` lets the cycle
-  collector visit siblings from a single waiting task. Shared waiters and application objects can still
-  connect tasks. A completed child clears its parent link.
+- The caller holds the root and each group holds its unfinished children. A strong parent link lets the
+  cycle collector visit siblings from a single waiting task. Keep the link weak and clear it on completion.
+  Shared waiters and application objects can still connect tasks.
 - Record suppressed failures when the parent finishes.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.
@@ -194,8 +193,11 @@
 - A suspended task keeps its worker. When the task finishes, the worker returns to the LIFO pool
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
   Workers can rejoin the pool before the first poll. Successive runs reuse idle workers.
-  Use array access to register and remove the task in TASKS.
   Share one static entry point in Loop across all workers. Release the task before returning to the idle pool.
+- `Internal\Task` owns the map from workers to tasks. Register and remove tasks directly through
+  `self::$tasks` with array access. On PHP 8.6.0 x86_64, checking the initialized map with `??=` added
+  no possible GC roots. Releasing a local copy added one and can make the collector visit unrelated tasks.
+  A scoped value lookup or a deadlock in {main} can precede the first task. Both must work before initialization.
 
 - Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.
   Public functions and `Group` methods accept `callable` and convert it when the runtime requires a closure.

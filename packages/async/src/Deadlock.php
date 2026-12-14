@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
-use const Thesis\Async\Internal\TASKS;
-
 /**
  * The loop has a pending wait and no work, timer or stream that can complete it.
  *
@@ -20,12 +18,10 @@ final class Deadlock extends \LogicException
     {
         $places = [self::waitLocation(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS))];
 
-        foreach (TASKS as $fiber => $_) {
-            if ($fiber->isSuspended()) {
-                /** @var list<array{file?: string, line?: int}> */
-                $trace = new \ReflectionFiber($fiber)->getTrace(DEBUG_BACKTRACE_IGNORE_ARGS);
-                $places[] = self::waitLocation($trace);
-            }
+        foreach (Internal\Task::suspendedFibers() as $fiber) {
+            /** @var list<array{file?: string, line?: int}> */
+            $trace = new \ReflectionFiber($fiber)->getTrace(DEBUG_BACKTRACE_IGNORE_ARGS);
+            $places[] = self::waitLocation($trace);
         }
 
         return new self(implode("\n", ['The loop has no work that can complete the wait.', ...$places]));
