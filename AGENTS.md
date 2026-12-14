@@ -26,7 +26,7 @@ From `thesis/async` 1.0 onward, breaking its API requires a major release.
 
 ## Where knowledge lives
 
-- `AGENTS.md` files and topics are the only memory that survives between sessions. Each one has rules
+- `AGENTS.md` files and topics preserve project knowledge between sessions. Each one has rules
   (invariants) and decisions (what was rejected and why), and describes how things are now: when we rethink
   something, rewrite the existing text instead of appending a correction, the history is in git.
   Every rule is short, current and in the section it belongs to. Delete what became obsolete, merge duplicates.
@@ -70,8 +70,12 @@ Read each applicable topic in `agents/` before starting the work it covers:
 - `changelogs.md`: a change to public API or user-visible behaviour (check `[Unreleased]`), or any changelog edit.
 - `releases.md`: the release, the tags and the GitHub Releases of the split repositories.
 - `platform.md`: code that depends on the operating system or on the size of `int`.
-- `reviews.md`: reviewing a change, acting on findings, or checking how agents follow project instructions.
 - `benchmarks.md`: a Tally benchmark or a change justified by one (`make bench`).
+
+## Reviews
+
+- When reviewing a change or acting on findings, follow [review](skills/review/SKILL.md).
+- To check how agents follow project instructions, use [test-instructions](skills/test-instructions/SKILL.md).
 
 ## Commands
 
