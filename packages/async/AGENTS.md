@@ -78,7 +78,8 @@
   On PHP 8.6 aarch64, detaching ready waits in the loop cut wall time for 5000 socket-pair echo exchanges
   from 28.6 to 27.1 ms, and from 35.9 to 32.7 ms with a concurrent writer wait.
   Wake a single waiting direction directly, including on error or hangup. For several directions check
-  the native events in read, write and read-hangup order. Read the current interest from the native
+  the native events in read, write and read-hangup order. Store a lone waiter with its ID and direction.
+  Move all three into the waiter table before adding a second waiter. Read the current interest from the native
   watcher when extending it. Keeping a second copy as a nullable event was faster:
   in eight paired series on PHP 8.6 aarch64, using getWatchedEvents() instead raised the median time for 5000
   socket-pair echo exchanges from 27.3 to 29.2 ms, and from 33.4 to 34.7 ms with a concurrent writer wait.
@@ -149,8 +150,12 @@
   An unfinished wait with an empty ready queue still enters the poller so it can report a deadlock.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each fiber wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
+- The first synchronous join of a new root holds its workers in a local SplObjectStorage keyed by suspension.
+  Tasks and suspensions refer weakly to the storage so GC can scan the task tree without visiting every stack.
+  Only waits held in the task's cancellation slot use the storage. On an early exit from the loop, restore
+  each remaining worker to its suspension before dropping the storage.
 - A child may hold a weak reference to its parent's join suspension only when the parent stores it in
-  `Task::$suspension`. Shielded waits and deadline joins through `Main` skip that slot. Keep those waits
+  `Task::$suspension`. Shielded waits and deadline joins through `Loop` skip that slot. Keep those waits
   and foreign waiters strongly referenced until the join ends.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
@@ -171,7 +176,7 @@
   if there is room, or exits if the pool is full. Only checkout from the pool assigns the next task. The limit applies only to idle workers.
   Workers can rejoin the pool before the first poll. Successive runs reuse idle workers.
   Use array access to register and remove the task in TASKS.
-  Use a static worker closure and pass the worker pool at startup so all fibers can share the entry point.
+  Share one static entry point in Loop across all workers. Release the task before returning to the idle pool.
 
 - Internal callback parameters use `\Closure` except in `Task::shield()`, which invokes the callable directly.
   Public functions and `Group` methods accept `callable` and convert it when the runtime requires a closure.
@@ -188,7 +193,7 @@
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable
   socket, with no consistent speedup across socket-pair echo and child waits.
 
-- `scope()` selects the current task or Main before a wait registers. Main holds no active wait. Each suspension wakes its own caller.
+- `scope()` selects the current task or Loop before a wait registers. Each suspension wakes its own caller.
 
 - Keep waiter registration explicit in tasks, Deferred and StreamWatcher. Only stream waits own a poll subscription
   that the stream owner must remove on close.

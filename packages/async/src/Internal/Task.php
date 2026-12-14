@@ -130,7 +130,8 @@ final class Task implements TaskI, Group
 
     /**
      * The synchronous join owns the parked workers of this tree.
-     * @var ?\WeakReference<\SplObjectStorage<Suspension, \Fiber>>
+     *
+     * @var ?\WeakReference<\SplObjectStorage<Suspension, \Fiber<*, *, *, *>>>
      */
     private ?\WeakReference $workers = null;
 
@@ -165,17 +166,23 @@ final class Task implements TaskI, Group
     public private(set) bool $isDone = false;
 
     /**
+     * @var null|(\Closure(Group): T)
+     */
+    private ?\Closure $body;
+
+    /**
      * @param \Closure(Group): T $body
      * @param ?self<mixed> $parent
      * @param ?non-empty-string $label
      */
     private function __construct(
-        private \Closure $body,
+        \Closure $body,
         ?self $parent,
         private readonly bool $daemon,
         ?string $label,
         ?Duration $limit,
     ) {
+        $this->body = $body;
         $this->parent = $parent === null ? null : \WeakReference::create($parent);
         $this->deadline = $parent?->deadline;
         $this->workers = $parent?->workers;
@@ -195,12 +202,17 @@ final class Task implements TaskI, Group
 
     public function run(): void
     {
-        self::$tasks[\Fiber::getCurrent()] = $this;
+        /** @var ?\Fiber<*, *, *, *> */
+        $worker = \Fiber::getCurrent();
+        \assert($worker !== null);
+        self::$tasks[$worker] = $this;
+        unset($worker);
         Tracer::$active?->taskStarted($this);
 
         // Only the running worker needs the closure and the objects it captures.
         $body = $this->body;
-        unset($this->body);
+        \assert($body !== null);
+        $this->body = null;
 
         try {
             try {
@@ -426,11 +438,13 @@ final class Task implements TaskI, Group
         }
 
         if (\Fiber::getCurrent() === null) {
-            if ($this->parent !== null || $this->workers !== null || !isset($this->body)) {
+            if ($this->parent !== null || $this->workers !== null || $this->body === null) {
                 LOOP->runUntil($this);
+
                 return;
             }
 
+            /** @var \SplObjectStorage<Suspension, \Fiber<*, *, *, *>> */
             $workers = new \SplObjectStorage();
             $this->workers = \WeakReference::create($workers);
 

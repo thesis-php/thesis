@@ -27,8 +27,13 @@ final class WatchedStream
     private array $waiters = [];
 
     private ?Event $direction = null;
+
     private ?string $singleId = null;
-    private Suspension|\Closure|null $single = null;
+
+    /**
+     * @var null|Suspension|(\Closure(): void)
+     */
+    private null|Suspension|\Closure $single = null;
 
     /**
      * @param resource $stream
@@ -58,6 +63,7 @@ final class WatchedStream
     public function add(string $id, Event $event, Suspension|\Closure $waiter, bool $edgeTriggered): void
     {
         if ($this->single !== null) {
+            \assert($this->direction !== null && $this->singleId !== null);
             $this->waiters[$this->direction->name][$this->singleId] = $this->single;
             $this->single = $this->singleId = $this->direction = null;
         } elseif ($this->waiters === [] && (!$this->edgeTriggered || $edgeTriggered)) {
@@ -122,7 +128,7 @@ final class WatchedStream
             return false;
         }
 
-        $needed = $this->single === null ? $this->directions() : [$this->direction];
+        $needed = $this->direction === null ? $this->directions() : [$this->direction];
 
         if ($this->edgeTriggered) {
             // EPOLL_CTL_MOD checks readiness again even if a new wait needs exactly the same events.
@@ -140,9 +146,11 @@ final class WatchedStream
     public function wakeReady(array &$registrations): void
     {
         if ($this->single !== null) {
+            \assert($this->singleId !== null);
             $waiter = $this->single;
             unset($registrations[$this->singleId]);
             $this->single = $this->singleId = $this->direction = null;
+
             if ($waiter instanceof Suspension) {
                 $waiter->wake();
             } else {
