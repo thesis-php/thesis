@@ -52,7 +52,9 @@
   the loop detaches ready waits. Closing the watcher suppresses a queued callback.
   Wake the waiters before releasing the callback on close
   because destroying a captured object can throw.
-- A StreamWatcher keeps weak references to pending waits.
+- A StreamWatcher keeps a weak reference and registration ID for the first stream wait.
+  Allocate a WeakMap only when waits overlap. Once allocated, use the map for all new waits
+  so close() wakes them in registration order even after the first wait ends.
 - On epoll use edge notifications for unbuffered streams and the signal pipe. In PHP 8.6.0 the first
   level-triggered read enables a scan of all watchers on every Context::wait(), even after removal.
   With 1024 idle socket pairs on Linux x86_64 a zero-timeout wait took 7.93 µs with level reads,

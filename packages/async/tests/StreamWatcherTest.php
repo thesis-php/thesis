@@ -110,6 +110,20 @@ final class StreamWatcherTest
         try {
             $read = new \Fiber($watcher->readable(...));
             $read->start();
+            $first = new \ReflectionProperty(StreamWatcher::class, 'first');
+            $firstId = new \ReflectionProperty(StreamWatcher::class, 'firstId');
+            Assert::instanceOf($first->getValue($watcher), \WeakReference::class);
+            Assert::true(\is_string($firstId->getValue($watcher)));
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $read->throw($error)), $error);
+            Assert::same($first->getValue($watcher), null);
+            Assert::same($firstId->getValue($watcher), null);
+            Assert::true($streams->isEmpty);
+
+            $other = new \Fiber($watcher->readable(...));
+            $other->start();
+            $read = new \Fiber($watcher->readable(...));
+            $read->start();
             $registrations = new \ReflectionProperty(StreamWatcher::class, 'registrations')->getValue($watcher);
             \assert($registrations instanceof \WeakMap);
 
@@ -118,6 +132,9 @@ final class StreamWatcherTest
                 Assert::same(thrown(static fn() => $read->throw($error)), $error);
                 Assert::false(isset($registrations[$suspension]));
             }
+            Assert::false($streams->isEmpty);
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $other->throw($error)), $error);
             Assert::true($streams->isEmpty);
 
             $read = new \Fiber($watcher->readable(...));
@@ -127,6 +144,36 @@ final class StreamWatcherTest
             Assert::true($streams->isEmpty);
             checkpoint();
             Assert::false($read->getReturn());
+        } finally {
+            $watcher->close();
+            fclose($stream);
+            fclose($peer);
+        }
+    }
+
+    public function closePreservesWaitOrderAfterTheFirstReaderLeaves(): void
+    {
+        [$stream, $peer] = socketPair();
+        $watcher = new StreamWatcher($stream);
+        $order = [];
+
+        try {
+            $first = new \Fiber($watcher->readable(...));
+            $first->start();
+            $wait = static function (int $position) use ($watcher, &$order): void {
+                Assert::false($watcher->readable());
+                $order[] = $position;
+            };
+            $second = new \Fiber($wait);
+            $second->start(2);
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $first->throw($error)), $error);
+            $third = new \Fiber($wait);
+            $third->start(3);
+
+            $watcher->close();
+            checkpoint();
+            Assert::same($order, [2, 3]);
         } finally {
             $watcher->close();
             fclose($stream);

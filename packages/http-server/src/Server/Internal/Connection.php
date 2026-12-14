@@ -53,6 +53,9 @@ final class Connection
         get => $this->requestsRemaining !== 0;
     }
 
+    /**
+     * @param ?\WeakReference<Listener> $owner
+     */
     public function __construct(
         private readonly Reader $input,
         Writer $output,
@@ -63,10 +66,17 @@ final class Connection
         private readonly ?Dispatcher $requestEnded = null,
         private readonly Dispatcher $dispatcher = new Dispatcher(),
         ClockInterface $clock = new WallClock(),
+        private readonly ?\WeakReference $owner = null,
     ) {
         $this->buffer = new Buffer();
         $this->requestsRemaining = $config->maxRequestsPerConnection;
         $this->output = new ResponseWriter($output, $config->writeTimeout, $writes, $clock);
+    }
+
+    public function serve(): void
+    {
+        \assert($this->owner !== null && $this->input instanceof Socket);
+        Listener::serveConnection($this->owner, $this->input, $this);
     }
 
     /**

@@ -20,6 +20,13 @@ final class StreamWatcher
     public private(set) bool $isClosed = false;
 
     /**
+     * @var ?\WeakReference<Suspension>
+     */
+    private ?\WeakReference $first = null;
+
+    private ?string $firstId = null;
+
+    /**
      * @var ?\WeakMap<Suspension, string>
      */
     private ?\WeakMap $registrations = null;
@@ -138,8 +145,16 @@ final class StreamWatcher
         $suspension = new Suspension();
 
         $id = LOOP->watchStream($this->stream, $event, $suspension, $this->unbuffered);
-        $this->registrations ??= new \WeakMap();
-        $this->registrations[$suspension] = $id;
+        // Once waits overlap, keep their insertion order for close().
+        $first = $this->first === null && $this->registrations === null;
+
+        if ($first) {
+            $this->first = \WeakReference::create($suspension);
+            $this->firstId = $id;
+        } else {
+            $this->registrations ??= new \WeakMap();
+            $this->registrations[$suspension] = $id;
+        }
 
         try {
             $scope->waitFor($suspension);
@@ -148,7 +163,12 @@ final class StreamWatcher
 
             throw $error;
         } finally {
-            unset($this->registrations[$suspension]);
+            if ($first) {
+                $this->first = null;
+                $this->firstId = null;
+            } else {
+                unset($this->registrations[$suspension]);
+            }
         }
 
         // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
@@ -163,6 +183,13 @@ final class StreamWatcher
             $delay->wake();
         }
         $this->delays = null;
+
+        if ($this->firstId !== null) {
+            LOOP->cancel($this->firstId);
+            $this->first?->get()?->wake();
+            $this->first = null;
+            $this->firstId = null;
+        }
 
         foreach ($this->registrations ?? [] as $waiter => $id) {
             LOOP->cancel($id);

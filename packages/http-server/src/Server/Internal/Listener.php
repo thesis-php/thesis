@@ -207,19 +207,17 @@ final class Listener
                 requestEnded: $this->requestEnded,
                 dispatcher: $this->context->dispatcher,
                 clock: $this->clock,
+                owner: $owner,
             );
             $this->connections[$connection] = $socket;
-            $connection->task = $group->daemon(
-                body: static fn() => self::serveConnection($owner, $socket, $connection),
-                label: 'HTTP connection',
-            );
+            $connection->task = $group->daemon($connection->serve(...), label: 'HTTP connection');
         }
     }
 
     /**
      * @param \WeakReference<self> $owner
      */
-    private static function serveConnection(\WeakReference $owner, Socket $socket, Connection $connection): void
+    public static function serveConnection(\WeakReference $owner, Socket $socket, Connection $connection): void
     {
         $listener = $owner->get();
         \assert($listener !== null);

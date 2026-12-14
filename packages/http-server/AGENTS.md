@@ -227,6 +227,8 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   to keep running after the handler returns until the server finishes writing the response.
 
 - The listener registers each connection before spawning its task so shutdown sees it even before TLS negotiation.
+  Start the task with the bound Connection::serve method. The connection already holds the socket.
+  Keep only a weak reference to the listener so an idle stack cannot reach the other connections.
   Startup failure closes bound listeners, including those whose tasks have yet to start. A successful start has
   entered every listener's run loop, where each listener closes its own listening socket on exit.
   It drains active exchanges on shutdown.
