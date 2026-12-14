@@ -15,17 +15,25 @@ final class Suspension
         get => spl_object_id($this);
     }
 
-    /** @var ?\Fiber<*, *, *, *> */
+    /**
+     * @var ?\Fiber<*, *, *, *>
+     */
     private ?\Fiber $fiber = null;
 
-    /** @var ?\WeakReference<\SplObjectStorage<self, \Fiber>> */
+    /**
+     * @var ?\WeakReference<\SplObjectStorage<self, \Fiber<*, *, *, *>>>
+     */
     private ?\WeakReference $workers = null;
 
     private bool $isFinished = false;
 
-    public function __construct(private ?Task $target = null) {}
+    public function __construct(
+        private ?Task $target = null,
+    ) {}
 
-    /** @param ?\WeakReference<\SplObjectStorage<self, \Fiber>> $workers */
+    /**
+     * @param ?\WeakReference<\SplObjectStorage<self, \Fiber<*, *, *, *>>> $workers
+     */
     public function suspend(?\WeakReference $workers = null): void
     {
         if ($this->isFinished) {
@@ -33,19 +41,24 @@ final class Suspension
         }
 
         try {
-            if (\Fiber::getCurrent() === null) {
+            /** @var ?\Fiber<*, *, *, *> */
+            $fiber = \Fiber::getCurrent();
+
+            if ($fiber === null) {
                 LOOP->runUntil(fn() => $this->isFinished);
+
                 return;
             }
 
             // Only a task that keeps this wait in its cancellation slot can lend
             // its worker to the outer join. Other waits must stay collectible.
             if ($workers?->get() !== null) {
-                $workers->get()[$this] = \Fiber::getCurrent();
+                $workers->get()[$this] = $fiber;
                 $this->workers = $workers;
             } else {
-                $this->fiber = \Fiber::getCurrent();
+                $this->fiber = $fiber;
             }
+            unset($fiber);
 
             Tracer::$active?->taskSuspended($this->target);
             $this->target = null;
@@ -57,6 +70,7 @@ final class Suspension
             }
         } finally {
             $this->isFinished = true;
+
             if ($this->workers !== null) {
                 unset($this->workers->get()[$this]);
                 $this->workers = null;
@@ -65,7 +79,11 @@ final class Suspension
         }
     }
 
-    /** Keep an interrupted tree alive through its normal object references. */
+    /**
+     * Keep an interrupted tree alive through its normal object references.
+     *
+     * @param \Fiber<*, *, *, *> $worker
+     */
     public function restore(\Fiber $worker): void
     {
         $this->fiber = $worker;

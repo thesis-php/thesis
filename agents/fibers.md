@@ -39,8 +39,9 @@ The model of tasks, scopes and cancellation is in `packages/async/README.md`.
   Check the whole path back to a live root. A task and its suspended fiber can form an unreachable cycle.
   Stream and timer waits must keep their fibers alive even in a shield or a user-created fiber. On PHP 8.6
   we saw collection unwind a live task suspended in a required file when its stream held only a weak wait.
-  Keep those fibers in a separate table for the duration of the wait and remove them in `finally`.
-  Never put arbitrary waits there. A cycle with no external owner must remain collectible.
+  A synchronous join can own the workers of tasks that keep an active wait for cancellation.
+  Remove each worker in `finally`. If the join exits early, return the remaining workers to their waits.
+  Other waits keep their fibers directly so a cycle with no external owner remains collectible.
   Test collection while suspended, wake, cancellation and release after completion. Drop spare handles first.
 - PHP can mark a method receiver as a possible cycle root even when the method returns immediately.
   Releasing a local copy of a shared object can do the same. For example, write to the task map directly

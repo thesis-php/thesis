@@ -34,10 +34,11 @@ final class Loop
      * @var non-empty-string
      */
     public private(set) string $tickId = 'a';
-
     private const int MAX_IDLE_WORKERS = 128;
 
-    /** @var list<\Fiber> Workers must not capture the loop or each other. */
+    /**
+     * @var list<\Fiber<Task, Task, void, mixed>>
+     */
     private static array $idleWorkers = [];
 
     private readonly Timers $timers;
@@ -143,7 +144,9 @@ final class Loop
         return $this->timers->cancel($id) || $this->streams->cancel($id) || $this->signals->cancel($id);
     }
 
-    /** Outside a task, or when joining cleanup, cancellation cannot interrupt the wait. */
+    /**
+     * Outside a task, or when joining cleanup, cancellation cannot interrupt the wait.
+     */
     public function waitFor(Suspension $suspension): void
     {
         $suspension->suspend();
@@ -242,7 +245,9 @@ final class Loop
     private static function runTask(Task $task): void
     {
         $worker = array_pop(self::$idleWorkers);
+
         if ($worker === null) {
+            /** @var \Closure(Task): void */
             static $work = self::work(...);
             new \Fiber($work)->start($task);
         } else {
@@ -260,7 +265,12 @@ final class Loop
                 return;
             }
 
-            self::$idleWorkers[] = \Fiber::getCurrent();
+            /** @var \Fiber<Task, Task, void, mixed> */
+            $worker = \Fiber::getCurrent();
+            self::$idleWorkers[] = $worker;
+            unset($worker);
+
+            /** @var Task */
             $task = \Fiber::suspend();
         }
     }
