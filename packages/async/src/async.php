@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Async;
+
+use Thesis\Async\Internal\Suspension;
+use Time\Duration;
+use function Thesis\Async\Internal\scope;
+use const Thesis\Async\Internal\LOOP;
+use const Thesis\Async\Internal\SUPPRESSED;
+
+/**
+ * Runs a non-suspending callback between tasks in the next batch of ready work.
+ *
+ * @api
+ * @param callable(): void $callback
+ */
+function queue(callable $callback): void
+{
+    LOOP->queue($callback(...));
+}
+
+/**
+ * Runs the body with its own group and returns its result after the group finishes.
+ *
+ * @api
+ * @template T
+ * @param callable(Group): T $body
+ * @param ?non-empty-string $label
+ * @return T
+ * @throws \Throwable if the body or an unhandled child task fails
+ */
+function async(callable $body, ?string $label = null): mixed
+{
+    return Internal\Task::async($body(...), $label);
+}
+
+/**
+ * Defers cancellation of the current task at waits inside $body.
+ *
+ * @api
+ * @template T
+ * @param callable(): T $body
+ * @return T
+ * @throws \Throwable if $body throws
+ */
+function shield(callable $body): mixed
+{
+    $task = Internal\Task::current();
+
+    if ($task === null) {
+        return $body();
+    }
+
+    return $task->shield($body);
+}
+
+/**
+ * Checks cancellation without yielding to the event loop.
+ *
+ * @api
+ * @throws Cancelled if the calling task was cancelled outside a shield
+ */
+function throwIfCancelled(): void
+{
+    Internal\Task::current()?->throwIfCancelledUnlessShielded();
+}
+
+/**
+ * Yields to the event loop and observes cancellation before and after the wait.
+ *
+ * @api
+ * @throws Cancelled if the calling task was cancelled outside a shield
+ * @throws \Throwable if an exception is thrown into the yielding fiber
+ */
+function checkpoint(): void
+{
+    if (\Fiber::getCurrent() === null) {
+        LOOP->tick();
+
+        return;
+    }
+
+    $scope = scope();
+
+    $suspension = new Suspension();
+    LOOP->queue($suspension);
+    $scope->waitFor($suspension);
+}
+
+/**
+ * Runs $body in a child task and waits for its descendants, including cancellation cleanup.
+ *
+ * @api
+ * @template T
+ * @param callable(Group): T $body
+ * @param ?non-empty-string $label
+ * @return T
+ * @throws TimedOut if the deadline cancels the task
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
+ */
+function timeout(Duration $limit, callable $body, ?string $label = null): mixed
+{
+    return Internal\Task::timeout(
+        limit: $limit,
+        body: $body(...),
+        onExpiry: static fn(Cancelled $cause) => throw new TimedOut($limit, $cause),
+        label: $label,
+    );
+}
+
+/**
+ * Returns the time left until the current task's nearest deadline, or zero after expiry.
+ * Returns null outside a deadline or while the current task is shielded.
+ *
+ * @api
+ */
+function remaining(): ?Duration
+{
+    return Internal\Task::current()?->remaining();
+}
+
+/**
+ * Like timeout(), but returns $default when its own deadline expires.
+ *
+ * @api
+ * @template T
+ * @template D
+ * @param callable(Group): T $body
+ * @param D $default
+ * @param ?non-empty-string $label
+ * @return T|D
+ * @throws Cancelled if the calling task was cancelled
+ * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
+ */
+function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $label = null): mixed
+{
+    return Internal\Task::timeout(
+        limit: $limit,
+        body: $body(...),
+        onExpiry: static fn() => $default,
+        label: $label,
+    );
+}
+
+/**
+ * Other unhandled failures attached directly to this error, in completion order.
+ *
+ * @api
+ * @return list<\Throwable>
+ */
+function suppressed(\Throwable $error): array
+{
+    return array_values(SUPPRESSED[$error] ?? []);
+}

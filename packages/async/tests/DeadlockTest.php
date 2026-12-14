@@ -18,7 +18,7 @@ final class DeadlockTest
         $source = \dirname(__DIR__) . '/src';
         $locate = new \ReflectionMethod(Deadlock::class, 'waitLocation');
         $frames = [
-            ['file' => $source . '/api.php', 'line' => 10],
+            ['file' => $source . '/async.php', 'line' => 10],
             ['file' => $source . '-extension/app.php', 'line' => 20],
         ];
         Assert::same($locate->invoke(null, $frames), $source . '-extension/app.php:20');

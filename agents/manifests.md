@@ -66,8 +66,9 @@ or changing the public API of a package that others use. How the generator works
   the sections "Invariants that must not be broken" and "Decisions" (what was rejected and why).
 - Functions, constants and code run at load (the warning of `async` on Windows) live in eager files:
   PHP files of `src/` and `tests/` without a class, an interface, a trait or an enum.
-  A namespace declares functions and constants in `api.php`. An `Internal` namespace uses `internal.php`.
-  Test helpers live in `tests/helpers.php`. Only code run at load gets a file of its own.
+  A namespace declares functions and constants in `api.php`. A large API can split functions by topic
+  in the same namespace. An `Internal` namespace uses `internal.php`.
+  Test helpers live in `tests/helpers.php`. Code run at load gets a file of its own.
   `make sync` finds them (`EagerFiles`) and writes them to `autoload.files` and `autoload-dev.files`,
   so CI fails if you add an eager file without running `make sync`. Deleting an eager file breaks
   `vendor/autoload.php` and prevents `make sync` from running: remove its line from the `composer.json` files by hand

@@ -64,7 +64,13 @@
         },
         "files": [
             "src/Internal/internal.php",
-            "src/api.php"
+            "src/async.php",
+            "src/combinators.php",
+            "src/observation.php",
+            "src/signals.php",
+            "src/sync.php",
+            "src/testing.php",
+            "src/time.php"
         ]
     },
     "extra": {
