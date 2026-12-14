@@ -1,0 +1,52 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+root=$PWD
+variants=experiments/async/variants
+check_name() {
+    case "$1" in ''|*[!a-z0-9-]*|-*|fiber|data|published|*-spawn) echo "Invalid variant: $1" >&2; exit 2;; esac
+}
+case "${1:-}" in
+    list) ls -1 "$variants"; exit 0 ;;
+    new)
+        test "$#" -eq 3 || { echo "Usage: sh lab new BASE NAME" >&2; exit 2; }
+        check_name "$2"; check_name "$3"
+        test -d "$variants/$2" || { echo "Unknown base: $2" >&2; exit 2; }
+        mkdir "$variants/$3"
+        cp -R "$variants/$2/." "$variants/$3/"
+        echo "Edit $variants/$3 and run sh lab test $3"
+        exit 0 ;;
+    smoke|test|compare) ;;
+    *) echo "sh lab list | new BASE NAME | smoke [NAME] | test [NAME]"
+       echo "sh lab compare A B [auto|forced|stable|micro|mixed] [size] [blocks]"
+       exit 0 ;;
+esac
+test -f vendor/autoload.php || { echo "Run make install first" >&2; exit 1; }
+left=${2:-plain}
+right=$left
+if [ "$1" = compare ]; then
+    right=${3:?Specify a second variant, or repeat the first for A/A}
+fi
+for name in "$left" "$right"; do
+    if [ "$name" = fiber ] && [ "$1" = compare ] && [ "${4:-}" = micro ]; then continue; fi
+    check_name "$name"
+    test -d "$variants/$name" || { echo "Unknown variant: $name" >&2; exit 2; }
+done
+image=${LAB_IMAGE:-ghcr.io/phpyh/php:8.6}
+id=$(docker image inspect "$image" --format '{{.Id}}') || { echo "Run docker pull $image" >&2; exit 1; }
+mkdir -p var/async-lab
+out=$(mktemp -d "var/async-lab/$(date -u +%Y%m%dT%H%M%SZ)-$1-XXXXXXXX")
+echo "Results: $out"
+git rev-parse HEAD >"$out/commit.txt"
+git status --porcelain -- experiments/async packages composer.lock lab >"$out/changes.txt"
+printf '%s\n' "$@" >"$out/arguments.txt"
+docker image inspect "$id" --format '{{json .RepoDigests}}' >"$out/image.json"
+docker run --rm --network none --ulimit nofile=16384:16384 \
+    ${LAB_CPUS:+--cpuset-cpus="$LAB_CPUS"} --user "$(id -u):$(id -g)" \
+    -e IN_CONTAINER=true -e XDEBUG_MODE=off -e THESIS_SEED="${THESIS_SEED:-42}" \
+    -e COMPOSER_HOME=/tmp/composer -e LAB_IMAGE_ID="$id" -e HOME=/tmp \
+    -v "$root:/repo:ro" -v "$root/$out:/results" -w /tmp "$id" \
+    sh -ec 'cp /repo/experiments/async/bench/inside.sh /tmp/start.sh; exec sh /tmp/start.sh "$@"' lab \
+    "$1" "$left" "$right" "${4:-auto}" "${5:-}" "${6:-3}"
+date -u +%FT%TZ >"$out/completed.txt"
+echo "Completed: $out"
