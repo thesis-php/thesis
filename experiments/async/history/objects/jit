@@ -1,0 +1,2 @@
+#!/bin/sh
+exec php -d memory_limit=-1 -d error_reporting=-1 -d zend.assertions=-1 -d opcache.enable_cli=1 -d opcache.jit=tracing -d opcache.jit_buffer_size=64M -d opcache.file_update_protection=0 "$@"

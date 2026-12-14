@@ -1,0 +1,3 @@
+series,arm,N,phase,samples,rps,p99_us,runs,cpu_per_request_us,handler_per_request_us,roots,threshold
+stable,solo,4000,rounds5-12,16,37159.6241,966.091,0,26.9086,0.2663,80029,90001
+stable,plain,4000,rounds5-12,16,34155.8941,1035.8985,0,29.3014,0.3141,80063,90001

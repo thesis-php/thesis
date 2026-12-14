@@ -1,0 +1,21 @@
+Array
+(
+    [0] => __construct
+    [1] => start
+    [2] => resume
+    [3] => throw
+    [4] => isStarted
+    [5] => isSuspended
+    [6] => isRunning
+    [7] => isTerminated
+    [8] => getReturn
+    [9] => getCurrent
+    [10] => suspend
+)
+Array
+(
+    [0] => __construct
+    [1] => add
+    [2] => wait
+    [3] => getBackend
+)

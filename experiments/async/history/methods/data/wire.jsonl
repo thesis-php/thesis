@@ -1,0 +1,10 @@
+{"arm":"solo","n":10,"mode":"pipeline","trace":["open","request","request","request","close"]}
+{"arm":"solo","n":10,"mode":"headTimeout","trace":["open","request","close"]}
+{"arm":"solo","n":10,"mode":"stop","trace":["open","request","close"]}
+{"arm":"solo","n":10,"mode":"cancel","trace":["open","request","close"]}
+{"arm":"solo","n":10,"mode":"handlerFailure","trace":["open","request","request","failed","close"]}
+{"arm":"plain","n":10,"mode":"pipeline","trace":["open","request","request","request","close"]}
+{"arm":"plain","n":10,"mode":"headTimeout","trace":["open","request","close"]}
+{"arm":"plain","n":10,"mode":"stop","trace":["open","request","close"]}
+{"arm":"plain","n":10,"mode":"cancel","trace":["open","request","close"]}
+{"arm":"plain","n":10,"mode":"handlerFailure","trace":["open","request","request","failed","close"]}

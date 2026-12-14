@@ -1,0 +1,4 @@
+{"arm":"solo","n":2048,"enqueue":638.2616500854492,"complete":950.8611831665039,"sum":1589.1228332519531}
+{"arm":"solo","n":1000,"queueBytes":401.368,"bytes":17260.232,"resident":9068.544,"pass":{"us":1117.543,"roots":3010,"cycles":0},"one":{"us":449.226,"roots":6,"cycles":0},"enqueue":576.839,"park":25260.884,"drain":18100.45,"after":2164336,"cancel":29882.874,"signal":20287.483,"short":1270.6236267089844,"checkpoint":618.7495422363281,"io":3219.5007}
+{"arm":"pull","n":2048,"enqueue":532.4749069213867,"complete":681.1369400024414,"sum":1213.6118469238281}
+{"arm":"pull","n":1000,"queueBytes":401.368,"bytes":17260.232,"resident":9068.544,"pass":{"us":1189.402,"roots":3010,"cycles":0},"one":{"us":627.145,"roots":6,"cycles":0},"enqueue":665.432,"park":7041.134,"drain":4859.488,"after":2164336,"cancel":11047.928,"signal":3593.291,"short":1157.2369232177734,"checkpoint":708.3822174072266,"io":3507.233}

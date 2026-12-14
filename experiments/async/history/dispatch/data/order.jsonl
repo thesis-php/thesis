@@ -1,0 +1,3 @@
+{"arm":"solo","n":0,"events":["before","after","queued","resumed"]}
+{"arm":"immediate","n":0,"events":["before","resumed","after"]}
+{"arm":"pull","n":0,"events":["before","after","queued","resumed"]}

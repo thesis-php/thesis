@@ -1,0 +1,3 @@
+packages/async/src/Internal/Loop/WorkerPool.php
+packages/async/src/Internal/Main.php
+packages/async/src/Internal/Scope.php

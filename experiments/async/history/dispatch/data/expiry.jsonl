@@ -1,0 +1,10 @@
+{"arm":"solo","n":5,"elapsedMs":145.914635,"events":["accepted","request","request","request","closed"]}
+{"arm":"solo","n":5,"elapsedMs":145.516827,"events":["accepted","request","request","request","closed"]}
+{"arm":"solo","n":5,"elapsedMs":145.497396,"events":["accepted","request","request","request","closed"]}
+{"arm":"solo","n":5,"elapsedMs":145.41428,"events":["accepted","request","request","request","closed"]}
+{"arm":"solo","n":5,"elapsedMs":145.623135,"events":["accepted","request","request","request","closed"]}
+{"arm":"detached","n":5,"elapsedMs":145.981765,"events":["accepted","request","request","request","closed"]}
+{"arm":"detached","n":5,"elapsedMs":145.537826,"events":["accepted","request","request","request","closed"]}
+{"arm":"detached","n":5,"elapsedMs":145.530937,"events":["accepted","request","request","request","closed"]}
+{"arm":"detached","n":5,"elapsedMs":145.576106,"events":["accepted","request","request","request","closed"]}
+{"arm":"detached","n":5,"elapsedMs":145.596184,"events":["accepted","request","request","request","closed"]}

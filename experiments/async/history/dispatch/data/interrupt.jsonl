@@ -1,0 +1,3 @@
+{"arm":"solo","n":0,"events":["enter","caught","leave","next"]}
+{"arm":"pull","n":0,"events":["enter","caught","next","leave"]}
+{"arm":"guarded","n":0,"events":["enter","caught","leave","next"]}
