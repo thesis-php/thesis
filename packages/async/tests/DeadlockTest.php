@@ -141,4 +141,28 @@ final class DeadlockTest
         Assert::same($finished, 8);
         Assert::count(Internal\TASKS, $before);
     }
+
+    public function aChildCanFailAfterTheDeadlockedParentHasBeenReleased(): void
+    {
+        /** @var Deferred<null> */
+        $gate = new Deferred();
+        $failure = new \DomainException();
+        $run = static function () use ($gate, $failure, &$child, &$parent) {
+            async(static function (Group $group) use ($gate, $failure, &$child, &$parent) {
+                $parent = \WeakReference::create($group);
+                $child = $group->task(static function () use ($gate, $failure) {
+                    shield($gate->await(...));
+
+                    throw $failure;
+                });
+            });
+        };
+
+        Assert::instanceOf(thrown($run), Deadlock::class);
+        gc_collect_cycles();
+        \assert($parent !== null && $child !== null);
+        Assert::true($parent->get() === null);
+        $gate->complete(null);
+        Assert::same(thrown($child->await(...)), $failure);
+    }
 }

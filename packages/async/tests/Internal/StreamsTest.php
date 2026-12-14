@@ -69,24 +69,31 @@ final class StreamsTest
 
     public function appliesNewDirectionsAtFlushAfterTheLastWaitWakes(): void
     {
+        self::checkDirectionChange(new Context(Backend::Poll));
+        self::checkDirectionChange(new Context());
+    }
+
+    private static function checkDirectionChange(Context $poll): void
+    {
         [$stream, $peer] = socketPair();
-        $poll = new Context(Backend::Poll);
         $streams = new Streams($poll);
         $noop = static fn() => null;
 
         try {
             fwrite($peer, 'x');
-            $reader = $streams->add($stream, Event::Read, $noop);
+            $reader = $streams->add($stream, Event::Read, $noop, unbuffered: true);
             $watcher = $poll->wait(ZERO_DURATION)[0] ?? throw new \LogicException('Expected a ready watcher.');
+            $before = $watcher->getWatchedEvents();
             $streams->wakeReady(get_resource_id($stream));
             Assert::false($streams->cancel($reader));
             $writer = $streams->add($stream, Event::Write, $noop);
-            Assert::same($watcher->getWatchedEvents(), [Event::Read]);
+            Assert::same($watcher->getWatchedEvents(), $before);
 
             $streams->flush();
 
             Assert::same($watcher->getWatchedEvents(), [Event::Write]);
             Assert::true($streams->cancel($writer));
+            Assert::true($streams->isEmpty);
             \Thesis\Async\checkpoint();
         } finally {
             fclose($stream);

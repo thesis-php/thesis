@@ -20,23 +20,11 @@ final class Suspension
      */
     private ?\Fiber $fiber = null;
 
-    /**
-     * @var ?\WeakReference<\SplObjectStorage<self, \Fiber<*, *, *, *>>>
-     */
-    private ?\WeakReference $workers = null;
+    public private(set) bool $isDone = false;
 
-    private bool $isFinished = false;
-
-    public function __construct(
-        private ?Task $target = null,
-    ) {}
-
-    /**
-     * @param ?\WeakReference<\SplObjectStorage<self, \Fiber<*, *, *, *>>> $workers
-     */
-    public function suspend(?\WeakReference $workers = null): void
+    public function suspend(?Task $target = null, bool $cancellable = false): void
     {
-        if ($this->isFinished) {
+        if ($this->isDone) {
             return;
         }
 
@@ -45,23 +33,20 @@ final class Suspension
             $fiber = \Fiber::getCurrent();
 
             if ($fiber === null) {
-                LOOP->runUntil(fn() => $this->isFinished);
+                LOOP->runUntil($this);
 
                 return;
             }
 
-            // Only a task that keeps this wait in its cancellation slot can lend
-            // its worker to the outer join. Other waits must stay collectible.
-            if ($workers?->get() !== null) {
-                $workers->get()[$this] = $fiber;
-                $this->workers = $workers;
+            // Only cancellable waits have a task holding the suspension until wake.
+            if ($cancellable && Loop::$parked !== null) {
+                Loop::$parked[$this] = $fiber;
             } else {
                 $this->fiber = $fiber;
             }
             unset($fiber);
 
-            Tracer::$active?->taskSuspended($this->target);
-            $this->target = null;
+            Tracer::$active?->taskSuspended($target);
 
             try {
                 \Fiber::suspend();
@@ -69,13 +54,13 @@ final class Suspension
                 Tracer::$active?->taskResumed();
             }
         } finally {
-            $this->isFinished = true;
+            $this->isDone = true;
 
-            if ($this->workers !== null) {
-                unset($this->workers->get()[$this]);
-                $this->workers = null;
+            if ($this->fiber !== null) {
+                $this->fiber = null;
+            } elseif (Loop::$parked !== null) {
+                unset(Loop::$parked[$this]);
             }
-            $this->fiber = null;
         }
     }
 
@@ -87,25 +72,27 @@ final class Suspension
     public function restore(\Fiber $worker): void
     {
         $this->fiber = $worker;
-        $this->workers = null;
     }
 
     public function resumeFiber(): void
     {
-        $this->isFinished = true;
-        ($this->fiber ?? $this->workers?->get()[$this] ?? null)?->resume();
+        $this->isDone = true;
+        // Either the suspension or the loop owns the worker, never both.
+        // @infection-ignore Coalesce
+        ($this->fiber ?? Loop::$parked[$this] ?? null)?->resume();
     }
 
     public function wake(): bool
     {
-        if ($this->isFinished) {
+        if ($this->isDone) {
             return false;
         }
 
-        if ($this->fiber !== null || $this->workers !== null) {
+        $this->isDone = true;
+
+        if ($this->fiber !== null || isset(Loop::$parked[$this])) {
             LOOP->queue($this);
         }
-        $this->isFinished = true;
 
         return true;
     }

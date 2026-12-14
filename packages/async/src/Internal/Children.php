@@ -22,9 +22,12 @@ final class Children
     private array $daemons = [];
 
     /**
-     * @var array<int, Task> in completion order
+     * @var array<int, \Throwable> in completion order
      */
-    private array $unhandledChildFailures = [];
+    private array $failures = [];
+
+    // The parent can await only one child at a time. More children can finish before it resumes.
+    private ?int $awaitedFailure = null;
 
     private bool $isCancellationRequested = false;
 
@@ -36,11 +39,11 @@ final class Children
         get => $this->daemons !== [];
     }
 
-    public function add(Task $child, bool $daemon): void
+    public function add(Task $child): void
     {
         $this->isCancellationRequested = false;
 
-        if ($daemon) {
+        if ($child->daemon) {
             $this->daemons[spl_object_id($child)] = $child;
         } else {
             $this->tasks[spl_object_id($child)] = $child;
@@ -53,25 +56,25 @@ final class Children
         unset($this->tasks[$id], $this->daemons[$id]);
 
         if ($child->error !== null) {
-            $this->unhandledChildFailures[$id] = $child;
+            $this->failures[] = $child->error;
+
+            if ($child->isAwaitedByParent) {
+                $this->awaitedFailure = array_key_last($this->failures);
+            }
         }
     }
 
-    public function acknowledgeFailure(Task $child): void
+    public function acknowledgeFailure(): void
     {
-        unset($this->unhandledChildFailures[spl_object_id($child)]);
+        \assert($this->awaitedFailure !== null);
+        unset($this->failures[$this->awaitedFailure]);
     }
 
     public function collectFailures(?\Throwable $primary): ?\Throwable
     {
-        foreach ($this->unhandledChildFailures as $child) {
-            $error = $child->error;
-            \assert($error !== null);
-
+        foreach ($this->failures as $error) {
             $primary = combineFailures($primary, $error);
         }
-
-        $this->unhandledChildFailures = [];
 
         return $primary;
     }

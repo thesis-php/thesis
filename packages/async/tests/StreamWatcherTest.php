@@ -137,13 +137,18 @@ final class StreamWatcherTest
             Assert::same(thrown(static fn() => $other->throw($error)), $error);
             Assert::true($streams->isEmpty);
 
+            $watcher->close();
+            $watcher = new StreamWatcher($stream);
             $read = new \Fiber($watcher->readable(...));
             $read->start();
+            $other = new \Fiber($watcher->readable(...));
+            $other->start();
             $watcher->onReadable(static fn() => Assert::fail('Watcher was closed.'));
             $watcher->close();
             Assert::true($streams->isEmpty);
             checkpoint();
             Assert::false($read->getReturn());
+            Assert::false($other->getReturn());
         } finally {
             $watcher->close();
             fclose($stream);

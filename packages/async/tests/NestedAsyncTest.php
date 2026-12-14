@@ -366,11 +366,9 @@ final class NestedAsyncTest
         $body = static function () use (&$fibers) {
             $fibers[] = \Fiber::getCurrent();
         };
-        $start = new \ReflectionMethod(Internal\Task::class, 'start');
 
         for ($i = 0; $i < 2; ++$i) {
-            $task = $start->invoke(null, $body, null);
-            \assert($task instanceof Internal\Task);
+            $task = new Internal\Task($body);
             Assert::false($task->isDone);
             checkpoint();
             Assert::true($task->isDone);
@@ -565,6 +563,22 @@ final class NestedAsyncTest
         })));
 
         Assert::same($caught, $failure);
+    }
+
+    public function interruptingAnAwaitLeavesTheParentFreeToWaitAgain(): void
+    {
+        async(static function (Group $group) {
+            $error = new \DomainException();
+            $caller = \Fiber::getCurrent() ?? throw new \LogicException();
+            queue(static function () use ($caller, $error) {
+                $caller->throw($error);
+            });
+            unset($caller);
+            $child = $group->task(static fn() => 42);
+
+            Assert::same(thrown($child->await(...)), $error);
+            Assert::same($child->await(), 42);
+        });
     }
 
     public function siblingAwaitLeavesFailureForTheParent(): void

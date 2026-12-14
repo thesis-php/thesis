@@ -22,6 +22,45 @@ use function Thesis\Time\sec;
 #[Test]
 final class SuspensionTest
 {
+    public function nestedLoopKeepsTheOuterWorkersUntilTheirWaitsEnd(): void
+    {
+        async(static function (Group $group) {
+            /** @var Deferred<null> */
+            $ready = new Deferred();
+            $child = $group->task($ready->await(...));
+            checkpoint();
+
+            $parked = Loop::$parked;
+            \assert($parked !== null);
+            Assert::count($parked, 1);
+            LOOP->queue(static function () use ($parked, $ready) {
+                async(static function () use ($parked) {
+                    Assert::true(Loop::$parked === $parked);
+                });
+                Assert::true(Loop::$parked === $parked);
+                $ready->complete(null);
+            });
+            $child->await();
+            Assert::count($parked, 0);
+        });
+        Assert::true(Loop::$parked === null);
+    }
+
+    public function anEscapingLoopReturnsASleepingWorkerToItsSuspension(): void
+    {
+        /** @var Deferred<int> */
+        $ready = new Deferred();
+        $task = new Task($ready->await(...));
+        $failure = new \DomainException();
+        LOOP->queue(static fn() => throw $failure);
+        Assert::same(\Thesis\Async\Tests\thrown($task->await(...)), $failure);
+        Assert::true(Loop::$parked === null);
+        gc_collect_cycles();
+
+        $ready->complete(42);
+        Assert::same($task->await(), 42);
+    }
+
     public function aTimerKeepsATaskStartedFromAnUnreferencedFiberAlive(): void
     {
         virtualTime(static function () {

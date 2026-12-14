@@ -61,8 +61,7 @@ final class InterruptedWaitTest
             return $object;
         };
         // Keep the task handle without joining the worker whose last fiber reference is about to be dropped.
-        $start = new \ReflectionMethod(Internal\Task::class, 'start');
-        $task = $binding->with($bound, static fn() => $start->invoke(null, $body, null));
+        $task = $binding->with($bound, static fn() => new Internal\Task($body));
         unset($body, $object, $bound);
         checkpoint();
         gc_collect_cycles();
@@ -70,6 +69,29 @@ final class InterruptedWaitTest
         Assert::instanceOf($task, Task::class);
         Assert::null($bodyRef->get());
         Assert::null($boundRef->get());
+    }
+
+    public function forceClosingAWorkerDuringBodyReleaseStillReleasesItsBindings(): void
+    {
+        /** @var ScopedValue<object> */
+        $binding = new ScopedValue();
+        $bound = new \stdClass();
+        $reference = \WeakReference::create($bound);
+        $body = new class {
+            public function __invoke(): void {}
+
+            public function __destruct()
+            {
+                \Fiber::suspend();
+            }
+        };
+        $task = $binding->with($bound, static fn() => new Internal\Task($body(...)));
+        unset($body, $bound);
+        checkpoint();
+        gc_collect_cycles();
+
+        Assert::false($task->isDone);
+        Assert::null($reference->get());
     }
 
     public function forceClosingAWorkerDuringBindingReleaseClearsItsCurrentTask(): void
@@ -82,9 +104,7 @@ final class InterruptedWaitTest
                 \Fiber::suspend();
             }
         };
-        $start = new \ReflectionMethod(Internal\Task::class, 'start');
-        $task = $binding->with($object, static fn() => $start->invoke(null, static fn() => null, null));
-        \assert($task instanceof Internal\Task);
+        $task = $binding->with($object, static fn() => new Internal\Task(static fn() => null));
         unset($object);
 
         // Run this queued task in a worker whose finally can inspect the mapping while the fiber is still alive.

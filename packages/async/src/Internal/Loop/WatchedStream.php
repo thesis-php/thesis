@@ -63,10 +63,16 @@ final class WatchedStream
     public function add(string $id, Event $event, Suspension|\Closure $waiter, bool $edgeTriggered): void
     {
         if ($this->single !== null) {
-            \assert($this->direction !== null && $this->singleId !== null);
+            \assert($this->direction !== null);
+            \assert($this->singleId !== null);
             $this->waiters[$this->direction->name][$this->singleId] = $this->single;
             $this->single = $this->singleId = $this->direction = null;
-        } elseif ($this->waiters === [] && (!$this->edgeTriggered || $edgeTriggered)) {
+        } elseif ($this->waiters === []) {
+            // The last wait just woke. flush() will apply the new direction and mode before polling.
+            if (!$edgeTriggered) {
+                $this->edgeTriggered = false;
+            }
+
             $this->direction = $event;
             $this->singleId = $id;
             $this->single = $waiter;
@@ -78,8 +84,7 @@ final class WatchedStream
             // A second owner may need bytes already in PHP's read buffer.
             $this->watcher->modifyEvents($this->directions($event));
             $this->edgeTriggered = false;
-        } elseif ($this->waiters !== [] && !isset($this->waiters[$event->name])) {
-            // After the last wait wakes, flush() applies the next wait's directions before polling.
+        } elseif (!isset($this->waiters[$event->name])) {
             $events = $this->watcher->getWatchedEvents();
 
             if (!\in_array($event, $events, strict: true)) {
@@ -156,24 +161,16 @@ final class WatchedStream
             } else {
                 LOOP->queue($waiter);
             }
-
-            return;
-        }
-
-        // With only one direction, both readiness and a failure wake every waiter.
-        if (\count($this->waiters) === 1) {
+        } elseif (\count($this->waiters) === 1) {
+            // With only one direction, both readiness and a failure wake every waiter.
             $this->wake(array_key_first($this->waiters), $registrations);
+        } else {
+            $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
 
-            // The remaining checks would walk an empty waiter map.
-            // @infection-ignore ReturnRemoval
-            return;
-        }
-
-        $failed = $this->watcher->hasTriggered(Event::Error) || $this->watcher->hasTriggered(Event::HangUp);
-
-        foreach (self::DIRECTIONS as $event) {
-            if (isset($this->waiters[$event->name]) && ($failed || $this->watcher->hasTriggered($event))) {
-                $this->wake($event->name, $registrations);
+            foreach (self::DIRECTIONS as $event) {
+                if (isset($this->waiters[$event->name]) && ($failed || $this->watcher->hasTriggered($event))) {
+                    $this->wake($event->name, $registrations);
+                }
             }
         }
     }

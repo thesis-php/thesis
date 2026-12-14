@@ -38,25 +38,13 @@ final class Task implements TaskI, Group
      */
     public static function async(\Closure $body, ?string $label = null): mixed
     {
-        $task = self::start($body, $label);
+        $task = new self($body, self::current(), $label);
 
         try {
             return $task->await();
         } finally {
             $task->cancelAndJoinIfRunning();
         }
-    }
-
-    /**
-     * @template R
-     * @param \Closure(Group): R $body
-     * @param ?non-empty-string $label
-     * @return self<R>
-     */
-    private static function start(\Closure $body, ?string $label, ?Duration $limit = null): self
-    {
-        return self::current()?->startChild($body, false, $label, $limit)
-            ?? new self($body, null, false, $label, $limit);
     }
 
     public static function current(): ?self
@@ -76,7 +64,8 @@ final class Task implements TaskI, Group
      */
     public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $label = null): mixed
     {
-        $task = self::start($body, $label, $limit);
+        $parent = self::current();
+        $task = new self($body, $parent, $label, limit: $limit);
 
         $expiryCancellation = null;
         $expire = static function () use ($task, &$expiryCancellation) {
@@ -100,7 +89,7 @@ final class Task implements TaskI, Group
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(LOOP, $task->parent !== null);
+            $task->join(LOOP, $parent);
         } finally {
             if ($timerId !== null) {
                 LOOP->cancel($timerId);
@@ -109,13 +98,11 @@ final class Task implements TaskI, Group
             $task->cancelAndJoinIfRunning();
         }
 
-        self::current()?->throwIfCancelledUnlessShielded();
-
         if ($expiryCancellation !== null && $task->error === null) {
             return $onExpiry($expiryCancellation);
         }
 
-        return $task->outcome();
+        return $task->await();
     }
 
     /**
@@ -128,19 +115,16 @@ final class Task implements TaskI, Group
 
     private ?Duration $deadline;
 
-    /**
-     * The synchronous join owns the parked workers of this tree.
-     *
-     * @var ?\WeakReference<\SplObjectStorage<Suspension, \Fiber<*, *, *, *>>>
-     */
-    private ?\WeakReference $workers = null;
-
     private ?Suspension $suspension = null;
 
     /**
      * @var array<int|'parent', Suspension|\WeakReference<Suspension>>
      */
     private array $joinSuspensions = [];
+
+    public bool $isAwaitedByParent {
+        get => isset($this->joinSuspensions['parent']);
+    }
 
     private ?Children $children = null;
 
@@ -155,13 +139,16 @@ final class Task implements TaskI, Group
 
     private bool $reportCancellation = false;
 
-    private ?self $failureWaiter = null;
-
-    private bool $reportedToParent = false;
+    // A descendant can fail before this task knows its final error.
+    private bool $isFailing = false;
 
     private bool $isShielded = false;
 
     private bool $isBodyFinished = false;
+
+    private bool $isClosing {
+        get => $this->isBodyFinished && $this->children?->hasTasks !== true;
+    }
 
     public private(set) bool $isDone = false;
 
@@ -175,20 +162,52 @@ final class Task implements TaskI, Group
      * @param ?self<mixed> $parent
      * @param ?non-empty-string $label
      */
-    private function __construct(
+    public function __construct(
         \Closure $body,
-        ?self $parent,
-        private readonly bool $daemon,
-        ?string $label,
-        ?Duration $limit,
+        ?self $parent = null,
+        ?string $label = null,
+        public readonly bool $daemon = false,
+        ?Duration $limit = null,
     ) {
         $this->body = $body;
         $this->parent = $parent === null ? null : \WeakReference::create($parent);
         $this->deadline = $parent?->deadline;
-        $this->workers = $parent?->workers;
+        $parent?->addChild($this);
         inheritScopedValues($this);
         LOOP->queue($this);
         Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
+    }
+
+    public function task(callable $body, ?string $label = null): self
+    {
+        return new self($body(...), $this, $label);
+    }
+
+    public function daemon(callable $body, ?string $label = null): self
+    {
+        return new self($body(...), $this, $label, daemon: true);
+    }
+
+    private function addChild(self $child): void
+    {
+        if ($this->isDone) {
+            throw new \LogicException('The group has finished.');
+        }
+
+        if ($this->cancellation !== null) {
+            self::current()?->throwIfCancelled();
+
+            throw new TaskCancelled($this->cancellation);
+        }
+
+        if ($this->isClosing) {
+            throw new \LogicException(
+                'Cannot start a child after the group body and all non-daemon children have finished.',
+            );
+        }
+
+        $this->children ??= new Children();
+        $this->children->add($child);
     }
 
     public function remaining(): ?Duration
@@ -202,11 +221,7 @@ final class Task implements TaskI, Group
 
     public function run(): void
     {
-        /** @var ?\Fiber<*, *, *, *> */
-        $worker = \Fiber::getCurrent();
-        \assert($worker !== null);
-        self::$tasks[$worker] = $this;
-        unset($worker);
+        self::$tasks[fiberKey()] = $this;
         Tracer::$active?->taskStarted($this);
 
         // Only the running worker needs the closure and the objects it captures.
@@ -215,34 +230,36 @@ final class Task implements TaskI, Group
         $this->body = null;
 
         try {
-            try {
-                $this->throwIfCancelled();
-                $this->result = $body($this);
-            } catch (\Throwable $error) {
-                $this->recordFailure($error);
-            } finally {
-                // A destructor owned by the body can suspend or fail before the task completes.
-                unset($body);
-            }
+            $this->throwIfCancelled();
+            $this->result = $body($this);
         } catch (\Throwable $error) {
             $this->recordFailure($error);
         } finally {
             try {
-                if (\count(SCOPED_VALUES) !== 0) {
-                    SCOPED_VALUES->offsetUnset($this);
-                }
+                unset($body);
+                // @phpstan-ignore catch.neverThrown (A destructor captured by the body can suspend or throw.)
             } catch (\Throwable $error) {
                 $this->recordFailure($error);
             } finally {
-                unset(self::$tasks[\Fiber::getCurrent()]);
+                $this->releaseWorker();
             }
         }
 
         $this->isBodyFinished = true;
         Tracer::$active?->taskBodyEnded($this, $this->error);
+        $this->finishIfReady();
+    }
 
-        if ($this->children?->hasTasks !== true) {
-            $this->finishAfterTasks();
+    private function releaseWorker(): void
+    {
+        try {
+            if (\count(SCOPED_VALUES) !== 0) {
+                SCOPED_VALUES->offsetUnset($this);
+            }
+        } catch (\Throwable $error) {
+            $this->recordFailure($error);
+        } finally {
+            unset(self::$tasks[fiberKey()]);
         }
     }
 
@@ -257,36 +274,29 @@ final class Task implements TaskI, Group
             return;
         }
 
-        if ($this->error === null) {
-            $this->error = $error;
-            $this->reportFailureToParent();
-        } else {
-            $this->error = combineFailures($this->error, $error);
-        }
+        $this->error = combineFailures($this->error, $error);
+        $this->reportFailure();
     }
 
-    private function reportFailureToParent(): void
+    private function reportFailure(): void
     {
-        $parent = $this->parent?->get();
-
-        if ($parent === null || $this->reportedToParent) {
+        if ($this->isFailing) {
+            // Repeating the same cancellation would only walk the ancestors again.
+            // @infection-ignore ReturnRemoval
             return;
         }
 
-        if (isset($this->joinSuspensions['parent'])) {
-            $this->failureWaiter = $parent;
+        $this->isFailing = true;
 
-            return;
+        if (!$this->isAwaitedByParent) {
+            $this->parent?->get()?->onChildFailure($this);
         }
-
-        $this->cancelParentOnFailure($parent);
     }
 
-    private function cancelParentOnFailure(self $parent): void
+    private function onChildFailure(self $child): void
     {
-        $this->reportedToParent = true;
-        $parent->requestCancellation(CancelCause::ChildFailure, $this);
-        $parent->reportFailureToParent();
+        $this->requestCancellation(CancelCause::ChildFailure, $child);
+        $this->reportFailure();
     }
 
     public function cancel(): void
@@ -309,13 +319,10 @@ final class Task implements TaskI, Group
     private function cancelAndJoinIfRunning(): void
     {
         if ($this->isDone) {
-            // Cancellation and joining both return immediately for a completed task.
-            // @infection-ignore ReturnRemoval
             return;
         }
 
         $this->requestCancellation(CancelCause::Handle, self::current());
-
         $this->join(LOOP);
     }
 
@@ -341,24 +348,12 @@ final class Task implements TaskI, Group
     {
         $scope = scope();
 
-        // Fast path when awaiting a batch: later tasks may already have finished successfully.
-        if ($this->isDone && $this->error === null && $this->cancellation === null) {
-            // join() returns immediately and outcome() returns the same successful result.
-            // @infection-ignore ReturnRemoval
-            /** @var T */
-            return $this->result;
+        if (!$this->isDone) {
+            // Only an await that started before the first failure can consume it.
+            $parent = !$this->isFailing && $scope === $this->parent?->get() ? $scope : null;
+            $this->join($scope, $parent);
         }
 
-        $this->join($scope, $scope === $this->parent?->get());
-
-        return $this->outcome();
-    }
-
-    /**
-     * @return T
-     */
-    private function outcome(): mixed
-    {
         if ($this->error !== null) {
             throw $this->error;
         }
@@ -371,51 +366,10 @@ final class Task implements TaskI, Group
         return $this->result;
     }
 
-    public function task(callable $body, ?string $label = null): self
-    {
-        return $this->startChild($body(...), false, $label);
-    }
-
-    public function daemon(callable $body, ?string $label = null): self
-    {
-        return $this->startChild($body(...), true, $label);
-    }
-
-    /**
-     * @template R
-     * @param \Closure(Group): R $body
-     * @param ?non-empty-string $label
-     * @return self<R>
-     */
-    private function startChild(\Closure $body, bool $daemon, ?string $label, ?Duration $limit = null): self
-    {
-        if ($this->isDone) {
-            throw new \LogicException('The group has finished.');
-        }
-
-        if ($this->cancellation !== null) {
-            self::current()?->throwIfCancelled();
-
-            throw new TaskCancelled($this->cancellation);
-        }
-
-        if ($this->isBodyFinished && $this->children?->hasTasks !== true) {
-            throw new \LogicException(
-                'Cannot start a child after the group body and all non-daemon children have finished.',
-            );
-        }
-
-        $child = new self($body, $this, $daemon, $label, $limit);
-        $this->children ??= new Children();
-        $this->children->add($child, $daemon);
-
-        return $child;
-    }
-
-    public function waitFor(Suspension $suspension): void
+    public function waitFor(Suspension $suspension, ?self $target = null): void
     {
         if ($this->isShielded) {
-            $suspension->suspend();
+            $suspension->suspend($target);
 
             return;
         }
@@ -424,72 +378,49 @@ final class Task implements TaskI, Group
         $this->suspension = $suspension;
 
         try {
-            $suspension->suspend($this->workers);
+            $suspension->suspend($target, cancellable: true);
             $this->throwIfCancelled();
         } finally {
             $this->suspension = null;
         }
     }
 
-    private function join(self|Loop $scope, bool $awaitedByParent = false): void
+    private function join(self|Loop $scope, ?self $parent = null): void
     {
-        if ($this->isDone) {
-            return;
-        }
-
         if (\Fiber::getCurrent() === null) {
-            if ($this->parent !== null || $this->workers !== null || $this->body === null) {
-                LOOP->runUntil($this);
-
-                return;
-            }
-
-            /** @var \SplObjectStorage<Suspension, \Fiber<*, *, *, *>> */
-            $workers = new \SplObjectStorage();
-            $this->workers = \WeakReference::create($workers);
-
-            try {
-                LOOP->runUntil($this);
-            } finally {
-                // An exception from the loop can escape before all children have left.
-                foreach ($workers as $wait) {
-                    $wait->restore($workers[$wait]);
-                }
-            }
+            LOOP->runUntil($this);
 
             return;
         }
 
-        $suspension = new Suspension(Tracer::$active === null ? null : $this);
-        $key = $awaitedByParent ? 'parent' : $suspension->id;
+        $suspension = new Suspension();
+        $key = $parent === null ? $suspension->id : 'parent';
         // Only an unshielded parent holds this wait in its own suspension slot.
         // A strong link back through its fiber would let GC reach every sibling.
-        $this->joinSuspensions[$key] = $awaitedByParent && $scope instanceof self && !$scope->isShielded
+        $this->joinSuspensions[$key] = $scope === $parent && !$parent->isShielded
             ? \WeakReference::create($suspension)
             : $suspension;
 
         try {
-            $scope->waitFor($suspension);
+            $scope->waitFor($suspension, $this);
 
-            if ($awaitedByParent && $this->failureWaiter !== null) {
-                // A deadline joins through cleanup even if its caller has been cancelled.
-                $this->failureWaiter->throwIfCancelledUnlessShielded();
-                // The awaiting parent keeps its children until its body finishes.
-                \assert($this->failureWaiter->children !== null);
-                $this->failureWaiter->children->acknowledgeFailure($this);
+            // A deadline joins through the loop, which does not check the caller's cancellation.
+            if ($scope instanceof Loop) {
+                $parent?->throwIfCancelledUnlessShielded();
             }
         } catch (\Throwable $error) {
-            if ($awaitedByParent && $this->failureWaiter !== null) {
-                $this->cancelParentOnFailure($this->failureWaiter);
+            if ($parent !== null && $this->isFailing) {
+                $parent->onChildFailure($this);
             }
 
             throw $error;
         } finally {
-            if ($awaitedByParent) {
-                $this->failureWaiter = null;
-            }
-
             unset($this->joinSuspensions[$key]);
+        }
+
+        if ($parent !== null && $this->isFailing) {
+            \assert($parent->children !== null);
+            $parent->children->acknowledgeFailure();
         }
     }
 
@@ -529,8 +460,19 @@ final class Task implements TaskI, Group
         return $cancellation;
     }
 
-    private function finishAfterTasks(): void
+    private function onChildFinished(self $child): void
     {
+        \assert($this->children !== null);
+        $this->children->remove($child);
+        $this->finishIfReady();
+    }
+
+    private function finishIfReady(): void
+    {
+        if (!$this->isClosing) {
+            return;
+        }
+
         if ($this->children?->hasDaemons === true) {
             $this->children->requestCancellation(CancelCause::DaemonsAfterTasks, $this);
 
@@ -571,16 +513,6 @@ final class Task implements TaskI, Group
 
         $this->parent?->get()?->onChildFinished($this);
         $this->parent = null;
-    }
-
-    private function onChildFinished(self $child): void
-    {
-        \assert($this->children !== null);
-        $this->children->remove($child);
-
-        if ($this->isBodyFinished && !$this->children->hasTasks) {
-            $this->finishAfterTasks();
-        }
     }
 
     private function __clone() {}

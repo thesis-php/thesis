@@ -96,14 +96,17 @@
   and its children as soon as the failure is recorded. A late await cannot undo that cancellation. Each waiter still gets the same error.
   If cancellation interrupts that await before it delivers the failure, propagate the unhandled error before the owner starts cleanup.
   The body's failure takes precedence over unhandled child failures, which are ordered by completion.
-- Keep each child with an unhandled failure alive while the parent tracks it by object ID. PHP can reuse the ID
-  once the child is released and a later failure could overwrite the earlier one.
-  `Children` tracks live tasks, daemons and unhandled failures for one owner. Allocate it with the first child.
+- `Children` tracks live tasks, daemons and unhandled failures for one owner. Allocate it with the first child.
   On PHP 8.6.0 aarch64 this saved 112 bytes of PHP heap per childless task, both queued and suspended at a checkpoint.
   Release `Children` after collecting failures. A retained task handle otherwise keeps the empty child tables
   and their allocated capacity alive.
+- Store child exceptions in completion order. The parent can await only one child at a time.
+  Remember the position of that child's failure until delivery because other children can finish before
+  the parent resumes. An interrupted await leaves the failure in place.
+  Rejected: indexing failures by child object ID. PHP can reuse an ID unless the group retains the finished child.
+  When testing release, account for the first failing child in the stack trace of the parent's `Cancelled`.
 - The caller holds the root and each group holds its unfinished children. Keep the link back to the parent
-  weak and release the local reference to `TASKS` before calling the body. Either strong path lets the cycle
+  weak and write to the task map directly. A strong parent link or a local copy of `TASKS` lets the cycle
   collector visit siblings from a single waiting task. Shared waiters and application objects can still
   connect tasks. A completed child clears its parent link. The parent's failure table lets it consume the error later.
 - Record suppressed failures when the parent finishes, after it has had a chance to handle them.
@@ -143,8 +146,8 @@
   Delay and await in a fiber register their suspensions directly so a suspended fiber does not retain a callback for that wait.
   Check caller cancellation before subscribing to a wake. Suspension only parks and wakes fibers. The task owns its active wait. Release any subscription that survives a wake when the wait exits.
   The task clears its active suspension even when the fiber is interrupted.
-- When joining a task from {main}, drive the loop until the task completes. Use runUntil() for all waits in {main}.
-  Pass the task directly. Calling a closure that captures it makes the whole tree reachable from a possible
+- In {main}, runUntil() checks isDone on the task or suspension itself. A checkpoint passes null for one tick.
+  Calling a closure that captures the task makes the whole tree reachable from a possible
   GC root on every tick, even when only one child runs.
   Each batch of ready work gives timers and streams a turn, even when a task completes the current wait.
   Return in the same tick. Work queued by that tick runs in a later batch.
@@ -152,10 +155,17 @@
   An unfinished wait with an empty ready queue still enters the poller so it can report a deadlock.
   With no streams and a zero timeout, fire the due timers directly. A positive timeout still needs the poller to sleep.
 - Each fiber wait has its own suspension. Its first wake queues the fiber once. Leaving the wait clears the fiber, even if the wake is still queued.
-- The first synchronous join of a new root holds its workers in a local SplObjectStorage keyed by suspension.
-  Tasks and suspensions refer weakly to the storage so GC can scan the task tree without visiting every stack.
-  Only waits held in the task's cancellation slot use the storage. On an early exit from the loop, restore
-  each remaining worker to its suspension before dropping the storage.
+- The outermost task join in {main} owns Loop::$parked. Nested runs share it. Keep this SplObjectStorage
+  outside the task tree. Use array access on the static property. Calling offsetSet() or offsetUnset()
+  or releasing a local copy can make every stack reachable from a possible GC root.
+  Only waits in the task's cancellation slot park their workers there.
+  Other suspensions hold the fiber directly. When the owning run ends, return any remaining workers to
+  their suspensions. An exception can leave a wait alive beyond that run.
+  Pass the awaited task to suspend() for tracing. A suspension need not store the task or the worker table.
+  On PHP 8.6.0 aarch64 this saved 96,000 bytes of PHP heap across 3000 tasks waiting on a Deferred.
+  Rejected: keeping every fiber on its suspension. With 3000 waiting tasks holding 32 objects each, this
+  saved another 230 KiB. After waking one other task the median time for a forced GC rose from 0.14 ms
+  to 4.5–4.8 ms across two runs of seven collections each.
 - A child may hold a weak reference to its parent's join suspension only when the parent stores it in
   `Task::$suspension`. Shielded waits and deadline joins through `Loop` skip that slot. Keep those waits
   and foreign waiters strongly referenced until the join ends.

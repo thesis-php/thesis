@@ -11,6 +11,30 @@ use function Thesis\Async\Tests\thrown;
 #[Test]
 final class SuppressedTest
 {
+    public function handlingOneFailureLeavesTheOthersInCompletionOrder(): void
+    {
+        $first = new \DomainException();
+        $handled = new \RuntimeException();
+        $last = new \LogicException();
+
+        $body = static function (Group $group) use ($first, $handled, $last) {
+            $fail = static function (\Throwable $error) {
+                shield(checkpoint(...));
+
+                throw $error;
+            };
+            $group->task(static fn() => $fail($first));
+            $child = $group->task(static fn() => $fail($handled));
+            $sibling = \WeakReference::create($group->task(static fn() => $fail($last)));
+            Assert::same(thrown(static fn() => shield($child->await(...))), $handled);
+            // The first child can still be in the cancellation's stack trace.
+            Assert::true($sibling->get() === null);
+        };
+
+        Assert::true(thrown(static fn() => async($body)) === $first);
+        Assert::same(suppressed($first), [$last]);
+    }
+
     public function bodyFailureKeepsUnhandledChildrenAndTheirFailures(): void
     {
         $body = new \DomainException();

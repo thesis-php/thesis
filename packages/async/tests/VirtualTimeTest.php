@@ -131,21 +131,12 @@ final class VirtualTimeTest
     {
         virtualTime(static function () {
             $start = now();
-            $expired = false;
-            $cancel = timer(ms(2), static function () use (&$expired) {
-                $expired = true;
-            });
+            $tick = LOOP->tickId;
 
-            try {
-                $ticks = 0;
-                LOOP->runUntil(static function () use (&$expired, &$ticks) {
-                    return $expired || ++$ticks >= 25;
-                });
-                Assert::true($expired);
-                Assert::equals(now()->sub($start), ms(2));
-            } finally {
-                $cancel();
-            }
+            delay(ms(2));
+
+            Assert::same(LOOP->tickId, str_increment($tick));
+            Assert::equals(now()->sub($start), ms(2));
         });
     }
 
@@ -235,19 +226,19 @@ final class VirtualTimeTest
 
     public function firstRealTimerWaitsWithoutSpinning(): void
     {
-        $loop = LOOP;
+        // The kernel may return early, but a busy loop would take many more ticks.
+        $ticks = [];
+        $tick = LOOP->tickId;
 
-        $expired = false;
-        $loop->scheduleAfter(ms(20), static function () use (&$expired) {
-            $expired = true;
-        });
-        $ticks = 0;
-        $loop->runUntil(static function () use (&$expired, &$ticks) {
-            // Allow early returns from the kernel wait, but stop a loop that spins.
-            return $expired || ++$ticks >= 25;
-        });
+        for ($i = 0; $i < 25; ++$i) {
+            $tick = str_increment($tick);
+            $ticks[] = $tick;
+        }
 
-        Assert::true($expired);
+        $start = now();
+        delay(ms(20));
+        Assert::true(now()->sub($start) >= ms(20));
+        Assert::true(\in_array(LOOP->tickId, $ticks, strict: true));
     }
 
     public function blockingTakesRealTimeOutsideVirtualTime(): void

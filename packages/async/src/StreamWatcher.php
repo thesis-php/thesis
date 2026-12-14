@@ -185,8 +185,11 @@ final class StreamWatcher
         $this->delays = null;
 
         if ($this->firstId !== null) {
+            \assert($this->first !== null);
+            $first = $this->first->get();
+            \assert($first !== null);
             LOOP->cancel($this->firstId);
-            $this->first?->get()?->wake();
+            $first->wake();
             $this->first = null;
             $this->firstId = null;
         }

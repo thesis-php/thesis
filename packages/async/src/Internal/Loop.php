@@ -41,6 +41,13 @@ final class Loop
      */
     private static array $idleWorkers = [];
 
+    /**
+     * Keep the suspended stacks outside the task tree so a GC scan of one group skips them.
+     *
+     * @var ?\SplObjectStorage<Suspension, \Fiber<*, *, *, *>>
+     */
+    public static ?\SplObjectStorage $parked = null;
+
     private readonly Timers $timers;
 
     private readonly Context $poll;
@@ -147,35 +154,49 @@ final class Loop
     /**
      * Outside a task, or when joining cleanup, cancellation cannot interrupt the wait.
      */
-    public function waitFor(Suspension $suspension): void
+    public function waitFor(Suspension $suspension, ?Task $target = null): void
     {
-        $suspension->suspend();
+        $suspension->suspend($target);
     }
 
     public function tick(): void
     {
-        $this->runUntil(static fn() => true);
+        $this->runUntil(null);
     }
 
     /**
-     * Runs at least one tick and propagates any failure to the caller.
-     *
-     * @param Task|(\Closure(): bool) $until
+     * Run one tick for a checkpoint, or drive a wait to completion.
      */
-    public function runUntil(Task|\Closure $until): void
+    public function runUntil(null|Task|Suspension $until): void
     {
+        $parked = null;
+
+        if ($until instanceof Task && self::$parked === null) {
+            /** @var \SplObjectStorage<Suspension, \Fiber<*, *, *, *>> */
+            $parked = new \SplObjectStorage();
+            self::$parked = $parked;
+        }
+
         try {
             do {
                 $this->tickId = str_increment($this->tickId);
                 $this->runReady();
 
-                $wait = $this->queue->isEmpty() && !($until instanceof Task ? $until->isDone : $until());
+                $wait = $this->queue->isEmpty() && $until?->isDone === false;
 
                 if ($wait || $this->hasPollWatchers || $this->timers->hasEntries) {
                     $this->poll($wait);
                 }
-            } while (!($until instanceof Task ? $until->isDone : $until()));
+            } while ($until?->isDone === false);
         } finally {
+            if ($parked !== null) {
+                // An interruption can leave waits alive beyond this call.
+                foreach ($parked as $suspension) {
+                    $suspension->restore($parked[$suspension]);
+                }
+                self::$parked = null;
+            }
+
             $this->streams->flush();
         }
     }
