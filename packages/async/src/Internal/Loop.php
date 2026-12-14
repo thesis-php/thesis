@@ -14,7 +14,6 @@ use Thesis\Async\Internal\Loop\Clock;
 use Thesis\Async\Internal\Loop\Signals;
 use Thesis\Async\Internal\Loop\Streams;
 use Thesis\Async\Internal\Loop\Timers;
-use Thesis\Async\Internal\Loop\WorkerPool;
 use Time\Duration;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -36,7 +35,10 @@ final class Loop
      */
     public private(set) string $tickId = 'a';
 
-    private readonly WorkerPool $workers;
+    private const int MAX_IDLE_WORKERS = 128;
+
+    /** @var list<\Fiber> Workers must not capture the loop or each other. */
+    private static array $idleWorkers = [];
 
     private readonly Timers $timers;
 
@@ -67,7 +69,6 @@ final class Loop
         $this->streams = new Streams($this->poll);
         $this->queue = new \SplQueue();
         $this->timers = new Timers();
-        $this->workers = new WorkerPool();
     }
 
     public function now(): Duration
@@ -140,6 +141,12 @@ final class Loop
     public function cancel(string $id): bool
     {
         return $this->timers->cancel($id) || $this->streams->cancel($id) || $this->signals->cancel($id);
+    }
+
+    /** Outside a task, or when joining cleanup, cancellation cannot interrupt the wait. */
+    public function waitFor(Suspension $suspension): void
+    {
+        $suspension->suspend();
     }
 
     public function tick(): void
@@ -221,7 +228,7 @@ final class Loop
             $work = $this->queue->dequeue();
 
             if ($work instanceof Task) {
-                $this->workers->run($work);
+                self::runTask($work);
             } elseif ($work instanceof Suspension) {
                 $work->resumeFiber();
             } else {
@@ -229,6 +236,32 @@ final class Loop
             }
 
             unset($work);
+        }
+    }
+
+    private static function runTask(Task $task): void
+    {
+        $worker = array_pop(self::$idleWorkers);
+        if ($worker === null) {
+            static $work = self::work(...);
+            new \Fiber($work)->start($task);
+        } else {
+            $worker->resume($task);
+        }
+    }
+
+    private static function work(Task $task): void
+    {
+        while (true) {
+            $task->run();
+            unset($task);
+
+            if (\count(self::$idleWorkers) >= self::MAX_IDLE_WORKERS) {
+                return;
+            }
+
+            self::$idleWorkers[] = \Fiber::getCurrent();
+            $task = \Fiber::suspend();
         }
     }
 

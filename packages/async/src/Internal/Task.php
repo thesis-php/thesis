@@ -20,7 +20,7 @@ use const Thesis\Time\ZERO_DURATION;
  * @template-covariant T = mixed
  * @implements TaskI<T>
  */
-final class Task implements TaskI, Group, Scope
+final class Task implements TaskI, Group
 {
     /**
      * Write directly to the same map that current() reads. Releasing a local copy on each
@@ -100,7 +100,7 @@ final class Task implements TaskI, Group, Scope
             }
 
             // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(Main::Instance, $task->parent !== null);
+            $task->join(LOOP, $task->parent !== null);
         } finally {
             if ($timerId !== null) {
                 LOOP->cancel($timerId);
@@ -127,6 +127,12 @@ final class Task implements TaskI, Group, Scope
     private ?\WeakReference $parent;
 
     private ?Duration $deadline;
+
+    /**
+     * The synchronous join owns the parked workers of this tree.
+     * @var ?\WeakReference<\SplObjectStorage<Suspension, \Fiber>>
+     */
+    private ?\WeakReference $workers = null;
 
     private ?Suspension $suspension = null;
 
@@ -172,6 +178,7 @@ final class Task implements TaskI, Group, Scope
     ) {
         $this->parent = $parent === null ? null : \WeakReference::create($parent);
         $this->deadline = $parent?->deadline;
+        $this->workers = $parent?->workers;
         inheritScopedValues($this);
         LOOP->queue($this);
         Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
@@ -188,28 +195,34 @@ final class Task implements TaskI, Group, Scope
 
     public function run(): void
     {
-        self::$tasks[fiberKey()] = $this;
+        self::$tasks[\Fiber::getCurrent()] = $this;
         Tracer::$active?->taskStarted($this);
+
+        // Only the running worker needs the closure and the objects it captures.
+        $body = $this->body;
+        unset($this->body);
 
         try {
             try {
                 $this->throwIfCancelled();
-                $this->result = ($this->body)($this);
+                $this->result = $body($this);
             } catch (\Throwable $error) {
                 $this->recordFailure($error);
             } finally {
                 // A destructor owned by the body can suspend or fail before the task completes.
-                unset($this->body);
+                unset($body);
             }
         } catch (\Throwable $error) {
             $this->recordFailure($error);
         } finally {
             try {
-                SCOPED_VALUES->offsetUnset($this);
+                if (\count(SCOPED_VALUES) !== 0) {
+                    SCOPED_VALUES->offsetUnset($this);
+                }
             } catch (\Throwable $error) {
                 $this->recordFailure($error);
             } finally {
-                unset(self::$tasks[fiberKey()]);
+                unset(self::$tasks[\Fiber::getCurrent()]);
             }
         }
 
@@ -266,12 +279,12 @@ final class Task implements TaskI, Group, Scope
 
     public function cancel(): void
     {
-        $this->cancelExplicitly(CancelCause::Handle, self::current());
+        $this->requestCancellation(CancelCause::Handle, self::current(), explicit: true);
     }
 
     public function cancelChildren(): void
     {
-        $this->children?->cancelExplicitly(self::current());
+        $this->children?->requestCancellation(CancelCause::CancelChildren, self::current(), explicit: true);
     }
 
     public function cancelChildrenForCleanup(): void
@@ -291,7 +304,7 @@ final class Task implements TaskI, Group, Scope
 
         $this->requestCancellation(CancelCause::Handle, self::current());
 
-        $this->join(Main::Instance);
+        $this->join(LOOP);
     }
 
     /**
@@ -399,22 +412,36 @@ final class Task implements TaskI, Group, Scope
         $this->suspension = $suspension;
 
         try {
-            $suspension->suspend();
+            $suspension->suspend($this->workers);
             $this->throwIfCancelled();
         } finally {
             $this->suspension = null;
         }
     }
 
-    private function join(Scope $scope, bool $awaitedByParent = false): void
+    private function join(self|Loop $scope, bool $awaitedByParent = false): void
     {
         if ($this->isDone) {
             return;
         }
 
         if (\Fiber::getCurrent() === null) {
-            // Calling a closure bound to the root task makes its whole tree a possible GC root on every tick.
-            LOOP->runUntil($this);
+            if ($this->parent !== null || $this->workers !== null || !isset($this->body)) {
+                LOOP->runUntil($this);
+                return;
+            }
+
+            $workers = new \SplObjectStorage();
+            $this->workers = \WeakReference::create($workers);
+
+            try {
+                LOOP->runUntil($this);
+            } finally {
+                // An exception from the loop can escape before all children have left.
+                foreach ($workers as $wait) {
+                    $wait->restore($workers[$wait]);
+                }
+            }
 
             return;
         }
@@ -469,28 +496,17 @@ final class Task implements TaskI, Group, Scope
         }
     }
 
-    public function cancelExplicitly(CancelCause $cause, ?self $by): void
-    {
-        if ($this->cancellation === null && !$this->isDone) {
-            $this->reportCancellation = !$this->daemon;
-            $this->beginCancellation($cause, $by);
-        }
-    }
-
     /**
      * Returns the cancellation if this request cancelled the task.
      */
-    public function requestCancellation(CancelCause $cause, ?self $by): ?Cancelled
+    public function requestCancellation(CancelCause $cause, ?self $by, bool $explicit = false): ?Cancelled
     {
         if ($this->cancellation !== null || $this->isDone) {
             return null;
         }
 
-        return $this->beginCancellation($cause, $by);
-    }
-
-    private function beginCancellation(CancelCause $cause, ?self $by): Cancelled
-    {
+        // Only an explicit cancellation of an ordinary child is reported as a failure.
+        $this->reportCancellation = $explicit && !$this->daemon;
         $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();

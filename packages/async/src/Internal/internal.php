@@ -79,12 +79,12 @@ function inheritScopedValues(Task $target): void
  * @internal
  * @throws Cancelled if the current task is cancelled outside a shield
  */
-function scope(): Scope
+function scope(): Task|Loop
 {
     $task = Task::current();
     $task?->throwIfCancelledUnlessShielded();
 
-    return $task ?? Main::Instance;
+    return $task ?? LOOP;
 }
 
 /**

@@ -6,7 +6,6 @@ namespace Thesis\Async;
 
 use Thesis\Async\Internal\Suspension;
 use Time\Duration;
-use function Thesis\Async\Internal\scope;
 use const Thesis\Async\Internal\LOOP;
 use const Thesis\Async\Internal\SUPPRESSED;
 
@@ -82,11 +81,15 @@ function checkpoint(): void
         return;
     }
 
-    $scope = scope();
+    $task = Internal\Task::current();
+    $task?->throwIfCancelledUnlessShielded();
 
+    // Already queued. Cancellation only has to be checked when we resume.
     $suspension = new Suspension();
     LOOP->queue($suspension);
-    $scope->waitFor($suspension);
+    $suspension->suspend();
+
+    $task?->throwIfCancelledUnlessShielded();
 }
 
 /**

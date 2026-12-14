@@ -76,7 +76,7 @@ final class Children
         return $primary;
     }
 
-    public function cancelExplicitly(?Task $by): void
+    public function requestCancellation(CancelCause $cause, ?Task $by, bool $explicit = false): void
     {
         if ($this->isCancellationRequested) {
             // Every child already ignores repeated cancellation. Skip a second walk.
@@ -89,32 +89,11 @@ final class Children
         $this->isCancellationRequested = true;
 
         foreach ($this->tasks as $task) {
-            $task->cancelExplicitly(CancelCause::CancelChildren, $by);
+            $task->requestCancellation($cause, $by, $explicit);
         }
 
         foreach ($this->daemons as $daemon) {
-            $daemon->cancelExplicitly(CancelCause::CancelChildren, $by);
-        }
-    }
-
-    public function requestCancellation(CancelCause $cause, ?Task $by): void
-    {
-        if ($this->isCancellationRequested) {
-            // Every child already ignores repeated cancellation. Skip a second walk.
-            // @infection-ignore ReturnRemoval
-            return;
-        }
-
-        // The flag only saves another walk through children already cancelled.
-        // @infection-ignore TrueValue
-        $this->isCancellationRequested = true;
-
-        foreach ($this->tasks as $task) {
-            $task->requestCancellation($cause, $by);
-        }
-
-        foreach ($this->daemons as $daemon) {
-            $daemon->requestCancellation($cause, $by);
+            $daemon->requestCancellation($cause, $by, $explicit);
         }
     }
 }

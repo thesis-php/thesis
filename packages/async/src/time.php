@@ -37,7 +37,7 @@ function delay(Duration $duration): void
 {
     $scope = scope();
 
-    $suspension = new Suspension(loopWait: true);
+    $suspension = new Suspension();
     $timerId = LOOP->scheduleAfter($duration, $suspension);
 
     try {
