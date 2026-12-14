@@ -3,6 +3,9 @@
 Read before writing or changing a benchmark, or a change justified by one. How to write a benchmark is in the
 `README.md` of `phpstan/tally` (`vendor/phpstan/tally/README.md`).
 
+For remote tests and measurements of any package, read [benchmark server access](../tools/bench/AGENTS.md).
+Run `ssh -F tools/bench/ssh_config bench` from the repository root.
+
 ## Rules
 
 - A benchmark is a [Tally](https://github.com/phpstan/tally) benchmark in `packages/<name>/benchmarks/*Bench.php`,

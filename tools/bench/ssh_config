@@ -1,0 +1,11 @@
+Host bench
+    HostName 139.100.213.153
+    User root
+    HostKeyAlias bench
+    UserKnownHostsFile tools/bench/known_hosts
+    StrictHostKeyChecking yes
+    IdentityFile ~/.ssh/thesis-bench
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    BatchMode yes
+    ConnectTimeout 10
