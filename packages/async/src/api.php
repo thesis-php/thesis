@@ -262,7 +262,7 @@ function delay(Duration $duration): void
 {
     $scope = scope();
 
-    $suspension = new Suspension(loopWait: true);
+    $suspension = new Suspension();
     $timerId = LOOP->scheduleAfter($duration, $suspension);
 
     try {
@@ -298,11 +298,15 @@ function checkpoint(): void
         return;
     }
 
-    $scope = scope();
+    $task = Internal\Task::current();
+    $task?->throwIfCancelledUnlessShielded();
 
+    // Already queued. Cancellation only has to be checked when we resume.
     $suspension = new Suspension();
     LOOP->queue($suspension);
-    $scope->waitFor($suspension);
+    $suspension->suspend();
+
+    $task?->throwIfCancelledUnlessShielded();
 }
 
 /**

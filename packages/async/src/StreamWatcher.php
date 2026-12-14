@@ -95,7 +95,7 @@ final class StreamWatcher
         }
 
         $scope = scope();
-        $suspension = new Suspension(loopWait: true);
+        $suspension = new Suspension();
         $timerId = LOOP->scheduleAfter($duration, $suspension);
         $this->delays ??= new \WeakMap();
         // The weak keys are the waiting suspensions. close() ignores their values.
@@ -135,7 +135,7 @@ final class StreamWatcher
 
         $scope = scope();
 
-        $suspension = new Suspension(loopWait: true);
+        $suspension = new Suspension();
 
         $id = LOOP->watchStream($this->stream, $event, $suspension, $this->unbuffered);
         $this->registrations ??= new \WeakMap();
