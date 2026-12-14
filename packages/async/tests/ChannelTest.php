@@ -17,7 +17,7 @@ final class ChannelTest
     public function cancellationBeforeAndAfterHandover(): void
     {
         $received = null;
-        Tests\assertGroupCancelled(static function (Group $group) use (&$received) {
+        async(static function (Group $group) use (&$received) {
             /** @var Channel<string> */
             $channel = new Channel(0);
             $first = $group->task($channel->receive(...));
@@ -359,7 +359,7 @@ final class ChannelTest
         /** @var Channel<string> */
         $channel = new Channel(0);
 
-        Tests\assertGroupCancelled(static function (Group $group) use ($channel) {
+        async(static function (Group $group) use ($channel) {
             $cancelled = $group->task(static fn() => $channel->send('cancelled'));
             checkpoint();
 
@@ -570,7 +570,7 @@ final class ChannelTest
         /** @var Channel<string> */
         $channel = new Channel(0);
 
-        Tests\assertGroupCancelled(static function (Group $group) use ($channel) {
+        async(static function (Group $group) use ($channel) {
             $cancelled = $group->task($channel->receive(...));
             checkpoint();
 
@@ -959,7 +959,7 @@ final class ChannelTest
         $toSend = new Channel(0);
         $values = [new \stdClass(), new \stdClass()];
 
-        Tests\assertGroupCancelled(static function (Group $group) use ($toReceive, $toSend, $values) {
+        async(static function (Group $group) use ($toReceive, $toSend, $values) {
             $handles = [
                 $group->task($toReceive->receive(...)),
                 $group->task($toReceive->receive(...)),

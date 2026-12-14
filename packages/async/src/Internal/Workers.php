@@ -98,8 +98,7 @@ final class Workers
             }
         } catch (\Throwable $error) {
             // Releasing the current item can suspend as this frame unwinds. Stop other workers before that.
-            \assert($this->group instanceof Task);
-            $this->group->cancelChildrenForCleanup();
+            $this->group->cancelChildren();
 
             throw $error;
         }

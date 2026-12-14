@@ -64,3 +64,33 @@ composer require thesis/async
 ```
 
 [Getting started with async](https://thesis-php.dev/guides/getting-started-with-async/)
+
+## Task failures
+
+If a task started with `$group->task()` or `$group->daemon()` fails, the group cancels its owner and the other
+children. This happens even if the owner is already waiting in `await()`. That wait can throw `Cancelled`.
+After cleanup, `async()` throws the original failure unless the owner's own body threw another error.
+
+To recover from a failure while other work continues, catch it around a nested `async()`, `timeout()` or `timeoutOr()`.
+Here a failed recommendations request leaves the order running.
+
+```php
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+
+[$order, $suggestions] = async(static function (Group $group) {
+    $order = $group->task(loadOrder(...));
+
+    try {
+        $suggestions = async(loadRecommendations(...));
+    } catch (RecommendationsUnavailable) {
+        $suggestions = [];
+    }
+
+    return [$order->await(), $suggestions];
+});
+```
+
+`$task->cancel()` cancels the task and its descendants. `$group->cancelChildren()` cancels all current children
+and daemons. The owner can continue and start more work. Awaiting a cancelled task throws `TaskCancelled`.
+If cleanup fails, the error takes precedence and fails the group.

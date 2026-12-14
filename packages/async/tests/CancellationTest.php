@@ -14,6 +14,20 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class CancellationTest
 {
+    public function cancellingOneTaskLeavesItsSiblingsAndOwnerActive(): void
+    {
+        async(static function (Group $group) {
+            $cancelled = $group->task(static fn() => Assert::fail('Cancelled task started.'));
+            $sibling = $group->task(static fn() => 42);
+            $cancelled->cancel();
+            checkpoint();
+
+            Assert::same($sibling->await(), 42);
+            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
+            Assert::same($group->task(static fn() => 43)->await(), 43);
+        });
+    }
+
     public function cancelledSubtreeFinishesCleanupBeforeAwaitReturns(): void
     {
         $events = [];
@@ -162,7 +176,7 @@ final class CancellationTest
     {
         $events = [];
 
-        Tests\assertGroupCancelled(static function (Group $root) use (&$events) {
+        async(static function (Group $root) use (&$events) {
             $target = $root->task(static function () use (&$waiter, $root) {
                 delay(ZERO_DURATION);
                 /** @var Task $waiter Assigned before the loop starts the target. */
@@ -202,7 +216,7 @@ final class CancellationTest
     public function cancelledOwnerRejectsBothWaysOfStartingAChild(): void
     {
         $errors = [];
-        Tests\assertGroupCancelled(static function (Group $group) use (&$errors) {
+        async(static function (Group $group) use (&$errors) {
             $parent = $group->task(static function (Group $group) use (&$errors) {
                 try {
                     checkpoint();
@@ -224,7 +238,7 @@ final class CancellationTest
 
     public function otherTaskCannotStartAChildInACancelledGroup(): void
     {
-        Tests\assertGroupCancelled(static function (Group $group) {
+        async(static function (Group $group) {
             /** @var Deferred<Group> */
             $started = new Deferred();
             $owner = $group->task(static function (Group $group) use ($started) {

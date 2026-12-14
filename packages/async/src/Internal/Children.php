@@ -22,12 +22,9 @@ final class Children
     private array $daemons = [];
 
     /**
-     * @var array<int, \Throwable> in completion order
+     * @var array<int|'call', \Throwable> in completion order
      */
     private array $failures = [];
-
-    // The parent can await only one child at a time. More children can finish before it resumes.
-    private ?int $awaitedFailure = null;
 
     private bool $isCancellationRequested = false;
 
@@ -43,7 +40,7 @@ final class Children
     {
         $this->isCancellationRequested = false;
 
-        if ($child->daemon) {
+        if ($child->kind === TaskKind::Daemon) {
             $this->daemons[spl_object_id($child)] = $child;
         } else {
             $this->tasks[spl_object_id($child)] = $child;
@@ -56,18 +53,18 @@ final class Children
         unset($this->tasks[$id], $this->daemons[$id]);
 
         if ($child->error !== null) {
-            $this->failures[] = $child->error;
-
-            if ($child->isAwaitedByParent) {
-                $this->awaitedFailure = array_key_last($this->failures);
+            if ($child->kind === TaskKind::Call) {
+                // The owner can have only one pending call. Other children may fail before it resumes.
+                $this->failures['call'] = $child->error;
+            } else {
+                $this->failures[] = $child->error;
             }
         }
     }
 
-    public function acknowledgeFailure(): void
+    public function deliverCallFailure(): void
     {
-        \assert($this->awaitedFailure !== null);
-        unset($this->failures[$this->awaitedFailure]);
+        unset($this->failures['call']);
     }
 
     public function collectFailures(?\Throwable $primary): ?\Throwable
@@ -79,7 +76,7 @@ final class Children
         return $primary;
     }
 
-    public function requestCancellation(CancelCause $cause, ?Task $by, bool $explicit = false): void
+    public function requestCancellation(CancelCause $cause, ?Task $by): void
     {
         if ($this->isCancellationRequested) {
             // Every child already ignores repeated cancellation. Skip a second walk.
@@ -92,11 +89,11 @@ final class Children
         $this->isCancellationRequested = true;
 
         foreach ($this->tasks as $task) {
-            $task->requestCancellation($cause, $by, $explicit);
+            $task->requestCancellation($cause, $by);
         }
 
         foreach ($this->daemons as $daemon) {
-            $daemon->requestCancellation($cause, $by, $explicit);
+            $daemon->requestCancellation($cause, $by);
         }
     }
 }

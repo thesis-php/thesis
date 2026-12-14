@@ -142,6 +142,39 @@ final class CombinatorsTest
         Assert::same(suppressed($caught), [$late]);
     }
 
+    public function quorumDecidesWhetherToKeepALosersCleanupFailure(): void
+    {
+        $cleanup = new \RuntimeException();
+        $slow = static function () use ($cleanup) {
+            try {
+                new Deferred()->await();
+            } catch (Cancelled) {
+                throw $cleanup;
+            }
+        };
+
+        Assert::same(race([$slow, static fn() => 42]), 42);
+
+        $failure = new \DomainException();
+        Assert::same(thrown(static fn() => some(2, [$slow, static fn() => throw $failure])), $failure);
+        Assert::same(suppressed($failure), [$cleanup]);
+    }
+
+    public function deadlineDuringRaceKeepsCleanupFailuresWithoutAWinner(): void
+    {
+        $cleanup = new \RuntimeException();
+        $slow = static function () use ($cleanup) {
+            try {
+                delay(sec(10));
+            } catch (Cancelled) {
+                throw $cleanup;
+            }
+        };
+
+        Expect::exception($cleanup, same: true);
+        virtualTime(static fn() => timeoutOr(sec(1), static fn() => race([$slow, static fn() => delay(sec(10))])));
+    }
+
     public function acceptsAwaitAsACallable(): void
     {
         async(static function (Group $group) {
@@ -294,7 +327,7 @@ final class CombinatorsTest
     public function aGeneratorThatCancelsItsOwnerCannotDeliverItsNextItem(): void
     {
         $seen = [];
-        Tests\assertGroupCancelled(static function (Group $root) use (&$seen) {
+        async(static function (Group $root) use (&$seen) {
             $owner = $root->task(static function () use (&$owner, &$seen) {
                 $items = (static function () use (&$owner) {
                     \assert($owner !== null);
@@ -313,7 +346,7 @@ final class CombinatorsTest
     public function cancellingInsideTheCallbackStopsTheGeneratorBeforeItsNextPull(): void
     {
         $pulled = [];
-        Tests\assertGroupCancelled(static function (Group $root) use (&$pulled) {
+        async(static function (Group $root) use (&$pulled) {
             $root->task(static function () use ($root, &$pulled) {
                 $items = (static function () use (&$pulled) {
                     $pulled[] = 1;

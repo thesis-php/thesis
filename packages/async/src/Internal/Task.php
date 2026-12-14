@@ -38,13 +38,11 @@ final class Task implements TaskI, Group
      */
     public static function async(\Closure $body, ?string $label = null): mixed
     {
-        $task = new self($body, self::current(), $label);
+        $caller = self::current();
+        $task = new self($body, $caller, $label);
+        $task->joinCall($caller);
 
-        try {
-            return $task->await();
-        } finally {
-            $task->cancelAndJoinIfRunning();
-        }
+        return $task->outcome();
     }
 
     public static function current(): ?self
@@ -64,45 +62,16 @@ final class Task implements TaskI, Group
      */
     public static function timeout(Duration $limit, \Closure $body, \Closure $onExpiry, ?string $label = null): mixed
     {
-        $parent = self::current();
-        $task = new self($body, $parent, $label, limit: $limit);
+        $caller = self::current();
+        $task = new self($body, $caller, $label, limit: $limit);
 
-        $expiryCancellation = null;
-        $expire = static function () use ($task, &$expiryCancellation) {
-            $expiryCancellation = $task->requestCancellation(CancelCause::Deadline, null);
-        };
-
-        $timerId = null;
-
-        try {
-            if ($limit <= ZERO_DURATION) {
-                $expire();
-            } else {
-                $deadline = LOOP->now()->add($limit);
-
-                // Assigning an equal duration preserves the deadline.
-                if (/* @infection-ignore LessThan */ $task->deadline === null || $deadline < $task->deadline) {
-                    $task->deadline = $deadline;
-                }
-
-                $timerId = LOOP->scheduleAt($deadline, $expire);
-            }
-
-            // Cancellation already reaches this child through its owner. Only completion should wake the join.
-            $task->join(LOOP, $parent);
-        } finally {
-            if ($timerId !== null) {
-                LOOP->cancel($timerId);
-            }
-
-            $task->cancelAndJoinIfRunning();
-        }
+        $expiryCancellation = $task->joinCall($caller, $limit);
 
         if ($expiryCancellation !== null && $task->error === null) {
             return $onExpiry($expiryCancellation);
         }
 
-        return $task->await();
+        return $task->outcome();
     }
 
     /**
@@ -118,13 +87,9 @@ final class Task implements TaskI, Group
     private ?Suspension $suspension = null;
 
     /**
-     * @var array<int|'parent', Suspension|\WeakReference<Suspension>>
+     * @var array<int, Suspension|\WeakReference<Suspension>>
      */
     private array $joinSuspensions = [];
-
-    public bool $isAwaitedByParent {
-        get => isset($this->joinSuspensions['parent']);
-    }
 
     private ?Children $children = null;
 
@@ -135,9 +100,7 @@ final class Task implements TaskI, Group
 
     public private(set) ?\Throwable $error = null;
 
-    private ?Cancelled $cancellation = null;
-
-    private bool $reportCancellation = false;
+    public private(set) ?Cancelled $cancellation = null;
 
     // A descendant can fail before this task knows its final error.
     private bool $isFailing = false;
@@ -166,7 +129,7 @@ final class Task implements TaskI, Group
         \Closure $body,
         ?self $parent = null,
         ?string $label = null,
-        public readonly bool $daemon = false,
+        public private(set) TaskKind $kind = TaskKind::Call,
         ?Duration $limit = null,
     ) {
         $this->body = $body;
@@ -175,17 +138,17 @@ final class Task implements TaskI, Group
         $parent?->addChild($this);
         inheritScopedValues($this);
         LOOP->queue($this);
-        Tracer::$active?->taskCreated($this, $parent, $daemon, $label, $limit);
+        Tracer::$active?->taskCreated($this, $parent, $kind === TaskKind::Daemon, $label, $limit);
     }
 
     public function task(callable $body, ?string $label = null): self
     {
-        return new self($body(...), $this, $label);
+        return new self($body(...), $this, $label, TaskKind::Child);
     }
 
     public function daemon(callable $body, ?string $label = null): self
     {
-        return new self($body(...), $this, $label, daemon: true);
+        return new self($body(...), $this, $label, TaskKind::Daemon);
     }
 
     private function addChild(self $child): void
@@ -200,10 +163,8 @@ final class Task implements TaskI, Group
             throw new TaskCancelled($this->cancellation);
         }
 
-        if ($this->isClosing) {
-            throw new \LogicException(
-                'Cannot start a child after the group body and all non-daemon children have finished.',
-            );
+        if ($this->isFailing || $this->isClosing) {
+            throw new \LogicException('Cannot start a child while the group is shutting down.');
         }
 
         $this->children ??= new Children();
@@ -263,14 +224,9 @@ final class Task implements TaskI, Group
         }
     }
 
-    public function isCancellation(\Throwable $error): bool
-    {
-        return $error === $this->cancellation;
-    }
-
     private function recordFailure(\Throwable $error): void
     {
-        if ($this->isCancellation($error)) {
+        if ($error === $this->cancellation) {
             return;
         }
 
@@ -288,8 +244,12 @@ final class Task implements TaskI, Group
 
         $this->isFailing = true;
 
-        if (!$this->isAwaitedByParent) {
-            $this->parent?->get()?->onChildFailure($this);
+        if ($this->kind === TaskKind::Call) {
+            // A call unwinds its own group and throws to its caller.
+            $this->children?->requestCancellation(CancelCause::Parent, $this);
+        } else {
+            \assert($this->parent !== null);
+            $this->parent->get()?->onChildFailure($this);
         }
     }
 
@@ -301,29 +261,78 @@ final class Task implements TaskI, Group
 
     public function cancel(): void
     {
-        $this->requestCancellation(CancelCause::Handle, self::current(), explicit: true);
+        $this->requestCancellation(CancelCause::Handle, self::current());
     }
 
     public function cancelChildren(): void
     {
-        $this->children?->requestCancellation(CancelCause::CancelChildren, self::current(), explicit: true);
+        $this->children?->requestCancellation(CancelCause::CancelChildren, self::current());
     }
 
-    public function cancelChildrenForCleanup(): void
+    private function joinCall(?self $caller, ?Duration $limit = null): ?Cancelled
     {
-        // Only a running worker calls this on its owner.
-        \assert($this->children !== null);
-        $this->children->requestCancellation(CancelCause::CancelChildren, self::current());
-    }
+        $timerId = null;
+        $expiryCancellation = null;
 
-    private function cancelAndJoinIfRunning(): void
-    {
-        if ($this->isDone) {
-            return;
+        try {
+            if ($limit !== null) {
+                $timerId = $this->armDeadline($limit, function () use (&$expiryCancellation) {
+                    $expiryCancellation = $this->requestCancellation(CancelCause::Deadline, null);
+                });
+            }
+
+            // Cancellation reaches the call through its owner. Wait for cleanup before checking the caller.
+            $this->join(LOOP);
+            $caller?->throwIfCancelledUnlessShielded();
+        } catch (\Throwable $interruption) {
+            if ($caller !== null) {
+                // The caller can no longer receive this call's error. Cleanup can outlive a second interruption.
+                $this->kind = TaskKind::Child;
+
+                if ($this->isFailing) {
+                    $caller->onChildFailure($this);
+                }
+            }
+
+            throw $interruption;
+        } finally {
+            if ($timerId !== null) {
+                LOOP->cancel($timerId);
+            }
+
+            if (!$this->isDone) {
+                $this->requestCancellation(CancelCause::Handle, $caller);
+                $this->join(LOOP);
+            }
         }
 
-        $this->requestCancellation(CancelCause::Handle, self::current());
-        $this->join(LOOP);
+        if ($caller !== null && $this->error !== null) {
+            \assert($caller->children !== null);
+            $caller->children->deliverCallFailure();
+        }
+
+        return $expiryCancellation;
+    }
+
+    /**
+     * @param \Closure(): void $expire
+     */
+    private function armDeadline(Duration $limit, \Closure $expire): ?string
+    {
+        if ($limit <= ZERO_DURATION) {
+            $expire();
+
+            return null;
+        }
+
+        $deadline = LOOP->now()->add($limit);
+
+        // Assigning an equal duration preserves the deadline.
+        if (/* @infection-ignore LessThan */ $this->deadline === null || $deadline < $this->deadline) {
+            $this->deadline = $deadline;
+        }
+
+        return LOOP->scheduleAt($deadline, $expire);
     }
 
     /**
@@ -349,11 +358,17 @@ final class Task implements TaskI, Group
         $scope = scope();
 
         if (!$this->isDone) {
-            // Only an await that started before the first failure can consume it.
-            $parent = !$this->isFailing && $scope === $this->parent?->get() ? $scope : null;
-            $this->join($scope, $parent);
+            $this->join($scope);
         }
 
+        return $this->outcome();
+    }
+
+    /**
+     * @return T
+     */
+    private function outcome(): mixed
+    {
         if ($this->error !== null) {
             throw $this->error;
         }
@@ -385,7 +400,7 @@ final class Task implements TaskI, Group
         }
     }
 
-    private function join(self|Loop $scope, ?self $parent = null): void
+    private function join(self|Loop $scope): void
     {
         if (\Fiber::getCurrent() === null) {
             LOOP->runUntil($this);
@@ -394,33 +409,15 @@ final class Task implements TaskI, Group
         }
 
         $suspension = new Suspension();
-        $key = $parent === null ? $suspension->id : 'parent';
         // Only an unshielded parent holds this wait in its own suspension slot.
         // A strong link back through its fiber would let GC reach every sibling.
-        $this->joinSuspensions[$key] = $scope === $parent && !$parent->isShielded
-            ? \WeakReference::create($suspension)
-            : $suspension;
+        $borrow = $scope === $this->parent?->get() && !$scope->isShielded;
+        $this->joinSuspensions[$suspension->id] = $borrow ? \WeakReference::create($suspension) : $suspension;
 
         try {
             $scope->waitFor($suspension, $this);
-
-            // A deadline joins through the loop, which does not check the caller's cancellation.
-            if ($scope instanceof Loop) {
-                $parent?->throwIfCancelledUnlessShielded();
-            }
-        } catch (\Throwable $error) {
-            if ($parent !== null && $this->isFailing) {
-                $parent->onChildFailure($this);
-            }
-
-            throw $error;
         } finally {
-            unset($this->joinSuspensions[$key]);
-        }
-
-        if ($parent !== null && $this->isFailing) {
-            \assert($parent->children !== null);
-            $parent->children->acknowledgeFailure();
+            unset($this->joinSuspensions[$suspension->id]);
         }
     }
 
@@ -444,14 +441,12 @@ final class Task implements TaskI, Group
     /**
      * Returns the cancellation if this request cancelled the task.
      */
-    public function requestCancellation(CancelCause $cause, ?self $by, bool $explicit = false): ?Cancelled
+    public function requestCancellation(CancelCause $cause, ?self $by): ?Cancelled
     {
         if ($this->cancellation !== null || $this->isDone) {
             return null;
         }
 
-        // Only an explicit cancellation of an ordinary child is reported as a failure.
-        $this->reportCancellation = $explicit && !$this->daemon;
         $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();
@@ -493,14 +488,13 @@ final class Task implements TaskI, Group
             }
         }
 
-        $outcomeError = $this->error;
-
-        if ($this->reportCancellation && $this->error === null && $this->cancellation !== null) {
-            $this->recordFailure(new TaskCancelled($this->cancellation));
+        if ($this->error !== null) {
+            // The failure wins. The cancellation's trace can otherwise retain the whole group.
+            $this->cancellation = null;
         }
 
         $this->isDone = true;
-        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $outcomeError);
+        Tracer::$active?->taskEnded($this, $this->cancellation !== null, $this->error);
 
         foreach ($this->joinSuspensions as $suspension) {
             if ($suspension instanceof \WeakReference) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Internal\Suspension;
 use function Thesis\Async\Tests\thrown;
@@ -45,6 +46,60 @@ final class InterruptedWaitTest
         Assert::true($caller->isTerminated());
 
         Assert::same($events, ['cleaned', $error]);
+    }
+
+    public function interruptedNestedCallKeepsTheCleanupFailureInTheGroup(): void
+    {
+        $interruption = new \DomainException();
+        $cleanup = new \RuntimeException();
+
+        Expect::exception($cleanup, same: true);
+        async(static function () use ($interruption, $cleanup) {
+            $caller = \Fiber::getCurrent() ?? throw new \LogicException();
+            $body = static function () use ($caller, $interruption, $cleanup) {
+                queue(static function () use ($caller, $interruption) {
+                    $caller->throw($interruption);
+                });
+
+                try {
+                    checkpoint();
+                } catch (Cancelled) {
+                    throw $cleanup;
+                }
+            };
+
+            Assert::same(thrown(static fn() => async($body)), $interruption);
+        });
+    }
+
+    public function aLaterCallCannotHideFailureAfterTheCleanupJoinWasInterrupted(): void
+    {
+        $cleanup = new \RuntimeException();
+        $interruption = new \DomainException();
+
+        Expect::exception($cleanup, same: true);
+        async(static function () use ($interruption, $cleanup) {
+            $caller = \Fiber::getCurrent() ?? throw new \LogicException();
+            $body = static function () use ($caller, $interruption, $cleanup) {
+                queue(static function () use ($caller, $interruption) {
+                    $caller->throw(new \LogicException());
+                    $caller->throw($interruption);
+                });
+
+                try {
+                    checkpoint();
+                } catch (Cancelled) {
+                    throw $cleanup;
+                }
+            };
+
+            Assert::same(thrown(static fn() => async($body)), $interruption);
+
+            try {
+                async(static fn() => throw new \DomainException());
+            } catch (\DomainException) {
+            }
+        });
     }
 
     public function aForceClosedWorkerReleasesItsBodyAndBindings(): void

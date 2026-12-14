@@ -22,13 +22,14 @@ function queue(callable $callback): void
 
 /**
  * Runs the body with its own group and returns its result after the group finishes.
+ * A failure cancels the group's remaining work. The caller can catch the error and continue.
  *
  * @api
  * @template T
  * @param callable(Group): T $body
  * @param ?non-empty-string $label
  * @return T
- * @throws \Throwable if the body or an unhandled child task fails
+ * @throws \Throwable if the body or a child task fails
  */
 function async(callable $body, ?string $label = null): mixed
 {
@@ -102,7 +103,7 @@ function checkpoint(): void
  * @return T
  * @throws TimedOut if the deadline cancels the task
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
+ * @throws \Throwable if the body or a child fails, or the waiting fiber is interrupted
  */
 function timeout(Duration $limit, callable $body, ?string $label = null): mixed
 {
@@ -136,7 +137,7 @@ function remaining(): ?Duration
  * @param ?non-empty-string $label
  * @return T|D
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if the body fails, a child failure goes unhandled, or the waiting fiber is interrupted
+ * @throws \Throwable if the body or a child fails, or the waiting fiber is interrupted
  */
 function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $label = null): mixed
 {

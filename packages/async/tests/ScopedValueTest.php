@@ -55,7 +55,7 @@ final class ScopedValueTest
         $body = new \RuntimeException('body');
         $cleanup = new \RuntimeException('cleanup');
 
-        $failure = async(static function (Group $group) use ($value, $body, $cleanup) {
+        $run = static function (Group $group) use ($value, $body, $cleanup) {
             $object = new readonly class ($cleanup) {
                 public function __construct(
                     private \Throwable $error,
@@ -67,12 +67,11 @@ final class ScopedValueTest
                 }
             };
 
-            $task = $value->with($object, static fn() => $group->task(static fn() => throw $body));
+            $value->with($object, static fn() => $group->task(static fn() => throw $body));
             unset($object);
+        };
 
-            return thrown($task->await(...));
-        });
-
+        $failure = thrown(static fn() => async($run));
         Assert::true($failure === $body);
         Assert::same(suppressed($failure), [$cleanup]);
     }

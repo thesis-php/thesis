@@ -29,10 +29,9 @@ The group owner can continue and start more children.
 
 ### Failures
 
-If the body throws, `async()` or `await()` throws its exception. An unhandled child failure also fails the parent.
-The direct parent can catch a child's exception if it is already awaiting that child when the failure occurs.
-Otherwise the failure requests cancellation of the parent and its other children. Awaiting the child later
-still delivers the exception and leaves that cancellation in effect.
+A failing child or daemon cancels its parent and siblings, even when the parent is awaiting it.
+The group waits for cleanup before `async()` throws the failure.
+To recover locally, catch the error around a nested `async()`, `timeout()` or `timeoutOr()` call.
 
 Awaiting a cancelled task throws `TaskCancelled`. If the caller itself is cancelled, its wait can throw `Cancelled`.
 
@@ -88,12 +87,13 @@ Once the owner's body and all its ordinary children finish, the owner cancels it
 for their cleanup. During this shutdown the group rejects new children. Explicitly cancelling the owner cancels
 ordinary children and daemons immediately. A daemon can finish early with a result or an error under the usual child task rules.
 
-If the parent is already awaiting a child when it fails, the parent can catch the exception and continue.
-Otherwise the failure immediately requests cancellation of the parent and its other children.
-Awaiting the child from another task leaves the failure for the parent to handle.
-If the parent's body succeeds, the first child failure still unhandled in completion order becomes the parent's failure.
+A child failure immediately requests cancellation of the parent and its other children.
+Awaiting the child leaves that failure in the group. A cancelled parent can receive `Cancelled` at `await()`.
+A shielded wait can observe the child’s exception, and the group still fails.
+The parent's own exception takes precedence. Otherwise, the first child to finish with an error determines the failure.
+The caller can catch it around `async()`, `timeout()` or `timeoutOr()` and continue.
 
-Use `suppressed($error)` to get the other unhandled failures attached to the exception thrown by `await()`.
+Use `suppressed($error)` to get the other failures attached to the exception.
 It returns a list in completion order, or an empty list for an error with no additional failures.
 A nested task's error can have its own suppressed failures. When walking them recursively, track visited
 exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
@@ -110,10 +110,8 @@ A running task keeps control until it reaches such a call or returns. Its `final
 From another task, `await()` waits for the cancelled task and its descendants to finish, then throws
 `TaskCancelled`. Its `getPrevious()` returns the `Cancelled` that cancelled the task.
 Cancelling a waiter leaves the task it was waiting for under its original owner's control.
-Explicit cancellation through `cancel()` or `cancelChildren()` makes an ordinary child fail with `TaskCancelled`,
-even if its body catches `Cancelled` and returns. The direct parent can handle this failure by awaiting the child
-as described above. A cleanup error takes precedence. Cancelling a daemon or inheriting cancellation from the
-parent adds no child failure of its own.
+The owner can continue after `cancel()` or `cancelChildren()`. Awaiting a cancelled task still throws `TaskCancelled`
+if its body catches `Cancelled` and returns. A cleanup error takes precedence and fails the group.
 
 Use `shield($body)` in cleanup to await tasks or timers after cancellation. Cancellation still reaches children.
 A request during a protected wait leaves the task asleep until the wait completes. After the outermost shield

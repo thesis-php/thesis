@@ -49,7 +49,7 @@ final class NestedAsyncTest
     public function aMainCallbackCannotStartWorkThroughACancelledGroup(): void
     {
         $error = null;
-        Tests\assertGroupCancelled(static function (Group $root) use (&$error) {
+        async(static function (Group $root) use (&$error) {
             $root->task(static function (Group $child) use ($root, &$error) {
                 $root->cancelChildren();
                 queue(static function () use ($child, &$error) {
@@ -68,7 +68,7 @@ final class NestedAsyncTest
         $failure = new \DomainException();
         /** @var Deferred<\Throwable> */
         $rejected = new Deferred();
-        async(static function (Group $root) use ($binding, $failure, $rejected) {
+        $run = static function () use ($binding, $failure, $rejected) {
             $bound = new readonly class ($failure) {
                 public function __construct(
                     private \Throwable $error,
@@ -93,24 +93,27 @@ final class NestedAsyncTest
                     $this->rejected->complete(thrown(fn() => $this->owner->task(static fn() => null)));
                 }
             };
-            $task = $binding->with($bound, static fn() => $root->task($body));
+            $task = $binding->with($bound, static fn() => new Internal\Task($body));
             unset($bound);
-            Assert::same(thrown($task->await(...)), $failure);
-        });
+            $task->await();
+        };
+        Assert::same(thrown($run), $failure);
         Assert::instanceOf($rejected->await(), \LogicException::class);
     }
 
-    public function aRetainedFailedChildReleasesTheParentThatHandledItsError(): void
+    public function aRetainedFailedChildReleasesItsParentAndKeepsItsError(): void
     {
         $error = new \DomainException();
-        [$parent, $child] = async(static function (Group $group) use ($error) {
+        $run = static function (Group $group) use ($error, &$parent, &$child) {
+            $parent = \WeakReference::create($group);
             $child = $group->task(static fn() => throw $error);
-            Assert::same(thrown($child->await(...)), $error);
+        };
 
-            return [\WeakReference::create($group), $child];
-        });
+        Assert::same(thrown(static fn() => async($run)), $error);
+        \assert($parent !== null && $child !== null);
         Assert::true($child->isDone);
         Assert::null($parent->get());
+        Assert::same(async(static fn() => thrown($child->await(...))), $error);
     }
 
     public function anInterruptedForeignJoinReleasesItsSuspensionImmediately(): void
@@ -129,15 +132,15 @@ final class NestedAsyncTest
     {
         $failure = new \DomainException();
         $observed = null;
-        $run = static function (Group $root) use ($failure, &$observed) {
-            $target = $root->task(static function (Group $group) use (&$target, $failure, &$observed) {
-                $group->task(static function () use (&$target, &$observed) {
+        $run = static function (Group $root) use ($failure, &$observed, &$observer) {
+            $target = $root->task(static function (Group $group) use (&$target, $failure, &$observed, &$observer) {
+                $group->task(static function () use (&$target, &$observed, &$observer) {
                     try {
                         checkpoint();
                     } finally {
                         \assert($target instanceof Internal\Task);
                         $state = [$target->isDone, $target->error];
-                        $observer = new \Fiber($target->await(...));
+                        $observer = new \Fiber(static fn() => thrown($target->await(...)));
                         $observer->start();
                         $observed = [...$state, $observer->isSuspended()];
                     }
@@ -149,35 +152,21 @@ final class NestedAsyncTest
                 throw $failure;
             });
 
-            Assert::same(thrown($target->await(...)), $failure);
+            Assert::same(thrown(static fn() => shield($target->await(...))), $failure);
         };
 
-        try {
-            async($run);
-            checkpoint();
-        } catch (\DomainException $error) {
-            Assert::same($error, $failure);
-        }
+        Assert::same(thrown(static fn() => async($run)), $failure);
         Assert::same($observed, [false, $failure, true]);
-    }
-
-    public function aFinishedFailedChildReportsItsErrorToAnUnrelatedTask(): void
-    {
-        $error = new \DomainException();
-        $child = async(static function (Group $group) use ($error) {
-            $child = $group->task(static fn() => throw $error);
-            Assert::same(thrown($child->await(...)), $error);
-
-            return $child;
-        });
-        Assert::same(async(static fn() => thrown($child->await(...))), $error);
+        \assert($observer !== null);
+        checkpoint();
+        Assert::same($observer->getReturn(), $failure);
     }
 
     public function awaitingAChildIncludesTheDestructionOfItsBody(): void
     {
         $bodyError = new \DomainException();
         $releaseError = new \RuntimeException();
-        $caught = async(static function (Group $group) use ($bodyError, $releaseError) {
+        $run = static function (Group $group) use ($bodyError, $releaseError) {
             $child = $group->task(new readonly class ($bodyError, $releaseError) {
                 public function __construct(
                     private \DomainException $bodyError,
@@ -191,22 +180,23 @@ final class NestedAsyncTest
 
                 public function __destruct()
                 {
-                    checkpoint();
+                    shield(checkpoint(...));
 
                     throw $this->releaseError;
                 }
             });
 
-            return thrown($child->await(...));
-        });
+            $caught = thrown(static fn() => shield($child->await(...)));
+            Assert::same($caught, $bodyError);
+            Assert::same(suppressed($caught), [$releaseError]);
+        };
 
-        Assert::same($caught, $bodyError);
-        Assert::same(suppressed($caught), [$releaseError]);
+        Assert::same(thrown(static fn() => async($run)), $bodyError);
     }
 
     public function failedAndCancelledTasksReleaseTheirBodyResults(): void
     {
-        async(static function (Group $group) {
+        $run = static function (Group $group) {
             foreach ([true, false] as $cancel) {
                 $ref = null;
                 $task = $group->task(static function (Group $children) use (&$ref, $cancel) {
@@ -229,12 +219,15 @@ final class NestedAsyncTest
                     $task->cancel();
                 }
 
-                $error = thrown($task->await(...));
+                $error = thrown(static fn() => shield($task->await(...)));
                 Assert::instanceOf($error, $cancel ? TaskCancelled::class : \DomainException::class);
                 \assert($ref instanceof \WeakReference);
                 Assert::null($ref->get());
             }
-        });
+        };
+
+        Expect::exception(\DomainException::class);
+        async($run);
     }
 
     public function childFailureKeepsTheDiscardedResultsDestructorFailure(): void
@@ -291,6 +284,7 @@ final class NestedAsyncTest
 
     public function awaitWaitsForTheDiscardedResultsDestructor(): void
     {
+        Expect::exception(\DomainException::class)->withMessage('release failed');
         virtualTime(static fn() => async(static function (Group $group) {
             $start = now();
             $task = $group->task(static function (Group $children) {
@@ -310,7 +304,7 @@ final class NestedAsyncTest
             $task->cancel();
             delay(sec(1));
 
-            Assert::instanceOf(thrown($task->await(...)), \DomainException::class);
+            Assert::instanceOf(thrown(static fn() => shield($task->await(...))), \DomainException::class);
             Assert::equals(now()->sub($start), sec(3));
         }));
     }
@@ -485,20 +479,93 @@ final class NestedAsyncTest
         Assert::same($result, $failure);
     }
 
-    public function parentCanRecoverWhenAlreadyAwaitingTheChild(): void
+    public function awaitingAFailingChildCannotSaveTheGroup(): void
     {
         $failure = new \DomainException();
-        $result = async(static function (Group $group) use ($failure) {
+        $run = static function (Group $group) use ($failure) {
+            $sibling = $group->task(static function () {
+                checkpoint();
+
+                return 42;
+            });
             $child = $group->task(static fn() => throw $failure);
 
-            try {
-                return $child->await();
-            } catch (\DomainException $caught) {
-                return $caught;
-            }
-        });
+            Assert::instanceOf(thrown($child->await(...)), Cancelled::class);
+            Assert::instanceOf(thrown(static fn() => shield($sibling->await(...))), TaskCancelled::class);
+            Assert::same(thrown(static fn() => shield($child->await(...))), $failure);
+        };
 
-        Assert::same($result, $failure);
+        Assert::same(thrown(static fn() => async($run)), $failure);
+    }
+
+    public function eitherOrderOfFailureAndAwaitFailsTheSameGroup(): void
+    {
+        $failure = new \DomainException();
+        $run = static function (Group $group) use ($failure) {
+            $first = $group->task(static fn() => 42);
+            $second = $group->task(static function () use ($failure) {
+                checkpoint();
+
+                throw $failure;
+            });
+
+            $first->await();
+
+            try {
+                $second->await();
+            } catch (\DomainException) {
+                return;
+            }
+        };
+
+        foreach ([0, 1] as $seed) {
+            Assert::same(thrown(static fn() => randomizeSchedule(static fn() => async($run), $seed)), $failure);
+        }
+    }
+
+    public function nestedCallsCancelTheirOwnChildrenAndLeaveTheCallerActive(): void
+    {
+        $failure = new \DomainException();
+        $body = static function (Group $group) use ($failure) {
+            $group->task(static fn() => new Deferred()->await());
+            checkpoint();
+
+            throw $failure;
+        };
+
+        virtualTime(static fn() => async(static function (Group $outer) use ($body, $failure) {
+            $other = $outer->task(static function () {
+                delay(sec(10));
+
+                return 42;
+            });
+            $start = now();
+            Assert::same(thrown(static fn() => async($body)), $failure);
+            Assert::same(thrown(static fn() => timeout(sec(1), $body)), $failure);
+            Assert::same(thrown(static fn() => timeoutOr(sec(1), $body)), $failure);
+            Assert::equals(now(), $start);
+            Assert::same($other->await(), 42);
+        }));
+    }
+
+    public function failedGroupRejectsNewChildrenDuringCleanup(): void
+    {
+        $failure = new \DomainException();
+        $body = static function (Group $group) use ($failure) {
+            $group->task(static function () use ($group) {
+                try {
+                    checkpoint();
+                } finally {
+                    $group->task(static fn() => null);
+                }
+            });
+            checkpoint();
+
+            throw $failure;
+        };
+
+        Assert::same(thrown(static fn() => async($body)), $failure);
+        Assert::instanceOf(array_first(suppressed($failure)), \LogicException::class);
     }
 
     public function unawaitedDaemonFailureInterruptsTheOwner(): void

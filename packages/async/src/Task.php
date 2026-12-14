@@ -22,12 +22,15 @@ interface Task extends Awaitable
     public bool $isDone { get; }
 
     /**
-     * Requests cancellation of this task and its descendants.
+     * Requests cancellation of this task and its descendants. The owner and siblings can continue.
      */
     public function cancel(): void;
 
     /**
-     * @throws \Throwable if the task body or an unhandled child failed
+     * Waits for completion. Awaiting a task leaves its failure in the group that started it.
+     * If that failure cancels the caller, the wait observes the caller's cancellation first.
+     *
+     * @throws \Throwable if the task body or a child failed
      * @throws TaskCancelled if the awaited task was cancelled
      */
     public function await(): mixed;

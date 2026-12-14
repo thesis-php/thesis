@@ -11,28 +11,46 @@ use function Thesis\Async\Tests\thrown;
 #[Test]
 final class SuppressedTest
 {
-    public function handlingOneFailureLeavesTheOthersInCompletionOrder(): void
+    public function awaitingOneFailureKeepsAllFailuresInCompletionOrder(): void
     {
         $first = new \DomainException();
-        $handled = new \RuntimeException();
+        $awaited = new \RuntimeException();
         $last = new \LogicException();
 
-        $body = static function (Group $group) use ($first, $handled, $last) {
+        $body = static function (Group $group) use ($first, $awaited, $last) {
             $fail = static function (\Throwable $error) {
                 shield(checkpoint(...));
 
                 throw $error;
             };
             $group->task(static fn() => $fail($first));
-            $child = $group->task(static fn() => $fail($handled));
+            $child = $group->task(static fn() => $fail($awaited));
             $sibling = \WeakReference::create($group->task(static fn() => $fail($last)));
-            Assert::same(thrown(static fn() => shield($child->await(...))), $handled);
+            Assert::same(thrown(static fn() => shield($child->await(...))), $awaited);
             // The first child can still be in the cancellation's stack trace.
             Assert::true($sibling->get() === null);
         };
 
         Assert::true(thrown(static fn() => async($body)) === $first);
-        Assert::same(suppressed($first), [$last]);
+        Assert::same(suppressed($first), [$awaited, $last]);
+    }
+
+    public function cancelledCallerKeepsTheNestedFailureInCompletionOrder(): void
+    {
+        $first = new \DomainException();
+        $second = new \RuntimeException();
+        $run = static function (Group $group) use ($first, $second) {
+            $group->task(static function () use ($second) {
+                checkpoint();
+
+                throw $second;
+            });
+
+            Assert::instanceOf(thrown(static fn() => async(static fn() => throw $first)), Cancelled::class);
+        };
+
+        Assert::true(thrown(static fn() => async($run)) === $first);
+        Assert::same(suppressed($first), [$second]);
     }
 
     public function bodyFailureKeepsUnhandledChildrenAndTheirFailures(): void
@@ -44,7 +62,7 @@ final class SuppressedTest
 
         $run = static function (Group $group) use ($body, $child, $grandchild, $handled) {
             try {
-                $group->task(static fn() => throw $handled)->await();
+                async(static fn() => throw $handled);
             } catch (\OverflowException) {
             }
 
@@ -58,7 +76,11 @@ final class SuppressedTest
                 }
             });
 
-            throw $body;
+            try {
+                new Deferred()->await();
+            } finally {
+                throw $body;
+            }
         };
 
         $caught = thrown(static fn() => async($run));
@@ -116,7 +138,11 @@ final class SuppressedTest
                 }
             });
 
-            throw $outer;
+            try {
+                new Deferred()->await();
+            } finally {
+                throw $outer;
+            }
         }));
 
         Assert::same($caught, $outer);

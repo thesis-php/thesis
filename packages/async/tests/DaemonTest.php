@@ -37,7 +37,7 @@ final class DaemonTest
         Assert::same($events, ['body finished', 'child finished', 'daemon stopped', 'owner joined']);
     }
 
-    public function unhandledChildCancellationReachesTheOwnerAfterCleanup(): void
+    public function cancelChildrenLeavesTheOwnerActiveAndJoinsCleanup(): void
     {
         $cleaned = 0;
         $work = static function () use (&$cleaned) {
@@ -48,15 +48,29 @@ final class DaemonTest
                 ++$cleaned;
             }
         };
-        Tests\assertGroupCancelled(static function (Group $owner) use ($work) {
+        async(static function (Group $owner) use ($work) {
             $owner->task($work);
             $owner->daemon($work);
             checkpoint();
             $owner->cancelChildren();
             $owner->cancelChildren();
+            checkpoint();
+            Assert::same($owner->task(static fn() => 42)->await(), 42);
         });
 
         Assert::same($cleaned, 2);
+    }
+
+    public function anAwaitedDaemonFailureStillCancelsItsOwner(): void
+    {
+        $failure = new \DomainException();
+        $run = static function (Group $owner) use ($failure) {
+            $daemon = $owner->daemon(static fn() => throw $failure);
+            Assert::same(Tests\thrown(static fn() => shield($daemon->await(...))), $failure);
+            Assert::instanceOf(Tests\thrown(throwIfCancelled(...)), Cancelled::class);
+        };
+
+        Assert::same(Tests\thrown(static fn() => async($run)), $failure);
     }
 
     public function laterTasksAndDaemonsRunUntilTheNextCancellation(): void

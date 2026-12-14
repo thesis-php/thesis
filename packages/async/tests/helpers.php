@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Async\Tests;
 
 use Testo\Assert;
-use Thesis\Async\Group;
-use Thesis\Async\TaskCancelled;
 
 /**
  * For tests that have to inspect side effects after an expected exception.
@@ -43,12 +41,4 @@ function pollAndResume(): void
 {
     \Thesis\Async\checkpoint();
     \Thesis\Async\checkpoint();
-}
-
-/**
- * @param callable(Group): mixed $body
- */
-function assertGroupCancelled(callable $body): void
-{
-    Assert::instanceOf(thrown(static fn() => \Thesis\Async\async($body)), TaskCancelled::class);
 }

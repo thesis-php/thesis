@@ -80,7 +80,7 @@ final class SuspensionTest
     public function cancellationBetweenSelectingTheScopeAndRegisteringTheWaitDoesNotPark(): void
     {
         $checked = false;
-        \Thesis\Async\Tests\assertGroupCancelled(static function (Group $root) use (&$checked) {
+        async(static function (Group $root) use (&$checked) {
             $root->task(static function () use ($root, &$checked) {
                 $scope = scope();
                 $root->cancelChildren();
@@ -98,7 +98,7 @@ final class SuspensionTest
     public function aTaskChecksCancellationAfterItsWaitHasBeenWoken(): void
     {
         $continued = false;
-        \Thesis\Async\Tests\assertGroupCancelled(static function (Group $group) use (&$continued) {
+        async(static function (Group $group) use (&$continued) {
             $wait = new Suspension();
             $task = $group->task(static function () use ($wait, &$continued) {
                 $scope = scope();
@@ -412,7 +412,7 @@ final class SuspensionTest
         $waits = new \ReflectionProperty(Task::class, 'joinSuspensions')->getValue($child);
         \assert(\is_array($waits));
 
-        return $waits['parent'] ?? null;
+        return array_first($waits);
     }
 
     /**

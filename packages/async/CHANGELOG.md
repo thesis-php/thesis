@@ -24,7 +24,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 
-- Cancel a group’s current children and daemons with `Group::cancelChildren()` and handle explicit cancellation of an ordinary child as `TaskCancelled` under the usual child failure rules.
+- Cancel a group’s current children and daemons with `Group::cancelChildren()` and continue using the group.
+  Awaiting a cancelled task throws `TaskCancelled`. A cleanup error still fails the group.
 - Each input to `all()`, `allSettled()`, `race()` and `some()` receives its own task’s `Group`.
 - Wait for a quorum with `some()` and process iterables with bounded concurrency using `each()` and `map()`.
 
@@ -56,7 +57,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
   `TaskCancelled` requires the original `Cancelled` as its cause.
 - Protect waits during asynchronous cleanup with `shield()`.
-- A failing child cancels its parent and siblings unless its parent is already awaiting it.
+- A failing child or daemon cancels its parent and siblings even when the parent is awaiting it.
+  Catch failures around `async()`, `timeout()` or `timeoutOr()` to keep the calling group running.
 - Start owned background tasks with `Group::daemon()`.
 - Yield until the next batch of ready work with `checkpoint()` and bound a task and its descendants with `timeout()`.
   `TimedOut` carries the deadline's original `Cancelled` as its cause.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\HotReload\Internal;
 
 use Testo\Assert;
+use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
@@ -79,27 +80,23 @@ final class SupervisorTest
         $supervisor = new Supervisor([PHP_BINARY, '-r', $script, '--', $file], $reload, new NullWatcher(), $log);
         $error = new \RuntimeException('Reload failed.');
 
+        Expect::exception($error, same: true);
+
         try {
             async(static function (Group $group) use ($file, $supervisor, $reload, $error) {
-                $task = $group->task($supervisor->run(...));
+                $group->task($supervisor->run(...));
                 timeout(sec(2), static function () use ($file) {
                     while (file_get_contents($file) !== 'ready') {
                         delay(ms(5));
                     }
                 });
                 $reload->close($error);
-
-                try {
-                    $task->await();
-                    Assert::fail('Expected the channel failure.');
-                } catch (\RuntimeException $caught) {
-                    Assert::same($caught, $error);
-                }
             });
-            Assert::same(file_get_contents($file), 'stopped');
         } finally {
+            $status = file_get_contents($file);
             $log->close();
             @unlink($file);
+            Assert::same($status, 'stopped');
         }
     }
 

@@ -184,7 +184,7 @@ function some(string $function, int $count, array $tasks): array
         $possibleSuccesses = \count($tasks);
 
         foreach ($tasks as $key => $task) {
-            $group->task(static function (Group $worker) use (
+            $group->task(static function () use (
                 $key,
                 $task,
                 $group,
@@ -194,18 +194,22 @@ function some(string $function, int $count, array $tasks): array
                 &$failure,
             ) {
                 try {
-                    $input = $worker->task($task, label: $key === '' ? null : (string) $key);
-                    // Consume the input's outcome even if another worker reaches the quorum while this one waits.
-                    $value = shield($input->await(...));
+                    // A losing input can still fail during cleanup after the quorum is reached.
+                    $value = shield(static fn() => async($task, label: $key === '' ? null : (string) $key));
                 } catch (\Throwable $error) {
-                    $cancellation = $error instanceof TaskCancelled ? $error->getPrevious() : $error;
-
-                    if ($cancellation !== null && Task::current()?->isCancellation($cancellation) === true) {
-                        throw $cancellation;
-                    }
-
                     if (\count($results) === $count) {
                         return;
+                    }
+
+                    // Cancellation before a quorum must preserve failures from the input's cleanup.
+                    $cancellation = Task::current()?->cancellation;
+
+                    if ($cancellation !== null) {
+                        if ($error instanceof TaskCancelled && $error->getPrevious() === $cancellation) {
+                            throw $cancellation;
+                        }
+
+                        throw $error;
                     }
 
                     $failure = combineFailures($failure, $error);
@@ -224,8 +228,7 @@ function some(string $function, int $count, array $tasks): array
                 $results[$key] = $value;
 
                 if (\count($results) === $count) {
-                    \assert($group instanceof Task);
-                    $group->cancelChildrenForCleanup();
+                    $group->cancelChildren();
                 }
             });
         }

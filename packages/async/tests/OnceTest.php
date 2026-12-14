@@ -18,7 +18,7 @@ final class OnceTest
         $once = new Once(static function () use (&$calls) {
             return ++$calls;
         });
-        Tests\assertGroupCancelled(static function (Group $group) use ($once) {
+        async(static function (Group $group) use ($once) {
             $group->task(static function () use ($once) {
                 try {
                     checkpoint();

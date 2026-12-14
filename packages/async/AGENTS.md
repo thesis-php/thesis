@@ -7,7 +7,8 @@
   Call the task started by `timeout()` a task and its callable the body.
 - `Group` is the interface for starting children. `Task` is the handle for awaiting or cancelling the same task.
   Only `Internal\Task` implements these two interfaces.
-  A child can be an ordinary child or a daemon. The parent owns both.
+  A group owns its ordinary children, daemons and nested calls. A call runs the body of
+  `async()`, `timeout()` or `timeoutOr()` and waits for the result before returning to its caller.
 - Applications can implement `Awaitable<T>` for their own operations. Return it when callers only need to await the result.
 - Awaiting a task delivers its result or throws. Joining a task waits for completion.
   A wait has a suspension. Name the object $suspension. A waiter is the task or fiber that waits. A wake signals that the wait can finish. The loop resumes the waiting fiber.
@@ -91,25 +92,28 @@
 - When the body and ordinary children finish, the owner rejects new children, cancels its daemons and joins them.
   Only daemons remain at this point, so the same child cancellation pass handles shutdown.
   Scanning the remaining daemons after each one finishes takes quadratic time.
-  Both cancellation methods walk the children directly to avoid allocating a closure per request and calling it per child.
-- Only a direct parent already awaiting the failing child can consume its failure. Otherwise cancel the parent
-  and its children as soon as the failure is recorded. A late await cannot undo that cancellation. Each waiter still gets the same error.
-  If cancellation interrupts that await before it delivers the failure, propagate the unhandled error before the owner starts cleanup.
-  The body's failure takes precedence over unhandled child failures, which are ordered by completion.
-- `Children` tracks live tasks, daemons and unhandled failures for one owner. Allocate it with the first child.
+  Walk the children directly to avoid allocating a closure per request and calling it per child.
+- An ordinary child or daemon failure immediately cancels its owner and siblings. Propagate up to the nearest call.
+  A failing group rejects new children, including during cleanup. Awaiting a child never consumes its failure.
+  Rejected: letting the parent recover if it was already awaiting the child. Changing the schedule alone
+  could decide whether the group failed.
+- A failed call cancels and joins its remaining work. The caller can catch the error and continue.
+  Keep the call's error in completion order until the caller resumes. If cancellation or interruption prevents
+  delivery, propagate it as a child failure before the caller starts cleanup.
+  Treat interrupted calls as ordinary children before joining cleanup. Another interruption can let the caller
+  start a new call while the first is still cleaning up. Only the new call can deliver its error to the caller.
+- `Children` tracks live tasks, daemons and failures for one owner. Allocate it with the first child.
   On PHP 8.6.0 aarch64 this saved 112 bytes of PHP heap per childless task, both queued and suspended at a checkpoint.
   Release `Children` after collecting failures. A retained task handle otherwise keeps the empty child tables
   and their allocated capacity alive.
-- Store child exceptions in completion order. The parent can await only one child at a time.
-  Remember the position of that child's failure until delivery because other children can finish before
-  the parent resumes. An interrupted await leaves the failure in place.
+- The body's failure takes precedence over child failures. Store child exceptions in completion order.
   Rejected: indexing failures by child object ID. PHP can reuse an ID unless the group retains the finished child.
-  When testing release, account for the first failing child in the stack trace of the parent's `Cancelled`.
+  A failed task drops its `Cancelled` at completion. Its trace can keep the parent alive through a retained handle.
 - The caller holds the root and each group holds its unfinished children. Keep the link back to the parent
   weak and write to the task map directly. A strong parent link or a local copy of `TASKS` lets the cycle
   collector visit siblings from a single waiting task. Shared waiters and application objects can still
-  connect tasks. A completed child clears its parent link. The parent's failure table lets it consume the error later.
-- Record suppressed failures when the parent finishes, after it has had a chance to handle them.
+  connect tasks. A completed child clears its parent link.
+- Record suppressed failures when the parent finishes.
   Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
 - Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.
 - Group::cancelChildren() cancels the current children and daemons. The owner can start more work afterwards.
@@ -120,6 +124,9 @@
   Reserve each map result before calling the callback so repeated keys follow input order.
 - Each input to all(), allSettled(), race() and some() receives its own task’s group. Count its result or
   failure after the task joins its children.
+  In race() and some(), shield the worker's call so it can discard a losing input's cleanup error
+  after enough inputs succeed. Cancellation still reaches the input. Until there are enough successes,
+  keep cleanup errors when a deadline or caller cancellation stops the workers.
 - A failed or cancelled task releases its body result before notifying waiters or its parent. Its destructor can
   suspend or fail. Keep a child failure primary and attach any later destructor failure to it.
 - A released lock drops its release callback before calling it so reentry sees the lock as released.
@@ -129,13 +136,13 @@
   Each independent cancellation creates its own `Cancelled`. Descendants inherit it so a task can
   recognize its own cancellation by object identity when its body throws.
   A cancelled group rejects new children before registering or scheduling them.
-  Explicit cancellation of an ordinary child reports TaskCancelled under the usual child failure rules, even if the body returns.
-  Cleanup errors take precedence. Inherited cancellation, deadline expiry and daemon cancellation add no child failure.
+  Cancellation alone adds no child failure. Awaiting a cancelled task throws `TaskCancelled` with the
+  original `Cancelled` as its cause, even if the body returns. Cleanup errors take precedence and fail the group.
 - Children inherit the nearest deadline from their owner. A shield hides it only from the shielded task.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
-  Register the caller's suspension with the child only. Owner cancellation already reaches the child through
-  the task tree. Waking the caller on cancellation could let it leave before cleanup finishes.
+- Register a call's suspension with the child only. Owner cancellation already reaches the child through the task tree.
+  Waking the caller on cancellation could let it leave before cleanup finishes.
 - Cancel once and join cleanup. If either step throws, propagate the exception even if descendants are still running.
 - A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:
   `timeout()` starts a child, which a cancelled owner rejects even inside a shield.
@@ -167,7 +174,7 @@
   saved another 230 KiB. After waking one other task the median time for a forced GC rose from 0.14 ms
   to 4.5–4.8 ms across two runs of seven collections each.
 - A child may hold a weak reference to its parent's join suspension only when the parent stores it in
-  `Task::$suspension`. Shielded waits and deadline joins through `Loop` skip that slot. Keep those waits
+  `Task::$suspension`. Shielded waits and call joins through `Loop` skip that slot. Keep those waits
   and foreign waiters strongly referenced until the join ends.
 - Channel and semaphore queues advance the array cursor before removing the oldest waiter. Repeatedly searching
   for the first entry scans the holes left by earlier removals and takes quadratic time to drain a backlog.
