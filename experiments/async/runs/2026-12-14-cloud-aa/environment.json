@@ -1,0 +1,69 @@
+{
+    "utc": "2026-12-14T09:44:50+00:00",
+    "image": "sha256:08d4a6c33c0024b323a32aed61b6760bed5e300965aa6331e2612502959cee74",
+    "php": "8.6.0",
+    "zts": true,
+    "kernel": "6.18.64",
+    "arch": "x86_64",
+    "model": "AMD EPYC 9V74 80-Core Processor",
+    "cpus": [
+        0,
+        1,
+        2,
+        3,
+        4
+    ],
+    "server": 1,
+    "client": 2,
+    "topology": [
+        {
+            "package": "0",
+            "core": "0",
+            "siblings": "0",
+            "governor": null
+        },
+        {
+            "package": "0",
+            "core": "1",
+            "siblings": "1",
+            "governor": null
+        },
+        {
+            "package": "0",
+            "core": "2",
+            "siblings": "2",
+            "governor": null
+        },
+        {
+            "package": "0",
+            "core": "3",
+            "siblings": "3",
+            "governor": null
+        },
+        {
+            "package": "0",
+            "core": "4",
+            "siblings": "4",
+            "governor": null
+        }
+    ],
+    "quota": "400000 100000",
+    "memory": "17179869184",
+    "opcache": "1",
+    "jit": "",
+    "seed": "42",
+    "gc": {
+        "running": false,
+        "protected": false,
+        "full": false,
+        "runs": 0,
+        "collected": 0,
+        "threshold": 10001,
+        "buffer_size": 16384,
+        "roots": 0,
+        "application_time": 0.001901025,
+        "collector_time": 0,
+        "destructor_time": 0,
+        "free_time": 0
+    }
+}

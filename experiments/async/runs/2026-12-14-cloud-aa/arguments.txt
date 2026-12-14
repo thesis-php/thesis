@@ -1,0 +1,6 @@
+compare
+solo
+solo
+stable
+4000
+3

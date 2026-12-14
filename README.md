@@ -1,5 +1,7 @@
 # Thesis
 
+**[Лаборатория async на PHP 8.6](experiments/async/README.md)** · [Исходники вариантов](experiments/async/variants/) · [План экспериментов](experiments/async/PLAN.md) · [Продолжить в Codex](experiments/async/CONTINUE.md)
+
 [![CI](https://github.com/thesis-php/thesis/actions/workflows/ci.yaml/badge.svg)](https://github.com/thesis-php/thesis/actions/workflows/ci.yaml)
 [![PHP](https://img.shields.io/badge/php-8.6%2B-777bb4)](https://www.php.net/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
