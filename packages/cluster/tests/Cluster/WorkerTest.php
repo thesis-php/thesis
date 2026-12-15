@@ -79,6 +79,49 @@ final class WorkerTest
         Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
     }
 
+    public function opensChannelsByIndexAndReportsPortsInBindOrder(): void
+    {
+        [$parent, $control] = self::pair();
+        [$first, $http] = self::pair();
+        [$second, $https] = self::pair();
+        $stream = new Stream($parent);
+        $stream->write("3 round-robin 127.0.0.1:8080,[::1]:8443 511 1\n");
+        $worker = Worker::fromDescriptors(static fn(int $fd) => match ($fd) {
+            3 => $control,
+            4 => $http,
+            5 => $https,
+            default => throw new \LogicException("Unexpected descriptor {$fd}."),
+        });
+
+        Assert::instanceOf(thrown(static fn() => $worker->listen(-1)), \ValueError::class);
+        Assert::instanceOf(thrown(static fn() => $worker->listen(2)), \ValueError::class);
+        $tls = $worker->listen(1);
+        Assert::same((string) $tls->address, '[::1]:8443');
+        Assert::instanceOf(thrown(static fn() => $worker->listen(1)), \LogicException::class);
+        Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
+        $plain = $worker->listen();
+        Assert::same((string) $plain->address, '127.0.0.1:8080');
+        $worker->ready();
+        $reply = new Buffer();
+        $reply->fill($stream, 5);
+        Assert::same($reply->read(5), 'R' . pack('nn', 8080, 8443));
+        fclose($second);
+        Assert::null($tls->accept());
+        Assert::false($plain->isClosed);
+        fclose($first);
+        Assert::null($plain->accept());
+        $stream->close();
+    }
+
+    public function requiresEveryListenerToRemainOpenUntilReady(): void
+    {
+        [$worker] = self::worker('0 reuse-port 127.0.0.1:0,127.0.0.1:0 1 0');
+        $first = $worker->listen();
+        $worker->listen(1)->close();
+        Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
+        $first->close();
+    }
+
     public function roundRobinAcceptsTransferredSocketsUntilTheParentClosesTheChannel(): void
     {
         timeout(sec(2), static function (Group $group) {
@@ -223,6 +266,7 @@ final class WorkerTest
 
     #[DataSet(['0 unknown 127.0.0.1:80 1 0'], 'unknown distribution')]
     #[DataSet(['0 reuse-port localhost:80 1 0'], 'invalid IP')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80,localhost:443 1 0'], 'invalid second IP')]
     public function reportsBadConfigurationValues(string $line): void
     {
         $error = thrown(static fn() => self::worker($line));
@@ -232,10 +276,10 @@ final class WorkerTest
 
     public function configurationLimitIncludesTheLineEnding(): void
     {
-        $error = thrown(static fn() => self::worker(str_repeat('a', 255)));
+        $error = thrown(static fn() => self::worker(str_repeat('a', 65_535)));
         Assert::instanceOf($error, ClusterException::class);
         Assert::null($error->getPrevious());
-        $overflow = thrown(static fn() => self::worker(str_repeat('a', 256)));
+        $overflow = thrown(static fn() => self::worker(str_repeat('a', 65_536)));
         Assert::instanceOf($overflow, ClusterException::class);
         Assert::instanceOf($overflow->getPrevious(), \OverflowException::class);
     }
@@ -262,6 +306,7 @@ final class WorkerTest
         $worker = Worker::fromDescriptors(static fn(int $fd) => match ($fd) {
             3 => $control,
             4 => $receiver ?? throw new \ErrorException('Socket channel unavailable.'),
+            default => throw new \LogicException("Unexpected descriptor {$fd}."),
         });
 
         return [$worker, $stream];

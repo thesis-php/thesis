@@ -102,7 +102,7 @@ async(static function (Group $group) {
 });
 ```
 
-For another TCP protocol, call `$worker->listen()` once and use the returned
+For another TCP protocol, call `$worker->listen()` once per listener and use the returned
 `Thesis\Net\Acceptor` in your own
 [accept loop](https://thesis-php.dev/net/#accepting-connections). Start the loop in the worker's group,
 call `ready()`, then wait for `awaitStop()` before closing the listener and draining active connections.
@@ -110,16 +110,51 @@ The zero-based `$worker->index` identifies this process within the cluster.
 Call `awaitStop()` immediately after `ready()`. With least connections, the worker sends reports
 to the parent while it waits for shutdown.
 
+## Multiple listeners
+
+To serve HTTP and HTTPS with the same workers, pass a list of addresses to the parent.
+
+```php
+$cluster = new Cluster(
+    bind: [
+        new InetAddress('0.0.0.0', 8080),
+        new InetAddress('0.0.0.0', 8443),
+    ],
+    command: [PHP_BINARY, __DIR__ . '/worker.php'],
+    workers: 4,
+);
+```
+
+In the worker, select each listener by its position in `bind`, starting at zero.
+Use this configuration in the HTTP worker above. The worker handles [TLS](https://thesis-php.dev/net/#tls)
+on the second listener.
+
+```php
+use Thesis\Net\Certificate;
+use Thesis\Net\ServerTls;
+
+$tls = new ServerTls(certificate: new Certificate('/etc/app/site.pem'));
+$config = new Config(endpoints: [
+    new AcceptorEndpoint($worker->listen(0, ...)),
+    new AcceptorEndpoint($worker->listen(1, ...), tls: $tls),
+]);
+```
+
+Open each listener once, in any order, and keep all of them open until `ready()`.
+`listen()` selects listener zero. While the cluster is running, `$cluster->addresses` lists the bound
+addresses in the same order as `bind`. Its first entry is also available as `$cluster->address`.
+
 ## Distribution
 
 Choose the policy with `distribution` in the parent. The worker script above works with all three.
 
-- `Distribution::RoundRobin` (default) gives each worker a turn in order. It spreads the initial connections
-  evenly when clients stay connected for similar lengths of time.
-- `Distribution::LeastConnections` sends each new connection to a worker with the fewest open connections.
+- `Distribution::RoundRobin` (default) gives each worker a turn in order on each listener independently.
+  It spreads connections evenly when clients stay connected for similar lengths of time.
+- `Distribution::LeastConnections` chooses a worker with the fewest open connections across all listeners.
   Use it when some clients disconnect much sooner than others. If several workers tie, the parent starts
   looking just after the last worker it chose.
-- `Distribution::ReusePort` lets the OS choose a worker. Each worker accepts connections on its own listener.
+- `Distribution::ReusePort` lets the OS choose a worker. Each worker binds all the addresses.
+  For each port set to zero, the first worker gets a port from the OS and the others share it.
   This avoids a central accept loop when clients connect frequently. The OS must support sharing the port.
 
 For example, set `distribution: Distribution::LeastConnections` for a server with a mix of short requests
@@ -129,7 +164,7 @@ queued for a worker. Workers report closes in batches, so the counts can briefly
 An idle keep-alive connection counts as much as a busy stream.
 
 With round robin and least connections, the parent accepts sockets and passes them to workers.
-If the chosen worker's queue fills up, the parent waits, which can delay new connections for all workers.
+If a worker's queue fills up, the parent waits on that listener and keeps accepting on the others.
 Each connection stays with its worker for its lifetime. Workers handle application traffic and TLS directly.
 
 With `pinWorkers: true`, the parent assigns one available CPU to each worker, in the order returned by
@@ -138,8 +173,8 @@ It requires CPU affinity support and at least as many available CPUs as workers.
 
 ## Shutdown and failures
 
-The command starts a fresh process per worker. Leave descriptor 3 for control and close reports,
-and descriptor 4 for socket transfers.
+The command starts a fresh process per worker. Leave descriptor 3 for control and close reports.
+Round robin and least connections use one more descriptor per listener, starting at 4 in bind order.
 Standard input, output and error remain available to the application.
 
 A failed start releases the workers and allows a retry. After a successful start, any unexpected worker exit

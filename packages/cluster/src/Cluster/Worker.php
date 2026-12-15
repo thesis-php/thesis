@@ -37,14 +37,14 @@ final class Worker
 
     /**
      * @internal
-     * @param \Closure(3|4): resource $open
+     * @param \Closure(int): resource $open
      */
     public static function fromDescriptors(\Closure $open): self
     {
         try {
             $control = new Stream($open(3));
             $buffer = new Buffer();
-            $buffer->fillUntil($control, "\n", maxLength: 256);
+            $buffer->fillUntil($control, "\n");
             $line = $buffer->readUntil("\n");
             \assert($line !== null);
             $fields = explode(' ', $line);
@@ -53,7 +53,7 @@ final class Worker
                 throw new ClusterException('Invalid worker configuration.');
             }
 
-            [$position, $mode, $address, $limit, $noDelay] = $fields;
+            [$position, $mode, $addresses, $limit, $noDelay] = $fields;
             $index = (int) $position;
             $backlog = (int) $limit;
 
@@ -69,7 +69,7 @@ final class Worker
             return new self(
                 index: $index,
                 distribution: Distribution::from($mode),
-                address: InetAddress::fromString($address),
+                addresses: array_map(InetAddress::fromString(...), explode(',', $addresses)),
                 backlog: $backlog,
                 noDelay: $noDelay === '1',
                 control: $control,
@@ -80,7 +80,10 @@ final class Worker
         }
     }
 
-    private ?Acceptor $listener = null;
+    /**
+     * @var array<int, Acceptor>
+     */
+    private array $listeners = [];
 
     private bool $ready = false;
 
@@ -88,13 +91,14 @@ final class Worker
 
     /**
      * @param non-negative-int $index position in the cluster, starting at zero
+     * @param non-empty-list<InetAddress> $addresses
      * @param positive-int $backlog
-     * @param \Closure(3|4): resource $open
+     * @param \Closure(int): resource $open
      */
     private function __construct(
         public readonly int $index,
         public readonly Distribution $distribution,
-        private readonly InetAddress $address,
+        private readonly array $addresses,
         private readonly int $backlog,
         private readonly bool $noDelay,
         private readonly Stream $control,
@@ -104,31 +108,35 @@ final class Worker
     }
 
     /**
-     * Opens the TCP listener or the channel receiving sockets from the parent.
+     * Opens one TCP listener or the channel receiving its sockets from the parent.
      * The application owns the returned acceptor and closes it during shutdown.
      *
+     * @param int $index position in the parent's bind list, starting at zero
+     * @throws \ValueError if the parent did not configure this listener
      * @throws \LogicException if the listener is already open
      * @throws ListenFailed if the worker cannot bind its port
      * @throws ClusterException if the worker cannot open its socket channel
      */
-    public function listen(): Acceptor
+    public function listen(int $index = 0): Acceptor
     {
-        if ($this->listener !== null) {
-            throw new \LogicException('This worker has already opened its listener.');
+        $address = $this->addresses[$index] ?? throw new \ValueError("Unknown listener {$index}.");
+
+        if (isset($this->listeners[$index])) {
+            throw new \LogicException("This worker has already opened listener {$index}.");
         }
 
         try {
-            return $this->listener = match ($this->distribution) {
+            return $this->listeners[$index] = match ($this->distribution) {
                 Distribution::RoundRobin, Distribution::LeastConnections => new Receiver(
-                    address: $this->address,
+                    address: $address,
                     channel: new SocketChannel(
-                        stream: ($this->open)(4),
+                        stream: ($this->open)(4 + $index),
                         onClose: $this->reports?->onClose(),
                     ),
                 ),
                 Distribution::ReusePort => listen(
-                    host: $this->address->ip,
-                    port: $this->address->port,
+                    host: $address->ip,
+                    port: $address->port,
                     backlog: $this->backlog,
                     reusePort: true,
                     noDelay: $this->noDelay,
@@ -142,19 +150,32 @@ final class Worker
     /**
      * Tell the parent that the application has started and can serve connections.
      *
-     * @throws \LogicException unless the listener is open and this is the first readiness notification
+     * @throws \LogicException unless all listeners are open and this is the first readiness notification
      * @throws IoException if the control channel fails
      */
     public function ready(): void
     {
-        if ($this->ready || $this->listener === null || $this->listener->isClosed) {
-            throw new \LogicException('Open the listener and report readiness once.');
+        if ($this->ready) {
+            throw new \LogicException('Report readiness only once.');
         }
 
-        $address = $this->listener->address;
-        \assert($address instanceof InetAddress);
+        $reply = 'R';
+
+        // The application may open the listeners in a different order.
+        foreach ($this->addresses as $index => $_) {
+            $listener = $this->listeners[$index] ?? null;
+
+            if ($listener === null || $listener->isClosed) {
+                throw new \LogicException("Open listener {$index} before reporting readiness.");
+            }
+
+            $address = $listener->address;
+            \assert($address instanceof InetAddress);
+            $reply .= pack('n', $address->port);
+        }
+
         $this->ready = true;
-        $this->control->write('R' . pack('n', $address->port));
+        $this->control->write($reply);
     }
 
     /**

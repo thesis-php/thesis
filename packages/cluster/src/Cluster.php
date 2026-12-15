@@ -9,7 +9,6 @@ use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
-use Thesis\Async\TaskCancelled;
 use Thesis\Cluster\ClusterException;
 use Thesis\Cluster\Distribution;
 use Thesis\Cluster\Internal\Child;
@@ -30,9 +29,21 @@ use function Thesis\Net\listen;
 final class Cluster implements Service
 {
     /**
-     * The bound address while all workers are ready.
+     * The first bound address while all workers are ready.
      */
-    public private(set) ?InetAddress $address = null;
+    public ?InetAddress $address {
+        get => $this->addresses[0] ?? null;
+    }
+
+    /**
+     * @var list<InetAddress> bound addresses in bind order while all workers are ready
+     */
+    public private(set) array $addresses = [];
+
+    /**
+     * @var non-empty-list<InetAddress>
+     */
+    private readonly array $bind;
 
     /**
      * @var ?Task<void>
@@ -50,15 +61,16 @@ final class Cluster implements Service
     private readonly Deferred $stop;
 
     /**
-     * @param InetAddress $bind TCP address to bind, with port zero to let the OS choose
+     * @param list<InetAddress>|InetAddress $bind TCP addresses to bind, with port zero to let the OS choose
      * @param non-empty-list<string> $command worker executable followed by its arguments
      * @param positive-int $workers number of worker processes
      * @param positive-int $backlog maximum number of pending connections per listening socket
      * @param bool $noDelay disables Nagle's algorithm on accepted sockets
      * @param bool $pinWorkers assign each worker a distinct CPU from the parent's allowed set
+     * @throws \ValueError if the address list is empty
      */
     public function __construct(
-        private readonly InetAddress $bind,
+        array|InetAddress $bind,
         private readonly array $command,
         private readonly int $workers,
         private readonly Distribution $distribution = Distribution::RoundRobin,
@@ -66,6 +78,11 @@ final class Cluster implements Service
         private readonly bool $noDelay = true,
         private readonly bool $pinWorkers = false,
     ) {
+        if ($bind === []) {
+            throw new \ValueError('A cluster needs at least one address.');
+        }
+
+        $this->bind = $bind instanceof InetAddress ? [$bind] : $bind;
         $this->stop = new Deferred();
     }
 
@@ -151,70 +168,81 @@ final class Cluster implements Service
             }
             $ready->fail($error);
         } finally {
-            $this->address = null;
+            $this->addresses = [];
         }
     }
 
     private function run(Group $group): void
     {
         $cpus = $this->pinWorkers ? $this->cpus() : [];
-        $address = $this->bind;
-        $server = null;
+        $addresses = $this->bind;
+        $servers = [];
         $children = [];
-        $channels = [];
         $exits = [];
 
         try {
             if ($this->distribution !== Distribution::ReusePort) {
-                $server = listen($address->ip, $address->port, $this->backlog, noDelay: $this->noDelay);
-                $address = $server->address;
-                \assert($address instanceof InetAddress);
+                foreach ($addresses as $offset => $bind) {
+                    $server = listen($bind->ip, $bind->port, $this->backlog, noDelay: $this->noDelay);
+                    $servers[] = $server;
+                    $address = $server->address;
+                    \assert($address instanceof InetAddress);
+                    $addresses[$offset] = $address;
+                }
             }
 
             for ($index = 0; $index < $this->workers; ++$index) {
-                $child = Child::launch($group, $this->command, $this->distribution, $cpus[$index] ?? null);
+                $child = Child::launch(
+                    $group,
+                    $this->command,
+                    $this->distribution,
+                    \count($addresses),
+                    $cpus[$index] ?? null,
+                );
                 $children[] = $child;
                 $exits[] = $group->task(fn() => $this->watch($child->process, $index), label: "Worker {$index}");
 
-                if ($child->channel !== null) {
-                    $channels[] = $child->channel;
-                }
-                // When sharing port zero, the first worker chooses the port for the rest.
-                $address = $child->start($index, $address, $this->backlog, $this->noDelay);
+                // The first worker chooses each ephemeral port shared by the workers.
+                $addresses = $child->start($index, $addresses, $this->backlog, $this->noDelay);
             }
 
-            $dispatcher = null;
+            // Cancel and join even blocked handoffs before asking any worker to stop.
+            async(function (Group $acceptors) use ($servers, $children, $addresses) {
+                $counts = null;
 
-            if ($server !== null) {
-                \assert($channels !== []);
-                $dispatcher = $group->daemon(function (Group $acceptors) use ($server, $channels, $children) {
-                    $counts = null;
+                if ($this->distribution === Distribution::LeastConnections) {
+                    $counts = new ConnectionCounts($this->workers);
 
-                    if ($this->distribution === Distribution::LeastConnections) {
-                        $counts = new ConnectionCounts(\count($channels));
+                    foreach ($children as $index => $child) {
+                        $acceptors->daemon(static fn() => $counts->receive($index, $child->control));
+                    }
+                }
 
-                        foreach ($children as $index => $child) {
-                            $acceptors->daemon(static fn() => $counts->receive($index, $child->control));
-                        }
+                foreach ($servers as $offset => $server) {
+                    $channels = [];
+
+                    foreach ($children as $child) {
+                        \assert(isset($child->channels[$offset]));
+                        $channels[] = $child->channels[$offset];
                     }
 
-                    self::dispatch($server, $channels, $counts);
-                }, label: 'TCP acceptor');
-            }
+                    \assert($channels !== []);
+                    $acceptors->daemon(
+                        static fn() => self::dispatch($server, $channels, $counts),
+                        label: "TCP acceptor {$offset}",
+                    );
+                }
 
-            \assert($this->ready !== null);
-            $this->address = $address;
-            $this->ready->complete(null);
-            $this->stop->await();
-            $this->address = null;
-            $server?->close();
-            $dispatcher?->cancel();
+                \assert($this->ready !== null);
+                $this->addresses = $addresses;
+                $this->ready->complete(null);
+                $this->stop->await();
+                $this->addresses = [];
 
-            try {
-                $dispatcher?->await();
-            } catch (TaskCancelled) {
-                // A handoff may be waiting for a worker with a full queue.
-            }
+                foreach ($servers as $server) {
+                    $server->close();
+                }
+            });
 
             foreach ($children as $child) {
                 $child->requestStop();
@@ -224,7 +252,9 @@ final class Cluster implements Service
                 $exit->await();
             }
         } finally {
-            $server?->close();
+            foreach ($servers as $server) {
+                $server->close();
+            }
 
             foreach ($children as $child) {
                 $child->close();

@@ -3,13 +3,18 @@
 ## Invariants that must not be broken
 
 - The supervisor owns every worker through `Thesis\Process`. Wait for every worker to start its application.
-  A failed start releases the listener and all children before the caller retries.
-- Descriptor 3 carries startup, shutdown and close reports. Keep descriptor 4 for TCP sockets only.
+  A failed start releases all listeners and children before the caller retries.
+- Identify listeners by their position in the bind list. A worker may open them in any order.
+  Report readiness with every bound port in bind order. For port sharing, pass the ports chosen by the
+  first worker to the rest.
+- Descriptor 3 carries startup, shutdown and close reports. Keep descriptor 4 plus the listener index
+  for that listener's TCP sockets only. Run one accept loop per listener so a full queue only stalls that loop.
   A read on a stream carrying descriptors can discard them. A worker at its connection limit must still
   receive the stop request.
 - Each new connection goes to one worker for its lifetime. After a handoff the parent closes its own copy
   even when the send fails or is cancelled. Never read application data in the parent.
-- Least connections counts a handoff before sending can suspend. The worker reports each local close once.
+- Round robin rotates separately on each listener. Least connections counts all listeners together for
+  each worker and counts a handoff before sending can suspend. The worker reports each local close once.
   Rotate ties starting after the last assignment. A failed handoff ends the dispatcher and its counters.
 - Only least connections runs a report reader per child and a writer inside the worker's `awaitStop()`.
   Batch closes in memory. The socket callback can run in a destructor and must never wait for I/O.

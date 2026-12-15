@@ -28,6 +28,38 @@ use function Thesis\Time\sec;
 #[Test]
 final class ClusterTest
 {
+    public function requiresAtLeastOneAddress(): void
+    {
+        $error = thrown(static fn() => new Cluster(bind: [], command: [PHP_BINARY], workers: 1));
+        Assert::instanceOf($error, \ValueError::class);
+    }
+
+    public function validatesEveryPortInTheReadinessReply(): void
+    {
+        $code = <<<'PHP'
+            $stream = fopen('php://fd/3', 'r+');
+            fgets($stream);
+            fwrite($stream, 'R' . pack('nnn', 8000, 8001, 8003));
+            sleep(10);
+            PHP;
+        $cluster = new Cluster(
+            bind: [
+                new InetAddress('127.0.0.1', 8000),
+                new InetAddress('127.0.0.1', 8001),
+                new InetAddress('127.0.0.1', 8002),
+            ],
+            command: [PHP_BINARY, '-r', $code],
+            workers: 1,
+            distribution: Distribution::ReusePort,
+        );
+        timeout(sec(5), static function (Group $group) use ($cluster) {
+            $error = thrown(static fn() => $cluster->start($group));
+            Assert::instanceOf($error, ClusterException::class);
+            Assert::string($error->getMessage())->contains('Invalid readiness reply');
+            Assert::same($cluster->addresses, []);
+        });
+    }
+
     public function roundRobinKeepsEachHttpConnectionOnItsWorker(): void
     {
         timeout(sec(5), static function (Group $group) {

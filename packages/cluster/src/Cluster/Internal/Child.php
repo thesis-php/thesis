@@ -22,18 +22,28 @@ final readonly class Child
 {
     /**
      * @param non-empty-list<string> $command
+     * @param positive-int $listeners
      */
-    public static function launch(Group $group, array $command, Distribution $distribution, ?int $cpu): self
-    {
+    public static function launch(
+        Group $group,
+        array $command,
+        Distribution $distribution,
+        int $listeners,
+        ?int $cpu,
+    ): self {
         try {
             [$parent, $child] = self::pair();
             $descriptors = [3 => $child];
-            $channel = null;
+            $channels = [];
 
             try {
                 if ($distribution !== Distribution::ReusePort) {
-                    [$sender, $descriptors[4]] = self::pair();
-                    $channel = new SocketChannel($sender);
+                    for ($index = 0; $index < $listeners; ++$index) {
+                        $fd = 4 + $index;
+                        \assert($fd <= 2_147_483_647);
+                        [$sender, $descriptors[$fd]] = self::pair();
+                        $channels[] = new SocketChannel($sender);
+                    }
                 }
 
                 $process = Process::start($group, $command, $descriptors);
@@ -47,7 +57,7 @@ final readonly class Child
                 exceptionally(static fn() => pcntl_setcpuaffinity($process->pid, [$cpu]));
             }
 
-            return new self($process, new Stream($parent), $channel, $distribution);
+            return new self($process, new Stream($parent), $channels, $distribution);
         } catch (\ErrorException $error) {
             throw new ClusterException($error->getMessage(), previous: $error);
         }
@@ -68,36 +78,47 @@ final readonly class Child
         return $pair;
     }
 
+    /**
+     * @param list<SocketChannel> $channels one per listener in bind order, empty for port sharing
+     */
     private function __construct(
         public Process $process,
         public Stream $control,
-        public ?SocketChannel $channel,
+        public array $channels,
         private Distribution $distribution,
     ) {}
 
     /**
      * @param non-negative-int $index
+     * @param non-empty-list<InetAddress> $addresses
      * @param positive-int $backlog
+     * @return non-empty-list<InetAddress>
      */
-    public function start(int $index, InetAddress $address, int $backlog, bool $noDelay): InetAddress
+    public function start(int $index, array $addresses, int $backlog, bool $noDelay): array
     {
         $mode = $this->distribution->value;
+        $bind = implode(',', $addresses);
 
         try {
-            $this->control->write("{$index} {$mode} {$address} {$backlog} " . (int) $noDelay . "\n");
+            $this->control->write("{$index} {$mode} {$bind} {$backlog} " . (int) $noDelay . "\n");
             $reply = new Buffer();
-            $reply->fill($this->control, 3);
+            $reply->fill($this->control, 1 + 2 * \count($addresses));
             $ready = $reply->read(1);
-            $port = $reply->readUint16();
+
+            foreach ($addresses as $offset => $address) {
+                $port = $reply->readUint16();
+
+                if ($ready !== 'R' || $port === 0 || ($address->port !== 0 && $address->port !== $port)) {
+                    throw new ClusterException("Invalid readiness reply from worker {$index}.");
+                }
+
+                $addresses[$offset] = new InetAddress($address->ip, $port);
+            }
         } catch (IoException $error) {
             throw new ClusterException("Worker {$index} did not report readiness.", previous: $error);
         }
 
-        if ($ready !== 'R' || $port === 0 || ($address->port !== 0 && $address->port !== $port)) {
-            throw new ClusterException("Invalid readiness reply from worker {$index}.");
-        }
-
-        return new InetAddress($address->ip, $port);
+        return $addresses;
     }
 
     public function requestStop(): void
@@ -113,6 +134,9 @@ final readonly class Child
     public function close(): void
     {
         $this->control->close();
-        $this->channel?->close();
+
+        foreach ($this->channels as $channel) {
+            $channel->close();
+        }
     }
 }
