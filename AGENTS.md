@@ -26,6 +26,9 @@ From `thesis/async` 1.0 onward, breaking its API requires a major release.
 
 ## Where knowledge lives
 
+- When work completes part of a plan in `ideas/`, remove that part in the same change. Record decisions and
+  their reasons in the relevant package or tool `AGENTS.md` or shared topic. Delete an empty draft and update
+  links to it.
 - `AGENTS.md` files and topics preserve project knowledge between sessions. Each one has rules
   (invariants) and decisions (what was rejected and why), and describes how things are now: when we rethink
   something, rewrite the existing text instead of appending a correction, the history is in git.

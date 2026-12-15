@@ -152,12 +152,10 @@ is piped through daemons of the pool.
 
 `thesis/parallel` requires `async`, `io`, `time` and `process`. The parent wraps its end of the socket pair
 in an `Io\Stream`.
-What `process` needs for it: passing arbitrary descriptors to the child, not only 0, 1 and 2, and inheriting stdio
-without pipes.
 
 ## Open questions
 
 1. A restart after N calls (`maxTasks`) against memory leaks? amphp has none.
 2. Several calls at once in one worker: amphp can, its pool does not. One per worker is proposed.
-3. The driver of `file` (question 5 of the roadmap): if it goes through `parallel`, the overhead of a call
+3. The driver of `file` ([roadmap](roadmap.md#open-questions)): if it goes through `parallel`, the overhead of a call
    decides it, measured on the frame protocol above.
