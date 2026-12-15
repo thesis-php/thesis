@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Internal;
 
 use Thesis\Async\Group;
-use Thesis\Async\LocalMutex;
+use Thesis\Async\Mutex;
 use function Thesis\Async\async;
 use function Thesis\Async\synchronized;
 use function Thesis\Async\throwIfCancelled;
@@ -47,7 +47,7 @@ final class Workers
         async(static function (Group $group) use ($items, $concurrency, $fn) {
             // A single worker or a non-suspending array never contends for the iterator mutex.
             // @infection-ignore LogicalOr
-            $mutex = $concurrency === 1 || \is_array($items) ? null : new LocalMutex();
+            $mutex = $concurrency === 1 || \is_array($items) ? null : new Mutex();
             new self(
                 group: $group,
                 items: (static fn() => yield from $items)(),
@@ -60,14 +60,14 @@ final class Workers
 
     /**
      * @param \Generator<K, T> $items
-     * @param ?LocalMutex $mutex guards advancing the iterator, or null for one worker or an array
+     * @param ?Mutex $mutex guards advancing the iterator, or null for one worker or an array
      * @param positive-int $concurrency
      * @param \Closure(T, K): mixed $fn
      */
     private function __construct(
         private readonly Group $group,
         private readonly \Generator $items,
-        private readonly ?LocalMutex $mutex,
+        private readonly ?Mutex $mutex,
         private readonly int $concurrency,
         private readonly \Closure $fn,
     ) {}

@@ -11,6 +11,13 @@ in `monorepo.php` loads them under `Thesis\PhpCsFixer\`.
 - The tests run on every PHP version of CI, PHP CS Fixer refuses a version newer than it supports:
   the test passes `--allow-unsupported-php-version=yes`, and the fixtures keep to the syntax of the oldest version.
 
+## Sealed classes
+
+`final_class` delegates to `final_internal_class`. Configure that rule directly so `@phpstan-sealed` parents
+can have their named subclasses. An empty `include` covers classes with `@api` as well as `@internal`.
+`consider_absent_docblock_as_internal_class` also covers classes without PHPDoc. A file skip would disable
+every other rule for the parent class.
+
 ## Thesis/static_call_chain
 
 A multiline chain that starts with a static call breaks the line before `::` and before every next operator,

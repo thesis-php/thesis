@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Thesis\Async\Channel as AsyncChannel;
-use Thesis\Async\ChannelClosed as AsyncChannelClosed;
 use Time\Duration;
 use function Thesis\Async\timeoutOr;
 
@@ -67,7 +66,7 @@ final readonly class Consumer implements \IteratorAggregate
         while (true) {
             try {
                 $deliveries = [$this->deliveries->receive()];
-            } catch (AsyncChannelClosed) {
+            } catch (AsyncChannel\Closed) {
                 return;
             }
 
@@ -76,7 +75,7 @@ final readonly class Consumer implements \IteratorAggregate
                     while (\count($deliveries) < $count) {
                         $deliveries[] = $this->deliveries->receive();
                     }
-                } catch (AsyncChannelClosed|AmqpException) {
+                } catch (AsyncChannel\Closed|AmqpException) {
                     // The next receive() above ends the iteration or throws the reason, after this batch.
                 }
             });

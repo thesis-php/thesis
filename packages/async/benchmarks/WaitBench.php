@@ -10,7 +10,7 @@ use Tally\Attribute\Linearithmic;
 use Tally\Attribute\Warmup;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
-use Thesis\Async\LocalSemaphore;
+use Thesis\Async\Semaphore;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
@@ -51,7 +51,7 @@ final class WaitBench
     public function benchSemaphoreHandover(int $count): void
     {
         async(static function (Group $group) use ($count) {
-            $semaphore = new LocalSemaphore(1);
+            $semaphore = new Semaphore(1);
             $lock = $semaphore->acquire();
 
             for ($i = 0; $i < $count; ++$i) {

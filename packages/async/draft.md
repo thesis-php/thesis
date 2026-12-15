@@ -45,6 +45,8 @@ For a walkthrough with examples, see [Getting started with async](https://thesis
 
 ## Synchronization
 
+Tasks in the same process can share a mutex, a semaphore or a lazy initializer.
+
 ## Task context
 
 ## Loop integration
@@ -179,7 +181,7 @@ Use `onSignal($signal, $handler)` with ext-pcntl to run a callback between tasks
 without suspending. Call the returned closure to release the subscription. The last release
 restores the previous signal handler. Subscribing to SIGKILL or SIGSTOP throws a `RuntimeException`.
 
-An `onSignal()` callback can call `queue()` to queue work for the next batch.
+An `onSignal()` callback can complete a `Deferred` to wake a waiting task.
 Calling async from a handler registered directly with `pcntl_signal()` is unsupported:
 PHP can invoke it while the loop is updating its own state.
 
@@ -226,7 +228,7 @@ Use `readHangUp()` to wait for peer write shutdown on epoll. Other backends wake
 Use `onReadable($callback, hangUpOnly: true)` to register a one-shot callback for the same event.
 Each watcher can have one pending read callback. Watchers on the same resource can register independently.
 The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
-Use `queue($callback)` to queue a check for the next batch, including when PHP already has buffered input.
+Use `onReadable($callback, probe: true)` to check for buffered input in the next batch without waiting for readiness.
 
 ### Awaiting a result
 
@@ -254,28 +256,30 @@ or later caller runs the callback again. Use this option when interrupted work i
 
 ### Mutexes and semaphores
 
-Use `synchronized($mutex, $callback)` with a `LocalMutex` for exclusive access, or a
-`LocalSemaphore($permits)` to allow several callers. For a limit per key use
-`synchronizedKey($semaphore, $key, $callback)` with a `LocalKeyedMutex` or `LocalKeyedSemaphore`.
+Use `synchronized($mutex, $callback)` with a `Mutex` for exclusive access, or a
+`Semaphore($permits)` to allow several callers. For a limit per key use
+`synchronizedKey($semaphore, $key, $callback)` with a `KeyedMutex` or `KeyedSemaphore`.
+The only subclasses PHPStan allows are `Mutex` for `Semaphore` and `KeyedMutex` for `KeyedSemaphore`.
+Each mutex sets the permit count to one.
 Nested calls on the same fiber can enter the same critical section. Children wait their turn.
 
 For explicit ownership, `acquire()` returns a `Lock` that any fiber can release once.
 A free permit is taken immediately. Contended permits go to waiters in arrival order.
 If cancellation interrupts a wait after a permit was reserved, the permit passes to the next waiter.
 
-A custom `Lock` runs its release callback under `shield()` in the releasing fiber. To bound a cleanup wait,
-use the underlying operation’s deadline, or check `now()` between bounded retries. A cancelled task can
-still wait under the shield, but starting a child with `timeout()` there throws `Cancelled`.
+`$lock->release()` returns the permit without waiting, even during cancellation. The first call returns
+`true` and sets `$lock->isReleased`. Later calls return `false`. Dropping the last reference to a held
+lock also releases its permit.
 
 ### Channels
 
 A `Channel($capacity)` delivers values and serves waiting senders and receivers in FIFO order.
 `send()` waits for room and `receive()` waits for a value. With zero capacity they meet directly.
-`trySend()` returns `SendResult::Sent`, `Full` or `Closed`. `tryReceive($default)` returns its default
+`trySend()` returns `Channel\SendResult::Sent`, `Full` or `Closed`. `tryReceive($default)` returns its default
 when empty. Pass a distinct default if the channel carries null. `count($channel)` counts buffered values.
 
-Call `close()` to finish. Senders then get `ChannelClosed`. Receivers drain the buffer before
-`foreach` ends and `receive()` throws `ChannelClosed`. Pass an exception to `close($reason)` to
+Call `close()` to finish. Senders then get `Channel\Closed`. Receivers drain the buffer before
+`foreach` ends and `receive()` throws `Channel\Closed`. Pass an exception to `close($reason)` to
 propagate it to receivers after draining. A transfer that wins a race with cancellation completes.
 
 ### Virtual time

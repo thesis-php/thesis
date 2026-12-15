@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Async;
+namespace Thesis\Async\Channel;
+
+use Thesis\Async\Channel;
 
 /**
- * What {@see Channel::trySend()} did with the value, like Rust `TrySendError` or Kotlin `ChannelResult`.
+ * The outcome of {@see Channel::trySend()}.
  *
  * @api
  */

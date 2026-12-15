@@ -52,7 +52,7 @@ final class NestedAsyncTest
         async(static function (Group $root) use (&$error) {
             $root->task(static function (Group $child) use ($root, &$error) {
                 $root->cancelChildren();
-                queue(static function () use ($child, &$error) {
+                Internal\LOOP->queue(static function () use ($child, &$error) {
                     $error = thrown(static fn() => $child->task(static fn() => null));
                 });
                 shield(checkpoint(...));
@@ -637,7 +637,7 @@ final class NestedAsyncTest
         async(static function (Group $group) {
             $error = new \DomainException();
             $caller = \Fiber::getCurrent() ?? throw new \LogicException();
-            queue(static function () use ($caller, $error) {
+            Internal\LOOP->queue(static function () use ($caller, $error) {
                 $caller->throw($error);
             });
             unset($caller);

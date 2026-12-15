@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
-use Thesis\Async\Internal\ChannelWait;
+use Thesis\Async\Channel\Internal\Wait;
+use Thesis\Async\Channel\SendResult;
 use function Thesis\Async\Internal\dequeue;
 
 /**
@@ -16,10 +17,8 @@ use function Thesis\Async\Internal\dequeue;
  * unless cancellation woke it first. Once a sender or receiver accepts a value, later cancellation
  * leaves the transfer complete.
  *
- * The sender closes the channel: after {@see close()}, send() throws {@see ChannelClosed}, waiting senders are woken
- * with it and their values are not delivered, and receivers get what is left in the buffer before they see it.
- * A producer that failed closes it with the reason: receivers get the
- * reason instead of the end, once the buffer is drained.
+ * After {@see close()}, new and waiting senders get {@see Channel\Closed}. Their values are discarded.
+ * Receivers drain the buffer before they get the exception passed to close() or, by default, Channel\Closed.
  *
  * send() and receive() that do not have to wait return immediately, without a cancellation check,
  * as do local mutexes with a free permit. {@see trySend()} and {@see tryReceive()} never wait and never
@@ -45,12 +44,12 @@ final class Channel implements \IteratorAggregate, \Countable
     private readonly \SplQueue $buffer;
 
     /**
-     * @var array<int, ChannelWait<T>>
+     * @var array<int, Wait<T>>
      */
     private array $receivers = [];
 
     /**
-     * @var array<int, array{ChannelWait<null>, T}>
+     * @var array<int, array{Wait<null>, T}>
      */
     private array $senders = [];
 
@@ -72,28 +71,28 @@ final class Channel implements \IteratorAggregate, \Countable
      * Waits until there is a receiver or room in the buffer.
      *
      * @param T $value
-     * @throws ChannelClosed if the channel is closed before or while waiting: then the value is not delivered.
-     *                       The reason of {@see close()} is its previous exception.
+     * @throws Channel\Closed if the channel closes before delivery. The exception passed to {@see close()},
+     *                        if any, is its previous exception.
      * @throws Cancelled if the scope is cancelled while waiting: then the value is not delivered
      */
     public function send(mixed $value): void
     {
         if ($this->isClosed) {
-            throw new ChannelClosed($this->reason);
+            throw new Channel\Closed($this->reason);
         }
 
         if ($this->offer($value)) {
             return;
         }
 
-        /** @var ChannelWait<null> */
-        $wait = new ChannelWait();
+        /** @var Wait<null> */
+        $wait = new Wait();
         $id = spl_object_id($wait);
         $this->senders[$id] = [$wait, $value];
 
         try {
             if (!$wait->await()) {
-                throw new ChannelClosed($this->reason);
+                throw new Channel\Closed($this->reason);
             }
         } finally {
             unset($this->senders[$id]);
@@ -103,8 +102,7 @@ final class Channel implements \IteratorAggregate, \Countable
     /**
      * Does not wait and never throws: for values that are better dropped than delayed, such as metrics.
      *
-     * Unlike {@see send()}, it reports a closed channel instead of throwing {@see ChannelClosed}:
-     * a dropped value is dropped whatever the reason.
+     * Returns {@see SendResult::Closed} for any close reason.
      *
      * @param T $value
      */
@@ -146,13 +144,13 @@ final class Channel implements \IteratorAggregate, \Countable
      * Waits until there is a value. Cancellation while waiting consumes no value.
      *
      * @return T
-     * @throws ChannelClosed if the channel was closed without a reason and no values remain
+     * @throws Channel\Closed if the channel was closed without a reason and no values remain
      * @throws \Throwable if the channel closed with an exception and no values remain. Throws the same exception.
      */
     public function receive(): mixed
     {
         if (!$this->take($value) && !$this->wait($value)) {
-            throw $this->reason ?? new ChannelClosed();
+            throw $this->reason ?? new Channel\Closed();
         }
 
         return $value;
@@ -177,8 +175,8 @@ final class Channel implements \IteratorAggregate, \Countable
     }
 
     /**
-     * Wakes every waiter: senders get {@see ChannelClosed}, receivers get the end. Values in the buffer stay to be
-     * received. Only the first call counts: a later one is ignored, its reason too.
+     * Wakes all waiters. Senders get {@see Channel\Closed}. Receivers can still drain the buffer.
+     * Only the first call sets the reason.
      *
      * @param ?\Throwable $reason why there is nothing more: receivers get it instead of the end once the buffer
      *     is drained, the same object every time
@@ -284,8 +282,8 @@ final class Channel implements \IteratorAggregate, \Countable
             return false;
         }
 
-        /** @var ChannelWait<T> */
-        $wait = new ChannelWait();
+        /** @var Wait<T> */
+        $wait = new Wait();
         $id = spl_object_id($wait);
         $this->receivers[$id] = $wait;
 

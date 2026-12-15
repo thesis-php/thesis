@@ -4,16 +4,33 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
+use Thesis\Async\Internal\PermitPool;
+
 /**
- * Limits concurrent holders to a fixed number of permits.
+ * Limits concurrent holders in this process. A cancelled waiter passes its permit to the next waiter in FIFO order.
  *
  * @api
+ * @phpstan-sealed Mutex
  */
-interface Semaphore
+readonly class Semaphore
 {
+    private PermitPool $pool;
+
     /**
-     * Each call takes a separate permit. Cancellation interrupts a pending wait.
-     * If acquisition fails after taking a permit, release it before throwing.
+     * @param positive-int $permits
      */
-    public function acquire(): Lock;
+    public function __construct(int $permits)
+    {
+        $this->pool = new PermitPool($permits);
+    }
+
+    /**
+     * Takes a free permit without checking cancellation. A cancelled wait consumes no permit.
+     */
+    final public function acquire(): Lock
+    {
+        return $this->pool->acquire();
+    }
+
+    private function __clone() {}
 }

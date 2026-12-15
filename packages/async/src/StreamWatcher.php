@@ -78,17 +78,27 @@ final class StreamWatcher
 
     /**
      * Runs the callback once, between tasks, when the stream becomes ready.
+     * Pass probe: true to check buffered input in the next batch without waiting for a kernel event.
+     * If the probe finds no input, register again without the flag to wait for readiness.
+     *
      * @param callable(): void $callback
      * @throws \LogicException if the watcher is closed or a callback is already pending
      */
-    public function onReadable(callable $callback, bool $hangUpOnly = false): void
+    public function onReadable(callable $callback, bool $hangUpOnly = false, bool $probe = false): void
     {
         if ($this->isClosed || $this->readCallback !== null) {
             throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
         }
 
-        $event = $hangUpOnly ? Event::ReadHangUp : Event::Read;
-        $this->readCallbackId = LOOP->watchStream($this->stream, $event, $this->notifyReadable(...), $this->unbuffered);
+        $notify = $this->notifyReadable(...);
+
+        if ($probe) {
+            LOOP->queue($notify);
+        } else {
+            $event = $hangUpOnly ? Event::ReadHangUp : Event::Read;
+            $this->readCallbackId = LOOP->watchStream($this->stream, $event, $notify, $this->unbuffered);
+        }
+
         $this->readCallback = $callback(...);
     }
 
@@ -205,8 +215,8 @@ final class StreamWatcher
         if ($this->readCallbackId !== null) {
             LOOP->cancel($this->readCallbackId);
             $this->readCallbackId = null;
-            $this->readCallback = null;
         }
+        $this->readCallback = null;
     }
 
     private function __clone() {}

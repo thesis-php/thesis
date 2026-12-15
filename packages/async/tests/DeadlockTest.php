@@ -47,6 +47,19 @@ final class DeadlockTest
         Assert::same($error->getMessage(), $expected);
     }
 
+    public function aMutexDeadlockReportsTheCaller(): void
+    {
+        $mutex = new Mutex();
+        $lock = $mutex->acquire();
+        $line = __LINE__ + 1;
+        $error = thrown(static fn() => $mutex->acquire());
+        $lock->release();
+
+        Assert::instanceOf($error, Deadlock::class);
+        $expected = "The loop has no work that can complete the wait.\n" . __FILE__ . ':' . $line;
+        Assert::same($error->getMessage(), $expected);
+    }
+
     public function theRunningTaskIsNotListedAsSuspended(): void
     {
         async(static function () {
@@ -89,7 +102,7 @@ final class DeadlockTest
         \assert($previous !== false);
 
         try {
-            $mutex = new LocalMutex();
+            $mutex = new Mutex();
             $suspension = new Suspension();
             $wait = static function (Lock $lock) use ($suspension) {
                 Assert::instanceOf(thrown($suspension->suspend(...)), Deadlock::class);
@@ -106,7 +119,7 @@ final class DeadlockTest
     {
         $cleanup = new Suspension();
         $body = static function () use ($cleanup) {
-            $mutex = new LocalMutex();
+            $mutex = new Mutex();
             $lock = $mutex->acquire();
 
             try {

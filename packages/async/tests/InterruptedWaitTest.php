@@ -57,7 +57,7 @@ final class InterruptedWaitTest
         async(static function () use ($interruption, $cleanup) {
             $caller = \Fiber::getCurrent() ?? throw new \LogicException();
             $body = static function () use ($caller, $interruption, $cleanup) {
-                queue(static function () use ($caller, $interruption) {
+                LOOP->queue(static function () use ($caller, $interruption) {
                     $caller->throw($interruption);
                 });
 
@@ -81,7 +81,7 @@ final class InterruptedWaitTest
         async(static function () use ($interruption, $cleanup) {
             $caller = \Fiber::getCurrent() ?? throw new \LogicException();
             $body = static function () use ($caller, $interruption, $cleanup) {
-                queue(static function () use ($caller, $interruption) {
+                LOOP->queue(static function () use ($caller, $interruption) {
                     $caller->throw(new \LogicException());
                     $caller->throw($interruption);
                 });
@@ -236,12 +236,12 @@ final class InterruptedWaitTest
         $second = new \DomainException('second');
         $events = [];
         $body = static function () use ($first, $second, &$events) {
-            queue(static fn() => throw $first);
+            LOOP->queue(static fn() => throw $first);
 
             try {
                 checkpoint();
             } finally {
-                queue(static fn() => throw $second);
+                LOOP->queue(static fn() => throw $second);
                 shield(checkpoint(...));
                 $events[] = 'cleaned';
             }
@@ -270,13 +270,13 @@ final class InterruptedWaitTest
                             try {
                                 delay(sec(60));
                             } finally {
-                                queue($signalMain);
+                                LOOP->queue($signalMain);
                                 shield(checkpoint(...));
                                 $cleaned->complete(null);
                             }
                         });
                         checkpoint();
-                        queue(static fn() => throw $first);
+                        LOOP->queue(static fn() => throw $first);
                         delay(sec(60));
                     });
                 },

@@ -29,10 +29,10 @@ use Thesis\Net\TlsFailed;
 use Thesis\TestoPlugin\VirtualTime;
 use Thesis\Time\WallClock;
 use function Thesis\Async\async;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Async\observe;
-use function Thesis\Async\queue;
 use function Thesis\Async\shield;
 use function Thesis\Async\throwIfCancelled;
 use function Thesis\Async\timeout;
@@ -260,11 +260,11 @@ final class ListenerTest
             $socket = listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
-            /** @var Deferred<\Closure(): void> */
-            $stop = new Deferred();
+            /** @var Deferred<null> */
+            $accepted = new Deferred();
             $failures = 0;
-            $onAccepted = static function (Event\ConnectionAccepted $event) use ($stop) {
-                queue($stop->await());
+            $onAccepted = static function (Event\ConnectionAccepted $event) use ($accepted) {
+                $accepted->complete(null);
             };
             $onFailure = static function (Event\TlsHandshakeFailed $event) use (&$failures) {
                 ++$failures;
@@ -275,11 +275,12 @@ final class ListenerTest
                 dispatcher: new Dispatcher([$onAccepted, $onFailure]),
                 tls: new ServerTls(new Certificate(__DIR__)),
             );
-            $stop->complete($listener->stop(...));
             $serving = $group->task($listener->run(...));
             $client = connect('127.0.0.1', $address->port);
 
             try {
+                $accepted->await();
+                $listener->stop();
                 $serving->await();
 
                 Assert::null($client->read(1));
@@ -299,8 +300,11 @@ final class ListenerTest
             \assert($address instanceof InetAddress);
             /** @var Deferred<\Throwable> */
             $failure = new Deferred();
-            $onAccepted = static function (Event\ConnectionAccepted $event) use ($socket) {
-                queue(static fn() => queue($socket->close(...)));
+            $onAccepted = static function (Event\ConnectionAccepted $event) use ($socket, $group) {
+                $group->task(static function () use ($socket) {
+                    checkpoint();
+                    $socket->close();
+                });
             };
             $onFailure = static function (Event\TlsHandshakeFailed $event) use ($failure) {
                 $failure->complete($event->error);

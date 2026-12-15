@@ -99,6 +99,8 @@ Use `close()` to release the local socket. Pending reads and writes then throw `
 To monitor a peer between messages, `awaitReadHangUp()` waits for possible shutdown and returns false on local close.
 Use `onReadHangUp($callback)` for a one-shot notification. The stream may still hold data when it fires.
 Probe with `tryRead()` and keep any bytes it returns.
+For a first check in the next batch, use `onReadHangUp($callback, probe: true)`. This also works when TLS
+has buffered bytes and the kernel has no new event. If `tryRead()` returns `null`, register again without `probe`.
 
 ## Accepting connections
 

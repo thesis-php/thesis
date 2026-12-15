@@ -9,4 +9,10 @@ namespace Thesis\Async;
  *
  * @api
  */
-interface Mutex extends Semaphore {}
+final readonly class Mutex extends Semaphore
+{
+    public function __construct()
+    {
+        parent::__construct(1);
+    }
+}

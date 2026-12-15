@@ -32,7 +32,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
 - `$signedSeconds` and `$signedNanoseconds` stay the first properties: `<`, `==`, `<=>`, `min()`, `max()`
   and `sort()` of durations depend on it, their docblock says how. `__serialize()` leaves them out.
 - Messages name `Time\Duration` literally, not by `self::class`: `DurationFuzzTest` loads a renamed copy.
-- `Time\TimeException` is not final, as in 8.6: the manifest keeps the file from `final_class` of the fixer.
+- The manifest excludes `Time\TimeException` from PHP CS Fixer so it remains open to subclasses, as in PHP 8.6.
 
 ### 32-bit PHP
 

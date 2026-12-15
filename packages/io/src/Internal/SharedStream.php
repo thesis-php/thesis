@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Io\Internal;
 
-use Thesis\Async\LocalMutex;
+use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
@@ -51,7 +51,7 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
 
     private readonly Pacer $pacer;
 
-    private readonly LocalMutex $writeMutex;
+    private readonly Mutex $writeMutex;
 
     /**
      * @param resource $stream blocking, and it stays so
@@ -64,7 +64,7 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
         $this->stream = $stream;
         $this->watcher = new StreamWatcher($stream);
         $this->pacer = new Pacer(perTick: 16);
-        $this->writeMutex = new LocalMutex();
+        $this->writeMutex = new Mutex();
     }
 
     protected function doRead(int $max): ?string
@@ -106,7 +106,7 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
         }
 
         $this->pacer->pace();
-        // The local permit releases at scope exit. LocalMutex only wakes the next writer.
+        // The local permit releases at scope exit. Mutex only wakes the next writer.
         $lock = $this->writeMutex->acquire();
         $length = \strlen($bytes);
 

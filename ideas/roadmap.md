@@ -34,7 +34,7 @@ What amphp has, then what thesis makes of it.
   form parser, static content later.
 - WebSocket (`websocket`, `websocket-client`, `websocket-server`): `websocket`.
 - SQL (`postgres`, `mysql`, `sql`, `sql-common`): `postgres`, later `mysql`; a common `sql` only with the second driver.
-- Redis (`redis`): `redis`: RESP3, pub/sub, distributed `Mutex`/`RateLimiter` behind the interfaces of `async`.
+- Redis (`redis`) with RESP3, pub/sub, distributed locks and rate limiting.
 - Processes (`process`): `process`.
 - Parallelism (`parallel`, `parallel-functions`, `serialization`): `parallel`: workers on `proc_open`
   (ext-parallel optional), an IPC channel, a pool.
@@ -123,9 +123,8 @@ grow from what `async` already has and amphp lacks, so they come first.
   transparent futures, actors: [async.md](async.md). The next stages of the event loop: [loop.md](loop.md).
 - **Deadlines across services**: the time left of a cancellation passed on in HTTP and grpc headers
   (`grpc-timeout`) and as `statement_timeout` of postgres.
-- **Resilience** on `async`: a circuit breaker, a bulkhead, hedged requests, a retry policy on `Async\Backoff`,
-  local and distributed (redis, postgres advisory locks) behind one interface, as `Mutex` and `RateLimiter`.
-  Leader election on postgres, redis or etcd.
+- **Resilience** on `async` includes a circuit breaker, a bulkhead, hedged requests and a retry policy on `Async\Backoff`.
+  Use Redis or Postgres advisory locks for coordination across processes. Leader election on postgres, redis or etcd.
 - **Protocols**: on `net`: SMTP, MQTT, StatsD and syslog (the first users of UDP), ClickHouse native, LDAP.
   On the HTTP client: S3 with streamed bodies, the Docker and Kubernetes APIs (a watch as an iterator), ACME
   for the certificates of the HTTP server. On the HTTP server: Server-Sent Events, later HTTP/3.

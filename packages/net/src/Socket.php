@@ -6,7 +6,6 @@ namespace Thesis\Net;
 
 use Thesis\Async\Channel;
 use Thesis\Async\Pacer;
-use Thesis\Async\SendResult;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
@@ -152,18 +151,19 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     /**
      * Observe possible peer shutdown without consuming any bytes. TLS and portable backends wake on readability.
      * The callback runs once. Closing the socket suppresses a pending callback.
+     * Pass probe: true to check buffered bytes in the next batch without waiting for a shutdown event.
      *
      * @param callable(): void $callback a callback that must not suspend
      * @throws \LogicException if a callback is already pending
      * @throws SocketClosed if the socket is closed
      */
-    public function onReadHangUp(callable $callback): void
+    public function onReadHangUp(callable $callback, bool $probe = false): void
     {
         if ($this->isClosed) {
             throw new SocketClosed('Cannot observe a closed socket.');
         }
 
-        $this->watcher->onReadable($callback, hangUpOnly: $this->tls === null);
+        $this->watcher->onReadable($callback, hangUpOnly: $this->tls === null, probe: $probe);
     }
 
     /**
@@ -486,6 +486,6 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
     private function endWrite(): void
     {
-        $this->writing = $this->waitingWriters?->trySend(null) === SendResult::Sent;
+        $this->writing = $this->waitingWriters?->trySend(null) === Channel\SendResult::Sent;
     }
 }

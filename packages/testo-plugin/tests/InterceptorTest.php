@@ -20,14 +20,14 @@ use Testo\Core\Value\Status;
 use Testo\Expect;
 use Testo\Pipeline\InterceptorProvider;
 use Testo\Test;
+use Thesis\Async\Group;
 use Thesis\TestoPlugin\Internal\PhpErrorsInterceptor;
 use Thesis\TestoPlugin\Internal\PhpErrorsPlugin;
 use Thesis\TestoPlugin\Internal\RandomizeScheduleInterceptor;
 use Thesis\TestoPlugin\Internal\VirtualTimeInterceptor;
+use function Thesis\Async\async;
 use function Thesis\Async\block;
-use function Thesis\Async\checkpoint;
 use function Thesis\Async\now;
-use function Thesis\Async\queue;
 use function Thesis\Async\randomizeSchedule;
 use function Thesis\Time\sec;
 
@@ -146,13 +146,13 @@ final class InterceptorTest
     {
         $order = [];
 
-        foreach (range(1, 8) as $item) {
-            queue(static function () use (&$order, $item) {
-                $order[] = $item;
-            });
-        }
-
-        checkpoint();
+        async(static function (Group $group) use (&$order) {
+            foreach (range(1, 8) as $item) {
+                $group->task(static function () use (&$order, $item) {
+                    $order[] = $item;
+                });
+            }
+        });
 
         return $order;
     }

@@ -13,8 +13,8 @@ use Thesis\Async\TimedOut;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\block;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\now;
-use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -128,12 +128,20 @@ final class ConnectTest
         $server = listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
-        queue(static fn() => queue(static fn() => queue(static fn() => block(ms(251)))));
-        $socket = connect(
-            host: 'dual.test',
-            port: $server->address->port,
-            resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
-        );
+        $port = $server->address->port;
+        $socket = async(static function (Group $group) use ($port) {
+            $group->task(static function () {
+                checkpoint();
+                checkpoint();
+                block(ms(251));
+            });
+
+            return connect(
+                host: 'dual.test',
+                port: $port,
+                resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
+            );
+        });
 
         Assert::same((string) $socket->remoteAddress, (string) $server->address);
     }

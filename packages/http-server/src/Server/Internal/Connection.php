@@ -20,9 +20,7 @@ use Thesis\Io\IoException;
 use Thesis\Io\Reader;
 use Thesis\Io\Writer;
 use Thesis\Net\Socket;
-use Thesis\Net\SocketClosed;
 use Thesis\Time\WallClock;
-use function Thesis\Async\queue;
 use function Thesis\Io\close;
 
 /**
@@ -75,7 +73,8 @@ final class Connection
 
     public function serve(): void
     {
-        \assert($this->owner !== null && $this->input instanceof Socket);
+        \assert($this->owner !== null);
+        \assert($this->input instanceof Socket);
         Listener::serveConnection($this->owner, $this->input, $this);
     }
 
@@ -96,8 +95,7 @@ final class Connection
         RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),
     ): void {
         $socket = $this->input instanceof Socket ? $this->input : null;
-        // The listener assigns tasks only to sockets. A standalone socket's probe would return without a task.
-        // @infection-ignore LogicalAnd
+        // A disconnect probe needs a socket to read and a connection task to cancel.
         $this->recheckOnNextRequest = $socket !== null && $this->task !== null;
 
         $headReader = new HeadReader(
@@ -170,16 +168,16 @@ final class Connection
     private function scheduleDisconnectProbe(): void
     {
         // TLS may already have buffered bytes without another event from the kernel.
-        queue($this->probeDisconnect(...));
+        \assert($this->input instanceof Socket);
+
+        if (!$this->input->isClosed) {
+            $this->input->onReadHangUp($this->probeDisconnect(...), probe: true);
+        }
     }
 
     private function probeDisconnect(): void
     {
-        if ($this->task === null) {
-            // A queued probe can survive close(). The socket is closed and the next request will never use the result.
-            // @infection-ignore ReturnRemoval
-            return;
-        }
+        \assert($this->task !== null);
 
         $exchange = $this->exchange;
 
@@ -196,8 +194,6 @@ final class Connection
                 // Any bytes read here go back into the head buffer. Reading two would only prefetch another byte.
                 // @infection-ignore IncrementInteger
                 $bytes = $this->input->tryRead(1);
-            } catch (SocketClosed) {
-                return;
             } catch (IoException) {
                 $this->task->cancel();
 

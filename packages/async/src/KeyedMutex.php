@@ -5,8 +5,14 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 /**
- * One permit per key.
+ * A keyed semaphore with one permit per key.
  *
  * @api
  */
-interface KeyedMutex extends KeyedSemaphore {}
+final class KeyedMutex extends KeyedSemaphore
+{
+    public function __construct()
+    {
+        parent::__construct(1);
+    }
+}

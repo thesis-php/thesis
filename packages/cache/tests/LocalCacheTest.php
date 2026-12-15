@@ -22,12 +22,35 @@ use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class LocalCacheTest extends CacheContract
+final class LocalCacheTest extends LocalLoadingContract
 {
     protected function createCache(): Cache
     {
         /** @var LocalCache<string> */
         return new LocalCache();
+    }
+
+    protected function createLoadingCache(): LoadingCache
+    {
+        return new LocalCache();
+    }
+
+    public function localCachesCannotBeCloned(): void
+    {
+        Assert::false(new \ReflectionClass(LocalCache::class)->isCloneable());
+    }
+
+    public function releasesTheQueueAfterTheLastCallerLeaves(): void
+    {
+        $cache = new LocalCache();
+
+        async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static fn() => delay(sec(1))));
+            delay(ms(1));
+            $cache->delete('a');
+        });
+
+        Assert::same(new \ReflectionProperty(LocalCache::class, 'loads')->getValue($cache), []);
     }
 
     public function storedNullIsToldFromMissByDefault(): void
@@ -350,6 +373,30 @@ final class LocalCacheTest extends CacheContract
         $cache->set('another key', 0);
 
         Assert::null($reference->get());
+    }
+
+    public function loadSeesTheValueStoredWhileTheExpiredValueIsFreed(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', new class {
+            public function __destruct()
+            {
+                delay(sec(1));
+            }
+        }, sec(1));
+        delay(sec(1));
+
+        $value = async(static function (Group $group) use ($cache) {
+            $group->task(static function () use ($cache) {
+                delay(ms(1));
+                $cache->set('a', 'fresh');
+            });
+
+            return $cache->getOrCompute('a', static fn() => 'computed');
+        });
+
+        Assert::same($value, 'fresh');
+        Assert::same($cache->get('a'), 'fresh');
     }
 
     public function destructorOfSecondExpiredValueSeesTheNewEntry(): void

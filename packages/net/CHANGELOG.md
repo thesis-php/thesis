@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Socket waits, connection attempts, DNS lookups and cancellation use `thesis/async`.
 
 - Register a callback for possible peer shutdown with `Socket::onReadHangUp()`.
+  Pass `probe: true` to check buffered input without waiting for a kernel event.
 
 - Override `ClientTls::$peerName` on a cloned configuration for a TLS tunnel.
 

@@ -5,36 +5,29 @@ declare(strict_types=1);
 namespace Thesis\Cache;
 
 use Thesis\Async\KeyedMutex;
-use Thesis\Async\LocalKeyedMutex;
 use Thesis\Cache\Internal\Missing;
 use Time\Duration;
 use function Thesis\Async\synchronizedKey;
 
 /**
- * Serializes writes and cache fills per key. Reads that hit bypass the lock.
- * The lock is reentrant within the caller's fiber. A write cancelled while waiting has no effect.
+ * Serializes writes and cache fills per key within this process. Reads that hit bypass the lock.
+ * The lock is reentrant within the caller's fiber. Only waiting for the lock checks cancellation here.
+ * Cancellation during that wait skips the write. The store can still commit a write it has received.
  *
  * @api
  * @template V
- * @implements Cache<V>
+ * @implements LoadingCache<V>
  */
-final readonly class AtomicCache implements Cache
+final readonly class LocallyAtomicCache implements LoadingCache
 {
     /**
      * @param Cache<V> $cache
      */
     public function __construct(
         private Cache $cache,
-        private KeyedMutex $mutex = new LocalKeyedMutex(),
+        private KeyedMutex $mutex = new KeyedMutex(),
     ) {}
 
-    /**
-     * Returns the cached value, including null. On a miss, calls $compute under the key's lock and stores its result
-     * with $ttl. Errors propagate to the caller. If the key stays missing, the next waiter retries.
-     *
-     * @param callable(string): V $compute gets the key
-     * @return V
-     */
     public function getOrCompute(string $key, callable $compute, ?Duration $ttl = null): mixed
     {
         $value = $this->cache->get($key, Missing::Value);

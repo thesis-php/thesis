@@ -19,7 +19,7 @@ use Thesis\Amqp\Internal\Protocol\ProtocolError;
 use Thesis\Amqp\ReplyCode;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
-use Thesis\Async\LocalMutex;
+use Thesis\Async\Mutex;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
 use Thesis\Net\Socket;
@@ -110,7 +110,7 @@ final class Connection
      */
     private array $blockedChannels = [];
 
-    private readonly LocalMutex $writeMutex;
+    private readonly Mutex $writeMutex;
 
     /**
      * @var ?Deferred<null>
@@ -129,7 +129,7 @@ final class Connection
         public readonly int $frameMax,
         private readonly int $heartbeat,
     ) {
-        $this->writeMutex = new LocalMutex();
+        $this->writeMutex = new Mutex();
     }
 
     /**

@@ -188,7 +188,7 @@ final class ObserveTest
         observe($dispatcher, static function () use (&$events) {
             async(static function () use (&$events) {
                 $fiber = \Fiber::getCurrent() ?? throw new \LogicException();
-                queue(static function () use ($fiber) {
+                Internal\LOOP->queue(static function () use ($fiber) {
                     $fiber->throw(new \DomainException());
                 });
                 unset($fiber);

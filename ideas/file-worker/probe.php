@@ -7,7 +7,7 @@ require dirname(__DIR__, 2) . '/vendor/autoload.php';
 use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
-use Thesis\Async\LocalMutex;
+use Thesis\Async\Mutex;
 use Thesis\Io\Stream;
 use Thesis\Process;
 use function Thesis\Async\async;
@@ -19,11 +19,11 @@ use function Thesis\Time\ms;
 
 final readonly class FileWorker
 {
-    private LocalMutex $lock;
+    private Mutex $lock;
 
     public function __construct(private Stream $socket)
     {
-        $this->lock = new LocalMutex();
+        $this->lock = new Mutex();
     }
 
     public function call(string $op, int $id = 0, int $offset = 0, int $length = 0, int $pause = 0): string

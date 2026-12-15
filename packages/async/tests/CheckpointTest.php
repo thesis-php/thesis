@@ -44,7 +44,7 @@ final class CheckpointTest
             \assert($streams instanceof Internal\Loop\Streams);
             $released = false;
             LOOP->watchStream($stream, Event::Write, static function () use ($streams, &$released) {
-                queue(static function () use ($streams, &$released) {
+                LOOP->queue(static function () use ($streams, &$released) {
                     $released = $streams->isEmpty;
                     Assert::true($released);
                 });

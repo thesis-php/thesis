@@ -94,3 +94,62 @@ use function Thesis\Async\async;
 `$task->cancel()` cancels the task and its descendants. `$group->cancelChildren()` cancels all current children
 and daemons. The owner can continue and start more work. Awaiting a cancelled task throws `TaskCancelled`.
 If cleanup fails, the error takes precedence and fails the group.
+
+## Channels
+
+Share a `Channel` between tasks to pass values in FIFO order. `send()` waits for room and `receive()` waits for
+a value. Set the capacity to zero to hand each value directly to a waiting receiver.
+
+Use `trySend()` when the sender cannot wait. Importing `Channel` also lets you refer to `Channel\SendResult`
+and `Channel\Closed`.
+
+```php
+use Thesis\Async\Channel;
+
+/** @var Channel<string> $jobs */
+$jobs = new Channel(capacity: 100);
+
+$status = match ($jobs->trySend($job)) {
+    Channel\SendResult::Sent => 'queued',
+    Channel\SendResult::Full => 'busy',
+    Channel\SendResult::Closed => 'stopped',
+};
+```
+
+After `close()`, `send()` throws `Channel\Closed`. Receivers drain the buffer before `foreach` ends and
+`receive()` throws `Channel\Closed`. If you pass an exception to `close()`, both forms of receiving
+throw that exception after draining the buffer.
+
+## Synchronization
+
+Share a `Mutex` between tasks to let one task at a time run a critical section. Use a `Semaphore` to
+allow several tasks in at once. Both coordinate tasks that share the same instance in one process.
+
+```php
+use Thesis\Async\Mutex;
+use function Thesis\Async\synchronized;
+
+$mutex = new Mutex();
+synchronized($mutex, $update);
+```
+
+For a separate limit per key, use `synchronizedKey()` with a `KeyedMutex` or `KeyedSemaphore`.
+`Mutex` extends `Semaphore` with one permit. `KeyedMutex` extends `KeyedSemaphore` with one permit per key.
+You can pass either mutex wherever its parent is accepted. PHPStan rejects other subclasses of both semaphores.
+
+When a permit needs to outlive a callback, call `acquire()` to get a `Lock`. It takes a free permit without
+checking cancellation. If cancellation interrupts the wait, the caller takes no permit.
+
+Any fiber can call `$lock->release()` without waiting. It returns `true` on the first call and `false` on later calls.
+The lock also returns the permit when its last reference goes away.
+
+To run an initializer once and share the result with all callers, use `Thesis\Async\Once`.
+
+## Read callbacks
+
+Use `StreamWatcher::onReadable($callback)` for a one-time notification when a stream becomes readable.
+If PHP or TLS may already have buffered input, pass `probe: true` to run the callback in the next batch
+without waiting for a kernel event. If the probe finds no input, register again without `probe`.
+
+The callback runs between tasks and must not suspend. A watcher allows one pending callback.
+Closing the watcher suppresses a pending callback, including a queued probe.

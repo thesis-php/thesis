@@ -7,6 +7,7 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Async\Channel\SendResult;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\sec;
 use const Thesis\Async\Internal\LOOP;
@@ -188,7 +189,7 @@ final class ChannelTest
     {
         /** @var Channel<string> */
         $channel = new Channel(1);
-        queue(static function () use ($channel) {
+        LOOP->queue(static function () use ($channel) {
             $channel->trySend('value');
         });
 
@@ -397,7 +398,7 @@ final class ChannelTest
         Assert::same($channel->tryReceive(), 'value');
         Assert::null($channel->tryReceive());
         Assert::same($channel->tryReceive('nothing'), 'nothing');
-        Assert::instanceOf(thrown($channel->receive(...)), ChannelClosed::class);
+        Assert::instanceOf(thrown($channel->receive(...)), Channel\Closed::class);
     }
 
     public function readmeBatchingKeepsLastBatchOfClosedChannel(): void
@@ -717,7 +718,7 @@ final class ChannelTest
 
         Assert::same($channel->receive(), 'a');
         Assert::same($channel->receive(), 'b');
-        Assert::instanceOf(thrown($channel->receive(...)), ChannelClosed::class);
+        Assert::instanceOf(thrown($channel->receive(...)), Channel\Closed::class);
     }
 
     public function closeWakesWaitingReceivers(): void
@@ -726,7 +727,7 @@ final class ChannelTest
         $channel = new Channel(0);
 
         async(static function (Group $group) use ($channel) {
-            // Caught inside: a task that failed with ChannelClosed would fail the group and cancel the other one.
+            // Letting Channel\Closed escape would fail the group and cancel the other receiver.
             $receivers = [
                 $group->task(static fn() => thrown($channel->receive(...))),
                 $group->task(static fn() => thrown($channel->receive(...))),
@@ -736,7 +737,7 @@ final class ChannelTest
             $channel->close();
 
             foreach ($receivers as $receiver) {
-                Assert::instanceOf($receiver->await(), ChannelClosed::class);
+                Assert::instanceOf($receiver->await(), Channel\Closed::class);
             }
         });
 
@@ -775,7 +776,7 @@ final class ChannelTest
             $channel->close();
 
             foreach ($senders as $sender) {
-                Assert::instanceOf($sender->await(), ChannelClosed::class);
+                Assert::instanceOf($sender->await(), Channel\Closed::class);
             }
         });
 
@@ -789,7 +790,7 @@ final class ChannelTest
         $channel = new Channel(1);
         $channel->close();
 
-        Expect::exception(ChannelClosed::class)->withMessage('The channel is closed.');
+        Expect::exception(Channel\Closed::class)->withMessage('The channel is closed.');
 
         $channel->send('value');
     }
@@ -889,16 +890,16 @@ final class ChannelTest
             $channel->close($reason);
 
             $waiting = $sender->await();
-            Assert::instanceOf($waiting, ChannelClosed::class);
+            Assert::instanceOf($waiting, Channel\Closed::class);
             Assert::same($waiting->getPrevious(), $reason);
         });
 
         $late = thrown(static fn() => $channel->send('late'));
-        Assert::instanceOf($late, ChannelClosed::class);
+        Assert::instanceOf($late, Channel\Closed::class);
         Assert::same($late->getPrevious(), $reason);
     }
 
-    public function closeWithoutReasonGivesChannelClosedWithoutPrevious(): void
+    public function closeWithoutReasonLeavesThePreviousExceptionNull(): void
     {
         /** @var Channel<string> */
         $channel = new Channel(1);
@@ -925,7 +926,7 @@ final class ChannelTest
         $channel->close();
         $channel->close(new \RuntimeException('too late'));
 
-        Assert::instanceOf(thrown($channel->receive(...)), ChannelClosed::class);
+        Assert::instanceOf(thrown($channel->receive(...)), Channel\Closed::class);
         self::assertYields($channel, []);
     }
 

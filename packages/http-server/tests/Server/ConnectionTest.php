@@ -107,6 +107,53 @@ final class ConnectionTest
         Assert::true($socket->isClosed);
     }
 
+    public function aStandaloneConnectionLeavesTheReadCallbackToItsCaller(): void
+    {
+        [$socket, $peer] = socketPair();
+        $output = new RecordingWriter();
+        $connection = new Connection($socket, $output, new Config(0));
+        $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+
+        try {
+            $connection->run(serverContext(), static function () use ($socket) {
+                $socket->onReadHangUp(static fn() => null);
+
+                return new Response(body: 'handled');
+            });
+
+            Assert::string($output->bytes)->endsWith("\r\n\r\nhandled");
+        } finally {
+            $connection->close();
+        }
+    }
+
+    public function probesForBufferedInputWithoutWaitingForPeerShutdown(): void
+    {
+        async(static function (Group $group) {
+            [$socket, $peer] = socketPair();
+            $output = new RecordingWriter();
+            $connection = new Connection($socket, $output, new Config(0));
+            $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+            $handler = static function () use ($peer, $socket) {
+                // The head reader has finished. Only the queued probe can take this byte.
+                $peer->write('G');
+                checkpoint();
+                Assert::null($socket->tryRead(1));
+
+                return new Response(body: 'handled');
+            };
+            $serving = $group->task(static fn() => $connection->run(serverContext(), $handler));
+            $connection->task = $serving;
+
+            try {
+                $serving->await();
+                Assert::string($output->bytes)->endsWith("\r\n\r\nhandled");
+            } finally {
+                $connection->close();
+            }
+        });
+    }
+
     public function ignoresALocalCloseDuringADisconnectProbe(): void
     {
         async(static function (Group $group) {

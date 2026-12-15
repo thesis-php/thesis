@@ -311,6 +311,31 @@ final class StreamWatcherTest
         fclose($stream);
     }
 
+    public function aQueuedProbeRunsWithoutReadinessUnlessClosed(): void
+    {
+        [$reader, $writer] = socketPair();
+        $watcher = new StreamWatcher($reader);
+        $calls = 0;
+        $probe = static function () use (&$calls) {
+            ++$calls;
+        };
+
+        try {
+            $watcher->onReadable($probe, probe: true);
+            Assert::same($calls, 0);
+            checkpoint();
+            Assert::same($calls, 1);
+            $watcher->onReadable($probe, probe: true);
+            $watcher->close();
+            checkpoint();
+            Assert::same($calls, 1);
+        } finally {
+            $watcher->close();
+            fclose($reader);
+            fclose($writer);
+        }
+    }
+
     public function readCallbackRunsOnceAndCanRearmItself(): void
     {
         [$reader, $writer] = socketPair();

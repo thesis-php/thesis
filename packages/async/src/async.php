@@ -10,17 +10,6 @@ use const Thesis\Async\Internal\LOOP;
 use const Thesis\Async\Internal\SUPPRESSED;
 
 /**
- * Runs a non-suspending callback between tasks in the next batch of ready work.
- *
- * @api
- * @param callable(): void $callback
- */
-function queue(callable $callback): void
-{
-    LOOP->queue($callback(...));
-}
-
-/**
  * Runs the body with its own group and returns its result after the group finishes.
  * A failure cancels the group's remaining work. The caller can catch the error and continue.
  *

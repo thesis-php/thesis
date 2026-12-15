@@ -73,14 +73,14 @@ final class SignalTrap
 
         try {
             return $this->receivers->receive();
-        } catch (ChannelClosed) {
+        } catch (Channel\Closed) {
             throw new \LogicException('The signal trap has been released.');
         }
     }
 
     private function deliver(int $signal): void
     {
-        if ($this->receivers->trySend($signal) === SendResult::Full) {
+        if ($this->receivers->trySend($signal) === Channel\SendResult::Full) {
             $this->pending[$signal] = $signal;
         }
     }

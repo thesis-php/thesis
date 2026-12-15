@@ -44,7 +44,7 @@ return new Manifest(
     skip: [
         new FixerSkip(
             paths: ['polyfill/TimeException.php'],
-            reason: 'final_class has no exceptions, and Time\TimeException of PHP 8.6 is not final.',
+            reason: 'The polyfill must allow subclasses just like Time\TimeException in PHP 8.6.',
         ),
         new RectorSkip(
             rule: AddTypeToConstRector::class,

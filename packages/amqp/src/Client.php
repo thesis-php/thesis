@@ -8,7 +8,7 @@ use Thesis\Amqp\Internal\Connection;
 use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
-use Thesis\Async\LocalMutex;
+use Thesis\Async\Mutex;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
 use Thesis\Async\TimedOut;
@@ -58,7 +58,7 @@ final class Client implements Service
 
     private bool $closing = false;
 
-    private readonly LocalMutex $closeMutex;
+    private readonly Mutex $closeMutex;
 
     private ?Connection $connection = null;
 
@@ -84,7 +84,7 @@ final class Client implements Service
     ) {
         $this->next = new Deferred();
         $this->stopped = new Deferred();
-        $this->closeMutex = new LocalMutex();
+        $this->closeMutex = new Mutex();
     }
 
     /**

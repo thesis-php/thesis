@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Client\Internal;
 
 use Thesis\Async\Group;
-use Thesis\Async\LocalKeyedSemaphore;
+use Thesis\Async\KeyedSemaphore;
 use Thesis\Async\Lock;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Client\Config;
@@ -39,7 +39,7 @@ final readonly class Http1Transport
 
     private ConnectionPool $pool;
 
-    private LocalKeyedSemaphore $slots;
+    private KeyedSemaphore $slots;
 
     /**
      * @param null|callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector
@@ -49,7 +49,7 @@ final readonly class Http1Transport
         ?callable $connector,
     ) {
         $this->connect = $connector === null ? connect(...) : $connector(...);
-        $this->slots = new LocalKeyedSemaphore($config->maxConnectionsPerOrigin);
+        $this->slots = new KeyedSemaphore($config->maxConnectionsPerOrigin);
         $this->pool = new ConnectionPool($config->maxIdleConnections);
     }
 

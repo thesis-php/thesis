@@ -30,7 +30,7 @@
 - Reject SIGKILL and SIGSTOP explicitly. The PHP 8.6.0 Linux build can report a successful subscription to either.
 - A signal trap keeps one pending delivery per number. A waiting receiver takes the signal directly.
   The trap releases its subscriptions when its callback exits.
-- Application signal handlers that call async must use onSignal(). Calling async, including queue(),
+- Application signal handlers that call async must use onSignal(). Calling async
   directly from a pcntl_signal() handler is unsupported. The native handler records the signal and wakes the loop.
   The loop dispatches onSignal() callbacks between tasks. Coalesce repeated subscriptions to the same closure and signal.
   A loop owns its self-pipe and restores the previous handlers and async signal mode on its last release.
@@ -39,7 +39,12 @@
   Treat ERROR_INTERRUPTED from a poll wait as an interruption. A native signal handler can throw the same
   exception, and the loop handles it the same way.
 
-- The public API consists of the functions in the `Thesis\Async` namespace and the event types in `Event`, `Group`, `Awaitable`, `Task`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`, `Deferred`, `Once`, `OnceCancelled`, the mutex and semaphore interfaces and their local implementations, `Lock`, `Channel`, `ChannelClosed`, `SendResult`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`. Runtime types live in `Internal`.
+- `Thesis\Async` contains the public functions split by topic, the event types
+  in `Event`, `Group`, `Awaitable`, `Task`, `Service`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`,
+  `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue`, `SignalTrap` and `StreamWatcher`.
+  It also provides `Mutex`, `Semaphore`, `KeyedMutex`, `KeyedSemaphore`, `Lock`, `Once` and `OnceCancelled`.
+  The shared runtime lives in `Thesis\Async\Internal`. Keep channel-specific types under `Thesis\Async\Channel`.
+  The public types are `Channel\SendResult` and `Channel\Closed`. Only the channel uses `Channel\Internal\Wait`.
 - Capture scoped values from the caller when creating a task, including through a borrowed group.
   Skip the caller lookup when the bindings map is empty. On PHP 8.6 aarch64 this cut the time to start
   and join 1024 short tasks without bindings by 5.8% across ten paired runs.
@@ -50,7 +55,8 @@
 - A pacer tracks the last tick and its count. Changing clocks preserves the tick and its budget. Tick labels advance from `a` with `str_increment()`. An integer
   would overflow after about 2.15 billion ticks on 32-bit PHP. A resumed caller spends a slot if one is still available.
 - Read observers share the poll registration with waiting fibers. Queue a ready probe so it runs after
-  the loop detaches ready waits. Closing the watcher suppresses a queued callback.
+  the loop detaches ready waits. An initial probe for buffered data uses the same callback slot without
+  a poll registration. Closing the watcher suppresses either queued callback.
   Wake the waiters before releasing the callback on close
   because destroying a captured object can throw.
 - A StreamWatcher keeps a weak reference and registration ID for the first stream wait.
@@ -128,7 +134,6 @@
   keep cleanup errors when a deadline or caller cancellation stops the workers.
 - A failed or cancelled task releases its body result before notifying waiters or its parent. Its destructor can
   suspend or fail. Keep a child failure primary and attach any later destructor failure to it.
-- A released lock drops its release callback before calling it so reentry sees the lock as released.
 - A task may return null. Track body completion separately from the result.
 - A zero delay yields to other ready tasks. Timer expiry queues the waiting fiber for the loop to resume.
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
@@ -143,8 +148,6 @@
 - Register a call's suspension with the child only. Owner cancellation already reaches the child through the task tree.
   Waking the caller on cancellation could let it leave before cleanup finishes.
 - Cancel once and join cleanup. If either step throws, propagate the exception even if descendants are still running.
-- A custom lock release runs in the caller's shield. Use an operation-level deadline for bounded release:
-  `timeout()` starts a child, which a cancelled owner rejects even inside a shield.
 - A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   After checking caller cancellation, return a completed task's successful result directly.
@@ -182,8 +185,16 @@
 - A channel tracks delivery separately from the value. Both null and the shared NULL_SENTINEL object can be sent.
 - On a channel, the first wake decides between transfer, close and cancellation. Once a peer takes a value,
   cancellation before the waiting fiber resumes must preserve the completed transfer.
-- A semaphore reserves the released permit for its oldest waiter whose wake succeeds. If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
-  Queue suspensions directly and track only the permits handed over. A closure per blocked waiter cost about 790 KiB for 1024 waiters on PHP 8.6 aarch64.
+- `Internal\PermitPool` reserves the released permit for its oldest waiter whose wake succeeds.
+  If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
+  Queue suspensions directly and track only the permits handed over. A closure per blocked waiter cost about
+  790 KiB for 1024 waiters on PHP 8.6 aarch64.
+- Each successful acquisition returns a distinct `Lock`. It holds only its `PermitPool` and clears the reference
+  before returning the permit. Release never suspends and needs no shield. Rejected: using the pool as the lock.
+  Simultaneous holders need independent release state. An old lock must never release a newer holder's permit.
+- A permit reserved for a woken waiter stays unavailable. Only returning a permit with no live waiter increments
+  `PermitPool::$available`. When all permits are free, remove the pool from its `KeyedSemaphore` to break
+  the reference cycle. This also covers cancellation after the last handover without a separate waiter count.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
@@ -205,6 +216,18 @@
 - Only `Cancelled` escaping the callback can reopen a retryable `Once`. A nested `OnceCancelled` is a cached failure.
 
 ## Decisions
+
+- Keep synchronization in `Thesis\Async`. The workers in `each()` and `map()` use a mutex to advance a shared iterator,
+  and the semaphore waits through the runtime's internal suspension. One package keeps the suspension API private.
+  Use concrete classes for in-process synchronization. A distributed lock has different ownership and failure
+  modes. A common interface would let a local lock silently replace coordination across processes.
+
+- `Mutex` extends `Semaphore` and `KeyedMutex` extends `KeyedSemaphore`. Each supplies one permit to the parent
+  constructor. This lets every semaphore caller accept a mutex without a union type or a separate wrapper.
+  Keep `acquire()` final and use `@phpstan-sealed` to restrict each parent to its mutex in static analysis.
+
+- Keep the ready queue internal. A queued callback can outlive its group. A stream watcher owns its read
+  probes so closing the stream can suppress pending delivery.
 
 - Store the keys held by synchronizedKey() in a PHP array. FiberLocal::with() restores the outer keys when the
   callback returns or throws. Each nested acquisition of a different key copies the array. At 256 nested string

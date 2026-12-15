@@ -228,7 +228,7 @@ into the TLS handshake, which fails. `TlsInfo::$peerCertificate` for SCRAM-SHA-2
 
 Missing:
 
-1. A pool: inside `Postgres\Client` on `LocalSemaphore` and a list of idle connections, a common pool only
+1. A pool: inside `Postgres\Client` on `Semaphore` and a list of idle connections, a common pool only
    once the HTTP client has its own too (`agents/services.md`).
 2. `Buffer` keeps `$bytes` and `$offset` private, the generated decoder needs the raw string and an offset
    (`peek()` per column is the ~45 ns per call we measured). Proposed: the reader of postgres keeps its own
@@ -335,9 +335,8 @@ Stage 3 and later:
 2. Retries of a transaction on a serialization failure: `transaction($body, retry: $backoff)` runs `$body` again
    on SqlState `40001` and `40P01` with an `Async\Backoff`; without it `Serializable` is not usable in practice.
    The trap: `$body` must be repeatable (no outside effects), the PHPDoc says so.
-3. Advisory locks behind the interfaces of `async`: `PostgresMutex implements KeyedMutex` on `pg_advisory_lock`,
-   the distributed `Mutex` of the roadmap's redis without Redis. The lock belongs to a session, so it holds
-   a pinned connection.
+3. Offer advisory locks through `pg_advisory_lock` for coordination across processes without Redis.
+   The lock belongs to a session, so it holds a pinned connection.
 4. Replicas: several hosts with `target_session_attrs` (`read-write`, `prefer-standby`) by `in_hot_standby`.
    Failover first; routing `transaction(readOnly: true)` to a standby later.
 5. Test helpers for users in `testo-plugin`: a test inside a transaction rolled back at its end, parallel tests

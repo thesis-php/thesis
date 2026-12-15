@@ -27,17 +27,16 @@ Pluggable fiber-safe caching with stampede protection.
 <!-- #endregion repository -->
 
 ```php
-use Thesis\Cache\AtomicCache;
 use Thesis\Cache\LocalCache;
 use function Thesis\Time\minutes;
 
-/** @var AtomicCache<User> $users */
-$users = new AtomicCache(new LocalCache(capacity: 10_000));
+/** @var LocalCache<User> $users */
+$users = new LocalCache(capacity: 10_000);
 
-// Concurrent requests for one user load it once: the others wait for the first.
+// Concurrent requests for the same user share the cached result.
 $user = $users->getOrCompute(
-    key: "user:{$id}",
-    compute: $repository->find($id, ...),
+    key: $email,
+    compute: $repository->findByEmail(...),
     ttl: minutes(5),
 );
 ```
@@ -50,7 +49,7 @@ composer require thesis/cache
 
 ## Caching values
 
-`Cache` defines three operations for any store: `get()`, `set()` and `delete()`.
+`Cache` defines `get()`, `set()` and `delete()` for any store.
 `LocalCache` implements this interface in memory. Choose a capacity in entries.
 When the cache is full, it evicts the least recently used entry to make room. Omit the capacity for an unlimited cache.
 
@@ -89,14 +88,22 @@ The count includes only live entries. A deadline beyond the clock's range leaves
 
 ## Loading on demand
 
-When several tasks can request the same key, share an `AtomicCache` between them. On a miss, `getOrCompute()`
-passes the key to your callback. One task loads the value while others requesting that key wait. Once stored, even
-a `null` result is a hit. Hits bypass the lock, and different keys can load concurrently.
+Use `LoadingCache` when a caller needs `getOrCompute()` in addition to the three `Cache` operations.
+On a miss, `getOrCompute()` passes the key to your callback and stores the result. A cached `null` is a hit.
+Each implementation defines which callers coordinate with one another.
+
+`LocalCache` implements `LoadingCache` directly. Share one instance between tasks in a process.
+You cannot clone a `LocalCache`. Create a new instance for an independent cache.
+While one task loads a missing key, other tasks that miss on that key wait and then check the cache again.
+Hits return immediately. Different keys can load concurrently.
+
+For a store that only implements `Cache`, wrap it in `LocallyAtomicCache`.
 
 ```php
-use Thesis\Cache\AtomicCache;
+use Thesis\Cache\LocallyAtomicCache;
+use function Thesis\Time\minutes;
 
-$users = new AtomicCache(new LocalCache(capacity: 1000));
+$users = new LocallyAtomicCache($store);
 $user = $users->getOrCompute(
     key: $email,
     compute: $repository->findByEmail(...),
@@ -104,18 +111,27 @@ $user = $users->getOrCompute(
 );
 ```
 
-If the callback throws or its task is cancelled, the caller receives the error and the next waiter can try again.
-With a zero or negative TTL, each waiter runs its own callback in turn. The default lock is local to the instance.
-To coordinate across processes, supply both a shared store and a distributed `Thesis\Async\KeyedMutex`.
+The wrapper coordinates callers in one process even when the store is remote. Share the wrapper or pass
+the same `Thesis\Async\KeyedMutex` to wrappers that use the same store and keys. For coordination across
+processes, choose a `LoadingCache` implementation that explicitly guarantees it.
+
+Both local implementations run the callback in the caller's fiber. If it throws, including on cancellation,
+a waiter can retry a missing key. With a zero or negative TTL, callers run their callbacks in turn.
+Waiting writers get their turn before later misses.
+
+The cache checks cancellation only when waiting for its turn. If the callback returns a value, the cache
+tries to store it even if the task was cancelled. For example, a callback protected by `shield()` can fill
+the cache after its caller's deadline.
 
 ## Invalidating entries
 
-After changing the source data, call `delete()` on the same `AtomicCache` used for reads. If an earlier lookup is
-still loading the old value, deletion waits for it to finish and then removes it. Calling `set()` through the wrapper
-also waits its turn. Writing directly to the underlying store bypasses this ordering.
+After changing the source data, call `delete()` on the same `LocalCache` or `LocallyAtomicCache` used for reads.
+If another task is still loading the old value, deletion waits for it to finish and then removes it.
+`set()` also waits for the load. Writing directly to a wrapped store bypasses this ordering.
 
-If the task is cancelled while waiting for the lock, its write is skipped. Use `shield()` when a successful save
-must invalidate the cached value even if the request is cancelled.
+Cancellation while waiting for the key skips the write. Once a remote store receives a write, it may apply
+it even if the caller is cancelled. Use `shield()` when a successful save must invalidate the cached value
+even if the request is cancelled.
 
 ```php
 use function Thesis\Async\shield;
@@ -124,14 +140,16 @@ $repository->save($user);
 shield(static fn() => $users->delete($email));
 ```
 
-The lock belongs to the fiber running the callback. That fiber can acquire it again. A child task that needs the same
-lock will deadlock if the callback waits for it. When callbacks need several keys, acquire them in a consistent order.
+The callback can write or load the same key again in its own fiber. Its final result replaces any nested write.
+Waiting for a child task that needs to write the same key will deadlock. When callbacks need several keys,
+access them in a consistent order.
 
 ## Sharing a store
 
 Wrap a store in `PrefixCache` to give users and orders separate keys while sharing one capacity limit.
 
 ```php
+use Thesis\Cache\LocalCache;
 use Thesis\Cache\PrefixCache;
 
 $store = new LocalCache(capacity: 1000);
@@ -143,10 +161,11 @@ $orders->set('42', $order); // orders:42
 ```
 
 Include the separator in each prefix. If both namespaces need `getOrCompute()`, wrap each `PrefixCache` in its own
-`AtomicCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
+`LocallyAtomicCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
 of user `42` can proceed independently of a lookup of order `42`.
 
 ## Disabling the cache
 
 Type consumers against `Cache` and pass a `NullCache` to disable caching. It discards writes and returns the
-caller's default on every read. An `AtomicCache` backed by `NullCache` runs the callback on every lookup.
+caller's default on every read. For consumers of `LoadingCache`, pass `new LocallyAtomicCache(new NullCache())`
+to run the callback on every lookup.

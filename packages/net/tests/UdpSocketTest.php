@@ -15,11 +15,12 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\WriteFailed;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
-use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
+use function Thesis\Async\timer;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class UdpSocketTest
@@ -89,7 +90,7 @@ final class UdpSocketTest
     public function closeInterruptsAPendingSend(): void
     {
         $socket = bindUdp('127.0.0.1', 0);
-        queue($socket->close(...));
+        timer(ZERO_DURATION, $socket->close(...));
         Expect::exception(SocketClosed::class);
         $socket->send($socket->localAddress, 'x');
     }
@@ -99,7 +100,7 @@ final class UdpSocketTest
         $socket = bindUdp('127.0.0.1', 0);
         async(static function (Group $group) use ($socket) {
             $send = $group->task(static function () use ($group, $socket) {
-                queue($group->cancelChildren(...));
+                $group->task($group->cancelChildren(...));
                 $socket->send($socket->localAddress, 'cancelled');
             });
             Assert::instanceOf(thrown($send->await(...)), TaskCancelled::class);

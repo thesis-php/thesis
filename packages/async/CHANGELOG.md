@@ -37,18 +37,22 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.
-- Schedule a callback with `queue()`, register a one-shot read callback with `onReadable()` and wait for peer write shutdown with `StreamWatcher`.
+- Register a one-shot read callback with `StreamWatcher::onReadable()`. Pass `probe: true` for a deferred buffer check.
+  Use `StreamWatcher::readHangUp()` to wait for peer write shutdown.
 
 - Limit immediate operations per event loop tick with `Pacer::pace()` and its non-suspending counterpart `tryPace()`.
 
 - Exchange values through a bounded FIFO `Channel` or use zero capacity for a rendezvous.
+  `trySend()` returns a `Channel\SendResult`. Sending to a closed channel with `send()` throws `Channel\Closed`.
 
 - Run concurrent calls with `all()`, collect a keyed array of `Settled` outcomes with `allSettled()`, or take the first success from a non-empty array of tasks with `race()`.
 
 - Wait for stream readiness or a retry delay with `StreamWatcher::readable()`, `writable()` and `delay()`.
   Closing the watcher ends its pending waits. Pass `unbuffered: true` for streams that never buffer input in PHP.
 
-- Guard critical sections with local mutexes and semaphores, optionally per key.
+- Guard a critical section in one process with `synchronized()` and a `Semaphore` or `synchronizedKey()` and
+  a `KeyedSemaphore`. Their respective subclasses `Mutex` and `KeyedMutex` provide one permit.
+- Use `acquire()` to get a `Lock` that any fiber can release without waiting. Dropping the lock releases it too.
 
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.
   Check for completion without waiting with `Task::$isDone`.

@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Cache;
 
 use Testo\Assert;
-use Testo\Test;
 use Thesis\Async\Group;
-use Thesis\Async\LocalKeyedMutex;
 use Thesis\Async\TimedOut;
-use Thesis\TestoPlugin\RandomizeSchedule;
-use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
@@ -21,30 +17,49 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
-#[Test]
-#[VirtualTime, RandomizeSchedule]
-final class AtomicCacheTest extends CacheContract
+/**
+ * Local coordination guarantees shared by the in-process cache and the decorator.
+ */
+abstract class LocalLoadingContract extends CacheContract
 {
-    protected function createCache(): Cache
+    /**
+     * @return LoadingCache<mixed>
+     */
+    abstract protected function createLoadingCache(): LoadingCache;
+
+    final public function callbackReceivesTheOriginalStringKey(): void
     {
-        /** @var AtomicCache<string> */
-        return new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
+
+        $value = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}");
+
+        Assert::same($value, 'value of 42');
+        Assert::same($cache->get('42'), $value);
     }
 
-    public function computesMissingValueAndStoresIt(): void
+    final public function readersSeeAnIntermediateWriteWithoutWaitingForTheLoad(): void
     {
-        $inner = new LocalCache();
-        $cache = new AtomicCache($inner);
+        $cache = $this->createLoadingCache();
 
-        $value = $cache->getOrCompute('a', static fn(string $key) => "value of {$key}", sec(10));
+        $read = async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () use ($cache) {
+                $cache->set('a', 'intermediate');
+                delay(sec(1));
 
-        Assert::same($value, 'value of a');
-        Assert::same($inner->get('a'), 'value of a');
+                return 'final';
+            }));
+            delay(ms(1));
+
+            return [$cache->get('a'), $cache->getOrCompute('a', static fn() => 'miss')];
+        });
+
+        Assert::same($read, ['intermediate', 'intermediate']);
+        Assert::same($cache->get('a'), 'final');
     }
 
-    public function storesWithTtl(): void
+    final public function storesWithTtl(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         $cache->getOrCompute('a', static fn() => 1, sec(10));
         $beforeExpiry = $cache->get('a');
@@ -54,9 +69,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::null($cache->get('a'));
     }
 
-    public function hitDoesNotCompute(): void
+    final public function hitDoesNotCompute(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $cache->set('a', 'stored');
 
         $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
@@ -64,9 +79,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($value, 'stored');
     }
 
-    public function storedNullIsHit(): void
+    final public function storedNullIsHit(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $cache->set('a', null);
 
         $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
@@ -74,24 +89,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::null($value);
     }
 
-    public function hitTakesNoLock(): void
+    final public function concurrentCallersOfKeyComputeOnce(): void
     {
-        $mutex = new LocalKeyedMutex();
-        $cache = new AtomicCache(new LocalCache(), $mutex);
-        $cache->set('a', 'stored');
-        $lock = $mutex->acquire('a');
-
-        $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static fn() => 'computed'));
-        $read = timeout(sec(1), static fn() => $cache->get('a'));
-
-        Assert::same($value, 'stored');
-        Assert::same($read, 'stored');
-        $lock->release();
-    }
-
-    public function concurrentCallersOfKeyComputeOnce(): void
-    {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));
@@ -113,9 +113,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($values, [1, 1, 1, 1, 1]);
     }
 
-    public function keysComputeConcurrently(): void
+    final public function keysComputeConcurrently(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         $start = now();
         async(static function (Group $group) use ($cache) {
@@ -128,9 +128,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::equals($elapsed, sec(1));
     }
 
-    public function failureStoresNothingAndNextCallerComputes(): void
+    final public function failureStoresNothingAndNextCallerComputes(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $failure = new \RuntimeException('Failed to compute.');
 
         $exception = thrown(static fn() => $cache->getOrCompute('a', static fn() => throw $failure));
@@ -142,9 +142,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($value, 'computed');
     }
 
-    public function cancelledComputationLetsNextWaiterCompute(): void
+    final public function cancelledComputationLetsNextWaiterCompute(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         [$first, $second] = async(static function (Group $group) use ($cache) {
             $first = $group->task(static fn() => thrown(static fn() => timeout(
@@ -165,9 +165,24 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a'), 'second');
     }
 
-    public function deleteWaitsForComputationAndWins(): void
+    final public function shieldedComputationCanFillTheCacheAfterItsDeadline(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
+        $compute = static fn() => shield(static function () {
+            delay(sec(2));
+
+            return 'loaded';
+        });
+
+        $failure = thrown(static fn() => timeout(sec(1), static fn() => $cache->getOrCompute('a', $compute)));
+
+        Assert::instanceOf($failure, TimedOut::class);
+        Assert::same($cache->get('a'), 'loaded');
+    }
+
+    final public function deleteWaitsForComputationAndWins(): void
+    {
+        $cache = $this->createLoadingCache();
 
         $deletedAfter = async(static function (Group $group) use ($cache) {
             $start = now();
@@ -190,9 +205,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
-    public function setWaitsForComputationAndWins(): void
+    final public function setWaitsForComputationAndWins(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -209,9 +224,27 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a'), 'fresh');
     }
 
-    public function computationMaySetAndDeleteItsKey(): void
+    final public function aNewMissCannotOvertakeAWaitingWriter(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
+
+        $next = async(static function (Group $group) use ($cache) {
+            $writer = $group->task(static function () use ($cache) {
+                delay(ms(1));
+                $cache->set('a', 'fresh');
+            });
+            $cache->getOrCompute('a', static fn() => delay(sec(1)), ZERO_DURATION);
+            Assert::false($writer->isDone);
+
+            return $cache->getOrCompute('a', static fn() => 'overtook the writer');
+        });
+
+        Assert::same($next, 'fresh');
+    }
+
+    final public function computationMaySetAndDeleteItsKey(): void
+    {
+        $cache = $this->createLoadingCache();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->set('a', 'inner');
@@ -224,30 +257,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a'), 'outer');
     }
 
-    public function cachesSharingMutexComputeOnce(): void
+    final public function waiterCancelledWhileWaitingLeavesOthersUnaffected(): void
     {
-        $inner = new LocalCache();
-        $mutex = new LocalKeyedMutex();
-        $first = new AtomicCache($inner, $mutex);
-        $second = new AtomicCache($inner, $mutex);
-        $computations = 0;
-        $compute = static function () use (&$computations) {
-            delay(sec(1));
-
-            return ++$computations;
-        };
-
-        async(static function (Group $group) use ($first, $second, $compute) {
-            $group->task(static fn() => $first->getOrCompute('a', $compute));
-            $group->task(static fn() => $second->getOrCompute('a', $compute));
-        });
-
-        Assert::same($computations, 1);
-    }
-
-    public function waiterCancelledWhileWaitingLeavesOthersUnaffected(): void
-    {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $compute = static function () {
             delay(sec(1));
 
@@ -269,9 +281,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($results, ['first', TimedOut::class, 'first']);
     }
 
-    public function waiterComputesAfterFailureOfConcurrentComputation(): void
+    final public function waiterComputesAfterFailureOfConcurrentComputation(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         [$failure, $value] = async(static function (Group $group) use ($cache) {
             $failed = $group->task(static fn() => thrown(static fn() => $cache->getOrCompute('a', static function () {
@@ -289,20 +301,19 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($value, 'waiter');
     }
 
-    public function computationMayComputeOtherKeys(): void
+    final public function computationMayComputeOtherKeys(): void
     {
-        /** @var AtomicCache<string> */
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
-        $value = $cache->getOrCompute('a', static fn() => 'a with ' . $cache->getOrCompute('b', static fn() => 'b'));
+        $value = $cache->getOrCompute('a', static fn() => ['a', $cache->getOrCompute('b', static fn() => 'b')]);
 
-        Assert::same($value, 'a with b');
+        Assert::same($value, ['a', 'b']);
         Assert::same($cache->get('b'), 'b');
     }
 
-    public function resultOfComputationReplacesWhatItStoredUnderItsKey(): void
+    final public function resultOfComputationReplacesWhatItStoredUnderItsKey(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->getOrCompute('a', static fn() => 'inner');
@@ -314,9 +325,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a'), 'outer');
     }
 
-    public function childTaskOfComputationWaitsForLockOfItsKey(): void
+    final public function childTaskWaitsForItsParentToFinishLoadingTheKey(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         $exception = thrown(static fn() => timeout(
             limit: sec(1),
@@ -326,9 +337,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::instanceOf($exception, TimedOut::class);
     }
 
-    public function deleteCancelledWhileWaitingIsNotApplied(): void
+    final public function deleteCancelledWhileWaitingIsNotApplied(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         $deleteFailure = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -349,9 +360,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a'), 'stale');
     }
 
-    public function shieldedDeleteWinsOverCancellation(): void
+    final public function shieldedDeleteWinsOverCancellation(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -371,9 +382,9 @@ final class AtomicCacheTest extends CacheContract
         Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
-    public function nonPositiveTtlStoresNothingAndCallersComputeInTurn(): void
+    final public function nonPositiveTtlStoresNothingAndCallersComputeInTurn(): void
     {
-        $cache = new AtomicCache(new LocalCache());
+        $cache = $this->createLoadingCache();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));

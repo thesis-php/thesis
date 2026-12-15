@@ -66,7 +66,15 @@ return new Config()
         'comment_to_phpdoc' => ['ignored_tags' => ['infection-ignore']],
         'concat_space' => ['spacing' => 'one'],
         'date_time_immutable' => true,
-        'final_class' => true,
+        // Apply the rule to public and undocumented classes too. Sealed parents must allow their named children.
+        'final_internal_class' => [
+            'include' => [],
+            'consider_absent_docblock_as_internal_class' => true,
+            'exclude' => [
+                'final',
+                'phpstan-sealed',
+            ],
+        ],
         'final_public_method_for_abstract_class' => true,
         'get_class_to_class_keyword' => true,
         'global_namespace_import' => [

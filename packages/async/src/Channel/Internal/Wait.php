@@ -2,15 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Async\Internal;
+namespace Thesis\Async\Channel\Internal;
 
 use Thesis\Async\Cancelled;
+use Thesis\Async\Internal\Suspension;
+use function Thesis\Async\Internal\scope;
 
 /**
  * @internal
  * @template TValue
  */
-final class ChannelWait
+final class Wait
 {
     private readonly Suspension $suspension;
 

@@ -4,30 +4,27 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
+use Thesis\Async\Internal\PermitPool;
+
 /**
- * A held permit that any fiber can release.
+ * A semaphore permit that any fiber can release without waiting.
  *
  * @api
  */
 final class Lock
 {
     public bool $isReleased {
-        get => $this->release === null;
+        get => $this->pool === null;
     }
 
-    /**
-     * @var ?\Closure(): void
-     */
-    private ?\Closure $release;
+    private ?PermitPool $pool;
 
     /**
-     * Use the cleanup operation's deadline to bound a wait.
-     *
-     * @param callable(): void $release returns the permit under {@see shield()}
+     * @internal
      */
-    public function __construct(callable $release)
+    public function __construct(PermitPool $pool)
     {
-        $this->release = $release(...);
+        $this->pool = $pool;
     }
 
     /**
@@ -35,22 +32,18 @@ final class Lock
      */
     public function release(): bool
     {
-        $release = $this->release;
+        $pool = $this->pool;
 
-        if ($release === null) {
+        if ($pool === null) {
             return false;
         }
 
-        // Before the call: if the release fails, a retry must not return the permit twice.
-        $this->release = null;
-        shield($release);
+        $this->pool = null;
+        $pool->release();
 
         return true;
     }
 
-    /**
-     * Releases a remaining permit. Release explicitly if the callback can suspend during fiber destruction.
-     */
     public function __destruct()
     {
         $this->release();

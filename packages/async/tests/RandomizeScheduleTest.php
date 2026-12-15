@@ -33,7 +33,7 @@ final class RandomizeScheduleTest
         $events = [];
 
         foreach ([1, 2, 1] as $item) {
-            queue(static function () use (&$events, $item) {
+            LOOP->queue(static function () use (&$events, $item) {
                 $events[] = $item;
             });
         }
@@ -50,14 +50,14 @@ final class RandomizeScheduleTest
         $run = static function () use (&$events) {
             $release = onSignal(SIGUSR1, static function () use (&$events) {
                 $events[] = 'signal';
-                queue(static function () use (&$events) {
+                LOOP->queue(static function () use (&$events) {
                     $events[] = 'deferred';
                 });
             });
 
             try {
                 foreach ([1, 2] as $item) {
-                    queue(static function () use (&$events, $item) {
+                    LOOP->queue(static function () use (&$events, $item) {
                         $events[] = $item;
                     });
                 }
@@ -82,12 +82,12 @@ final class RandomizeScheduleTest
         $record = static function (int $item) use (&$events) {
             $events[] = $item;
         };
-        queue(static fn() => $record(1));
+        LOOP->queue(static fn() => $record(1));
         $body = static function () use ($record, $failure) {
-            queue(static fn() => $record(2));
+            LOOP->queue(static fn() => $record(2));
             checkpoint();
-            queue(static fn() => $record(3));
-            queue(static fn() => $record(4));
+            LOOP->queue(static fn() => $record(3));
+            LOOP->queue(static fn() => $record(4));
 
             throw $failure;
         };
@@ -95,7 +95,7 @@ final class RandomizeScheduleTest
         Assert::same(thrown(static fn() => randomizeSchedule($body, seed: 42)), $failure);
         sort($events);
         Assert::same($events, [1, 2]);
-        queue(static fn() => $record(5));
+        LOOP->queue(static fn() => $record(5));
         checkpoint();
         Assert::same($events, [1, 2, 3, 4, 5]);
     }

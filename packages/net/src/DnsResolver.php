@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\LocalKeyedMutex;
+use Thesis\Async\KeyedMutex;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
@@ -75,7 +75,7 @@ final class DnsResolver implements HostResolver
      */
     private array $cache = [];
 
-    private readonly LocalKeyedMutex $lookups;
+    private readonly KeyedMutex $lookups;
 
     private readonly Duration $timeout;
 
@@ -96,7 +96,7 @@ final class DnsResolver implements HostResolver
         ?Duration $timeout = null,
         private readonly int $attempts = 2,
     ) {
-        $this->lookups = new LocalKeyedMutex();
+        $this->lookups = new KeyedMutex();
 
         // A default value cannot call a function or a static method.
         // A test of the default would wait for seconds.

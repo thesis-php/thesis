@@ -13,7 +13,6 @@ use Thesis\Io\Stream;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
-use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Async\virtualTime;
 use function Thesis\exceptionally;
@@ -140,7 +139,7 @@ final class SupervisorTest
 
                     if ($count === 1) {
                         $supervisor->reload();
-                        queue($supervisor->reload(...));
+                        $group->task($supervisor->reload(...));
                     }
                 }
 

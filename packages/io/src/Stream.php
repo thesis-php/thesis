@@ -6,7 +6,6 @@ namespace Thesis\Io;
 
 use Thesis\Async\Channel;
 use Thesis\Async\Pacer;
-use Thesis\Async\SendResult;
 use Thesis\Async\StreamWatcher;
 use function Thesis\Io\Internal\lastError;
 
@@ -168,7 +167,7 @@ final class Stream extends ExclusiveReader implements Writer, Closer
 
             throw $error;
         } finally {
-            $this->writing = $this->waitingWriters?->trySend(null) === SendResult::Sent;
+            $this->writing = $this->waitingWriters?->trySend(null) === Channel\SendResult::Sent;
         }
     }
 

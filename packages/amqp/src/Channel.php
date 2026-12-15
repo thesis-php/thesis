@@ -64,8 +64,8 @@ use Thesis\Amqp\Internal\Protocol\TxSelect;
 use Thesis\Amqp\Internal\Protocol\TxSelectOk;
 use Thesis\Async\Channel as AsyncChannel;
 use Thesis\Async\Deferred;
-use Thesis\Async\LocalMutex;
 use Thesis\Async\Lock;
+use Thesis\Async\Mutex;
 use Thesis\Async\ScopedValue;
 use Thesis\Io\Buffer;
 use function Thesis\Amqp\Internal\properties;
@@ -97,7 +97,7 @@ final class Channel
 
     private ?AmqpException $closed = null;
 
-    private readonly LocalMutex $callMutex;
+    private readonly Mutex $callMutex;
 
     private ?PendingCall $pending = null;
 
@@ -120,7 +120,7 @@ final class Channel
 
     private null|ConfirmSelect|TxSelect $mode = null;
 
-    private readonly LocalMutex $writeMutex;
+    private readonly Mutex $writeMutex;
 
     /**
      * @var ?Deferred<null> completed after the transaction commits or rolls back
@@ -143,8 +143,8 @@ final class Channel
         private readonly Connection $connection,
         public readonly int $id,
     ) {
-        $this->callMutex = new LocalMutex();
-        $this->writeMutex = new LocalMutex();
+        $this->callMutex = new Mutex();
+        $this->writeMutex = new Mutex();
         /** @var ScopedValue<?Deferred<null>> */
         $transaction = new ScopedValue(null);
         $this->transaction = $transaction;

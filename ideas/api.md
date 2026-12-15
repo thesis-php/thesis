@@ -10,8 +10,8 @@ the decision to keep them. The list comes from a review of every package's `src/
 
 - A name is not prefixed by its package, the namespace qualifies it (`Amqp\Config`, `Amqp\Channel` beside
   `Async\Channel`). Only the abstract base of a package's exceptions is: `AmqpException`, `IoException`.
-- An interface is a role noun without `Interface` (`Reader`, `Closer`, `HostResolver`, `Mutex`, `RateLimiter`).
-  An implementation says where its state lives or how it works (`LocalMutex`, `LocalTokenBucketRateLimiter`,
+- An interface is a role noun without `Interface` (`Reader`, `Closer`, `HostResolver`, `LoadingCache`, `RateLimiter`).
+  An implementation says where its state lives or how it works (`LocalCache`, `LocalTokenBucketRateLimiter`,
   `DnsResolver`, `WallClock`, `FrozenClock`); the only implementation of a public interface is `Internal\XxxImpl`
   (`GroupImpl`, `TaskImpl`, `ContinuationImpl`, `SignalTrapImpl`).
 - Parameters: `$length` is exact, `$max`/`$maxLength` is an upper bound (`Buffer::read($length)`,
@@ -20,7 +20,7 @@ the decision to keep them. The list comes from a review of every package's `src/
   (`$register`, `$release`), otherwise `$fn`.
 - Variants of one operation share its name and differ by an affix, so they sort together:
   `connect()`/`connectUnix()`, `listen()`/`listenUnix()`, `synchronized()`/`synchronizedKey()`,
-  `toSec()`/`toSecFloat()`. `tryX()` never waits and tells by its result (`trySend(): SendResult`,
+  `toSec()`/`toSecFloat()`. `tryX()` never waits and tells by its result (`trySend(): Channel\SendResult`,
   `tryReceive($default)`), `xOr()` returns a default instead of throwing (`timeoutOr()`).
 - A protocol client keeps the names of its protocol in camelCase, so that its documentation applies:
   `exchangeDeclare()`, `queueBind()`, `confirmSelect()`, `$routingKey`, `noAck`, `ReplyCode::PreconditionFailed`.
@@ -77,7 +77,7 @@ the decision to keep them. The list comes from a review of every package's `src/
 - `Amqp\ConnectionFailed` against `Net\ConnectFailed` for the same failure. Either it is renamed to
   `ConnectFailed`, or the pair `ConnectionClosed`/`ConnectionFailed` is the reason and goes to the "Decisions"
   of amqp.
-- Constructors of exceptions: `@internal` in async (`TimedOut`, `ChannelClosed`, `TaskCancelled`), public in amqp
+- Constructors of exceptions: `@internal` in async (`TimedOut`, `Channel\Closed`, `TaskCancelled`), public in amqp
   (`ChannelClosed`, `ConnectionClosed`, `MessageReturned`, `PublishBatchFailed`). To decide: may a user create
   them, in the tests of their own code for instance?
 - Two ways to hide a constructor: `@internal __construct()` (amqp `Channel`, `Delivery`, `Consumer`) and a private
@@ -87,5 +87,5 @@ the decision to keep them. The list comes from a review of every package's `src/
 - Messages: the rate limiters say "`LocalSlidingWindowRateLimiter needs a positive window, got …`", `Backoff`
   says "`The initial delay of a backoff must be positive.`"; no period in `DnsFailed(lastError('Connection refused'))`
   and in both messages of `Instant`.
-- Accepted, not a deviation: `Channel` and `ChannelClosed` exist both in async and in amqp. amqp follows
-  its protocol and imports `Async\Channel` as `AsyncChannel`.
+- Both async and amqp expose `Channel`. The AMQP client follows its protocol and imports `Async\Channel` as
+  `AsyncChannel`. It distinguishes `AsyncChannel\Closed` from the broker's `ChannelClosed`.

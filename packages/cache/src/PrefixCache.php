@@ -8,7 +8,7 @@ use Time\Duration;
 
 /**
  * Prepends the prefix verbatim to each key. Choose disjoint prefixes when sharing a store.
- * An outer AtomicCache locks the unprefixed key.
+ * An outer LocallyAtomicCache locks the unprefixed key.
  *
  * @api
  * @template V

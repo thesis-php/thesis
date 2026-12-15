@@ -6,12 +6,12 @@ namespace Thesis\TestoPlugin;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\Async\Group;
 use Thesis\Time\Stopwatch;
+use function Thesis\Async\async;
 use function Thesis\Async\block;
-use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
-use function Thesis\Async\queue;
 use function Thesis\Time\hours;
 use function Thesis\Time\sec;
 
@@ -32,17 +32,17 @@ final class VirtualTimeTest
     }
 
     #[VirtualTime]
-    public function readyCallbacksRunInQueueOrder(): void
+    public function readyTasksRunInQueueOrder(): void
     {
         $seen = [];
 
-        foreach ([1, 2, 3] as $item) {
-            queue(static function () use (&$seen, $item) {
-                $seen[] = $item;
-            });
-        }
-
-        checkpoint();
+        async(static function (Group $group) use (&$seen) {
+            foreach ([1, 2, 3] as $item) {
+                $group->task(static function () use (&$seen, $item) {
+                    $seen[] = $item;
+                });
+            }
+        });
         Assert::same($seen, [1, 2, 3]);
     }
 }

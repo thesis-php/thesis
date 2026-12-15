@@ -14,11 +14,12 @@ use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
-use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
+use function Thesis\Async\timer;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 final class ServerTest
@@ -172,7 +173,7 @@ final class ServerTest
         $progress->accepted = [];
         $progress->acceptedWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        queue(static function () use ($progress) {
+        timer(ZERO_DURATION, static function () use ($progress) {
             $progress->acceptedWhenTicked = \count($progress->accepted);
         });
 

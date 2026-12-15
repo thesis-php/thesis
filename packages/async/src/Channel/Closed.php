@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Async;
+namespace Thesis\Async\Channel;
+
+use Thesis\Async\Channel;
 
 /**
  * Thrown by {@see Channel::send()} once the channel is closed,
  * and by {@see Channel::receive()} once it is closed and every buffered value has been received.
  *
- * It is a regular exception: closing is how a sender says there is nothing more, not a failure or a cancellation.
- * A channel closed with a reason gives that reason to its receivers instead,
- * and to its senders as the previous exception.
+ * Closing normally signals the end of the stream of values. If the sender supplies a reason,
+ * receivers get that exception directly and senders get it as the previous exception.
  *
  * @api
  */
-final class ChannelClosed extends \RuntimeException
+final class Closed extends \RuntimeException
 {
     /**
      * @internal

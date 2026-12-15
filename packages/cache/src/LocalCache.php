@@ -7,20 +7,30 @@ namespace Thesis\Cache;
 use Thesis\Cache\Internal\Entry;
 use Thesis\Cache\Internal\Expiries;
 use Thesis\Cache\Internal\Expiry;
+use Thesis\Cache\Internal\Load;
+use Thesis\Cache\Internal\Missing;
 use Time\Duration;
 use function Thesis\Async\now;
+use function Thesis\Async\synchronized;
 use function Thesis\Time\toNs;
 
 /**
  * Stores values in memory and evicts the least recently used entry at capacity.
  * Entries expire lazily on the async clock. A deadline beyond its range keeps the entry indefinitely.
+ * Concurrent misses and writes take turns per key. The loading fiber may reenter.
+ * Only waiting for a turn checks cancellation. An interrupted wait leaves the key unchanged.
  *
  * @api
  * @template V
- * @implements Cache<V>
+ * @implements LoadingCache<V>
  */
-final class LocalCache implements Cache, \Countable
+final class LocalCache implements LoadingCache, \Countable
 {
+    /**
+     * @var array<array-key, Load>
+     */
+    private array $loads = [];
+
     /**
      * A numeric string key becomes an int here: a key is taken from an entry, never from this array.
      *
@@ -60,13 +70,14 @@ final class LocalCache implements Cache, \Countable
     {
         $entry = $this->entries[$key] ?? null;
 
-        if ($entry === null) {
-            return $default;
+        while ($entry !== null && $entry->hasExpired(toNs(now()))) {
+            $this->remove($entry);
+            // The destructor may suspend and let another task fill the key before we report a miss.
+            unset($entry);
+            $entry = $this->entries[$key] ?? null;
         }
 
-        if ($entry->hasExpired(toNs(now()))) {
-            $this->remove($entry);
-
+        if ($entry === null) {
             return $default;
         }
 
@@ -78,11 +89,49 @@ final class LocalCache implements Cache, \Countable
         return $entry->value;
     }
 
+    public function getOrCompute(string $key, callable $compute, ?Duration $ttl = null): mixed
+    {
+        $value = $this->get($key, Missing::Value);
+
+        if ($value !== Missing::Value) {
+            return $value;
+        }
+
+        $busy = isset($this->loads[$key]);
+
+        return $this->inTurn($key, function () use ($key, $compute, $ttl, $busy) {
+            if ($busy) {
+                $value = $this->get($key, Missing::Value);
+
+                if ($value !== Missing::Value) {
+                    return $value;
+                }
+            }
+
+            $value = $compute($key);
+            $this->store($key, $value, $ttl);
+
+            return $value;
+        });
+    }
+
     public function set(string $key, mixed $value, ?Duration $ttl = null): void
+    {
+        if (!isset($this->loads[$key])) {
+            $this->store($key, $value, $ttl);
+        } else {
+            $this->inTurn($key, fn() => $this->store($key, $value, $ttl));
+        }
+    }
+
+    /**
+     * @param V $value
+     */
+    private function store(string $key, mixed $value, ?Duration $ttl): void
     {
         $now = toNs(now());
         $expiresAt = $ttl === null ? null : self::expiresAt($now, toNs($ttl));
-        // The entries that leave the cache are held by local variables until set() returns: the destructor
+        // The entries that leave the cache are held by local variables until store() returns: the destructor
         // of a value may suspend the fiber, and another set() must not find the cache half-changed.
         $replaced = $this->entries[$key] ?? null;
 
@@ -121,6 +170,15 @@ final class LocalCache implements Cache, \Countable
 
     public function delete(string $key): void
     {
+        if (!isset($this->loads[$key])) {
+            $this->deleteEntry($key);
+        } else {
+            $this->inTurn($key, fn() => $this->deleteEntry($key));
+        }
+    }
+
+    private function deleteEntry(string $key): void
+    {
         if (isset($this->entries[$key])) {
             $this->remove($this->entries[$key]);
         }
@@ -134,6 +192,26 @@ final class LocalCache implements Cache, \Countable
         $expired = $this->dropExpired(toNs(now()));
 
         return \count($this->entries);
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    private function inTurn(string $key, callable $fn): mixed
+    {
+        $load = $this->loads[$key] ??= new Load();
+        ++$load->users;
+
+        try {
+            return synchronized($load->mutex, $fn);
+        } finally {
+            // Keep the queue while the next caller owns a permit but has yet to resume.
+            if (--$load->users === 0) {
+                unset($this->loads[$key]);
+            }
+        }
     }
 
     /**
@@ -255,4 +333,6 @@ final class LocalCache implements Cache, \Countable
 
         $this->expiries = $expiries;
     }
+
+    private function __clone() {}
 }
