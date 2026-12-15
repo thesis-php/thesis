@@ -186,7 +186,7 @@ final class ServerTest
                 Assert::same($payload, str_starts_with($wire, 'POST') ? 'x' : null);
                 Assert::null($event->response);
                 Assert::null($event->status);
-                Assert::false($event->responseWritten);
+                Assert::false($event->isResponseWritten);
                 $server->stop();
             }));
         }
@@ -330,7 +330,7 @@ final class ServerTest
             $ready = $events[0] ?? null;
             \assert($ready instanceof Event\ServerStarted);
             Assert::equals($ready->address, $address);
-            Assert::false($ready->tls);
+            Assert::false($ready->isTlsEnabled);
             $stopping = $events[8] ?? null;
             \assert($stopping instanceof Event\ServerStopping);
             Assert::same($stopping->connections, 0);
@@ -353,7 +353,7 @@ final class ServerTest
 
             Assert::same($ended->status, Status::NO_CONTENT);
             Assert::same($ended->response?->status, Status::NO_CONTENT);
-            Assert::true($ended->responseWritten);
+            Assert::true($ended->isResponseWritten);
             $missing = $events[6] ?? null;
             \assert($missing instanceof Event\RequestEnded);
             Assert::same(['first', 'second'], $missing->request->headers->all('x-correlation-id'));
@@ -420,7 +420,7 @@ final class ServerTest
                 $finished = $exchange->await();
                 Assert::same($finished->status, Status::OK);
                 Assert::same($finished->response?->status, Status::OK);
-                Assert::false($finished->responseWritten);
+                Assert::false($finished->isResponseWritten);
                 Assert::same('The response write did not complete in time.', $error->getMessage());
             } finally {
                 $client->close();
@@ -626,7 +626,7 @@ final class ServerTest
                 Assert::same($finished->status, Status::INTERNAL_SERVER_ERROR);
                 Assert::same($finished->response?->status, Status::INTERNAL_SERVER_ERROR);
                 Assert::same($finished->response->headers->get('content-type'), 'text/html; charset=utf-8');
-                Assert::true($finished->responseWritten);
+                Assert::true($finished->isResponseWritten);
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
 
                 $buffer = new Buffer();

@@ -157,7 +157,7 @@ try {
         } finally {
             $socket->close();
         }
-        check($process->wait()->code === 0, 'Worker failed to exit cleanly');
+        check($process->awaitExit()->code === 0, 'Worker failed to exit cleanly');
     });
 } finally {
     if (file_exists($path . '.next')) {

@@ -73,6 +73,13 @@ final class Connection
     public private(set) ?ConnectionClosed $closed = null;
 
     /**
+     * If a failed write leaves the connection intact, it sent no bytes.
+     */
+    public bool $isIntact {
+        get => $this->closed === null && !$this->socket->isClosed;
+    }
+
+    /**
      * @var positive-int the frame size uses the negotiated maximum or RabbitMQ's maximum if negotiation sets no limit
      */
     public int $bodyFrameMax {
@@ -244,14 +251,6 @@ final class Connection
         }
 
         $this->sent = true;
-    }
-
-    /**
-     * Whether a write that has thrown left the connection as it was: then nothing of it went out.
-     */
-    public function isIntact(): bool
-    {
-        return $this->closed === null && !$this->socket->isClosed;
     }
 
     /**

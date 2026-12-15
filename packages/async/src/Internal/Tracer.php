@@ -99,7 +99,7 @@ final class Tracer
     /**
      * @param ?non-empty-string $label
      */
-    public function taskCreated(Task $task, ?Task $parent, bool $daemon, ?string $label, ?Duration $limit): void
+    public function taskCreated(Task $task, ?Task $parent, bool $isDaemon, ?string $label, ?Duration $limit): void
     {
         if ($this->onTaskCreated === null) {
             return;
@@ -112,7 +112,7 @@ final class Tracer
             taskId: $id,
             at: LOOP->now(),
             parent: $parentId,
-            daemon: $daemon,
+            isDaemon: $isDaemon,
             label: $label,
             limit: $limit,
             location: CallSite::outside([\dirname(__DIR__)], self::CALLER_DEPTH)?->location,

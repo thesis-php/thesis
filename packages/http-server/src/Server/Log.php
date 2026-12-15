@@ -44,7 +44,7 @@ final readonly class Log implements Subscriber
             '::' => "[::1]:{$address->port}",
             default => (string) $address,
         };
-        $scheme = $event->tls ? 'https' : 'http';
+        $scheme = $event->isTlsEnabled ? 'https' : 'http';
         $context['url'] = "{$scheme}://{$authority}/";
         $this->logger->info('HTTP server listening on {url}', $context);
     }

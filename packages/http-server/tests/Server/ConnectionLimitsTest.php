@@ -54,7 +54,7 @@ final class ConnectionLimitsTest
             Assert::same($ended->request->headers->get('expect'), $expect);
             Assert::same($ended->status, $status);
             Assert::same($ended->response?->status, $status);
-            Assert::true($ended->responseWritten);
+            Assert::true($ended->isResponseWritten);
             Assert::string($output->bytes)->startsWith("HTTP/1.1 {$status} ");
         }
     }

@@ -18,9 +18,9 @@ use Thesis\Io\WriteFailed;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\onTimer;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Async\timer;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -277,7 +277,7 @@ final class SocketTest
         $progress->reads = 0;
         $progress->readsWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        timer(ZERO_DURATION, static function () use ($progress) {
+        onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->readsWhenTicked = $progress->reads;
         });
 
@@ -433,7 +433,7 @@ final class SocketTest
         $progress->writes = 0;
         $progress->writesWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        timer(ZERO_DURATION, static function () use ($progress) {
+        onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->writesWhenTicked = $progress->writes;
         });
 

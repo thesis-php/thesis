@@ -35,7 +35,7 @@ final readonly class Describe
      */
     public static function label(TaskCreated $event): string
     {
-        $label = $event->daemon ? 'daemon' : 'task';
+        $label = $event->isDaemon ? 'daemon' : 'task';
 
         if ($event->label !== null) {
             $label .= ' ' . formatValue($event->label);

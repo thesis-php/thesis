@@ -47,7 +47,7 @@ final class Exchange
 
     private ?int $status = null;
 
-    private bool $responseWritten = false;
+    private bool $isResponseWritten = false;
 
     public bool $isBodyComplete {
         get => match (true) {
@@ -164,7 +164,7 @@ final class Exchange
                     $requestEnded->dispatch(new Event\RequestEnded(
                         request: $request,
                         status: $this->status,
-                        responseWritten: $this->responseWritten,
+                        isResponseWritten: $this->isResponseWritten,
                         duration: now()->sub($startedAt),
                         response: $this->response,
                     ));
@@ -285,7 +285,7 @@ final class Exchange
             buffered: $buffered,
         );
 
-        $this->responseWritten = true;
+        $this->isResponseWritten = true;
 
         // A streaming response can claim the request body during writeResponse().
         if ($reply->isPersistent && $bufferedInput !== null && !$request->body->isClaimed) {
@@ -364,7 +364,7 @@ final class Exchange
             $this->response = $response;
             $this->status = $response->status;
             $this->output->writeResponse($body, $reply, $bytes);
-            $this->responseWritten = true;
+            $this->isResponseWritten = true;
         } finally {
             $body?->close();
         }
@@ -385,6 +385,6 @@ final class Exchange
             isPersistent: false,
         );
         $this->output->write($bytes);
-        $this->responseWritten = true;
+        $this->isResponseWritten = true;
     }
 }

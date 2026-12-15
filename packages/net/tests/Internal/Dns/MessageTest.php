@@ -168,7 +168,7 @@ final class MessageTest
 
         $response = Message::parse(self::bytes('00018380000100000000000004746573740000010001'), $query);
 
-        Assert::true($response?->truncated);
+        Assert::true($response?->isTruncated);
         Assert::same($response->addresses, []);
         Assert::same($response->ttl, 0);
     }

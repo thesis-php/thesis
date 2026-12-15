@@ -16,7 +16,7 @@ use Thesis\Dispatcher\Subscriber;
 use Time\Duration;
 use Time\TimeException;
 use function Thesis\Async\now;
-use function Thesis\Async\timer;
+use function Thesis\Async\onTimer;
 use function Thesis\Formatter\formatCallSite;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -87,7 +87,7 @@ final readonly class LongWaitDetector implements Subscriber
         };
 
         try {
-            $timers[$wait->scope] = timer($left, $report, referenced: false);
+            $timers[$wait->scope] = onTimer($left, $report, referenced: false);
         } catch (TimeException) {
             // The threshold lies beyond the range of the loop clock.
         }

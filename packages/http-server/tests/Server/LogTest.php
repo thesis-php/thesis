@@ -31,7 +31,7 @@ final class LogTest
         $dispatcher->dispatch(new RequestEnded(
             request: $request,
             status: 200,
-            responseWritten: false,
+            isResponseWritten: false,
             duration: ms(25),
         ));
 

@@ -16,10 +16,10 @@ use function Thesis\Async\block;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
+use function Thesis\Async\onTimer;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Async\timer;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -154,7 +154,7 @@ final class ServerTest
             $waiting = $group->task($server->accept(...));
             checkpoint();
             $start = now();
-            timer(ms(1), $server->close(...));
+            onTimer(ms(1), $server->close(...));
             $shielded->cancel();
             $client = stream_socket_client('tcp://' . $server->address);
             \assert($client !== false);
@@ -194,7 +194,7 @@ final class ServerTest
             Assert::notNull($winner->await());
             fclose($client);
 
-            timer(ms(1), $server->close(...));
+            onTimer(ms(1), $server->close(...));
             block(ms(5));
             Assert::null($waiting->await());
         });
@@ -233,7 +233,7 @@ final class ServerTest
         $progress->accepted = [];
         $progress->acceptedWhenTicked = null;
         // A callback of the loop: it runs if the loop has ticked.
-        timer(ZERO_DURATION, static function () use ($progress) {
+        onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->acceptedWhenTicked = \count($progress->accepted);
         });
 

@@ -95,10 +95,10 @@ final class VirtualTimeTest
         virtualTime(static function () {
             $events = [];
             $start = now();
-            $cancel = timer(sec(1), static function () use (&$events, $start) {
+            $cancel = onTimer(sec(1), static function () use (&$events, $start) {
                 $events[] = now()->sub($start)->seconds;
             });
-            $unused = timer(sec(2), static fn() => Assert::fail('Cancelled timer fired.'));
+            $unused = onTimer(sec(2), static fn() => Assert::fail('Cancelled timer fired.'));
             $unused();
             $unused();
 
@@ -112,11 +112,11 @@ final class VirtualTimeTest
     {
         virtualTime(static function () {
             $events = [];
-            timer(ZERO_DURATION, static function () use (&$events) {
+            onTimer(ZERO_DURATION, static function () use (&$events) {
                 LOOP->queue(static function () use (&$events) {
                     $events[] = 'ready';
                 });
-                timer(ZERO_DURATION, static function () use (&$events) {
+                onTimer(ZERO_DURATION, static function () use (&$events) {
                     $events[] = 'timer';
                 });
             });

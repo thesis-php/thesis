@@ -488,7 +488,7 @@ Subscribe by the event class in `Thesis\Http\Server\Event`. Listeners run synchr
 
 | Event | When the server dispatches it |
 | --- | --- |
-| `ServerStarted` | The listener is ready, with its bound address and whether TLS is enabled. |
+| `ServerStarted` | The listener is ready. The event carries its bound `address` and `isTlsEnabled` flag. |
 | `ServerStopping` | The listener has closed and graceful shutdown starts, with the number of open connections and the shutdown timeout. |
 | `ServerStopped` | The serving group and its connection tasks have finished. Includes the number of open connections forced closed at the shutdown deadline. |
 | `ConnectionAccepted`, `ConnectionClosed` | A connection task starts or releases its socket. Both carry the local and remote addresses. |
@@ -507,7 +507,8 @@ Request events begin once the server has parsed the head. A malformed request he
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.
 The server dispatches `RequestEnded` directly when processing leaves the exchange, including on cancellation.
 Read `$event->response?->headers` for application response headers. The writer has already taken the body.
-A failed write can leave `responseWritten` false with a response present. Cancellation before response selection leaves it null.
+If a write fails, `$event->isResponseWritten` is false even when `$event->response` holds a response.
+Cancellation before response selection leaves `$event->response` null.
 Every request event carries the same request object for its exchange. Use the object as a key to correlate events.
 Obtaining the request body iterator or reading the request in a listener claims its body.
 

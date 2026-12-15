@@ -19,7 +19,7 @@ use const Thesis\Async\Internal\LOOP;
  * @return \Closure(): void
  * @throws TimeException if the deadline exceeds the range of the loop clock
  */
-function timer(Duration $delay, callable $callback, bool $referenced = true): \Closure
+function onTimer(Duration $delay, callable $callback, bool $referenced = true): \Closure
 {
     $id = LOOP->scheduleAfter($delay, $callback(...), $referenced);
 

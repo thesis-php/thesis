@@ -19,9 +19,10 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Check cancellation without yielding with `throwIfCancelled()`.
 
 - Call `queue()` to run a callback in the next batch of ready work. Call the returned closure to cancel it.
-- Schedule a one-shot callback with `timer()`. Pass `referenced: false` for diagnostic timers.
+- Schedule a one-shot callback with `onTimer()`. Pass `referenced: false` for diagnostic timers.
 
-- Pass an optional non-empty `$label` to tasks and observe their lifecycle, waits and cancellation with `observe()`. Each event exposes its task ID as `$taskId`.
+- Pass an optional non-empty `$label` to tasks and observe their lifecycle, waits and cancellation with `observe()`.
+  Each task event carries `$taskId`. `TaskCreated::$isDaemon` identifies tasks started with `Group::daemon()`.
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
 

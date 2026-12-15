@@ -57,7 +57,7 @@ $status = async(static function (Group $group) {
     $reply = $ipc->read(1);
     $ipc->close();
 
-    return $worker->wait();
+    return $worker->awaitExit();
 });
 ```
 
@@ -79,7 +79,7 @@ streams. Other open descriptors above 2 are redirected to `/dev/null` so a sibli
 Launch needs a readable `/dev/fd` or `/proc/self/fd` and a spare descriptor for each mapping until spawn completes.
 
 Use `$worker->pid` for logging and `$worker->signal(SIGTERM)` to request shutdown.
-`wait()` returns the same exit status to every waiter. A normal exit sets `$status->code`,
+`awaitExit()` returns the same exit status to every waiter. A normal exit sets `$status->code`,
 including zero. A signal sets `$status->signal`. Cancelling a wait leaves the child running
 under its group. For a graceful pool shutdown, send the workers their shutdown message and
 wait for them before leaving the group.

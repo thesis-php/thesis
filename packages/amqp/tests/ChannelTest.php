@@ -231,6 +231,7 @@ final class ChannelTest
             $bodies = [];
 
             foreach ($consumer as $delivery) {
+                Assert::false($delivery->isRedelivered);
                 $bodies[] = $delivery->message->body;
 
                 if (\count($bodies) === 2) {
@@ -336,7 +337,7 @@ final class ChannelTest
             Assert::notNull($delivery);
             Assert::same($delivery->message->body, 'body');
             Assert::same($delivery->deliveryTag, 7);
-            Assert::true($delivery->redelivered);
+            Assert::true($delivery->isRedelivered);
             Assert::null($delivery->consumerTag);
         });
     }

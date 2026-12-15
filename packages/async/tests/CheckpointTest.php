@@ -25,7 +25,7 @@ final class CheckpointTest
 
         try {
             LOOP->watchStream($stream, Event::Write, static fn() => null);
-            timer(ZERO_DURATION, static fn() => throw $failure);
+            onTimer(ZERO_DURATION, static fn() => throw $failure);
             Assert::same(Tests\thrown(LOOP->tick(...)), $failure);
             Assert::true($streams->isEmpty);
             checkpoint();

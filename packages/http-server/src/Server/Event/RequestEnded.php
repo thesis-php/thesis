@@ -16,7 +16,7 @@ final readonly class RequestEnded
     public function __construct(
         public Request $request,
         public ?int $status,
-        public bool $responseWritten,
+        public bool $isResponseWritten,
         public Duration $duration,
         public ?Response $response = null,
     ) {}

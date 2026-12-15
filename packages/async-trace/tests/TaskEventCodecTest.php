@@ -7,6 +7,7 @@ namespace Thesis\Async\Trace;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\Outcome;
+use Thesis\Async\Event\TaskCreated;
 use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\SourceLocation\CallSite;
@@ -28,6 +29,16 @@ final class TaskEventCodecTest
         Assert::instanceOf($header, Header::class);
         Assert::null($header->location);
         Assert::same(TaskEventCodec::encode($header), $json);
+    }
+
+    public function preservesTheDaemonFieldInRecordedTraces(): void
+    {
+        $json = '{"event":"TaskCreated","taskId":2,"at":"1","parent":1,"daemon":true,'
+            . '"label":null,"limit":null,"location":null}';
+        $event = TaskEventCodec::decode($json);
+        Assert::instanceOf($event, TaskCreated::class);
+        Assert::true($event->isDaemon);
+        Assert::same(TaskEventCodec::encode($event), $json);
     }
 
     public function roundTripsSuspensionWithExactTimeAndCaller(): void

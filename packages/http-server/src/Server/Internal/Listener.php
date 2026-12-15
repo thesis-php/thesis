@@ -129,7 +129,7 @@ final class Listener
             $this->isReady = true;
             $this->context->dispatcher->dispatch(new Event\ServerStarted(
                 address: $this->socketListener->address,
-                tls: $this->tls !== null,
+                isTlsEnabled: $this->tls !== null,
             ));
 
             try {

@@ -16,7 +16,7 @@ final readonly class Response
      * @param non-negative-int $ttl the shortest address or CNAME TTL in seconds, or 0 for an empty address list
      */
     public function __construct(
-        public bool $truncated,
+        public bool $isTruncated,
         public int $rcode,
         public array $addresses,
         public int $ttl,

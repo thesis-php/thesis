@@ -39,7 +39,7 @@ final readonly class AccessLog implements Subscriber
             'method' => $event->request->method,
             'path' => $event->request->uri->getRawPath(),
             'status' => $event->status,
-            'response_written' => $event->responseWritten,
+            'response_written' => $event->isResponseWritten,
             'duration_ms' => toMsFloat($event->duration),
         ]);
     }

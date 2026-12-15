@@ -7,7 +7,7 @@ namespace Thesis\Net;
 use Thesis\Async\Deferred;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
-use function Thesis\Async\timer;
+use function Thesis\Async\onTimer;
 use function Thesis\Net\Internal\address;
 use function Thesis\Time\ns;
 
@@ -131,7 +131,7 @@ final class Server
                 $retry->complete(null);
             }
         };
-        $cancel = timer(ns($backoff), $wake);
+        $cancel = onTimer(ns($backoff), $wake);
         $id = spl_object_id($retry);
         $this->retries[$id] = $wake;
 

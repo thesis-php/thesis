@@ -11,9 +11,10 @@
   Whether it is stored or computed by a `get` hook is hidden from the caller and may change. A method waits
   (`awaitReadable()`), changes state (`next()`), may throw (`Changelog::top()`), depends on the clock, the fiber
   or the environment (`remaining()`, `ScopedValue::get()`), creates something new on each call (`Git::catFile()`)
-  or converts (`toString()`). A property is named by a noun or an adjective (`$name`, `$isDone`), a method
-  by a verb. It stays a method where PHP or an interface requires one: an enum has no properties
-  (`ReplyCode::isHardError()`), a static property has no hooks, `Countable::count()`.
+  or converts (`toString()`). Name a property with a noun or an adjective and a method with a verb.
+  For boolean properties, follow the [naming rules](php-api.md) for state and options.
+  Keep a method where PHP or an interface requires one. An enum has no properties (`ReplyCode::isHardError()`),
+  a static property has no hooks and `Countable` requires `count()`.
 - Named typed properties instead of id-indexed arrays (`$this->values[0]`).
   Use an array only for genuinely dynamic sets.
 - No setters: writing a value is assigning a property. A property anyone may change with nothing to check

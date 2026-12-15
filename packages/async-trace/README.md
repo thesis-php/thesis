@@ -207,6 +207,7 @@ and later fail because a child failed. Return values are unavailable in async ta
 `TaskEventCodec::decode()` returns a `Thesis\Async\Event\TaskEvent` or a `Thesis\Async\Trace\Header`.
 The event's `at` is a `Time\Duration` measured from the first observed event. `TaskCreated::$limit`
 is a nullable duration. Both must fit in PHP's `Time\Duration`.
+The JSON field `daemon` maps to `TaskCreated::$isDaemon`.
 
 ```php
 use Thesis\Async\Event\TaskSuspended;

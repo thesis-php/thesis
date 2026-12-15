@@ -141,6 +141,9 @@ A consumer is an iterator of `Delivery`. It ends after `$consumer->cancel()`, `$
 and throws if the channel or the connection is lost, or `ConsumerCancelled` if the broker cancels it
 (the queue is deleted). Deliveries are buffered without a bound: the prefetch of `qos()` limits what the broker sends.
 
+`$delivery->isRedelivered` is true when RabbitMQ marks a message as a redelivery.
+The message may already have been processed by this or another consumer.
+
 A delivery is settled once: the first of `ack()`, `nack()` and `reject()` counts, so `nack()` on a failure
 and `ack()` in `finally` is safe. `ack(multiple: true)` settles the earlier deliveries of the channel too.
 

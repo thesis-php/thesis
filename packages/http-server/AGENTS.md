@@ -133,7 +133,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - Server\Log and Server\AccessLog subscribe independently to server events and request events respectively.
 - RequestEnded exposes the response selected for writing even if the write fails.
   Cancellation before selection leaves it null. Dispatch the event even if closing the request or response body
-  throws after the write. In that case responseWritten stays true.
+  throws after the write. In that case `RequestEnded::$isResponseWritten` stays true.
 - The writer takes the response body once, uses it for framing and writing, and closes it even on failure.
   Keep the incoming decoder to check for a direct echo and to decide whether the connection can be reused.
 - Reuse requires zero remaining bytes for fixed-length input or ready trailers for chunked input.

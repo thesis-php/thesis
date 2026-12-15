@@ -166,7 +166,7 @@ The callback can outlive its task or group. Cancel it when closing any resource 
 
 ### Timer callbacks
 
-`timer($delay, $callback)` schedules a one-shot callback on the loop clock and returns a closure
+`onTimer($delay, $callback)` schedules a one-shot callback on the loop clock and returns a closure
 that cancels it. Calling the closure twice or after the timer fires is harmless. The callback runs
 between tasks and must not suspend. A zero or negative delay schedules it as soon as the loop processes timers.
 
@@ -353,7 +353,7 @@ Every `Event\TaskEvent` carries the task's sequential ID and the loop time, incl
 
 | Event | Meaning |
 |---|---|
-| `TaskCreated` | The task was queued. Includes its owner ID (null for a root), daemon flag, label, timeout limit and creation location. |
+| `TaskCreated` | The task was queued. Includes its owner ID (null for a root), `$isDaemon`, label, timeout limit and creation location. |
 | `TaskStarted` | The task first runs, before its cancellation check. |
 | `TaskSuspended` | The task yields its fiber. Includes the call site and, for a join, the target task ID. |
 | `TaskResumed` | The task gets its fiber back. An already satisfied wait emits neither wait event. |

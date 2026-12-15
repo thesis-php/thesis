@@ -229,7 +229,7 @@
   constructor. This lets every semaphore caller accept a mutex without a union type or a separate wrapper.
   Keep `acquire()` final and use `@phpstan-sealed` to restrict each parent to its mutex in static analysis.
 
-- `queue()` schedules a callback in the next ready batch. As with `timer()`, it can outlive its group.
+- `queue()` schedules a callback in the next ready batch. As with `onTimer()`, it can outlive its group.
   The owner cancels it when closing a resource it uses. A deferred check for buffered input needs no stream
   registration. A zero-delay timer would run during timer processing and change the order of callbacks.
   Clear the callback before invoking it so keeping the cancellation closure cannot retain its captures.

@@ -77,7 +77,7 @@ final class Supervisor
 
                 // Reporting the exit independently lets the same signal receiver survive every worker.
                 $group->task(function () use ($worker) {
-                    $status = $worker->wait();
+                    $status = $worker->awaitExit();
                     $result = $status->signal === null ? "code {$status->code}" : "signal {$status->signal}";
                     $this->log->write("Process {$worker->pid} exited with {$result}.\n");
                 });
@@ -95,9 +95,9 @@ final class Supervisor
             $worker->signal($signal);
         }
 
-        if (timeoutOr(sec(3), $worker->wait(...)) === null) {
+        if (timeoutOr(sec(3), $worker->awaitExit(...)) === null) {
             $worker->signal(SIGKILL);
-            $worker->wait();
+            $worker->awaitExit();
         }
     }
 }

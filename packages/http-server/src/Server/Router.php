@@ -285,7 +285,7 @@ final class Router
             }
 
             if ($tokens !== []) {
-                $node->literalOnly = false;
+                $node->isLiteralOnly = false;
             }
 
             if ($tokens === []) {

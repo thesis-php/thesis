@@ -21,7 +21,7 @@ final readonly class TaskCreated implements TaskEvent
         public int $taskId,
         public Duration $at,
         public ?int $parent,
-        public bool $daemon,
+        public bool $isDaemon,
         public ?string $label,
         public ?Duration $limit,
         public ?Location $location,

@@ -13,6 +13,6 @@ final readonly class ServerStarted
 {
     public function __construct(
         public Address $address,
-        public bool $tls = false,
+        public bool $isTlsEnabled = false,
     ) {}
 }

@@ -103,7 +103,7 @@ final readonly class Message
 
         // A server may drop the question from an error.
         if ($questions === 0) {
-            return new Response(truncated: $truncated, rcode: $rcode, addresses: [], ttl: 0);
+            return new Response(isTruncated: $truncated, rcode: $rcode, addresses: [], ttl: 0);
         }
 
         if ($questions !== 1) {
@@ -119,7 +119,7 @@ final readonly class Message
         }
 
         if ($truncated) {
-            return new Response(truncated: true, rcode: $rcode, addresses: [], ttl: 0);
+            return new Response(isTruncated: true, rcode: $rcode, addresses: [], ttl: 0);
         }
 
         $type = new Buffer(bytes: substr($question, -4))->readUint16();
@@ -153,7 +153,7 @@ final readonly class Message
         }
 
         return new Response(
-            truncated: false,
+            isTruncated: false,
             rcode: $rcode,
             addresses: $addresses,
             ttl: $addresses === [] ? 0 : $ttl,

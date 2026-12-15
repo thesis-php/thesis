@@ -161,7 +161,7 @@ final class Client implements Service
     public function channel(): Channel
     {
         while (true) {
-            $connection = $this->connection();
+            $connection = $this->awaitConnection();
 
             try {
                 return $connection->openChannel();
@@ -208,7 +208,7 @@ final class Client implements Service
      * @throws ConnectionClosed
      * @throws \LogicException
      */
-    private function connection(): Connection
+    private function awaitConnection(): Connection
     {
         if ($this->supervisor === null) {
             throw new \LogicException('The client is not running: call start() first.');

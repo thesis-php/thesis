@@ -24,6 +24,7 @@ final class Delivery
      * @param \Closure(BasicAck|BasicNack|BasicReject): void $settle
      * @param \Closure(Message, string): void $reply
      * @param non-negative-int $deliveryTag
+     * @param bool $isRedelivered true if the broker marked the message as a redelivery
      * @param ?string $consumerTag null for a delivery of {@see Channel::get()}
      * @param bool $isSettled true for a delivery with `noAck`
      */
@@ -34,7 +35,7 @@ final class Delivery
         public readonly string $exchange,
         public readonly string $routingKey,
         public readonly int $deliveryTag,
-        public readonly bool $redelivered,
+        public readonly bool $isRedelivered,
         public readonly ?string $consumerTag,
         public private(set) bool $isSettled,
     ) {}

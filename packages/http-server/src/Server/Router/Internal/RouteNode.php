@@ -24,7 +24,7 @@ final class RouteNode
      */
     public array $expressions = [];
 
-    public bool $literalOnly = true;
+    public bool $isLiteralOnly = true;
 
     public ?self $parameter = null;
 
@@ -82,7 +82,7 @@ final class RouteNode
         while (($segment = $segments[$offset] ?? null) !== null) {
             ++$offset;
 
-            if ($node->literalOnly) {
+            if ($node->isLiteralOnly) {
                 $child = $node->literals[$segment] ?? null;
 
                 if ($child === null) {

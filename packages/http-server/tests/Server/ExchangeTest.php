@@ -482,7 +482,7 @@ final class ExchangeTest
     {
         $outcomes = [];
         $onEnd = static function (Event\RequestEnded $event) use (&$outcomes) {
-            $outcomes[] = $event->responseWritten;
+            $outcomes[] = $event->isResponseWritten;
         };
         $output = new RecordingWriter();
         $connection = new Connection(
@@ -602,7 +602,7 @@ final class ExchangeTest
         $outcomes = [];
         $request = null;
         $onEnd = static function (Event\RequestEnded $event) use (&$outcomes, &$request) {
-            $outcomes[] = [$event->status, $event->responseWritten];
+            $outcomes[] = [$event->status, $event->isResponseWritten];
             $request = $event->request;
         };
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: custom\r\nContent-Length: 1\r\n\r\nx";

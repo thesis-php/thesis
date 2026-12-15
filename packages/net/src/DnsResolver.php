@@ -277,7 +277,7 @@ final class DnsResolver implements HostResolver
                 try {
                     $response = timeoutOr($this->timeout, static fn() => self::udp($nameserver, $request));
 
-                    if ($response?->truncated === true) {
+                    if ($response?->isTruncated === true) {
                         $response = timeoutOr($this->timeout, static fn() => self::tcp($nameserver, $request));
                     }
                 } catch (IoException $exception) {

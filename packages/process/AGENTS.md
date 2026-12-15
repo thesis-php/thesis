@@ -29,7 +29,7 @@
 - Rejected: passing the PID from `siginfo` through the loop to handle the first exit. When 12 children exited
   under one pending SIGCHLD, `siginfo` identified one and `waitid()` found the other 11. For isolated exits,
   using that PID cut `waitid()` calls from two to one. On Linux with PHP 8.6 and 64 workers, we measured from
-  SIGKILL to the return of `wait()` in 12 paired runs of 128 exits. In one group, median parent CPU time fell
+  SIGKILL to the return of `awaitExit()` in 12 paired runs of 128 exits. In one group, median parent CPU time fell
   from 46 to 45 µs and median elapsed time from 160.1 to 159.0 µs. With one group per worker, CPU stayed at
   45 µs and elapsed time rose from 158.3 to 159.6 µs. The extra signal handling bought no consistent latency gain.
 - Target Unix. Workers in the parallel design need to inherit stdio and receive an extra descriptor for IPC.

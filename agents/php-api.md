@@ -6,8 +6,12 @@
   For example, async supports calling `Deferred::complete()` from an `onSignal()` callback between tasks.
   Calling it directly from a `pcntl_signal()` handler is unsupported because it could interrupt a queue update.
   This lets the loop use an ordinary FIFO without handling reentrant writes during that update.
-- Use an `is...` property for a boolean state the object can report without waiting or doing I/O (`$socket->isClosed`).
-  Use `await...` to wait for an event or condition (`awaitReadable()`) and `on...` to register a callback
+- Use a boolean property for a fact the object can report without waiting or doing I/O. Choose the prefix
+  by meaning. Use `is...` for state (`$task->isDone`), `has...` for presence (`$children->hasTasks`),
+  `can...` for what the object can do (`$connection->canAcceptNextRequest`) and `may...` for a possibility
+  (`$body->mayHaveTrailers`). Name boolean options after the action they control (`$verifyPeer`, `$reconnect`).
+  Keep field names defined by a protocol or file format.
+- Use `await...` to wait for an event or condition (`awaitReadable()`) and `on...` to register a callback
   (`onReadable()`). This tells callers whether the current task may suspend or can continue after registration.
   Keep names such as `read()`, `write()` and `accept()` when waiting is just part of the operation.
   Add only the forms callers need.

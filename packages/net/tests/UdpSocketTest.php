@@ -15,9 +15,9 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\WriteFailed;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
+use function Thesis\Async\onTimer;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Async\timer;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -90,7 +90,7 @@ final class UdpSocketTest
     public function closeInterruptsAPendingSend(): void
     {
         $socket = bindUdp('127.0.0.1', 0);
-        timer(ZERO_DURATION, $socket->close(...));
+        onTimer(ZERO_DURATION, $socket->close(...));
         Expect::exception(SocketClosed::class);
         $socket->send($socket->localAddress, 'x');
     }

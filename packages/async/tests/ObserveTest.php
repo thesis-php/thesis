@@ -33,7 +33,7 @@ final class ObserveTest
 
             if ($event instanceof Event\TaskCreated) {
                 Assert::same($event->location?->file, __FILE__);
-                Assert::false($event->daemon);
+                Assert::false($event->isDaemon);
                 Assert::same([$event->taskId, $event->parent], $event->label === 'root' ? [1, null] : [2, 1]);
             }
 
@@ -88,7 +88,7 @@ final class ObserveTest
         $outcomes = [];
         $dispatcher = new Dispatcher([
             static function (Event\TaskCreated $event) {
-                Assert::false($event->daemon);
+                Assert::false($event->isDaemon);
             },
             static function (Event\TaskEnded $event) use (&$outcomes) {
                 $outcomes[] = [$event->outcome, $event->error];

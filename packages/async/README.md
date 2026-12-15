@@ -167,6 +167,14 @@ $cancel = queue($callback);
 Call `$cancel()` to prevent the callback from starting. Repeated calls and calls after delivery are harmless.
 The callback can outlive the task or group that queued it. If it uses a resource, cancel it when closing the resource.
 
+## Timer callbacks
+
+Use `delay($duration)` to pause the current task. Use `onTimer($delay, $callback)` to continue immediately
+and run the callback once after the delay. Both use the loop clock.
+
+The callback runs between tasks and must not suspend. Call the closure returned by `onTimer()` to cancel it.
+For diagnostic timers, pass `referenced: false` so the timer alone cannot keep the loop waiting.
+
 ## Stream readiness
 
 Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS

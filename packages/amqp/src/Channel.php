@@ -798,7 +798,7 @@ final class Channel
             exchange: $method->exchange,
             routingKey: $method->routingKey,
             deliveryTag: $method->deliveryTag,
-            redelivered: $method->redelivered,
+            isRedelivered: $method->redelivered,
             consumerTag: $consumerTag,
             isSettled: $noAck,
         );
@@ -852,7 +852,7 @@ final class Channel
             $written = $this->connection->tryPublish($bytes, $this->ensureOpen(...));
         } finally {
             // A failed or blocked write that sent no bytes leaves its tags for the next publisher.
-            if (!$written && $this->connection->isIntact()) {
+            if (!$written && $this->connection->isIntact) {
                 $this->confirms->giveBack(\count($confirms));
             }
         }

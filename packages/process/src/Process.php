@@ -157,7 +157,7 @@ final class Process
      *
      * @throws ProcessException if another wait consumed the exit status
      */
-    public function wait(): ExitStatus
+    public function awaitExit(): ExitStatus
     {
         $status = $this->exit->await();
 
