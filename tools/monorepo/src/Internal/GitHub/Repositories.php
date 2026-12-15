@@ -13,7 +13,7 @@ use Thesis\Monorepo\Internal\Packagist\Packagist;
 
 /**
  * Brings thesis-php/<dir> of every package to the state derived from its manifest: a public read-only copy
- * of packages/<dir> that only the app of the split may push to, registered on Packagist. Deletes nothing.
+ * of packages/<dir> that only the app of the split may push to. Deletes nothing.
  * Of the monorepo itself only the description and the topics come from monorepo.php.
  * A repository that fails does not stop the others: the split still pushes every package whose repository is fine.
  *
@@ -31,7 +31,7 @@ final class Repositories
     public const int BOT_APP_ID = 5766114;
 
     /**
-     * Packages whose repositories neither github nor split touch: thesis-php/amqp is an older package
+     * Packages excluded from repository setup, the split and registration. thesis-php/amqp is an older package
      * without the rulesets of the split, and taking it over waits until amqp is ready to be published.
      * TODO: delete once amqp is ready.
      */
@@ -63,7 +63,7 @@ final class Repositories
     }
 
     /**
-     * @var list<non-empty-string> what was changed, or would be with
+     * @var list<non-empty-string> actual or planned changes
      */
     public private(set) array $changes = [];
 
@@ -84,6 +84,11 @@ final class Repositories
 
         return self::isNamed($api->get('repos/' . $repository), $repository)
             && self::hasSplitRulesets(self::rulesetIds($api, $repository));
+    }
+
+    public static function hasMain(Api $api, string $dir): bool
+    {
+        return $api->get(\sprintf('repos/%s/%s/branches/%s', self::ORGANIZATION, $dir, self::DEFAULT_BRANCH)) !== null;
     }
 
     private function __construct(
@@ -165,11 +170,11 @@ final class Repositories
             );
         }
 
-        // A new repository gets main from its first push, the split, after this run.
-        $hasMain = $actual !== null
-            && $this->api->get(\sprintf('repos/%s/branches/%s', $repository, self::DEFAULT_BRANCH)) !== null;
-
-        if ($hasMain && ($actual['default_branch'] ?? null) !== self::DEFAULT_BRANCH) {
+        // A new repository gets main from its first push.
+        if ($actual !== null
+            && ($actual['default_branch'] ?? null) !== self::DEFAULT_BRANCH
+            && self::hasMain($this->api, $package->dir)
+        ) {
             $this->change(
                 repository: $repository,
                 what: 'default branch set to ' . self::DEFAULT_BRANCH,
@@ -181,7 +186,7 @@ final class Repositories
 
         $this->topics($repository, $current, $package->manifest->keywords);
         $this->rulesets($repository, existing: $rulesets);
-        $this->packagist($package, $repository, $hasMain);
+        $this->packagistHook($repository);
     }
 
     /**
@@ -210,12 +215,9 @@ final class Repositories
     }
 
     /**
-     * The webhook goes first: a push after the registration is not missed. A package is registered once main
-     * exists: Packagist reads the composer.json of the repository right away and refuses one without it.
-     *
      * @param non-empty-string $repository
      */
-    private function packagist(Package $package, string $repository, bool $hasMain): void
+    private function packagistHook(string $repository): void
     {
         if (!self::hasPackagistHook($this->api->get(\sprintf('repos/%s/hooks', $repository)) ?? [])) {
             $this->change(
@@ -227,14 +229,6 @@ final class Repositories
                     'events' => ['push'],
                     'config' => $this->packagist->hook(),
                 ]),
-            );
-        }
-
-        if ($hasMain && !$this->packagist->exists($package->name)) {
-            $this->change(
-                repository: $repository,
-                what: \sprintf('%s registered on Packagist', $package->name),
-                apply: fn() => $this->packagist->create('https://github.com/' . $repository),
             );
         }
     }

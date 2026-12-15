@@ -9,6 +9,7 @@ use Testo\Test;
 use Thesis\Monorepo\Internal\GitHub\Repositories;
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Tests\Fixture;
+use Thesis\Monorepo\Tests\Packagist\FakePackagist;
 
 #[Test]
 final readonly class RepositoriesTest
@@ -17,7 +18,7 @@ final readonly class RepositoriesTest
     {
         $api = new FakeApi(self::monorepoInSync());
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, [
             'POST orgs/thesis-php/repos',
@@ -42,7 +43,7 @@ final readonly class RepositoriesTest
     {
         $api = new FakeApi(self::inSync());
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, []);
         Assert::same($changes, []);
@@ -54,7 +55,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io'] = [...self::repository(), 'description' => 'Old.', 'has_issues' => true];
         $api = new FakeApi($resources);
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, ['PATCH repos/thesis-php/io']);
         Assert::same($api->bodies['PATCH repos/thesis-php/io'] ?? null, [
@@ -71,7 +72,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io/branches/main'] = ['name' => 'main'];
         $api = new FakeApi($resources);
 
-        Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false);
+        Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false);
 
         Assert::same($api->writes, ['PATCH repos/thesis-php/io']);
         Assert::same($api->bodies['PATCH repos/thesis-php/io'] ?? null, ['default_branch' => 'main']);
@@ -83,7 +84,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io'] = [...self::repository(), 'default_branch' => 'master'];
         $api = new FakeApi($resources);
 
-        Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false);
+        Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false);
 
         Assert::same($api->writes, []);
     }
@@ -95,7 +96,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io/rulesets/2'] = [...$ruleset, 'bypass_actors' => []];
         $api = new FakeApi($resources);
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, ['PUT repos/thesis-php/io/rulesets/2']);
         Assert::same($changes, ['thesis-php/io: ruleset "read-only tags" updated']);
@@ -135,7 +136,7 @@ final readonly class RepositoriesTest
             'repos/thesis-php/io' => ['full_name' => 'thesis-php/io-legacy', 'default_branch' => '0.2.x'],
         ]);
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes[0] ?? null, 'POST orgs/thesis-php/repos');
         Assert::same($changes[0] ?? null, 'thesis-php/io: created, the redirect to thesis-php/io-legacy is gone');
@@ -147,7 +148,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io/hooks'] = [['config' => ['url' => 'https://example.com/hook']]];
         $api = new FakeApi($resources);
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, ['POST repos/thesis-php/io/hooks']);
         Assert::same($api->bodies['POST repos/thesis-php/io/hooks'] ?? null, [
@@ -169,12 +170,12 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io/hooks'] = [['config' => ['url' => 'https://packagist.org/api/github']]];
         $api = new FakeApi($resources);
 
-        Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false);
+        Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false);
 
         Assert::same($api->writes, []);
     }
 
-    public static function registersOnPackagistOnceMainExists(): void
+    public static function leavesRegistrationToTheStepAfterTheSplit(): void
     {
         $resources = self::inSync();
         $resources['repos/thesis-php/io/branches/main'] = ['name' => 'main'];
@@ -182,51 +183,39 @@ final readonly class RepositoriesTest
 
         $changes = Repositories::sync(self::monorepo(), new FakeApi($resources), $packagist, dryRun: false)->changes;
 
-        Assert::same($packagist->created, ['https://github.com/thesis-php/io']);
-        Assert::same($changes, ['thesis-php/io: thesis/io registered on Packagist']);
-    }
-
-    public static function leavesPackagistWithoutMain(): void
-    {
-        $packagist = new FakePackagist();
-
-        Repositories::sync(self::monorepo(), new FakeApi(self::inSync()), $packagist, dryRun: false);
-
         Assert::same($packagist->created, []);
+        Assert::same($changes, []);
     }
 
-    public static function registersNothingInDryRun(): void
+    public static function skipsBranchLookupWhenMainIsAlreadyTheDefault(): void
+    {
+        $api = new FakeApi(self::inSync(), failing: ['repos/thesis-php/io/branches/main' => 'Unexpected lookup.']);
+
+        $synced = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false);
+
+        Assert::same($synced->errors, []);
+    }
+
+    public static function reportsMissingWebhookCredentials(): void
     {
         $resources = self::inSync();
-        $resources['repos/thesis-php/io/branches/main'] = ['name' => 'main'];
-        $packagist = new FakePackagist();
-
-        $changes = Repositories::sync(self::monorepo(), new FakeApi($resources), $packagist, dryRun: true)->changes;
-
-        Assert::same($packagist->created, []);
-        Assert::same($changes, ['thesis-php/io: thesis/io registered on Packagist']);
-    }
-
-    public static function failureOfPackagistIsErrorOfItsRepository(): void
-    {
-        $resources = self::inSync();
-        $resources['repos/thesis-php/io/branches/main'] = ['name' => 'main'];
+        unset($resources['repos/thesis-php/io/hooks']);
 
         $synced = Repositories::sync(
             monorepo: self::monorepo(),
             api: new FakeApi($resources),
-            packagist: new FakePackagist(failing: 'Packagist: down.'),
+            packagist: new FakePackagist(failing: 'Missing credentials.'),
             dryRun: false,
         );
 
-        Assert::same($synced->errors, ['Packagist: down.']);
+        Assert::same($synced->errors, ['Missing credentials.']);
     }
 
     public static function writesNothingInDryRun(): void
     {
         $api = new FakeApi(self::monorepoInSync());
 
-        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: true)->changes;
+        $changes = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: true)->changes;
 
         Assert::same($api->writes, []);
         Assert::same(\count($changes), 5);
@@ -237,7 +226,7 @@ final readonly class RepositoriesTest
         $monorepo = new Fixture()->package('io', "keywords: ['php', 'io']")->load();
         $api = new FakeApi(self::inSync());
 
-        $changes = Repositories::sync($monorepo, $api, new FakePackagist(['thesis/io']), dryRun: false)->changes;
+        $changes = Repositories::sync($monorepo, $api, new FakePackagist(), dryRun: false)->changes;
 
         Assert::same($api->writes, ['PUT repos/thesis-php/io/topics']);
         Assert::same($api->bodies['PUT repos/thesis-php/io/topics'] ?? null, ['names' => ['php', 'io']]);
@@ -251,7 +240,7 @@ final readonly class RepositoriesTest
         $resources['repos/thesis-php/io'] = [...self::repository(), 'topics' => ['io', 'php']];
         $api = new FakeApi($resources);
 
-        Repositories::sync($monorepo, $api, new FakePackagist(['thesis/io']), dryRun: false);
+        Repositories::sync($monorepo, $api, new FakePackagist(), dryRun: false);
 
         Assert::same($api->writes, []);
     }
@@ -293,7 +282,7 @@ final readonly class RepositoriesTest
     {
         $api = new FakeApi(array_diff_key(self::inSync(), self::monorepoInSync()));
 
-        $synced = Repositories::sync(self::monorepo(), $api, new FakePackagist(['thesis/io']), dryRun: false);
+        $synced = Repositories::sync(self::monorepo(), $api, new FakePackagist(), dryRun: false);
 
         Assert::same($synced->errors, ['thesis-php/thesis does not exist or the token has no access to it.']);
         Assert::same($api->writes, []);

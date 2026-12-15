@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 use Symfony\Component\Console\Application;
 use Thesis\Monorepo\Internal\Command\GitHubCommand;
+use Thesis\Monorepo\Internal\Command\PackagistCommand;
 use Thesis\Monorepo\Internal\Command\ReleaseCommand;
 use Thesis\Monorepo\Internal\Command\ReleaseDocsCommand;
 use Thesis\Monorepo\Internal\Command\SplitCommand;
@@ -12,35 +13,36 @@ use Thesis\Monorepo\Internal\Command\SyncCommand;
 use Thesis\Monorepo\Internal\Command\TestComposerCommand;
 use Thesis\Monorepo\Internal\GitHub\HttpApi;
 use Thesis\Monorepo\Internal\GitHub\Repositories;
+use Thesis\Monorepo\Internal\Packagist\HttpPackagist;
 
 $root = dirname(__DIR__);
 
 require $root . '/vendor/autoload.php';
 
+$env = static function (string $name) {
+    $value = getenv($name);
+
+    return $value === false || $value === '' ? null : $value;
+};
+$token = $env('GITHUB_TOKEN');
+$api = $token === null ? null : new HttpApi($token);
+$packagist = new HttpPackagist($env('PACKAGIST_USERNAME'), $env('PACKAGIST_TOKEN'));
+// https://x-access-token:<token>@github.com/thesis-php in CI, unset to only print the splits.
+$remote = $env('SPLIT_REMOTE');
+
 $application = new Application('monorepo');
 $application->addCommand(new SyncCommand($root));
 $application->addCommand(new ReleaseDocsCommand($root));
 $application->addCommand(new TestComposerCommand($root));
-$application->addCommand(new GitHubCommand($root));
-// https://x-access-token:<token>@github.com/thesis-php in CI, unset to only print the splits.
-$remote = getenv('SPLIT_REMOTE');
-$remote = $remote === false || $remote === '' ? null : $remote;
-$api = static function (string $variable): ?HttpApi {
-    $token = getenv($variable);
-
-    return $token === false || $token === '' ? null : new HttpApi($token);
-};
-$application->addCommand(new SplitCommand(
-    root: $root,
-    remote: $remote,
-    api: $api('GITHUB_TOKEN'),
-));
+$application->addCommand(new GitHubCommand($root, $api, $packagist));
+$application->addCommand(new SplitCommand($root, $remote, $api));
+$application->addCommand(new PackagistCommand($root, $api, $packagist));
 // Without SPLIT_REMOTE the release reads the public repositories and only prints what it would release.
 $application->addCommand(new ReleaseCommand(
     root: $root,
     remote: $remote ?? 'https://github.com/' . Repositories::ORGANIZATION,
     push: $remote !== null,
-    api: $api('GITHUB_TOKEN'),
+    api: $api,
 ));
 
 exit($application->run());

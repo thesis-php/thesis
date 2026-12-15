@@ -1,6 +1,6 @@
 # tools/monorepo
 
-The monorepo tooling behind `bin/monorepo` (Symfony Console): `sync`, `github`, `split` and `release`.
+The monorepo tooling behind `bin/monorepo` (Symfony Console) includes `sync`, `github`, `split`, `packagist` and `release`.
 Rejected: a scaffolding command, a new package is copied by hand after an existing one.
 
 - `Manifest` and `Config` are the public format of `packages/*/package.php` and `monorepo.php`, the only `@api`.
@@ -50,7 +50,9 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   Composer only accepts stability overrides from the root project. External requirements keep their declared constraints.
 - No validator and no `check` command: a second source of truth. An error is whatever keeps `sync` from
   generating the files, thrown as `MonorepoException` (one line per problem, with a path and what to do)
-  before anything is written. CI runs `make sync` and fails on any change in git.
+  before anything is written. CI runs `make sync` and fails on any change in git. Use `git add --intent-to-add`
+  in the CI checkout so the diff includes generated files missing from the commit. Exclude the local
+  `.claude/skills` symlink created by Composer.
 - `Requirements` resolves the constraints of external dependencies and php with composer/semver
   and throws with every conflict at once. A platform requirement (`php-64bit`, `ext-*`) is one of them:
   declared in `require` of a manifest, it goes to the root too, one vendor serves the whole monorepo.
@@ -106,17 +108,22 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   A matrix that comes out empty fails the workflow: GitHub refuses a job without a vector.
 - Generated JSON is compared by meaning, not by text: `composer normalize` owns the formatting of composer.json.
 - `github` (`Internal\GitHub\Repositories`) brings `thesis-php/<dir>` to the state of `agents/repositories.md`:
-  creates it, sets the settings that differ, creates or replaces the two rulesets, adds the webhook of Packagist
-  and registers the package there (`Internal\Packagist`). Of the monorepo itself it syncs only the description
+  creates it, updates settings that differ, creates or replaces the two rulesets and adds the Packagist webhook.
+  Of the monorepo itself it syncs only the description
   and the topics. Topics are compared as a set: GitHub keeps its own order. It compares only the keys it sends
   (`Json::canonical`): GitHub returns more and in its own order. CI runs it with the token of the app,
-  locally `GITHUB_TOKEN=$(gh auth token) make github ARGS=--dry-run`: a dry run reads Packagist without
-  `PACKAGIST_USERNAME` and `PACKAGIST_TOKEN`, only a write needs them. Whether a package is registered
-  is `GET packages/<name>.json`: Packagist caches a 200 for hours, but not a 404, so the run after
-  the registration finds it.
+  locally `GITHUB_TOKEN=$(gh auth token) make github ARGS=--dry-run`. Check for `main` only when changing
+  the default branch. The repository response already names the default.
+- After the push, `make packagist` registers missing packages. Read `GET packages/list.json?vendor=thesis`
+  once and check only missing names with `GET packages/<name>.json`. The vendor list can lag behind
+  a recent registration. Packagist caches an individual 200 for hours but does not cache a 404.
+  `make packagist ARGS=--dry-run` lists missing names without credentials. Only writes need
+  `PACKAGIST_USERNAME` and `PACKAGIST_TOKEN`.
 - A failure of one package does not block the others, the job still fails: `github` collects an error
   per repository and goes on, CI runs `split` after a failed `github`, and `split` pushes in parallel
-  and reports every failed push at the end. `split` pushes only to a repository with the rulesets of the split
+  and reports every failed push at the end. CI runs `packagist` even after a partial failure. Before registering
+  a package, it verifies the split and its `main` branch with `GITHUB_TOKEN` and reports errors per package.
+  `split` pushes only to a repository with the rulesets of the split
   under its own name (`Repositories::isSplit()`, so it needs `GITHUB_TOKEN` too): GitHub redirects the old name
   of a renamed repository, the rulesets of the API and `git push` alike. Rejected: relying on the push failing there:
   an older package of the same name lacks the branch (`main`), so the push creates it instead of fast-forwarding.

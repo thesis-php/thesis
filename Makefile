@@ -58,9 +58,11 @@ release: vendor ## Release the changelog headings at COMMIT without a tag; pushe
 	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e SPLIT_REMOTE -e GITHUB_TOKEN php) bin/monorepo release -- "$$COMMIT" "$${RELEASE_BRANCH:-main}"
 .PHONY: release
 
-github: vendor ## Bring thesis-php/<name> to the state of the manifests, needs GITHUB_TOKEN [ARGS=--dry-run]
-	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e GITHUB_TOKEN -e PACKAGIST_USERNAME -e PACKAGIST_TOKEN php) bin/monorepo github $(ARGS)
-.PHONY: github
+github: vendor ## Configure package repositories and webhooks before the split [ARGS=--dry-run]
+packagist: vendor ## Register missing packages after the split [ARGS=--dry-run]
+github packagist:
+	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e GITHUB_TOKEN -e PACKAGIST_USERNAME -e PACKAGIST_TOKEN php) bin/monorepo $@ $(ARGS)
+.PHONY: github packagist
 
 # Quality
 
@@ -93,8 +95,8 @@ test: var vendor up ## Run tests [P=]
 .PHONY: test
 
 # (A package that runs on an older PHP than the monorepo is copied to var/alone/<name>, installed there
-# with the newest dependencies its composer.json allows and tested on PHP_VERSION. A monorepo package it requires
-# comes from Packagist, as released, not from packages/.
+# with the newest dependencies its composer.json allows and tested on PHP_VERSION. Composer resolves
+# monorepo dependencies from the checkout through a path repository.
 # ARCH=386 runs the tests on 32-bit PHP of IMAGE, the official image by default: ours has no i386 build,
 # Composer installs in it all the same)
 ARCH ?=

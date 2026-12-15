@@ -1,7 +1,7 @@
 # Split repositories
 
 Read before touching the split, the repositories of the packages on GitHub or their settings.
-The implementation (`bin/monorepo github`, `bin/monorepo split`) is in `tools/monorepo/AGENTS.md`,
+The implementation (`bin/monorepo github`, `split` and `packagist`) is in `tools/monorepo/AGENTS.md`,
 the versions are in `versions.md`, the tags and the releases in `releases.md`.
 
 The monorepo `thesis-php/thesis` holds every package in `packages/<name>/`, while composer installs `thesis/<name>`
@@ -51,10 +51,11 @@ a change made there would be lost on the next split or would diverge from the mo
   `GITHUB_TOKEN` of a workflow read-only by default and unable to approve a pull request (a job asks
   for more in `permissions`), secret scanning with push protection, immutable releases (the tag of a release
   cannot be moved or deleted, its title and notes can still be edited).
-- **Packagist.** `github` also adds the webhook of Packagist to every repository (any webhook to its URL counts:
-  older packages use the Packagist GitHub integration webhook) and registers the package once `main` exists,
-  by the run after the first split: Packagist reads `composer.json` at once and refuses a repository without it.
-  It needs the main API token of a maintainer of `thesis` (`vars.PACKAGIST_USERNAME`, `secrets.PACKAGIST_TOKEN`):
+- **Packagist.** Before the first push, `github` adds the Packagist webhook to each repository.
+  Any webhook to its URL counts, including the GitHub integration used by older packages.
+  After `split`, `packagist` registers missing packages in the same CI run. Packagist reads `composer.json`
+  immediately and refuses an empty repository. Waiting for the next push left new packages unavailable.
+  Both commands use the main API token of a maintainer of `thesis` (`vars.PACKAGIST_USERNAME`, `secrets.PACKAGIST_TOKEN`).
   Packagist creates no package with the safe one. The app needs the permission of repository webhooks.
   The abandoned flag of a reused name is not touched (below).
 - **Older repositories of the same name.** `github` refuses a repository that exists without the rulesets

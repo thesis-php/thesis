@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Monorepo\Tests\GitHub;
+namespace Thesis\Monorepo\Tests\Packagist;
 
 use Thesis\Monorepo\Internal\MonorepoException;
 use Thesis\Monorepo\Internal\Packagist\Packagist;
@@ -15,16 +15,32 @@ final class FakePackagist implements Packagist
     public array $created = [];
 
     /**
-     * @param list<string> $packages vendor/name of the registered ones
-     * @param ?string $failing the message of the error that every call throws
+     * @var list<non-empty-string>
+     */
+    public array $lookups = [];
+
+    /**
+     * @param list<string> $packages registered package names
+     * @param list<string> $unlisted packages missing from the cached list
+     * @param ?string $failing error on an individual lookup or write
      */
     public function __construct(
         private readonly array $packages = [],
+        private readonly array $unlisted = [],
         private readonly ?string $failing = null,
     ) {}
 
+    /**
+     * @return list<string>
+     */
+    public function packages(string $vendor): array
+    {
+        return array_values(array_diff($this->packages, $this->unlisted));
+    }
+
     public function exists(string $package): bool
     {
+        $this->lookups[] = $package;
         $this->fail();
 
         return \in_array($package, $this->packages, strict: true);

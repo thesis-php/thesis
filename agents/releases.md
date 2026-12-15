@@ -81,7 +81,7 @@ The versions are in `versions.md`, the changelogs in `changelogs.md`, the code i
   - The notes of a GitHub Release against the tag: a missing one is made with the notes of the commit of the run,
     whatever the tag has, and one that exists is never updated. Both are edited by hand on GitHub,
     in the split repository and in the monorepo.
-  - That the package is on Packagist: `github` registers it after its first split (`repositories.md`),
+  - That the package is on Packagist. The `packagist` command registers it after its first split (`repositories.md`),
     and Packagist reads the tags made before.
 
 ## Decisions

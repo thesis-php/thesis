@@ -26,6 +26,36 @@ final readonly class HttpPackagist implements Packagist
         private ?string $token = null,
     ) {}
 
+    public function packages(string $vendor): array
+    {
+        return self::packageNames($this->request('GET', 'packages/list.json?vendor=' . rawurlencode($vendor)));
+    }
+
+    /**
+     * @param ?array<array-key, mixed> $response
+     * @return list<string>
+     */
+    public static function packageNames(?array $response): array
+    {
+        $names = $response['packageNames'] ?? null;
+
+        if (!\is_array($names) || !array_is_list($names)) {
+            throw new MonorepoException('Packagist: GET packages/list.json: expected a list of package names.');
+        }
+
+        $packages = [];
+
+        foreach ($names as $name) {
+            if (!\is_string($name)) {
+                throw new MonorepoException('Packagist: GET packages/list.json: each package name must be a string.');
+            }
+
+            $packages[] = $name;
+        }
+
+        return $packages;
+    }
+
     public function exists(string $package): bool
     {
         // A 404 is not cached by Packagist, so a package created by the previous run is found by the next one.

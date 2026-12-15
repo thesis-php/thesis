@@ -20,6 +20,13 @@ interface Packagist
     public const string HOOK_URL = 'https://packagist.org/api/github';
 
     /**
+     * @param non-empty-string $vendor
+     * @return list<string> cached package names, possibly missing recent registrations
+     * @throws MonorepoException
+     */
+    public function packages(string $vendor): array;
+
+    /**
      * @param non-empty-string $package vendor/name
      * @throws MonorepoException
      */

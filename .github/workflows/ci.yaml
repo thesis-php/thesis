@@ -61,7 +61,10 @@ jobs:
       - name: Regenerate project files
         run: make sync
       - name: Verify generated files match the repository
-        run: git diff --exit-code
+        run: |
+          # Include new generated files, excluding the local skills symlink created by Composer.
+          git add --intent-to-add . ':(exclude).claude/skills'
+          git diff --exit-code
       # The checks of `make check` except the tests: they run in the test job.
       - name: Check formatting, Rector rules, types and dependencies
         if: needs.changes.outputs.test == 'true'
@@ -210,12 +213,9 @@ jobs:
           permission-administration: write
           permission-contents: write
           permission-repository-hooks: write
-      # Before the split: a package needs its repository before the first push. It is registered on Packagist
-      # by the run after it, once main exists. The main API token: Packagist creates no package with the safe one.
-      - name: Configure package repositories and Packagist
-        id: github
+      - name: Configure package repositories and webhooks
         run: make github
-        env:
+        env: &package-credentials
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           PACKAGIST_USERNAME: ${{ vars.PACKAGIST_USERNAME }}
           PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
@@ -228,6 +228,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
           SPLIT_REMOTE: https://x-access-token:${{ steps.token.outputs.token }}@github.com/thesis-php
+      # Packagist reads composer.json immediately. Check each repository even if another push failed.
+      - name: Register missing packages on Packagist
+        if: ${{ !cancelled() && steps.token.outcome == 'success' }}
+        run: make packagist
+        env: *package-credentials
 
   # A changelog change triggers reconciliation of all eligible headings (agents/releases.md).
   release:
