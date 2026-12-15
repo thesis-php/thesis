@@ -16,7 +16,7 @@ use function Thesis\Time\ns;
  *
  * @api
  */
-final class Server
+final class Server implements Acceptor
 {
     /**
      * Accepts that find a connection at once before one yields, so that a flood of connections
@@ -82,17 +82,6 @@ final class Server
         $this->pacer = new Pacer(self::ACCEPTS_PER_TICK);
     }
 
-    /**
-     * Waits for the next connection. Returns null once the server is closed, a wait in progress included,
-     * so that an accept loop ends by itself:
-     *
-     *     while (null !== $socket = $server->accept()) {
-     *         $group->task(static fn() => handle($socket));
-     *     }
-     *
-     * No TLS handshake happens here, so that a slow client does not hold up the others:
-     * call {@see Socket::enableTls()} in the task of the connection.
-     */
     public function accept(): ?Socket
     {
         $this->pacer->pace();
@@ -143,9 +132,6 @@ final class Server
         }
     }
 
-    /**
-     * Waits for {@see close()} without accepting a connection. Returns immediately if already closed.
-     */
     public function awaitClose(): void
     {
         if (!$this->isClosed) {

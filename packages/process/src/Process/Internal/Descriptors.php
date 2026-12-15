@@ -43,8 +43,15 @@ final class Descriptors
         foreach ($entries as $entry) {
             $fd = (int) $entry;
 
-            // scandir() has already closed the descriptor it opened to read the directory.
-            if ((string) $fd !== $entry || $fd < 0 || @lstat("{$directory}/{$entry}") === false) {
+            if ((string) $fd !== $entry || $fd < 0) {
+                continue;
+            }
+
+            // scandir() has closed its own descriptor. A file wrapper may hide links to unreadable sockets
+            // from lstat(), but readlink() still sees the open descriptor.
+            $path = "{$directory}/{$entry}";
+
+            if (@lstat($path) === false && @readlink($path) === false) {
                 continue;
             }
 

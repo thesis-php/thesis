@@ -13,6 +13,7 @@ use Thesis\Http\ContentCoding\Deflate;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Config\AcceptorEndpoint;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Http\Server\Context;
@@ -33,7 +34,7 @@ use function Thesis\Net\listen;
 use function Thesis\Net\listenUnix;
 
 /**
- * An HTTP/1 server serving one or more TCP or Unix endpoints.
+ * An HTTP/1 server serving one or more listening endpoints.
  *
  * @api
  * @phpstan-type Handler callable(Request, Context): Response
@@ -41,6 +42,8 @@ use function Thesis\Net\listenUnix;
  */
 final class Server implements Service
 {
+    private bool $started = false;
+
     /**
      * @var ?Task<void>
      */
@@ -123,12 +126,15 @@ final class Server implements Service
      * Call stop() to let active exchanges finish within the configured deadline.
      *
      * @throws ListenFailed if the endpoint cannot be bound
+     * @throws \Throwable if an acceptor factory fails
      */
     public function start(Group $group): void
     {
-        if ($this->listeners !== []) {
+        if ($this->started) {
             throw new \LogicException('The server has already started.');
         }
+
+        $this->started = true;
 
         try {
             foreach ($this->config->endpoints as $endpoint) {
@@ -160,6 +166,7 @@ final class Server implements Service
             }
             $this->listeners = [];
             $this->task = null;
+            $this->started = false;
 
             throw $error;
         }
@@ -170,10 +177,15 @@ final class Server implements Service
      * Returns immediately before startup.
      * Call from outside all server-owned tasks, including request handlers and server event subscribers.
      *
+     * @throws \LogicException if a factory is still opening an acceptor
      * @throws \Throwable if the serving task fails or was cancelled
      */
     public function stop(): void
     {
+        if ($this->started && $this->task === null) {
+            throw new \LogicException('The server is still opening its listeners.');
+        }
+
         $this->closeListeners();
         $this->task?->await();
     }
@@ -196,7 +208,7 @@ final class Server implements Service
         }, label: 'HTTP listeners');
     }
 
-    private function bind(TcpEndpoint|UnixEndpoint $endpoint): Listener
+    private function bind(TcpEndpoint|UnixEndpoint|AcceptorEndpoint $endpoint): Listener
     {
         $socketListener = match (true) {
             $endpoint instanceof TcpEndpoint => listen(
@@ -207,6 +219,7 @@ final class Server implements Service
                 noDelay: $endpoint->noDelay,
             ),
             $endpoint instanceof UnixEndpoint => listenUnix($endpoint->path, $endpoint->backlog),
+            $endpoint instanceof AcceptorEndpoint => ($endpoint->factory)(),
         };
 
         return new Listener(
@@ -219,7 +232,7 @@ final class Server implements Service
             context: $this->context,
             clock: $this->clock,
             requestIdGenerator: $this->requestIdGenerator,
-            trustedProxy: $endpoint instanceof TcpEndpoint ? $endpoint->trustedProxy : null,
+            trustedProxy: $endpoint instanceof UnixEndpoint ? null : $endpoint->trustedProxy,
         );
     }
 }

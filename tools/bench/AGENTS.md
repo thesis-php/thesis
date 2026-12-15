@@ -35,6 +35,13 @@ Check the local files before removing only the temporary directory you created.
 Hold /run/lock/thesis-bench.lock across a series, including setup that puts load on the host.
 If the lock is busy, wait. Never stop another run or prune shared Docker data.
 Keep the host's CPU, network and service settings unchanged unless the operator asks.
+
+For CPU placement, check `/sys/fs/cgroup/cpuset.cpus.effective` inside each container.
+`lscpu` lists online CPUs even when a separate partition owns some of them. If the host has
+an isolated `lab.slice`, check its availability and CPU set before planning a run. A container
+started with `--cgroup-parent=lab.slice` can use that partition. A load generator in a separate
+default container can use other cores. A single container's `taskset` cannot span both partitions.
+
 Do not upload .git, credentials or unrelated changes.
 
 ## Grant and revoke access

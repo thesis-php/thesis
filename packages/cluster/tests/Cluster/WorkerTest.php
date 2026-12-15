@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Cluster;
+
+use Testo\Assert;
+use Testo\Data\DataSet;
+use Testo\Test;
+use Thesis\Async\Group;
+use Thesis\Io\Buffer;
+use Thesis\Io\Stream;
+use Thesis\Io\UnexpectedEof;
+use Thesis\Net\InetAddress;
+use Thesis\Net\Socket;
+use Thesis\Net\SocketChannel;
+use function Thesis\Async\checkpoint;
+use function Thesis\Async\timeout;
+use function Thesis\Net\connect;
+use function Thesis\Net\listen;
+use function Thesis\Time\sec;
+
+#[Test]
+final class WorkerTest
+{
+    #[DataSet(['0 reuse-port 127.0.0.1:0 1 1', true], 'no delay')]
+    #[DataSet(['0 reuse-port 127.0.0.1:0 1 0', false], 'Nagle enabled')]
+    public function sharedPortReportsTheBoundAddressAndWaitsForShutdown(string $config, bool $noDelay): void
+    {
+        timeout(sec(2), static function (Group $group) use ($config, $noDelay) {
+            [$worker, $parent] = self::worker($config);
+            Assert::same($worker->index, 0);
+            Assert::same($worker->distribution, Distribution::ReusePort);
+            Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
+            Assert::instanceOf(thrown($worker->awaitStop(...)), \LogicException::class);
+
+            $listener = $worker->listen();
+            Assert::instanceOf(thrown($worker->listen(...)), \LogicException::class);
+            $address = $listener->address;
+            \assert($address instanceof InetAddress);
+            Assert::true($address->port > 0);
+            $shared = listen($address->ip, $address->port, reusePort: true);
+            $shared->close();
+            $worker->ready();
+            Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
+            $reply = new Buffer();
+            $reply->fill($parent, 3);
+            Assert::same($reply->read(3), 'R' . pack('n', $address->port));
+
+            $client = connect($address->ip, $address->port);
+            $socket = $listener->accept();
+            \assert($socket !== null);
+            Assert::same(self::noDelay($socket), $noDelay);
+            $client->close();
+            $socket->close();
+
+            // The supervisor closes the channel. When the peer sends data instead, read one byte per wait.
+            $parent->write('SS');
+            $worker->awaitStop();
+            $second = $group->task($worker->awaitStop(...));
+            checkpoint();
+            Assert::true($second->isDone);
+            $second->await();
+
+            $stop = $group->task($worker->awaitStop(...));
+            checkpoint();
+            Assert::false($stop->isDone);
+            $parent->close();
+            $stop->await();
+            Assert::false($listener->isClosed);
+            $listener->close();
+        });
+    }
+
+    public function cannotReportAClosedListenerAsReady(): void
+    {
+        [$worker] = self::worker('0 reuse-port 127.0.0.1:0 1 0');
+        $worker->listen()->close();
+        Assert::instanceOf(thrown($worker->ready(...)), \LogicException::class);
+    }
+
+    public function roundRobinAcceptsTransferredSocketsUntilTheParentClosesTheChannel(): void
+    {
+        timeout(sec(2), static function (Group $group) {
+            [$sender, $receiver] = self::pair();
+            $channel = new SocketChannel($sender);
+            [$worker, $parent] = self::worker('7 round-robin 127.0.0.1:8080 511 1', $receiver);
+            Assert::same($worker->index, 7);
+            Assert::same($worker->distribution, Distribution::RoundRobin);
+            $listener = $worker->listen();
+            Assert::equals($listener->address, new InetAddress('127.0.0.1', 8080));
+            $worker->ready();
+            $closed = $group->task($listener->awaitClose(...));
+            $server = listen('127.0.0.1', 0);
+            $address = $server->address;
+            \assert($address instanceof InetAddress);
+            $client = connect($address->ip, $address->port);
+            $socket = $server->accept();
+            \assert($socket !== null);
+            $channel->send($socket);
+            $socket->close();
+            $server->close();
+
+            $received = $listener->accept();
+            \assert($received !== null);
+            $client->write('X');
+            Assert::same($received->read(1), 'X');
+            $received->close();
+            $client->close();
+            checkpoint();
+            Assert::false($listener->isClosed);
+            Assert::false($closed->isDone);
+
+            $channel->close();
+            Assert::null($listener->accept());
+            Assert::true($listener->isClosed);
+            $closed->await();
+            $listener->close();
+            $parent->close();
+        });
+    }
+
+    public function closingTheListenerWakesAPendingAccept(): void
+    {
+        timeout(sec(2), static function (Group $group) {
+            [$sender, $receiver] = self::pair();
+            [$worker] = self::worker('1 round-robin 127.0.0.1:80 1 0', $receiver);
+            $listener = $worker->listen();
+            $accepting = $group->task($listener->accept(...));
+            checkpoint();
+            Assert::false($accepting->isDone);
+            $listener->close();
+            Assert::null($accepting->await());
+            Assert::true($listener->isClosed);
+            Assert::null($listener->accept());
+            fclose($sender);
+        });
+    }
+
+    public function missingControlChannelIsAClusterFailure(): void
+    {
+        $cause = new \ErrorException('Control channel unavailable.');
+        $error = thrown(static fn() => Worker::fromDescriptors(static fn() => throw $cause));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::same($error->getPrevious(), $cause);
+    }
+
+    public function missingSocketChannelIsAClusterFailure(): void
+    {
+        [$worker] = self::worker('1 round-robin 127.0.0.1:80 1 1');
+        $error = thrown($worker->listen(...));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::instanceOf($error->getPrevious(), \ErrorException::class);
+    }
+
+    #[DataSet(['0 reuse-port 127.0.0.1:80 1'], 'missing flag')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80 1 0 extra'], 'extra field')]
+    #[DataSet(['-1 reuse-port 127.0.0.1:80 1 0'], 'negative index')]
+    #[DataSet(['01 reuse-port 127.0.0.1:80 1 0'], 'non-canonical index')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80 0 0'], 'zero backlog')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80 -1 0'], 'negative backlog')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80 1x 0'], 'invalid backlog')]
+    #[DataSet(['0 reuse-port 127.0.0.1:80 1 2'], 'invalid flag')]
+    public function rejectsMalformedConfiguration(string $line): void
+    {
+        $error = thrown(static fn() => self::worker($line));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::same($error->getMessage(), 'Invalid worker configuration.');
+    }
+
+    #[DataSet(['0 unknown 127.0.0.1:80 1 0'], 'unknown distribution')]
+    #[DataSet(['0 reuse-port localhost:80 1 0'], 'invalid IP')]
+    public function reportsBadConfigurationValues(string $line): void
+    {
+        $error = thrown(static fn() => self::worker($line));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::instanceOf($error->getPrevious(), \ValueError::class);
+    }
+
+    public function configurationLimitIncludesTheLineEnding(): void
+    {
+        $error = thrown(static fn() => self::worker(str_repeat('a', 255)));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::null($error->getPrevious());
+        $overflow = thrown(static fn() => self::worker(str_repeat('a', 256)));
+        Assert::instanceOf($overflow, ClusterException::class);
+        Assert::instanceOf($overflow->getPrevious(), \OverflowException::class);
+    }
+
+    public function reportsAnIncompleteConfiguration(): void
+    {
+        [$parent, $control] = self::pair();
+        fwrite($parent, '0 round-robin');
+        fclose($parent);
+        $error = thrown(static fn() => Worker::fromDescriptors(static fn() => $control));
+        Assert::instanceOf($error, ClusterException::class);
+        Assert::instanceOf($error->getPrevious(), UnexpectedEof::class);
+    }
+
+    /**
+     * @param resource|null $receiver
+     * @return array{Worker, Stream}
+     */
+    private static function worker(string $config, mixed $receiver = null): array
+    {
+        [$parent, $control] = self::pair();
+        $stream = new Stream($parent);
+        $stream->write($config . "\n");
+        $worker = Worker::fromDescriptors(static fn(int $fd) => match ($fd) {
+            3 => $control,
+            4 => $receiver ?? throw new \ErrorException('Socket channel unavailable.'),
+        });
+
+        return [$worker, $stream];
+    }
+
+    /**
+     * @return array{resource, resource}
+     */
+    private static function pair(): array
+    {
+        $pair = stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: 0);
+        \assert(isset($pair[0], $pair[1]));
+
+        return [$pair[0], $pair[1]];
+    }
+
+    private static function noDelay(Socket $socket): bool
+    {
+        $stream = \Closure::bind(static fn() => $socket->stream, null, Socket::class)();
+        \assert(\is_resource($stream));
+        $raw = socket_import_stream($stream);
+        \assert($raw !== false);
+
+        return socket_get_option($raw, SOL_TCP, TCP_NODELAY) !== 0;
+    }
+}

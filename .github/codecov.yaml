@@ -37,6 +37,12 @@ component_management:
         - packages/cache/src/**
       flag_regexes:
         - '^cache$'
+    - component_id: cluster
+      name: thesis/cluster
+      paths:
+        - packages/cluster/src/**
+      flag_regexes:
+        - '^cluster$'
     - component_id: dispatcher
       name: thesis/dispatcher
       paths:

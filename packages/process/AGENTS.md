@@ -16,6 +16,9 @@
 - A worker must receive EOF when the last owner closes the other end of its socket. Mask unrelated inherited
   descriptors, including the other end of the worker's own socket and the sockets of its siblings.
   Opening `php://fd/3` duplicates fd 3. Closing that PHP stream leaves the inherited descriptor open until exit.
+- Check a descriptor link with `readlink()` when `lstat()` fails. Infection's file wrapper calls
+  `is_readable()` before `lstat()`, which hides live socket and pipe descriptors in `/dev/fd` on Linux.
+  A worker that inherits both ends of its control socket waits for EOF forever.
 - PHP 8.6 remaps descriptors in descriptor-spec order. When a target overlaps a temporary source for a later
   mapping, it can overwrite that source. The sparse-descriptor test checks that each target gets its own stream.
   Scanning and spawning must run together without suspension or a stream wrapper that opens another descriptor.

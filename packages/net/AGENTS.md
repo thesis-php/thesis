@@ -77,8 +77,14 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `Mutex::acquire()` instead of a flag and a channel took 1584 ns instead of 1378 ns for a 64-byte Unix
   socket write and peer read with one writer, and 2702 ns instead of 2932 ns with two writers
   (nine runs on PHP 8.6.0 aarch64 without OPcache). The mutex owns the queue and cancellation during handover.
-- PHP streams, not ext-sockets: TLS exists only for streams. ext-sockets is optional, only to read `SO_ERROR`
-  of a failed connect (`Connector::socketError()`); a plain read reset has no message since PHP raises none.
+- Keep TCP I/O on PHP streams so sockets can start TLS. Optional ext-sockets reads `SO_ERROR`
+  on a failed connect (`Connector::socketError()`) and passes sockets between processes in `SocketChannel`.
+  A plain read reset has no message since PHP raises none.
+- Send an accepted TCP socket before the first read, write or TLS handshake. Pass the stream with
+  `SCM_RIGHTS` and one byte per socket. Receive with a one-byte buffer so separate messages stay separate.
+  Check both `MSG_CTRUNC` and the descriptor count. On Linux, alignment can fit two descriptors in
+  `socket_cmsg_space(SOL_SOCKET, SCM_RIGHTS, 1)`. In PHP 8.6, `socket_recvmsg()` sets the global
+  `socket_last_error()` on an empty channel while `socket_last_error($channel)` can still be zero.
 - A DNS stub resolver of our own instead of `gethostbyname()`/`dns_get_record()` (they block the event loop).
   It lives here, not in a `dns` package: it needs sockets, and sockets need it. A UDP socket per query (random port).
   Owner names of answers are not checked (CNAME chains are trusted to the recursive server), so compression pointers

@@ -20,7 +20,6 @@
 - **I/O.** Revisit an in-memory pipe when a producer needs to feed a reader. Wait for space before
   accepting a whole write so cancellation delivers nothing and writes cannot interleave. Propagate
   writer failures to the reader and wake blocked writers when the reader closes.
-- **Processes.** Pass sockets between processes in `net` for a multi-process server in `cluster`.
 - **Storage.** Add Redis with RESP3, pub/sub, a cache, distributed locks and rate limiting.
   Add `mysql` before extracting a shared SQL API. Compare the HTTP and Postgres pools before sharing one.
 - **Protocol clients.** Document common patterns for framing, reconnects, DSNs, errors and test services.

@@ -436,9 +436,9 @@ only for an allowed origin and method. The handler remains responsible for autho
 The server constructor takes a `Config` and the request handler and does no I/O.
 Pass an integer port to listen on `127.0.0.1`. With `new Config(0)`, the OS chooses the port.
 To specify the address, pass a string such as `'0.0.0.0:8080'` or `'[::1]:8080'`, or pass an `InetAddress`.
-Import `TcpEndpoint`, `UnixEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
+Import `TcpEndpoint`, `UnixEndpoint`, `AcceptorEndpoint` and `TrustedProxy` from `Thesis\Http\Server\Config`.
 For Unix, pass an absolute socket path such as `'/run/app.sock'`. Use `UnixEndpoint` for a relative path.
-Both endpoint types let you set `backlog`, which defaults to 511. `TcpEndpoint` also takes `reusePort` and `noDelay`.
+TCP and Unix endpoints let you set `backlog`, which defaults to 511. `TcpEndpoint` also takes `reusePort` and `noDelay`.
 
 `$server->start($group)` binds the endpoint and returns once the server is ready. A bind failure throws
 `Thesis\Net\ListenFailed` from `start()`. With TCP port zero, `$server->address` gives the assigned port.
@@ -457,6 +457,12 @@ The server binds every endpoint before accepting requests. If a bind fails, it r
 opened by that start. Read the bound addresses from `$server->addresses` in configuration order.
 `$server->address` gives the first listener's address. Each listener emits its own lifecycle events.
 Stopping the server closes all listeners before waiting for active exchanges under one shutdown deadline.
+
+To receive sockets from another source, pass a factory to `AcceptorEndpoint`. Each call must return
+a fresh, open `Thesis\Net\Acceptor`. The server calls the factory during `start()` and takes ownership
+of its result. If a factory throws, `start()` closes the listeners opened so far and rethrows the error.
+You can retry if the factory can open another acceptor. While a factory is running, another
+`start()` or `stop()` throws `LogicException`.
 
 Call `$server->stop()` from a task outside the server to stop accepting clients and wait for shutdown.
 Request handlers and server event subscribers run in tasks that shutdown must wait for.
@@ -486,6 +492,33 @@ the decoder has consumed the terminating chunk and all its trailers.
 To serve one TCP port from several processes on Linux, set `reusePort: true` on each `TcpEndpoint`.
 The kernel distributes new connections among the workers. Each keep-alive connection stays with the
 worker that accepted it.
+
+With `thesis/cluster`, a worker can receive sockets from the parent process.
+Inside the worker's `async()` group, start the server before signalling readiness.
+
+```php
+use Thesis\Cluster\Worker;
+use Thesis\Http\Server;
+use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Config\AcceptorEndpoint;
+
+$worker = Worker::connect();
+$endpoint = new AcceptorEndpoint(
+    factory: $worker->listen(...),
+    maxConnections: 1024,
+);
+$server = new Server(new Config($endpoint), $handler);
+$server->start($group);
+
+try {
+    $worker->ready();
+    $worker->awaitStop();
+} finally {
+    $server->stop();
+}
+```
+
+Each worker enforces its own connection limit and runs the TLS handshake when configured.
 
 On a dedicated host with one worker per available CPU, try pinning each worker to a different CPU
 if the workers spend time waiting to run. For example, start one worker with
@@ -585,8 +618,8 @@ $server = new Server($config, $handler, dispatcher: new Dispatcher([new Log($log
 
 ### Behind Nginx
 
-Configure one trusted peer on the TCP endpoint. Use the public authority (including a non-default port)
-as the Host sent upstream. For a site at `https://example.com`:
+Configure one trusted peer on the `TcpEndpoint` or `AcceptorEndpoint`. Use the public authority
+(including a non-default port) as the Host sent upstream. This example serves `https://example.com`.
 
 ```php
 $endpoint = new TcpEndpoint(

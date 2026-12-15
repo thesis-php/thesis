@@ -22,7 +22,7 @@ return new Manifest(
     ],
     requireDev: [
         new Dependency('ext-intl', purpose: 'Converts internationalized DNS names to ASCII.'),
-        new Dependency('ext-sockets', purpose: 'Reads socket errors after failed connections.'),
+        new Dependency('ext-sockets', purpose: 'Passes TCP sockets between processes and reads connection errors.'),
         new Dependency('testo/assert', '^0.1.17'),
         new Dependency('testo/test', '^0.1.8'),
         new Dependency('testo/testo', '^0.10.29'),
@@ -30,7 +30,7 @@ return new Manifest(
     ],
     suggest: [
         'ext-intl' => 'To resolve internationalized host names (Пример.test)',
-        'ext-sockets' => 'To report why a connection failed (refused, unreachable) instead of a generic message',
+        'ext-sockets' => 'To pass TCP sockets between processes with SocketChannel and report connection errors',
     ],
     optional: ['ext-intl', 'ext-sockets'],
     requireFullMsi: true,

@@ -31,6 +31,7 @@ final class ServerTest
     {
         $server = listen('127.0.0.1', 0);
 
+        Assert::instanceOf($server, Acceptor::class);
         Assert::instanceOf($server->address, InetAddress::class);
         Assert::true($server->address->port > 0);
         $server->close();

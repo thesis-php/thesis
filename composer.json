@@ -56,6 +56,7 @@
         "ext-filter": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
+        "ext-sockets": "*",
         "ext-uri": "*",
         "composer-runtime-api": "^2.2",
         "internal/container": "^1.1",
@@ -70,7 +71,6 @@
         "ext-intl": "*",
         "ext-posix": "*",
         "ext-simplexml": "*",
-        "ext-sockets": "*",
         "ext-tokenizer": "*",
         "ext-zlib": "*",
         "amphp/http-server": "^3.4",
@@ -103,6 +103,7 @@
         "thesis/async": "0.1.x-dev",
         "thesis/async-trace": "0.1.x-dev",
         "thesis/cache": "0.1.x-dev",
+        "thesis/cluster": "0.1.x-dev",
         "thesis/demo": "0.1.x-dev",
         "thesis/dispatcher": "0.4.x-dev",
         "thesis/exceptionally": "0.5.x-dev",
@@ -124,6 +125,7 @@
     "autoload": {
         "psr-4": {
             "Thesis\\": [
+                "packages/cluster/src/",
                 "packages/dispatcher/src/",
                 "packages/exceptionally/src/",
                 "packages/logger/src/",
@@ -177,6 +179,7 @@
     "autoload-dev": {
         "psr-4": {
             "Thesis\\": [
+                "packages/cluster/tests/",
                 "packages/dispatcher/tests/",
                 "packages/exceptionally/tests/",
                 "packages/logger/tests/",
@@ -212,6 +215,7 @@
             "packages/async/tests/helpers.php",
             "packages/async-trace/tests/helpers.php",
             "packages/cache/tests/helpers.php",
+            "packages/cluster/tests/Cluster/helpers.php",
             "packages/exceptionally/tests/Exceptionally/helpers.php",
             "packages/http/tests/Internal/Http1/helpers.php",
             "packages/http/tests/helpers.php",

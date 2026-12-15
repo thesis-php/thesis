@@ -37,6 +37,7 @@ jobs:
           PACKAGES: |
             async
             cache
+            cluster
             dispatcher
             exceptionally
             formatter

@@ -1,0 +1,163 @@
+<!-- #region title -->
+# Thesis Cluster
+<!-- #endregion title -->
+
+<!-- #region description -->
+Run a TCP server across worker processes with round robin or port sharing.
+<!-- #endregion description -->
+
+<!-- #region badges -->
+[![PHP](https://img.shields.io/packagist/dependency-v/thesis/cluster/php)](https://packagist.org/packages/thesis/cluster)
+[![Release](https://img.shields.io/github/v/release/thesis-php/cluster)](https://github.com/thesis-php/cluster/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/cluster/blob/main/LICENSE)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
+[![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=cluster)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/cluster/src)
+[![Mutation score](https://img.shields.io/endpoint?url=https%3A%2F%2Fbadge-api.stryker-mutator.io%2Fgithub.com%2Fthesis-php%2Fthesis%2Fmain%3Fmodule%3Dcluster)](https://dashboard.stryker-mutator.io/reports/github.com/thesis-php/thesis/main?module=cluster)
+<!-- #endregion badges -->
+
+<!-- #region repository -->
+[Documentation](https://thesis-php.github.io/thesis/cluster/)
+
+> This read-only repository mirrors
+> [`packages/cluster`](https://github.com/thesis-php/thesis/tree/main/packages/cluster).
+> Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
+>
+> [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
+> · [Contributing](CONTRIBUTING.md)
+<!-- #endregion repository -->
+
+Start four workers on one TCP port. Each new connection goes to the next worker in turn.
+One worker handles every request on that connection, including HTTP keep-alive requests.
+
+```php
+use Thesis\Cluster;
+use Thesis\Cluster\Distribution;
+use Thesis\Net\InetAddress;
+
+$cluster = new Cluster(
+    bind: new InetAddress('127.0.0.1', 8080),
+    command: [PHP_BINARY, __DIR__ . '/worker.php'],
+    workers: 4,
+    distribution: Distribution::RoundRobin,
+);
+```
+
+## Installation
+
+```sh
+composer require thesis/cluster
+```
+
+For the HTTP example, install `thesis/http-server` too. Both scripts load Composer's autoloader.
+
+## Parent process
+
+Add this to the script above. Have your process manager send the shutdown signal to the parent.
+
+```php
+use Thesis\Async\Group;
+use function Thesis\Async\async;
+use function Thesis\Async\awaitShutdownSignal;
+
+async(static function (Group $group) use ($cluster) {
+    $cluster->start($group);
+    awaitShutdownSignal();
+    $cluster->stop();
+});
+```
+
+`start()` waits until all workers have called `ready()`. Pass port zero to let the OS pick a port.
+Use `$cluster->address` for the bound address while the cluster is running.
+
+## HTTP worker
+
+In `worker.php`, give the server the worker's listener. Each worker runs its own application.
+A connection limit on the endpoint applies separately to each worker.
+
+```php
+use Thesis\Async\Group;
+use Thesis\Cluster\Worker;
+use Thesis\Http\Server;
+use Thesis\Http\Server\Config;
+use Thesis\Http\Server\Config\AcceptorEndpoint;
+use Thesis\Http\Server\Response;
+use function Thesis\Async\async;
+
+async(static function (Group $group) {
+    $worker = Worker::connect();
+    $endpoint = new AcceptorEndpoint($worker->listen(...));
+    $server = new Server(
+        config: new Config($endpoint),
+        handler: static fn() => Response::text('Hello!'),
+    );
+
+    $server->start($group);
+
+    try {
+        $worker->ready();
+        $worker->awaitStop();
+    } finally {
+        $server->stop();
+    }
+});
+```
+
+For another TCP protocol, call `$worker->listen()` once and use the returned
+`Thesis\Net\Acceptor` in your own
+[accept loop](https://thesis-php.dev/net/#accepting-connections). Start the loop in the worker's group,
+call `ready()`, then wait for `awaitStop()` before closing the listener and draining active connections.
+The zero-based `$worker->index` identifies this process within the cluster.
+
+## Distribution
+
+Change only `distribution` in the parent to switch between the two policies.
+
+- `Distribution::RoundRobin` (default) assigns successive connections in order. The parent accepts TCP sockets
+  and passes them to workers. This evens out the initial connection counts for long-lived clients.
+  The parent waits when the next worker's queue is full, which can slow down new connections for all workers.
+- `Distribution::ReusePort` lets the OS choose a worker. Each worker accepts connections on its own listener.
+  This avoids a central accept loop when clients connect frequently. The OS must support sharing the port.
+
+Neither policy moves established connections. The workers handle application traffic and TLS directly.
+With `pinWorkers: true`, the parent assigns one available CPU to each worker, in the order returned by
+[`pcntl_getcpuaffinity()`](https://www.php.net/pcntl_getcpuaffinity). Pinning defaults to off.
+It requires CPU affinity support and at least as many available CPUs as workers.
+
+## Shutdown and failures
+
+The command starts a fresh process per worker. Leave descriptor 3 for control and descriptor 4 for socket transfers.
+Standard input, output and error remain available to the application.
+
+A failed start releases the workers and allows a retry. After a successful start, any unexpected worker exit
+fails the owning group, even with exit code zero. Start a new cluster to replace it.
+
+Call `stop()` while the group is active. It requests shutdown and waits for the workers to exit.
+Use [`timeout()`](https://thesis-php.dev/async/) to bound startup or shutdown.
+When the group ends, it kills and reaps any remaining workers.
+
+## Logging
+
+The cluster writes no logs of its own. In the parent, log readiness after `start()` and a clean shutdown
+after `stop()`. Catch failures around the whole group so an unexpected worker exit reaches the same logger
+as a startup failure. This example uses a [PSR-3 logger](https://www.php-fig.org/psr/psr-3/)
+such as [Thesis Logger](https://thesis-php.dev/logger/).
+
+```php
+try {
+    async(static function (Group $group) use ($cluster, $logger) {
+        $cluster->start($group);
+        $logger->info('Cluster ready on {address}', [
+            'address' => (string) $cluster->address,
+        ]);
+        awaitShutdownSignal();
+        $cluster->stop();
+        $logger->info('Cluster stopped');
+    });
+} catch (Throwable $error) {
+    $logger->error('Cluster failed', ['exception' => $error]);
+    throw $error;
+}
+```
+
+In a worker, include `$worker->index` and the process ID in the log context. Configure HTTP access logs
+in the worker's server so each request is recorded by the process handling it.

@@ -1,0 +1,21 @@
+# Cluster
+
+## Invariants that must not be broken
+
+- The supervisor owns every worker through `Thesis\Process`. Wait for every worker to start its application.
+  A failed start releases the listener and all children before the caller retries.
+- Descriptor 3 carries startup and shutdown. Round robin uses descriptor 4 for TCP sockets only.
+  A read on a stream carrying descriptors can discard them. A worker at its connection limit must still
+  receive the stop request.
+- Each new connection goes to one worker for its lifetime. After a handoff the parent closes its own copy
+  even when the send fails or is cancelled. Never read application data in the parent.
+
+## Decisions
+
+- Use the same `Net\Acceptor` contract for both policies. Keep protocol handling, TLS, connection limits
+  and graceful draining in the worker's server. The cluster has no runtime dependency on HTTP.
+- Rejected: forking the process that runs the event loop. Launch a fresh command per worker to avoid
+  sharing watchers or other applications' descriptors.
+- Pinning is independent of the distribution policy. Use the actual CPU IDs allowed to the process.
+- Exercise the worker protocol with Unix socket pairs in the test process as well as real children.
+  Coverage and mutation testing only see the code that runs in the test process.

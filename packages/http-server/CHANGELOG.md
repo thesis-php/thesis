@@ -119,7 +119,7 @@ Install `thesis/http-server` to use the server.
 - Read streaming bodies incrementally or collect a whole unread payload. Replayable bodies can open independent readers.
 - Intercept server exchanges with `Server\Middleware`.
   Pass an iterable to `Server\Middleware\Pipeline::wrap()` to run ordered middleware and retry after the next handler returns or throws.
-- Serve multiple TCP or Unix endpoints with one `Server`, with TLS and connection limits per endpoint.
+- Serve TCP, Unix and custom `AcceptorEndpoint` listeners with one `Server`, with TLS and limits per endpoint.
   Start listening with `Server::start($group)` and wait for active exchanges with `stop()`.
 - Serve TCP and Unix connections concurrently with a bounded number of open sockets.
 - Stream HTTP/1 requests and responses with fixed-length and chunked bodies, trailers and keep-alive.

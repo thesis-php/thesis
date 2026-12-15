@@ -113,6 +113,23 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     }
 
     /**
+     * @internal
+     * @return resource the TCP stream to pass to another process with {@see SocketChannel::send()}
+     * @throws SocketClosed if the socket is closed
+     * @throws \LogicException if the socket uses TLS or is a Unix socket
+     */
+    public function streamForTransfer(): mixed
+    {
+        $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
+
+        if ($this->tlsStarted || !$this->localAddress instanceof InetAddress) {
+            throw new \LogicException('Only plaintext TCP sockets can be passed between processes.');
+        }
+
+        return $stream;
+    }
+
+    /**
      * Reads that find bytes every time still yield to the event loop now and then,
      * so a peer that never pauses does not starve the other tasks.
      */
