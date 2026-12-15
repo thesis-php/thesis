@@ -1,4 +1,1 @@
-{
-    "php-64bit": "Stores cache expiry times in integer nanoseconds.",
-    "thesis/async": "Coordinates concurrent callers loading the same key."
-}
+{}

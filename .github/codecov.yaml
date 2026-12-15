@@ -37,6 +37,12 @@ component_management:
         - packages/cache/src/**
       flag_regexes:
         - '^cache$'
+    - component_id: cache-local
+      name: thesis/cache-local
+      paths:
+        - packages/cache-local/src/**
+      flag_regexes:
+        - '^cache-local$'
     - component_id: cluster
       name: thesis/cluster
       paths:

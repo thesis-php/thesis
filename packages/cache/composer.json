@@ -1,12 +1,10 @@
 {
     "name": "thesis/cache",
-    "description": "Pluggable fiber-safe caching with stampede protection.",
+    "description": "A common cache interface for loading values on demand, prefixing keys and disabling caching.",
     "keywords": [
         "php",
-        "async",
         "cache",
-        "lru-cache",
-        "cache-stampede"
+        "cache-interface"
     ],
     "license": "MIT",
     "type": "library",
@@ -42,14 +40,11 @@
         "security": "https://github.com/thesis-php/thesis/security/policy"
     },
     "require": {
-        "php": "^8.6",
-        "php-64bit": "*",
-        "thesis/async": "^0.1",
-        "thesis/time": "^0.4"
+        "php": "^8.6"
     },
     "autoload": {
         "psr-4": {
-            "Thesis\\Cache\\": "src/"
+            "Thesis\\": "src/"
         }
     },
     "extra": {

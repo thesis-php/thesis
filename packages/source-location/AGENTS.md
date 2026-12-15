@@ -33,7 +33,7 @@
 - Rejected: PHP 8.2 and 8.3. On both versions a closure frame gives `App\{closure}` without its declaration
   location, so the captured function name would differ. Nobody below 8.4 has asked for the package.
 - The name stays `thesis/source-location` with `Thesis\SourceLocation\Location`: the repetition is only in `use`,
-  the code reads `Location`, and the monorepo already has `Thesis\Cache\Cache`. Rejected: `thesis/source`
+  the code reads `Location`. Rejected: `thesis/source`
   (too vague: a data source, an event source), `thesis/location` (reads as geolocation, repeats anyway),
   `thesis/backtrace` and `thesis/callsite` (cover `CallSite::immediate()` but not `Location::ofFunction()`).
 - Extracted from `Internal\location()` of thesis/formatter and `Location`/`caller()` of thesis/dic, which had

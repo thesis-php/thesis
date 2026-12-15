@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Cache\Internal;
+namespace Thesis\Cache\Local\Internal;
 
 /**
- * An entry of `LocalCache` and a node of its list in the order of use.
+ * An entry of `LocalCache`. Only a bounded cache links entries in order of use.
  *
  * @internal
  * @template V
@@ -32,9 +32,4 @@ final class Entry
         public readonly mixed $value,
         public readonly ?int $expiresAt,
     ) {}
-
-    public function hasExpired(int $now): bool
-    {
-        return $this->expiresAt !== null && $this->expiresAt <= $now;
-    }
 }

@@ -87,7 +87,7 @@ For tests that depend on callback order, read `fibers.md`.
   Infection keeps there only the files of one run and deletes them at its end. The caches of PHPStan, Rector
   and PHP CS Fixer (`var/phpstan`, `var/rector`, `var/php-cs-fixer.cache`) live between runs, and `/tmp` dies
   with the container of `--rm`: every run would start cold. Parallel runs only overwrite each other's cache.
-- Rejected: `TextLog` of thesis/async-trace in the tests of the packages built on async (cache, io, net, amqp).
+- Rejected: `TextLog` of thesis/async-trace in the tests of packages built on async.
   It fits a test of the scope tree itself: who has cancelled whom, where a task waits. These tests check results
   (values, bytes, frames). io, net and most of amqp run on real time, where the seconds of a line differ
   on every run. On virtual time the log holds the scopes and waits inside the package (for example,

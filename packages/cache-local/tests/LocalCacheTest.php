@@ -7,8 +7,10 @@ namespace Thesis\Cache;
 use Random\Engine\Mt19937;
 use Random\Randomizer;
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Test;
 use Thesis\Async\Group;
+use Thesis\Cache;
 use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use Time\Duration;
@@ -77,6 +79,17 @@ final class LocalCacheTest extends CacheContract
         delay(hours(1000));
 
         Assert::same($cache->get('a'), 1);
+    }
+
+    public function unlimitedCacheDoesNotBuildAnEvictionList(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', 1);
+        $cache->set('b', 2, hours(1));
+        $cache->get('a');
+
+        Assert::null(new \ReflectionProperty(LocalCache::class, 'leastRecentlyUsed')->getValue($cache));
+        Assert::null(new \ReflectionProperty(LocalCache::class, 'mostRecentlyUsed')->getValue($cache));
     }
 
     public function capacityCountsNumericStringKeys(): void
@@ -250,6 +263,69 @@ final class LocalCacheTest extends CacheContract
         Assert::same($cache->get('without ttl'), 2);
     }
 
+    public function deletionCompactsWhenDeadExpiriesOutnumberLiveOnes(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('permanent', 1);
+        $cache->set('first', 1, sec(1));
+        $cache->set('a', 1, hours(1));
+        $cache->set('b', 1, hours(1));
+        $cache->set('c', 1, hours(1));
+
+        $cache->delete('a');
+        $cache->delete('b');
+        Assert::same(self::expiryCount($cache), 4);
+
+        $cache->delete('c');
+        Assert::same(self::expiryCount($cache), 1);
+
+        $cache->delete('first');
+        Assert::same(self::expiryCount($cache), 0);
+        Assert::same($cache->get('permanent'), 1);
+    }
+
+    public function zeroTtlAlsoCompactsTheExpiryHeap(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('first', 1, sec(1));
+        $cache->set('a', 1, hours(1));
+        $cache->set('b', 1, hours(1));
+
+        $cache->set('a', 2, ZERO_DURATION);
+        $cache->set('b', 2, ZERO_DURATION);
+
+        Assert::same(self::expiryCount($cache), 1);
+        Assert::same($cache->get('first'), 1);
+    }
+
+    public function readingAnExpiredKeyReleasesItsLastExpiry(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', 1, sec(1));
+        delay(sec(1));
+
+        Assert::null($cache->get('a'));
+        Assert::same(self::expiryCount($cache), 0);
+    }
+
+    public function countCompactsDeadExpiriesBehindALiveEntryAfterABatchExpires(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', 1, sec(1));
+        $cache->set('b', 1, sec(1));
+        $cache->set('live', 1, sec(2));
+        $cache->set('c', 1, hours(1));
+        $cache->set('d', 1, hours(1));
+        $cache->delete('c');
+        $cache->delete('d');
+
+        delay(sec(1));
+        Assert::same(\count($cache), 1);
+        Assert::same(self::expiryCount($cache), 1);
+        delay(sec(1));
+        Assert::same(\count($cache), 0);
+    }
+
     public function entriesExpireAfterHeapIsRebuilt(): void
     {
         $cache = new LocalCache();
@@ -357,7 +433,9 @@ final class LocalCacheTest extends CacheContract
         Assert::null($reference->get());
     }
 
-    public function loadSeesTheValueStoredWhileTheExpiredValueIsFreed(): void
+    #[DataSet([false])]
+    #[DataSet([true])]
+    public function readSeesTheValueStoredWhileTheExpiredValueIsFreed(bool $load): void
     {
         $cache = new LocalCache();
         $cache->set('a', new class {
@@ -368,13 +446,13 @@ final class LocalCacheTest extends CacheContract
         }, sec(1));
         delay(sec(1));
 
-        $value = async(static function (Group $group) use ($cache) {
+        $value = async(static function (Group $group) use ($cache, $load) {
             $group->task(static function () use ($cache) {
                 delay(ms(1));
                 $cache->set('a', 'fresh');
             });
 
-            return $cache->getOrCompute('a', static fn() => 'computed');
+            return $load ? $cache->getOrCompute('a', static fn() => 'computed') : $cache->get('a');
         });
 
         Assert::same($value, 'fresh');
@@ -445,6 +523,17 @@ final class LocalCacheTest extends CacheContract
 
         Assert::same($cache->get('a'), 3);
         Assert::count($cache, 1);
+    }
+
+    /**
+     * @param LocalCache<mixed> $cache
+     */
+    private static function expiryCount(LocalCache $cache): int
+    {
+        $heap = new \ReflectionProperty(LocalCache::class, 'expiries')->getValue($cache);
+        \assert($heap instanceof \Countable);
+
+        return \count($heap);
     }
 
     /**

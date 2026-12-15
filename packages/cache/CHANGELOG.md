@@ -9,9 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The `Cache` interface uses `Time\Duration` for TTLs. `LocalCache` evicts the least recently used entries
-  and expires entries lazily.
+- The `Thesis\Cache` interface uses `Time\Duration` for TTLs.
 - `Cache::getOrCompute()` loads missing values with a fixed TTL or a TTL derived from the computed value.
-  In `LocalCache`, concurrent misses and writes take turns per key.
 - `PrefixCache` prefixes cache keys. `NullCache` never stores values.
-- `LocalCache` implements `Countable` and counts only unexpired entries.

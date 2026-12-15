@@ -37,6 +37,7 @@ jobs:
           PACKAGES: |
             async
             cache
+            cache-local
             cluster
             dispatcher
             exceptionally

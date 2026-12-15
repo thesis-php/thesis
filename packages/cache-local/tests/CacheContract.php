@@ -6,9 +6,10 @@ namespace Thesis\Cache;
 
 use Testo\Assert;
 use Testo\Data\DataSet;
+use Thesis\Cache;
 use Time\Duration;
 use function Thesis\Async\delay;
-use function Thesis\Cache\Tests\thrown;
+use function Thesis\Cache\Local\Tests\thrown;
 use function Thesis\Time\multiply;
 use function Thesis\Time\ns;
 use function Thesis\Time\sec;

@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Cache;
 
 use Thesis\Async\KeyedMutex;
-use Thesis\Cache\Internal\Entry;
-use Thesis\Cache\Internal\Expiries;
-use Thesis\Cache\Internal\Expiry;
-use Thesis\Cache\Internal\Missing;
+use Thesis\Cache;
+use Thesis\Cache\Local\Internal\Entry;
 use Time\Duration;
 use function Thesis\Async\now;
 use function Thesis\Async\synchronizedKey;
@@ -46,11 +44,11 @@ final class LocalCache implements Cache, \Countable
     private ?Entry $mostRecentlyUsed = null;
 
     /**
-     * Dead nodes are discarded at the top or during a rebuild.
+     * Negated deadlines give earlier entries higher priority. A queued expiry must not keep its value alive.
      *
-     * @var Expiries<V>
+     * @var \SplPriorityQueue<int, \WeakReference<Entry<V>>>
      */
-    private Expiries $expiries;
+    private \SplPriorityQueue $expiries;
 
     private int $entriesWithTtl = 0;
 
@@ -60,46 +58,51 @@ final class LocalCache implements Cache, \Countable
     public function __construct(
         private readonly ?int $capacity = null,
     ) {
-        $this->expiries = new Expiries();
+        $this->expiries = new \SplPriorityQueue();
         $this->mutex = new KeyedMutex();
     }
 
     public function get(string $key, mixed $default = null): mixed
     {
-        $entry = $this->entries[$key] ?? null;
+        $entry = $this->find($key);
 
-        while ($entry !== null && $entry->hasExpired(toNs(now()))) {
-            $this->remove($entry);
-            // The destructor may suspend and let another task fill the key before we report a miss.
-            unset($entry);
-            $entry = $this->entries[$key] ?? null;
+        return $entry === null ? $default : $entry->value;
+    }
+
+    /**
+     * @return ?Entry<V>
+     */
+    private function find(string $key): ?Entry
+    {
+        while (($entry = $this->entries[$key] ?? null) !== null) {
+            if ($entry->expiresAt !== null && $entry->expiresAt <= toNs(now())) {
+                $this->remove($entry);
+                // The destructor may suspend and let another task fill the key before we report a miss.
+                unset($entry);
+
+                continue;
+            }
+
+            if ($this->capacity !== null && $entry !== $this->mostRecentlyUsed) {
+                $this->unlink($entry);
+                $this->link($entry);
+            }
+
+            return $entry;
         }
 
-        if ($entry === null) {
-            return $default;
-        }
-
-        if ($entry !== $this->mostRecentlyUsed) {
-            $this->unlink($entry);
-            $this->link($entry);
-        }
-
-        return $entry->value;
+        return null;
     }
 
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
-        $value = $this->get($key, Missing::Value);
-
-        if ($value !== Missing::Value) {
-            return $value;
+        if (($entry = $this->find($key)) !== null) {
+            return $entry->value;
         }
 
         return synchronizedKey($this->mutex, $key, function () use ($key, $compute, $ttl) {
-            $value = $this->get($key, Missing::Value);
-
-            if ($value !== Missing::Value) {
-                return $value;
+            if (($entry = $this->find($key)) !== null) {
+                return $entry->value;
             }
 
             $value = $compute($key);
@@ -123,17 +126,20 @@ final class LocalCache implements Cache, \Countable
      */
     private function store(string $key, mixed $value, ?Duration $ttl): void
     {
-        $now = toNs(now());
-        $expiresAt = $ttl === null ? null : self::expiresAt($now, toNs($ttl));
-        // The entries that leave the cache are held by local variables until store() returns: the destructor
-        // of a value may suspend the fiber, and another set() must not find the cache half-changed.
+        // Keep removed entries until the cache is consistent. Their destructors may suspend the fiber.
+        $expiresAt = null;
+
+        if ($ttl !== null || !$this->expiries->isEmpty()) {
+            $now = toNs(now());
+            $expiresAt = $ttl === null ? null : self::expiresAt($now, toNs($ttl));
+            $expired = $this->dropExpired($now);
+        }
+
         $replaced = $this->entries[$key] ?? null;
 
         if ($replaced !== null) {
             $this->remove($replaced);
         }
-
-        $expired = $this->dropExpired($now);
 
         if ($expiresAt === false) {
             return;
@@ -141,24 +147,22 @@ final class LocalCache implements Cache, \Countable
 
         $entry = new Entry($key, $value, $expiresAt);
         $this->entries[$key] = $entry;
-        $this->link($entry);
 
         if ($expiresAt !== null) {
-            $this->expiries->insert(new Expiry($expiresAt, \WeakReference::create($entry)));
+            $this->expiries->insert(\WeakReference::create($entry), -$expiresAt);
+            ++$this->entriesWithTtl;
         }
 
-        $evicted = null;
+        if ($this->capacity === null) {
+            return;
+        }
 
-        if ($this->capacity !== null && \count($this->entries) > $this->capacity) {
+        $this->link($entry);
+
+        if (\count($this->entries) > $this->capacity) {
             $evicted = $this->leastRecentlyUsed;
             \assert($evicted !== null);
             $this->remove($evicted);
-        }
-
-        // Frees the memory of the dead nodes of the heap: when and whether it is rebuilt changes no entry.
-        // @infection-ignore DecrementInteger, IncrementInteger, GreaterThan, GreaterThanNegotiation, MethodCallRemoval
-        if ($this->expiries->count() > 2 * $this->entriesWithTtl) {
-            $this->rebuildExpiries();
         }
     }
 
@@ -183,7 +187,9 @@ final class LocalCache implements Cache, \Countable
      */
     public function count(): int
     {
-        $expired = $this->dropExpired(toNs(now()));
+        if (!$this->expiries->isEmpty()) {
+            $expired = $this->dropExpired(toNs(now()));
+        }
 
         return \count($this->entries);
     }
@@ -207,7 +213,22 @@ final class LocalCache implements Cache, \Countable
      */
     private function remove(Entry $entry): void
     {
-        $this->unlink($entry);
+        $this->detach($entry);
+
+        if ($entry->expiresAt !== null) {
+            $this->compactExpiries(removed: 1);
+        }
+    }
+
+    /**
+     * @param Entry<V> $entry
+     */
+    private function detach(Entry $entry): void
+    {
+        if ($this->capacity !== null) {
+            $this->unlink($entry);
+        }
+
         unset($this->entries[$entry->key]);
     }
 
@@ -226,12 +247,6 @@ final class LocalCache implements Cache, \Countable
         }
 
         $this->mostRecentlyUsed = $entry;
-
-        // only decides when the heap of expiries is rebuilt, see set()
-        // @infection-ignore NotIdentical, Increment
-        if ($entry->expiresAt !== null) {
-            ++$this->entriesWithTtl;
-        }
     }
 
     /**
@@ -257,20 +272,19 @@ final class LocalCache implements Cache, \Countable
 
         $entry->newer = null;
         $entry->olderKey = null;
-
-        // only decides when the heap of expiries is rebuilt, see set()
-        // @infection-ignore NotIdentical, Decrement
-        if ($entry->expiresAt !== null) {
-            --$this->entriesWithTtl;
-        }
     }
 
     /**
-     * @param Entry<V> $entry
+     * A removed entry may still be alive in store() until its replacement is in place.
+     *
+     * @param \WeakReference<Entry<V>> $reference
+     * @return ?Entry<V>
      */
-    private function isCached(Entry $entry): bool
+    private function queuedEntry(\WeakReference $reference): ?Entry
     {
-        return ($this->entries[$entry->key] ?? null) === $entry;
+        $entry = $reference->get();
+
+        return $entry !== null && ($this->entries[$entry->key] ?? null) === $entry ? $entry : null;
     }
 
     /**
@@ -280,32 +294,49 @@ final class LocalCache implements Cache, \Countable
     {
         $dropped = [];
 
-        while (!$this->expiries->isEmpty() && $this->expiries->top()->at <= $now) {
-            $entry = $this->expiries->extract()->entry->get();
+        while (!$this->expiries->isEmpty()) {
+            /** @var \WeakReference<Entry<V>> */
+            $reference = $this->expiries->top();
+            $entry = $this->queuedEntry($reference);
 
-            if ($entry !== null && $this->isCached($entry)) {
-                $this->remove($entry);
+            if ($entry !== null && $entry->expiresAt > $now) {
+                break;
+            }
+
+            $this->expiries->extract();
+
+            if ($entry !== null) {
+                $this->detach($entry);
                 $dropped[] = $entry;
             }
+        }
+
+        if ($dropped !== []) {
+            $this->compactExpiries(removed: \count($dropped));
         }
 
         return $dropped;
     }
 
-    private function rebuildExpiries(): void
+    private function compactExpiries(int $removed): void
     {
-        /** @var Expiries<V> */
-        $expiries = new Expiries();
+        $this->entriesWithTtl -= $removed;
 
-        foreach ($this->expiries as $expiry) {
-            $entry = $expiry->entry->get();
-
-            if ($entry !== null && $this->isCached($entry)) {
-                $expiries->insert($expiry);
-            }
+        if ($this->expiries->count() <= 2 * $this->entriesWithTtl) {
+            return;
         }
 
-        $this->expiries = $expiries;
+        $old = $this->expiries;
+        $this->expiries = new \SplPriorityQueue();
+
+        foreach ($old as $reference) {
+            $entry = $this->queuedEntry($reference);
+
+            if ($entry !== null) {
+                \assert($entry->expiresAt !== null);
+                $this->expiries->insert($reference, -$entry->expiresAt);
+            }
+        }
     }
 
     private function __clone() {}

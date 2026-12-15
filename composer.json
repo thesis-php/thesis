@@ -103,6 +103,7 @@
         "thesis/async": "0.1.x-dev",
         "thesis/async-trace": "0.1.x-dev",
         "thesis/cache": "0.1.x-dev",
+        "thesis/cache-local": "0.1.x-dev",
         "thesis/cluster": "0.1.x-dev",
         "thesis/demo": "0.1.x-dev",
         "thesis/dispatcher": "0.4.x-dev",
@@ -125,6 +126,7 @@
     "autoload": {
         "psr-4": {
             "Thesis\\": [
+                "packages/cache/src/",
                 "packages/cluster/src/",
                 "packages/dispatcher/src/",
                 "packages/exceptionally/src/",
@@ -134,7 +136,7 @@
             "Thesis\\Amqp\\": "packages/amqp/src/",
             "Thesis\\Async\\": "packages/async/src/",
             "Thesis\\Async\\Trace\\": "packages/async-trace/src/",
-            "Thesis\\Cache\\": "packages/cache/src/",
+            "Thesis\\Cache\\": "packages/cache-local/src/",
             "Thesis\\Formatter\\": "packages/formatter/src/",
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
             "Thesis\\Http\\": [
@@ -179,6 +181,7 @@
     "autoload-dev": {
         "psr-4": {
             "Thesis\\": [
+                "packages/cache/tests/",
                 "packages/cluster/tests/",
                 "packages/dispatcher/tests/",
                 "packages/exceptionally/tests/",
@@ -189,7 +192,7 @@
             "Thesis\\Async\\": "packages/async/tests/",
             "Thesis\\Async\\Benchmarks\\": "packages/async/benchmarks/",
             "Thesis\\Async\\Trace\\": "packages/async-trace/tests/",
-            "Thesis\\Cache\\": "packages/cache/tests/",
+            "Thesis\\Cache\\": "packages/cache-local/tests/",
             "Thesis\\Formatter\\": "packages/formatter/tests/",
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",
             "Thesis\\Http\\": [
@@ -215,6 +218,7 @@
             "packages/async/tests/helpers.php",
             "packages/async-trace/tests/helpers.php",
             "packages/cache/tests/helpers.php",
+            "packages/cache-local/tests/helpers.php",
             "packages/cluster/tests/Cluster/helpers.php",
             "packages/exceptionally/tests/Exceptionally/helpers.php",
             "packages/http/tests/Internal/Http1/helpers.php",

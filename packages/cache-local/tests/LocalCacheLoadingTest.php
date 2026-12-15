@@ -15,7 +15,7 @@ use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
-use function Thesis\Cache\Tests\thrown;
+use function Thesis\Cache\Local\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;

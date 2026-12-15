@@ -14,7 +14,7 @@ must verify that the object does not need the cycle collector.
 - Where cycles come from: a non-static closure (it captures `$this`) kept by the object itself or by what it owns,
   a callback of the loop that references its owner, a child that holds its parent, a fiber whose stack holds
   the fiber (`agents/fibers.md`).
-- A link back is not a strong reference: a key (`Entry::$olderKey` in thesis/cache), a `\WeakReference`
+- A link back is not a strong reference: a key (`Entry::$olderKey` in thesis/cache-local), a `\WeakReference`
   or a `\WeakMap`. A cycle that must exist while the object is in use is cut by an operation that always runs
   (`close()` in `finally`, as `Internal\Scope` of thesis/async), and a test covers every way out of it.
 - Every class that holds other objects or callbacks has a test for each way its objects go: create, walk the path,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
+use Thesis\Cache;
 use Time\Duration;
 
 /**

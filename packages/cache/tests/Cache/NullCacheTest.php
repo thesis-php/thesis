@@ -6,13 +6,10 @@ namespace Thesis\Cache;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\TestoPlugin\RandomizeSchedule;
-use Thesis\TestoPlugin\VirtualTime;
+use Time\Duration;
 use function Thesis\Cache\Tests\thrown;
-use function Thesis\Time\hours;
 
 #[Test]
-#[VirtualTime, RandomizeSchedule]
 final class NullCacheTest
 {
     public function getReturnsDefaultAfterSet(): void
@@ -20,7 +17,7 @@ final class NullCacheTest
         $cache = new NullCache();
 
         $cache->set('a', 'value');
-        $cache->set('b', 'value', hours(1));
+        $cache->set('b', 'value', Duration::fromHours(1));
 
         Assert::null($cache->get('a'));
         Assert::same($cache->get('b', 'default'), 'default');
@@ -30,7 +27,7 @@ final class NullCacheTest
     {
         $cache = new NullCache();
 
-        $first = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}", hours(1));
+        $first = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}", Duration::fromHours(1));
         $second = $cache->getOrCompute('42', static fn() => 'another value');
 
         Assert::same($first, 'value of 42');

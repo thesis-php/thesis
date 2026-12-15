@@ -11,6 +11,7 @@ body:
         - thesis/async
         - thesis/async-trace
         - thesis/cache
+        - thesis/cache-local
         - thesis/cluster
         - thesis/demo
         - thesis/dispatcher

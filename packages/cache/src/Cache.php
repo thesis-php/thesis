@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Cache;
+namespace Thesis;
 
-use Thesis\Async\Cancelled;
 use Time\Duration;
 
 /**
  * Stores expiring values under arbitrary string keys. Each backend reports its own storage errors.
- * Remote operations may propagate {@see Cancelled}. A cancelled write may already have reached the store.
+ * A cancelled write may already have reached a remote store.
  *
  * @api
  * @template V
