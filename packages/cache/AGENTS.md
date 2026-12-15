@@ -35,11 +35,14 @@ This package defines the cache interface, provides an in-process cache and prote
   fiber on the same key. Otherwise the load could restore a stale value after invalidation for a whole TTL.
   Cancellation while waiting skips the write. Rejected: shielding writes inside the cache would make an
   unbounded wait uncancellable. The caller can use `shield()`.
-- `LocalCache` keeps a mutex per busy key until its last holder or waiter leaves, including on cancellation.
-  A waiting caller rereads the entry before computing. Rejected: waking all waiters with a `Deferred`.
+- `LocalCache` uses one `KeyedMutex`. On every miss, reread the entry inside `synchronizedKey()` before
+  computing. Another caller may have filled the key while this one waited.
+  Only `set()` and `delete()` use `isLocked()` to skip the lock on a free key. A key reserved for a waiter
+  still counts as locked. Nothing may suspend between the check and completing a direct update.
+  Destructors may suspend once the cache is consistent.
+  Rejected: waking all waiters with a `Deferred`.
   Repeated misses with a zero TTL could overtake a queued writer forever and wake every waiter on each miss.
-- Keep `LocalCache` uncloneable. A shallow copy shares the LRU links and expiry heap. If a load is pending,
-  only the original would remove its queue on completion.
+- Keep `LocalCache` uncloneable. A shallow copy shares the LRU links, expiry heap and mutex.
 
 ## Decisions
 
@@ -53,8 +56,13 @@ This package defines the cache interface, provides an in-process cache and prote
   is shared by callers that need different ones.
 - No `has()`: it races with other fibers, `get()` with a default answers the same question atomically.
 - `LoadingCache` extends `Cache` with `getOrCompute()`. A store can coordinate a load as part of its own
-  protocol and must document which callers it coordinates. `LocalCache` uses its own index so an uncontended
-  miss needs one lookup and ordinary writes need no lock.
+  protocol and must document which callers it coordinates.
+- Let `KeyedMutex` manage the queue for each key. In 12 runs on PHP 8.6 aarch64, replacing a `Load` and
+  `Mutex` per busy key cut the median cost of an uncontended miss without a TTL from 2.64 to 2.27 µs.
+  With `PermitPool::$isLocked`, skipping the lock on a free key cut `set()` without a TTL from 2.16 to
+  0.93 µs and `delete()` from 1.48 to 0.30 µs in 12 paired runs. Keep this shortcut local to `LocalCache`.
+  A wrapped store may suspend during a write. Rejected: checking `isLocked()` to skip the second read on
+  an uncontended miss. The extra branch changed the median cost by less than 1%.
 - `LocallyAtomicCache` adds loading to any `Cache`. It uses `synchronizedKey()` with a concrete `KeyedMutex`
   and rereads misses under the lock. Wrappers over the same keys can share a mutex in one process.
   A shared remote store alone cannot extend that guarantee to other processes.

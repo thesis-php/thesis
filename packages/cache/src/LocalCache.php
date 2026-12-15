@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
+use Thesis\Async\KeyedMutex;
 use Thesis\Cache\Internal\Entry;
 use Thesis\Cache\Internal\Expiries;
 use Thesis\Cache\Internal\Expiry;
-use Thesis\Cache\Internal\Load;
 use Thesis\Cache\Internal\Missing;
 use Time\Duration;
 use function Thesis\Async\now;
-use function Thesis\Async\synchronized;
+use function Thesis\Async\synchronizedKey;
 use function Thesis\Time\toNs;
 
 /**
@@ -26,10 +26,7 @@ use function Thesis\Time\toNs;
  */
 final class LocalCache implements LoadingCache, \Countable
 {
-    /**
-     * @var array<array-key, Load>
-     */
-    private array $loads = [];
+    private readonly KeyedMutex $mutex;
 
     /**
      * A numeric string key becomes an int here: a key is taken from an entry, never from this array.
@@ -64,6 +61,7 @@ final class LocalCache implements LoadingCache, \Countable
         private readonly ?int $capacity = null,
     ) {
         $this->expiries = new Expiries();
+        $this->mutex = new KeyedMutex();
     }
 
     public function get(string $key, mixed $default = null): mixed
@@ -97,15 +95,11 @@ final class LocalCache implements LoadingCache, \Countable
             return $value;
         }
 
-        $busy = isset($this->loads[$key]);
+        return synchronizedKey($this->mutex, $key, function () use ($key, $compute, $ttl) {
+            $value = $this->get($key, Missing::Value);
 
-        return $this->inTurn($key, function () use ($key, $compute, $ttl, $busy) {
-            if ($busy) {
-                $value = $this->get($key, Missing::Value);
-
-                if ($value !== Missing::Value) {
-                    return $value;
-                }
+            if ($value !== Missing::Value) {
+                return $value;
             }
 
             $value = $compute($key);
@@ -117,10 +111,10 @@ final class LocalCache implements LoadingCache, \Countable
 
     public function set(string $key, mixed $value, ?Duration $ttl = null): void
     {
-        if (!isset($this->loads[$key])) {
+        if (!$this->mutex->isLocked($key)) {
             $this->store($key, $value, $ttl);
         } else {
-            $this->inTurn($key, fn() => $this->store($key, $value, $ttl));
+            synchronizedKey($this->mutex, $key, fn() => $this->store($key, $value, $ttl));
         }
     }
 
@@ -170,10 +164,10 @@ final class LocalCache implements LoadingCache, \Countable
 
     public function delete(string $key): void
     {
-        if (!isset($this->loads[$key])) {
+        if (!$this->mutex->isLocked($key)) {
             $this->deleteEntry($key);
         } else {
-            $this->inTurn($key, fn() => $this->deleteEntry($key));
+            synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
         }
     }
 
@@ -192,26 +186,6 @@ final class LocalCache implements LoadingCache, \Countable
         $expired = $this->dropExpired(toNs(now()));
 
         return \count($this->entries);
-    }
-
-    /**
-     * @template T
-     * @param callable(): T $fn
-     * @return T
-     */
-    private function inTurn(string $key, callable $fn): mixed
-    {
-        $load = $this->loads[$key] ??= new Load();
-        ++$load->users;
-
-        try {
-            return synchronized($load->mutex, $fn);
-        } finally {
-            // Keep the queue while the next caller owns a permit but has yet to resume.
-            if (--$load->users === 0) {
-                unset($this->loads[$key]);
-            }
-        }
     }
 
     /**

@@ -52,6 +52,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Guard a critical section in one process with `synchronized()` and a `Semaphore` or `synchronizedKey()` and
   a `KeyedSemaphore`. Their respective subclasses `Mutex` and `KeyedMutex` provide one permit.
+- Check whether a lock is held or reserved for a waiter with `Mutex::$isLocked` or `KeyedMutex::isLocked($key)`.
 - Use `acquire()` to get a `Lock` that any fiber can release without waiting. Dropping the lock releases it too.
 
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.

@@ -12,9 +12,9 @@ use Thesis\Async\Internal\PermitPool;
  * @api
  * @phpstan-sealed Mutex
  */
-readonly class Semaphore
+class Semaphore
 {
-    private PermitPool $pool;
+    protected readonly PermitPool $pool;
 
     /**
      * @param positive-int $permits

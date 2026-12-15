@@ -137,6 +137,14 @@ For a separate limit per key, use `synchronizedKey()` with a `KeyedMutex` or `Ke
 `Mutex` extends `Semaphore` with one permit. `KeyedMutex` extends `KeyedSemaphore` with one permit per key.
 You can pass either mutex wherever its parent is accepted. PHPStan rejects other subclasses of both semaphores.
 
+Read `$mutex->isLocked` on a `Mutex` or call `$mutex->isLocked($key)` on a `KeyedMutex`.
+Both return `true` while any fiber holds the lock, including the caller, or while a waiter has been
+granted the lock but has yet to resume.
+
+Checking the state takes no lock. If your code can suspend before acting on the result,
+use `synchronized()` or `synchronizedKey()`. Nested calls in the same fiber reuse the lock for the same
+mutex and key, even when `isLocked` is `true`.
+
 When a permit needs to outlive a callback, call `acquire()` to get a `Lock`. It takes a free permit without
 checking cancellation. If cancellation interrupts the wait, the caller takes no permit.
 

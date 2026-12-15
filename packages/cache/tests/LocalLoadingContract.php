@@ -242,6 +242,23 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($next, 'fresh');
     }
 
+    final public function deleteCannotOvertakeAWaitingWriter(): void
+    {
+        $cache = $this->createLoadingCache();
+
+        async(static function (Group $group) use ($cache) {
+            $writer = $group->task(static function () use ($cache) {
+                delay(ms(1));
+                $cache->set('a', 'fresh');
+            });
+            $cache->getOrCompute('a', static fn() => delay(sec(1)), ZERO_DURATION);
+            Assert::false($writer->isDone);
+            $cache->delete('a');
+        });
+
+        Assert::same($cache->get('a', 'missing'), 'missing');
+    }
+
     final public function computationMaySetAndDeleteItsKey(): void
     {
         $cache = $this->createLoadingCache();

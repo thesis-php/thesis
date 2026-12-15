@@ -27,6 +27,18 @@ final class MutexTest
         Assert::same(synchronizedKey($mutex, 'a', static fn() => $enter($mutex)), 'nested');
     }
 
+    public function keyedMutexReportsOnlyTheHeldKey(): void
+    {
+        $mutex = new KeyedMutex();
+
+        Assert::false($mutex->isLocked(1));
+        synchronizedKey($mutex, 1, static function () use ($mutex) {
+            Assert::true($mutex->isLocked('1'));
+            Assert::false($mutex->isLocked('01'));
+        });
+        Assert::false($mutex->isLocked('1'));
+    }
+
     public function nestedCallsReuseTheLastAvailablePermit(): void
     {
         $semaphore = new Semaphore(2);
@@ -52,10 +64,13 @@ final class MutexTest
     public function lockReturnsItsPermitOnlyOnce(): void
     {
         $mutex = new Mutex();
+        Assert::false($mutex->isLocked);
         $lock = $mutex->acquire();
 
+        Assert::true($mutex->isLocked);
         Assert::false($lock->isReleased);
         Assert::true($lock->release());
+        Assert::false($mutex->isLocked);
 
         $next = $mutex->acquire();
         Assert::true($lock->isReleased);
@@ -118,21 +133,23 @@ final class MutexTest
 
     public function releaseSkipsAWokenWaiterAndHandsOverOnlyOnePermit(): void
     {
-        $semaphore = new Semaphore(1);
-        async(static function (Group $group) use ($semaphore) {
-            $lock = $semaphore->acquire();
-            $cancelled = $group->task($semaphore->acquire(...));
-            $first = $group->task($semaphore->acquire(...));
-            $second = $group->task($semaphore->acquire(...));
+        $mutex = new Mutex();
+        async(static function (Group $group) use ($mutex) {
+            $lock = $mutex->acquire();
+            $cancelled = $group->task($mutex->acquire(...));
+            $first = $group->task($mutex->acquire(...));
+            $second = $group->task($mutex->acquire(...));
             checkpoint();
             $cancelled->cancel();
             $lock->release();
+            Assert::true($mutex->isLocked);
             Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
 
             $next = $first->await();
             Assert::false($second->isDone);
             $next->release();
             Assert::true($second->await()->release());
+            Assert::false($mutex->isLocked);
         });
     }
 
@@ -229,11 +246,13 @@ final class MutexTest
             $waiter = $group->task(static fn() => $mutex->acquire('0'));
             checkpoint();
             $lock->release();
+            Assert::true($mutex->isLocked('0'));
             $waiter->cancel();
 
             Assert::instanceOf(thrown($waiter->await(...)), TaskCancelled::class);
         });
 
+        Assert::false($mutex->isLocked('0'));
         $pools = new \ReflectionProperty(KeyedSemaphore::class, 'pools');
         Assert::same($pools->getValue($mutex), []);
     }

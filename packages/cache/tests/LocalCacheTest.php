@@ -40,19 +40,6 @@ final class LocalCacheTest extends LocalLoadingContract
         Assert::false(new \ReflectionClass(LocalCache::class)->isCloneable());
     }
 
-    public function releasesTheQueueAfterTheLastCallerLeaves(): void
-    {
-        $cache = new LocalCache();
-
-        async(static function (Group $group) use ($cache) {
-            $group->task(static fn() => $cache->getOrCompute('a', static fn() => delay(sec(1))));
-            delay(ms(1));
-            $cache->delete('a');
-        });
-
-        Assert::same(new \ReflectionProperty(LocalCache::class, 'loads')->getValue($cache), []);
-    }
-
     public function storedNullIsToldFromMissByDefault(): void
     {
         $cache = new LocalCache();

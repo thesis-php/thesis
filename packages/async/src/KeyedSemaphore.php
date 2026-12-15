@@ -18,7 +18,7 @@ class KeyedSemaphore
     /**
      * @var array<array-key, PermitPool> keys in use
      */
-    private array $pools = [];
+    protected private(set) array $pools = [];
 
     /**
      * @param positive-int $permits per key

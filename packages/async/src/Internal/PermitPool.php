@@ -27,6 +27,10 @@ final class PermitPool
      */
     private array $reserved = [];
 
+    public bool $isLocked {
+        get => $this->available === 0;
+    }
+
     /**
      * @param positive-int $permits
      */

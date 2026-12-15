@@ -195,6 +195,9 @@
 - A permit reserved for a woken waiter stays unavailable. Only returning a permit with no live waiter increments
   `PermitPool::$available`. When all permits are free, remove the pool from its `KeyedSemaphore` to break
   the reference cycle. This also covers cancellation after the last handover without a separate waiter count.
+- `Mutex::$isLocked` and `KeyedMutex::isLocked()` read `PermitPool::$isLocked`. A reserved permit counts
+  as taken throughout handover. Checking an unused key returns false without creating a pool.
+  Keep this check on mutexes. With several permits, a semaphore can have both holders and free permits.
 - A reader waiting for data consumes it after its wait returns. Cancellation can win after a wake is queued.
 - Queue the signalled suspension itself to resume its fiber. If the wait was interrupted, the suspension has
   already cleared its fiber by the time the loop takes it from the queue.
