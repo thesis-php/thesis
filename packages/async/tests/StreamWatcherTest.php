@@ -47,29 +47,6 @@ final class StreamWatcherTest
         }
     }
 
-    public function aReadCallbackSeesPhpReadAheadByDefault(): void
-    {
-        [$stream, $peer] = socketPair();
-        stream_set_blocking($stream, false);
-        $watcher = new StreamWatcher($stream);
-        $bytes = '';
-
-        try {
-            fwrite($peer, 'xy');
-            Assert::same(fread($stream, 1), 'x');
-            Assert::same(stream_get_meta_data($stream)['unread_bytes'], 1);
-            $watcher->onReadable(static function () use ($stream, &$bytes) {
-                $bytes = fread($stream, 1);
-            });
-            pollAndResume();
-            Assert::same($bytes, 'y');
-        } finally {
-            $watcher->close();
-            fclose($stream);
-            fclose($peer);
-        }
-    }
-
     public function unbufferedWaitsSeeRemainingBytesAndEofAcrossChangesOfDirection(): void
     {
         [$stream, $peer] = socketPair();
@@ -83,12 +60,12 @@ final class StreamWatcherTest
 
             virtualTime(static function () use ($watcher, $stream) {
                 timeout(\Thesis\Time\sec(1), static function () use ($watcher, $stream) {
-                    Assert::true($watcher->readable());
+                    Assert::true($watcher->awaitReadable());
                     Assert::same(fread($stream, 1), 'x');
-                    Assert::true($watcher->readable());
+                    Assert::true($watcher->awaitReadable());
                     Assert::same(fread($stream, 1), 'y');
-                    Assert::true($watcher->writable());
-                    Assert::true($watcher->readable());
+                    Assert::true($watcher->awaitWritable());
+                    Assert::true($watcher->awaitReadable());
                     Assert::same(fread($stream, 1), '');
                     Assert::true(feof($stream));
                 });
@@ -108,30 +85,24 @@ final class StreamWatcherTest
         \assert($streams instanceof Internal\Loop\Streams);
 
         try {
-            $read = new \Fiber($watcher->readable(...));
+            $read = new \Fiber($watcher->awaitReadable(...));
             $read->start();
-            $first = new \ReflectionProperty(StreamWatcher::class, 'first');
             $firstId = new \ReflectionProperty(StreamWatcher::class, 'firstId');
-            Assert::instanceOf($first->getValue($watcher), \WeakReference::class);
             Assert::true(\is_string($firstId->getValue($watcher)));
             $error = new \DomainException();
             Assert::same(thrown(static fn() => $read->throw($error)), $error);
-            Assert::same($first->getValue($watcher), null);
             Assert::same($firstId->getValue($watcher), null);
             Assert::true($streams->isEmpty);
 
-            $other = new \Fiber($watcher->readable(...));
+            $other = new \Fiber($watcher->awaitReadable(...));
             $other->start();
-            $read = new \Fiber($watcher->readable(...));
+            $read = new \Fiber($watcher->awaitReadable(...));
             $read->start();
-            $registrations = new \ReflectionProperty(StreamWatcher::class, 'registrations')->getValue($watcher);
-            \assert($registrations instanceof \WeakMap);
-
-            foreach ($registrations as $suspension => $_) {
-                $error = new \DomainException();
-                Assert::same(thrown(static fn() => $read->throw($error)), $error);
-                Assert::false(isset($registrations[$suspension]));
-            }
+            $registrations = new \ReflectionProperty(StreamWatcher::class, 'registrations');
+            Assert::true($registrations->getValue($watcher) !== []);
+            $error = new \DomainException();
+            Assert::same(thrown(static fn() => $read->throw($error)), $error);
+            Assert::same($registrations->getValue($watcher), []);
             Assert::false($streams->isEmpty);
             $error = new \DomainException();
             Assert::same(thrown(static fn() => $other->throw($error)), $error);
@@ -139,11 +110,10 @@ final class StreamWatcherTest
 
             $watcher->close();
             $watcher = new StreamWatcher($stream);
-            $read = new \Fiber($watcher->readable(...));
+            $read = new \Fiber($watcher->awaitReadable(...));
             $read->start();
-            $other = new \Fiber($watcher->readable(...));
+            $other = new \Fiber($watcher->awaitReadable(...));
             $other->start();
-            $watcher->onReadable(static fn() => Assert::fail('Watcher was closed.'));
             $watcher->close();
             Assert::true($streams->isEmpty);
             checkpoint();
@@ -163,10 +133,10 @@ final class StreamWatcherTest
         $order = [];
 
         try {
-            $first = new \Fiber($watcher->readable(...));
+            $first = new \Fiber($watcher->awaitReadable(...));
             $first->start();
             $wait = static function (int $position) use ($watcher, &$order): void {
-                Assert::false($watcher->readable());
+                Assert::false($watcher->awaitReadable());
                 $order[] = $position;
             };
             $second = new \Fiber($wait);
@@ -186,81 +156,13 @@ final class StreamWatcherTest
         }
     }
 
-    public function anInterruptedRetryDisarmsItsTimer(): void
-    {
-        [$stream, $peer] = socketPair();
-        $watcher = new StreamWatcher($stream);
-
-        try {
-            $retry = new \Fiber(static fn() => $watcher->delay(\Thesis\Time\sec(60)));
-            $retry->start();
-            $error = new \DomainException();
-            Assert::same(thrown(static fn() => $retry->throw($error)), $error);
-            $timers = new \ReflectionProperty(Internal\Loop::class, 'timers')->getValue(LOOP);
-            \assert($timers instanceof Internal\Loop\Timers);
-            Assert::false($timers->hasReferenced);
-        } finally {
-            $watcher->close();
-            fclose($stream);
-            fclose($peer);
-        }
-    }
-
-    public function closingWakesAllRetryDelaysAndDisarmsTheirTimers(): void
-    {
-        [$stream, $peer] = socketPair();
-        $watcher = new StreamWatcher($stream);
-
-        try {
-            virtualTime(static function () use ($watcher) {
-                $start = now();
-                $wait = static fn() => $watcher->delay(\Thesis\Time\sec(10));
-                $first = new \Fiber($wait);
-                $second = new \Fiber($wait);
-                $first->start();
-                $second->start();
-                $watcher->close();
-                checkpoint();
-                Assert::false($first->getReturn());
-                Assert::false($second->getReturn());
-                Assert::equals(now(), $start);
-            });
-        } finally {
-            $watcher->close();
-            fclose($stream);
-            fclose($peer);
-        }
-    }
-
-    public function duplicateAndClosedReadSubscriptionsFail(): void
-    {
-        [$reader, $writer] = socketPair();
-        $watcher = new StreamWatcher($reader);
-        $subscribe = static fn() => $watcher->onReadable(static fn() => null);
-
-        try {
-            $subscribe();
-            Assert::instanceOf(thrown($subscribe), \LogicException::class);
-            $watcher->close();
-            Assert::instanceOf(thrown($subscribe), \LogicException::class);
-            Assert::false($watcher->readHangUp());
-            $ticks = LOOP->tickId;
-            Assert::false($watcher->delay(ZERO_DURATION));
-            Assert::same(LOOP->tickId, $ticks);
-        } finally {
-            $watcher->close();
-            fclose($reader);
-            fclose($writer);
-        }
-    }
-
     public function peerShutdownWakesHangUpWaits(): void
     {
         [$reader, $writer] = socketPair();
         $watcher = new StreamWatcher($reader);
 
         try {
-            $waiter = new \Fiber($watcher->readHangUp(...));
+            $waiter = new \Fiber($watcher->awaitReadHangUp(...));
             $waiter->start();
             checkpoint();
             Assert::true($waiter->isSuspended());
@@ -275,129 +177,6 @@ final class StreamWatcherTest
         }
     }
 
-    public function readCallbackSurvivesLeavingVirtualTime(): void
-    {
-        [$reader, $writer] = socketPair();
-        $watcher = new StreamWatcher($reader);
-        $called = false;
-
-        try {
-            virtualTime(static function () use ($watcher, &$called) {
-                $watcher->onReadable(static function () use (&$called) {
-                    $called = true;
-                });
-            });
-            fwrite($writer, 'x');
-            pollAndResume();
-            Assert::true($called);
-        } finally {
-            $watcher->close();
-            fclose($reader);
-            fclose($writer);
-        }
-    }
-
-    public function closingTheWatcherInterruptsARetryDelay(): void
-    {
-        $stream = fopen('php://memory', 'r+');
-        \assert($stream !== false);
-        $watcher = new StreamWatcher($stream);
-        $wait = new \Fiber(static fn() => $watcher->delay(\Thesis\Time\sec(60)));
-        $wait->start();
-        $watcher->close();
-        checkpoint();
-
-        Assert::false($wait->getReturn());
-        fclose($stream);
-    }
-
-    public function aQueuedProbeRunsWithoutReadinessUnlessClosed(): void
-    {
-        [$reader, $writer] = socketPair();
-        $watcher = new StreamWatcher($reader);
-        $calls = 0;
-        $probe = static function () use (&$calls) {
-            ++$calls;
-        };
-
-        try {
-            $watcher->onReadable($probe, probe: true);
-            Assert::same($calls, 0);
-            checkpoint();
-            Assert::same($calls, 1);
-            $watcher->onReadable($probe, probe: true);
-            $watcher->close();
-            checkpoint();
-            Assert::same($calls, 1);
-        } finally {
-            $watcher->close();
-            fclose($reader);
-            fclose($writer);
-        }
-    }
-
-    public function readCallbackRunsOnceAndCanRearmItself(): void
-    {
-        [$reader, $writer] = socketPair();
-        $watcher = new StreamWatcher($reader);
-        $calls = 0;
-        $watcher->onReadable(static function () use ($watcher, &$calls) {
-            ++$calls;
-            $watcher->onReadable(static function () use (&$calls) {
-                ++$calls;
-            });
-        });
-        fwrite($writer, 'x');
-
-        for ($i = 0; $i < 5; ++$i) {
-            checkpoint();
-        }
-
-        Assert::same($calls, 2);
-        $watcher->close();
-        fclose($reader);
-        fclose($writer);
-    }
-
-    public function closingOneOwnerKeepsTheOtherOwnersHangUpCallback(): void
-    {
-        [$reader, $writer] = socketPair();
-        $first = new StreamWatcher($reader);
-        $second = new StreamWatcher($reader);
-
-        try {
-            $calls = 0;
-            $first->onReadable(static fn() => Assert::fail('Called after close.'));
-            $second->onReadable(static function () use (&$calls) {
-                ++$calls;
-            }, hangUpOnly: true);
-
-            $first->close();
-            stream_socket_shutdown($writer, STREAM_SHUT_WR);
-            pollAndResume();
-            Assert::same($calls, 1);
-        } finally {
-            $second->close();
-            fclose($reader);
-            fclose($writer);
-        }
-    }
-
-    public function closeSuppressesAnAlreadyQueuedReadCallback(): void
-    {
-        [$reader, $writer] = socketPair();
-        $watcher = new StreamWatcher($reader);
-        $watcher->onReadable(static fn() => Assert::fail('Called after close.'));
-        fwrite($writer, 'x');
-        checkpoint();
-        $watcher->close();
-        checkpoint();
-
-        Assert::same(fread($reader, 1), 'x');
-        fclose($reader);
-        fclose($writer);
-    }
-
     public function closingASignalledWriterKeepsTheNextOwnersWait(): void
     {
         $pair = socketPair();
@@ -406,8 +185,8 @@ final class StreamWatcherTest
         $loop = LOOP;
 
         try {
-            $firstWait = new \Fiber($first->writable(...));
-            $secondWait = new \Fiber($second->writable(...));
+            $firstWait = new \Fiber($first->awaitWritable(...));
+            $secondWait = new \Fiber($second->awaitWritable(...));
             $firstWait->start();
 
             // Timers run after polling, before the signalled writer resumes.
@@ -439,7 +218,7 @@ final class StreamWatcherTest
                 $worker = $group->task(static function () use ($watcher, &$worker) {
                     \assert($worker instanceof Task);
                     LOOP->scheduleAfter(ZERO_DURATION, $worker->cancel(...));
-                    $watcher->writable();
+                    $watcher->awaitWritable();
                     Assert::fail('Resumed after cancellation.');
                 });
 
@@ -459,7 +238,7 @@ final class StreamWatcherTest
         stream_set_blocking($pair[1], false);
 
         try {
-            Assert::true(new StreamWatcher($pair[0])->writable());
+            Assert::true(new StreamWatcher($pair[0])->awaitWritable());
             unset($pair[0]);
             Assert::same(fread($pair[1], 1), '');
             Assert::true(feof($pair[1]));
@@ -476,7 +255,7 @@ final class StreamWatcherTest
                 $watcher = new StreamWatcher($pair[0]);
 
                 try {
-                    Assert::true($watcher->writable());
+                    Assert::true($watcher->awaitWritable());
                 } finally {
                     $watcher->close();
                     fclose($pair[0]);
@@ -493,9 +272,9 @@ final class StreamWatcherTest
         $second = new StreamWatcher($pair[0]);
 
         try {
-            Assert::true($first->writable());
+            Assert::true($first->awaitWritable());
             stream_socket_shutdown($pair[1], STREAM_SHUT_WR);
-            Assert::true($second->readable());
+            Assert::true($second->awaitReadable());
             Assert::same(fread($pair[0], 1), '');
         } finally {
             $first->close();
@@ -512,8 +291,8 @@ final class StreamWatcherTest
         $second = new StreamWatcher($pair[0]);
 
         try {
-            $closed = new \Fiber($first->readable(...));
-            $reader = new \Fiber($second->readable(...));
+            $closed = new \Fiber($first->awaitReadable(...));
+            $reader = new \Fiber($second->awaitReadable(...));
             $closed->start();
             $reader->start();
             $first->close();
@@ -540,10 +319,10 @@ final class StreamWatcherTest
         $watcher = new StreamWatcher($pair[0]);
 
         try {
-            $reader = new \Fiber($watcher->readable(...));
+            $reader = new \Fiber($watcher->awaitReadable(...));
             $reader->start();
             virtualTime(static function () use ($watcher) {
-                $writer = new \Fiber($watcher->writable(...));
+                $writer = new \Fiber($watcher->awaitWritable(...));
                 $writer->start();
                 pollAndResume();
                 Assert::true($writer->isTerminated());
@@ -568,10 +347,10 @@ final class StreamWatcherTest
 
         try {
             async(static function (Group $group) use ($watcher, $pair) {
-                $cancelled = $group->task($watcher->readable(...));
-                $first = $group->task($watcher->readable(...));
-                $second = $group->task($watcher->readable(...));
-                Assert::true($watcher->writable());
+                $cancelled = $group->task($watcher->awaitReadable(...));
+                $first = $group->task($watcher->awaitReadable(...));
+                $second = $group->task($watcher->awaitReadable(...));
+                Assert::true($watcher->awaitWritable());
                 $cancelled->cancel();
 
                 Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
@@ -583,8 +362,8 @@ final class StreamWatcherTest
                 Assert::true($second->await());
                 Assert::same(fread($pair[0], 1), 'x');
 
-                $first = $group->task($watcher->readable(...));
-                $second = $group->task($watcher->readable(...));
+                $first = $group->task($watcher->awaitReadable(...));
+                $second = $group->task($watcher->awaitReadable(...));
                 checkpoint();
                 $watcher->close();
                 Assert::false($first->await());
@@ -592,8 +371,9 @@ final class StreamWatcherTest
             });
 
             $watcher->close();
-            Assert::false($watcher->readable());
-            Assert::false($watcher->writable());
+            Assert::false($watcher->awaitReadable());
+            Assert::false($watcher->awaitWritable());
+            Assert::false($watcher->awaitReadHangUp());
         } finally {
             $watcher->close();
             fclose($pair[0]);

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
-use Thesis\Async\Channel;
+use Thesis\Async\Lock;
+use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
@@ -87,16 +88,9 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
     private readonly Pacer $pacer;
 
-    private bool $writing = false;
+    private ?Mutex $writeMutex = null;
 
     private bool $tlsWriteInterrupted = false;
-
-    /**
-     * Only allocated on contention. A rendezvous hands ownership directly to the first waiting writer.
-     *
-     * @var ?Channel<null>
-     */
-    private ?Channel $waitingWriters = null;
 
     /**
      * Plaintext writes stop as soon as the handshake starts. A failed handshake closes the socket.
@@ -133,7 +127,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
                 return $bytes === '' ? null : $bytes;
             }
 
-            if (!$this->watcher->readable()) {
+            if (!$this->watcher->awaitReadable()) {
                 throw new SocketClosed('The socket was closed while reading.');
             }
         }
@@ -145,25 +139,26 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      */
     public function awaitReadHangUp(): bool
     {
-        return $this->tls === null ? $this->watcher->readHangUp() : $this->watcher->readable();
+        return $this->tls === null ? $this->watcher->awaitReadHangUp() : $this->watcher->awaitReadable();
     }
 
     /**
      * Observe possible peer shutdown without consuming any bytes. TLS and portable backends wake on readability.
      * The callback runs once. Closing the socket suppresses a pending callback.
-     * Pass probe: true to check buffered bytes in the next batch without waiting for a shutdown event.
+     * Check for buffered TLS bytes with tryRead() before subscribing.
      *
      * @param callable(): void $callback a callback that must not suspend
+     * @return \Closure(): void cancels pending delivery, even after readiness
      * @throws \LogicException if a callback is already pending
      * @throws SocketClosed if the socket is closed
      */
-    public function onReadHangUp(callable $callback, bool $probe = false): void
+    public function onReadHangUp(callable $callback): \Closure
     {
         if ($this->isClosed) {
             throw new SocketClosed('Cannot observe a closed socket.');
         }
 
-        $this->watcher->onReadable($callback, hangUpOnly: $this->tls === null, probe: $probe);
+        return $this->tls === null ? $this->watcher->onReadHangUp($callback) : $this->watcher->onReadable($callback);
     }
 
     /**
@@ -238,7 +233,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
 
         $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
 
-        if ($this->writing || $this->tlsStarted || !$this->pacer->tryPace()) {
+        if ($this->writeMutex?->isLocked === true || $this->tlsStarted || !$this->pacer->tryPace()) {
             return 0;
         }
 
@@ -254,7 +249,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             throw new SocketClosed('The socket is closed.');
         }
 
-        $this->beginWrite();
+        $lock = $this->lockWriter();
         $written = 0;
         $tlsPending = false;
 
@@ -286,7 +281,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
                 $tlsPending = $this->tls !== null;
 
                 if ($sent === 0) {
-                    $this->watcher->writable();
+                    $this->watcher->awaitWritable();
                     $stream = $this->stream ?? throw new SocketClosed('The socket was closed while writing.');
                 } else {
                     $chunk = substr($bytes, $written, self::WRITE_CHUNK);
@@ -300,9 +295,12 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             }
 
             throw $error;
-        } finally {
-            $this->endWrite();
         }
+    }
+
+    private function lockWriter(): Lock
+    {
+        return ($this->writeMutex ??= new Mutex())->acquire();
     }
 
     /**
@@ -335,14 +333,9 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             throw new \LogicException('A TLS socket cannot be half-closed.');
         }
 
-        $this->beginWrite();
-
-        try {
-            $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
-            stream_socket_shutdown($stream, STREAM_SHUT_WR);
-        } finally {
-            $this->endWrite();
-        }
+        $lock = $this->lockWriter();
+        $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
+        stream_socket_shutdown($stream, STREAM_SHUT_WR);
     }
 
     /**
@@ -369,7 +362,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             throw new \LogicException('TLS is already being enabled.');
         }
 
-        if ($this->isReading || $this->writing) {
+        if ($this->isReading || $this->writeMutex?->isLocked === true) {
             throw new \LogicException('TLS cannot be enabled while another fiber reads or writes.');
         }
 
@@ -398,7 +391,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
                     throw new TlsFailed('TLS handshake failed: the peer has closed the connection.');
                 }
 
-                $this->watcher->readable();
+                $this->watcher->awaitReadable();
                 $stream = $this->stream ?? throw new SocketClosed('The socket was closed during the TLS handshake.');
             }
         } catch (\Throwable $error) {
@@ -472,20 +465,5 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         }
 
         return feof($stream) ? '' : null;
-    }
-
-    private function beginWrite(): void
-    {
-        if ($this->writing) {
-            // A negative capacity never buffers a handoff either.
-            ($this->waitingWriters ??= new Channel(/* @infection-ignore DecrementInteger */ 0))->receive();
-        }
-
-        $this->writing = true;
-    }
-
-    private function endWrite(): void
-    {
-        $this->writing = $this->waitingWriters?->trySend(null) === Channel\SendResult::Sent;
     }
 }

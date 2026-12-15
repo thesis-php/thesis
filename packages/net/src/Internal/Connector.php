@@ -90,7 +90,7 @@ final readonly class Connector
         }
 
         try {
-            new StreamWatcher($stream)->writable();
+            new StreamWatcher($stream)->awaitWritable();
         } catch (\Throwable $exception) {
             fclose($stream);
 

@@ -9,11 +9,14 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
+use function Thesis\Async\block;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
+use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Async\timer;
@@ -138,6 +141,63 @@ final class ServerTest
             }
         });
         $server->close();
+    }
+
+    #[VirtualTime]
+    public function closeAndCancellationReleasePendingAcceptRetries(): void
+    {
+        $server = listen('127.0.0.1', 0);
+        async(static function (Group $group) use ($server) {
+            $winner = $group->task($server->accept(...));
+            $cancelled = $group->task($server->accept(...));
+            $shielded = $group->task(static fn() => shield($server->accept(...)));
+            $waiting = $group->task($server->accept(...));
+            checkpoint();
+            $start = now();
+            timer(ms(1), $server->close(...));
+            $shielded->cancel();
+            $client = stream_socket_client('tcp://' . $server->address);
+            \assert($client !== false);
+            Assert::notNull($winner->await());
+            fclose($client);
+
+            // Neither the listener nor the timer should retain a cancelled retry.
+            /** @var array<int, object> */
+            $pending = new \ReflectionProperty(Server::class, 'retries')->getValue($server);
+            $references = array_map(\WeakReference::create(...), $pending);
+            unset($pending);
+            Assert::count($references, 3);
+
+            $cancelled->cancel();
+            Assert::instanceOf(thrown($cancelled->await(...)), TaskCancelled::class);
+            Assert::false($shielded->isDone);
+            Assert::null($waiting->await());
+            Assert::instanceOf(thrown($shielded->await(...)), TaskCancelled::class);
+            Assert::equals(now()->sub($start), ms(1));
+
+            foreach ($references as $reference) {
+                Assert::null($reference->get());
+            }
+        });
+    }
+
+    #[VirtualTime]
+    public function closeAndRetryInTheSameTickWakeAnAcceptOnce(): void
+    {
+        $server = listen('127.0.0.1', 0);
+        async(static function (Group $group) use ($server) {
+            $winner = $group->task($server->accept(...));
+            $waiting = $group->task($server->accept(...));
+            checkpoint();
+            $client = stream_socket_client('tcp://' . $server->address);
+            \assert($client !== false);
+            Assert::notNull($winner->await());
+            fclose($client);
+
+            timer(ms(1), $server->close(...));
+            block(ms(5));
+            Assert::null($waiting->await());
+        });
     }
 
     #[VirtualTime]

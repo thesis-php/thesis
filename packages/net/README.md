@@ -97,10 +97,15 @@ On plaintext sockets, `closeWrite()` tells the peer you have finished sending an
 Use `close()` to release the local socket. Pending reads and writes then throw `SocketClosed`.
 
 To monitor a peer between messages, `awaitReadHangUp()` waits for possible shutdown and returns false on local close.
-Use `onReadHangUp($callback)` for a one-shot notification. The stream may still hold data when it fires.
-Probe with `tryRead()` and keep any bytes it returns.
-For a first check in the next batch, use `onReadHangUp($callback, probe: true)`. This also works when TLS
-has buffered bytes and the kernel has no new event. If `tryRead()` returns `null`, register again without `probe`.
+Use `onReadHangUp($callback)` for a one-shot notification. Each socket allows one pending callback.
+It runs between tasks and must not suspend. Call the returned closure to unsubscribe without closing the socket.
+Unsubscribing or closing the socket suppresses pending delivery, even when the callback is already queued.
+
+TLS sockets and backends without a separate shutdown event wake on readability.
+Call `tryRead()` before subscribing and again when notified. Keep any bytes it returns and subscribe only
+when it returns `null`. TLS can hold decrypted bytes even when the kernel has no new event.
+To defer the first check, use `Thesis\Async\queue($callback)`. Closing the socket leaves this callback queued.
+Call the closure returned by `queue()` to cancel it.
 
 ## Accepting connections
 

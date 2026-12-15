@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
+use Io\Poll\Backend;
+use Io\Poll\Context;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Expect;
@@ -26,6 +28,57 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class SocketTest
 {
+    public function aPendingReadCallbackPreventsAnotherUntilDelivery(): void
+    {
+        [$socket, $peer] = socketPair();
+
+        try {
+            $calls = 0;
+            $callback = static function () use (&$calls) {
+                ++$calls;
+            };
+            $cancel = $socket->onReadHangUp($callback);
+            Assert::instanceOf(thrown(static fn() => $socket->onReadHangUp($callback)), \LogicException::class);
+            $cancel();
+            $socket->onReadHangUp($callback);
+            $cancel();
+            $peer->write('x');
+            // The first checkpoint polls the socket, the second runs any callback it queued.
+            checkpoint();
+            checkpoint();
+            Assert::same($calls, new Context()->getBackend() === Backend::Epoll ? 0 : 1);
+            Assert::same($socket->tryRead(1), 'x');
+            $peer->closeWrite();
+            checkpoint();
+            checkpoint();
+            Assert::same($calls, 1);
+            $socket->onReadHangUp($callback);
+            $socket->close();
+            checkpoint();
+            Assert::same($calls, 1);
+        } finally {
+            $socket->close();
+            $peer->close();
+        }
+    }
+
+    public function closingAfterShutdownSuppressesTheQueuedCallback(): void
+    {
+        [$socket, $peer] = socketPair();
+
+        try {
+            $socket->onReadHangUp(static fn() => Assert::fail('Delivered after close.'));
+            $peer->closeWrite();
+            checkpoint();
+            $socket->close();
+            checkpoint();
+            Assert::true($socket->isClosed);
+        } finally {
+            $socket->close();
+            $peer->close();
+        }
+    }
+
     public function closeFinishesWhenReleasingTheReadCallbackThrows(): void
     {
         [$socket, $peer] = socketPair();

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 use Io\Poll\Event;
+use Thesis\Async\Internal\PendingCallback;
 use Thesis\Async\Internal\Suspension;
-use Time\Duration;
 use function Thesis\Async\Internal\scope;
 use const Thesis\Async\Internal\LOOP;
 
@@ -19,29 +19,14 @@ final class StreamWatcher
 {
     public private(set) bool $isClosed = false;
 
-    /**
-     * @var ?\WeakReference<Suspension>
-     */
-    private ?\WeakReference $first = null;
+    private ?PendingCallback $observer = null;
 
     private ?string $firstId = null;
 
     /**
-     * @var ?\WeakMap<Suspension, string>
+     * @var array<string, true> overlapping waits in registration order
      */
-    private ?\WeakMap $registrations = null;
-
-    /**
-     * @var (\Closure(): void)|null
-     */
-    private ?\Closure $readCallback = null;
-
-    private ?string $readCallbackId = null;
-
-    /**
-     * @var ?\WeakMap<Suspension, true>
-     */
-    private ?\WeakMap $delays = null;
+    private array $registrations = [];
 
     /**
      * @param resource $stream
@@ -55,7 +40,7 @@ final class StreamWatcher
     /**
      * Waits for read readiness, including EOF. Returns false if the watcher closes.
      */
-    public function readable(): bool
+    public function awaitReadable(): bool
     {
         return $this->wait(Event::Read);
     }
@@ -63,82 +48,60 @@ final class StreamWatcher
     /**
      * Waits for write readiness. Returns false if the watcher closes.
      */
-    public function writable(): bool
+    public function awaitWritable(): bool
     {
         return $this->wait(Event::Write);
     }
 
     /**
      * Waits for peer write shutdown on epoll or readability on other backends.
+     * Returns false if the watcher closes.
      */
-    public function readHangUp(): bool
+    public function awaitReadHangUp(): bool
     {
         return $this->wait(Event::ReadHangUp);
     }
 
     /**
-     * Runs the callback once, between tasks, when the stream becomes ready.
-     * Pass probe: true to check buffered input in the next batch without waiting for a kernel event.
-     * If the probe finds no input, register again without the flag to wait for readiness.
+     * Runs once between tasks on read readiness, including EOF.
+     * Closing the watcher also cancels pending delivery.
      *
-     * @param callable(): void $callback
-     * @throws \LogicException if the watcher is closed or a callback is already pending
+     * @param callable(): void $callback must not suspend
+     * @return \Closure(): void cancels the notification, even if queued
+     * @throws \LogicException if the watcher is closed or a read callback is already pending
      */
-    public function onReadable(callable $callback, bool $hangUpOnly = false, bool $probe = false): void
+    public function onReadable(callable $callback): \Closure
     {
-        if ($this->isClosed || $this->readCallback !== null) {
-            throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
-        }
-
-        $notify = $this->notifyReadable(...);
-
-        if ($probe) {
-            LOOP->queue($notify);
-        } else {
-            $event = $hangUpOnly ? Event::ReadHangUp : Event::Read;
-            $this->readCallbackId = LOOP->watchStream($this->stream, $event, $notify, $this->unbuffered);
-        }
-
-        $this->readCallback = $callback(...);
+        return $this->subscribe(Event::Read, $callback(...));
     }
 
     /**
-     * Waits for a retry delay. Closing the watcher ends the wait and returns false.
+     * Runs once between tasks on peer write shutdown on epoll or readability on other backends.
+     * Closing the watcher also cancels pending delivery.
+     *
+     * @param callable(): void $callback must not suspend
+     * @return \Closure(): void cancels the notification, even if queued
+     * @throws \LogicException if the watcher is closed or a read callback is already pending
      */
-    public function delay(Duration $duration): bool
+    public function onReadHangUp(callable $callback): \Closure
     {
-        if ($this->isClosed) {
-            return false;
-        }
-
-        $scope = scope();
-        $suspension = new Suspension();
-        $timerId = LOOP->scheduleAfter($duration, $suspension);
-        $this->delays ??= new \WeakMap();
-        // The weak keys are the waiting suspensions. close() ignores their values.
-        // @infection-ignore TrueValue
-        $this->delays[$suspension] = true;
-
-        try {
-            $scope->waitFor($suspension);
-        } finally {
-            LOOP->cancel($timerId);
-            unset($this->delays[$suspension]);
-        }
-
-        // @phpstan-ignore booleanNot.alwaysTrue (Another fiber can close the watcher during the wait.)
-        return !$this->isClosed;
+        return $this->subscribe(Event::ReadHangUp, $callback(...));
     }
 
-    private function notifyReadable(): void
+    /**
+     * @param Event::Read|Event::ReadHangUp $event
+     * @param \Closure(): void $callback
+     * @return \Closure(): void
+     */
+    private function subscribe(Event $event, \Closure $callback): \Closure
     {
-        $callback = $this->readCallback;
-        $this->readCallback = null;
-        $this->readCallbackId = null;
-
-        if ($callback !== null) {
-            $callback();
+        if ($this->isClosed || $this->observer?->isPending === true) {
+            throw new \LogicException('Register a read callback on an open watcher with no pending callback.');
         }
+
+        $this->observer = PendingCallback::watchStream($this->stream, $event, $callback, $this->unbuffered);
+
+        return $this->observer->cancel(...);
     }
 
     /**
@@ -151,19 +114,18 @@ final class StreamWatcher
         }
 
         $scope = scope();
-
         $suspension = new Suspension();
-
         $id = LOOP->watchStream($this->stream, $event, $suspension, $this->unbuffered);
-        // Once waits overlap, keep their insertion order for close().
-        $first = $this->first === null && $this->registrations === null;
+
+        // Keep a lone wait out of the table. Reusing the first slot too soon would reorder wakes on close.
+        $first = $this->firstId === null && $this->registrations === [];
 
         if ($first) {
-            $this->first = \WeakReference::create($suspension);
             $this->firstId = $id;
         } else {
-            $this->registrations ??= new \WeakMap();
-            $this->registrations[$suspension] = $id;
+            // Only the keys identify registrations.
+            // @infection-ignore TrueValue
+            $this->registrations[$id] = true;
         }
 
         try {
@@ -174,10 +136,9 @@ final class StreamWatcher
             throw $error;
         } finally {
             if ($first) {
-                $this->first = null;
                 $this->firstId = null;
             } else {
-                unset($this->registrations[$suspension]);
+                unset($this->registrations[$id]);
             }
         }
 
@@ -189,34 +150,19 @@ final class StreamWatcher
     {
         $this->isClosed = true;
 
-        foreach ($this->delays ?? [] as $delay => $_) {
-            $delay->wake();
-        }
-        $this->delays = null;
-
         if ($this->firstId !== null) {
-            \assert($this->first !== null);
-            $first = $this->first->get();
-            \assert($first !== null);
-            LOOP->cancel($this->firstId);
-            $first->wake();
-            $this->first = null;
+            LOOP->interruptStream($this->firstId);
             $this->firstId = null;
         }
 
-        foreach ($this->registrations ?? [] as $waiter => $id) {
-            LOOP->cancel($id);
-            $waiter->wake();
+        foreach ($this->registrations as $id => $_) {
+            LOOP->interruptStream($id);
         }
 
-        $this->registrations = null;
+        $this->registrations = [];
 
-        // Releasing the callback can run a user destructor. Finish waking the waiters first.
-        if ($this->readCallbackId !== null) {
-            LOOP->cancel($this->readCallbackId);
-            $this->readCallbackId = null;
-        }
-        $this->readCallback = null;
+        // Wake all waits before releasing a callback whose captured objects may throw on destruction.
+        $this->observer?->cancel();
     }
 
     private function __clone() {}

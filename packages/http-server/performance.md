@@ -1328,7 +1328,7 @@ Measure elapsed time with `hrtime()` and PHP heap use with `memory_get_usage()`.
 | `StreamWatcher::onReadable()` with an empty callback | 42.6 | 28.44 | 16.80 |
 | Poll registrations and a suspended Fiber per stream | 281.3 | 25.24 | 13.43 |
 | Poll registrations and a task awaiting its own Deferred per stream | 297.2 | 87.51 | 85.08 |
-| Tasks waiting in `StreamWatcher::readable()` | 314.7 | 112.61 | 131.99 |
+| Tasks waiting for read readiness with `StreamWatcher` | 314.7 | 112.61 | 131.99 |
 | Tasks waiting in `Socket::read(1)` | 323.2 | 176.06 | 158.38 |
 | HTTP keep-alive after one GET per connection | 376.5 | 548.32 | 337.89 |
 

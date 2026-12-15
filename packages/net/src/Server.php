@@ -7,6 +7,7 @@ namespace Thesis\Net;
 use Thesis\Async\Deferred;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
+use function Thesis\Async\timer;
 use function Thesis\Net\Internal\address;
 use function Thesis\Time\ns;
 
@@ -63,6 +64,11 @@ final class Server
     private ?Deferred $closed = null;
 
     /**
+     * @var array<int, \Closure(): void>
+     */
+    private array $retries = [];
+
+    /**
      * @param resource $stream
      * @param Address $address where the server listens, with the port the OS chose if the requested port was 0
      */
@@ -104,19 +110,37 @@ final class Server
                 // Readable, but nothing to accept: another fiber has taken it, or accept() itself fails.
                 // The process may be out of file descriptors, and retrying at once would spin.
                 $woken = false;
-
-                if (!$this->watcher->delay(ns($backoff))) {
-                    return null;
-                }
-
+                $this->backOff($backoff);
                 $backoff = min(1_000_000_000, $backoff * 2);
             } else {
                 // false only after close(), which ends the loop
-                $woken = $this->watcher->readable();
+                $woken = $this->watcher->awaitReadable();
             }
         }
 
         return null;
+    }
+
+    private function backOff(int $backoff): void
+    {
+        /** @var Deferred<null> */
+        $retry = new Deferred();
+        $wake = static function () use ($retry) {
+            // The timer and close() can both run before accept() resumes.
+            if (!$retry->isDone) {
+                $retry->complete(null);
+            }
+        };
+        $cancel = timer(ns($backoff), $wake);
+        $id = spl_object_id($retry);
+        $this->retries[$id] = $wake;
+
+        try {
+            $retry->await();
+        } finally {
+            unset($this->retries[$id]);
+            $cancel();
+        }
     }
 
     /**
@@ -143,6 +167,11 @@ final class Server
         }
 
         $this->stream = null;
+
+        foreach ($this->retries as $wake) {
+            $wake();
+        }
+
         $this->watcher->close();
         $this->unixFile?->remove();
         @fclose($stream);

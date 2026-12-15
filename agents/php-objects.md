@@ -9,7 +9,7 @@
   A property depends only on the state of the object, does not wait, change anything, do I/O or throw,
   and two reads with no change between give the same value: `$package->path`, `$socket->isClosed`.
   Whether it is stored or computed by a `get` hook is hidden from the caller and may change. A method waits
-  (`readable()`), changes state (`next()`), may throw (`Changelog::top()`), depends on the clock, the fiber
+  (`awaitReadable()`), changes state (`next()`), may throw (`Changelog::top()`), depends on the clock, the fiber
   or the environment (`remaining()`, `ScopedValue::get()`), creates something new on each call (`Git::catFile()`)
   or converts (`toString()`). A property is named by a noun or an adjective (`$name`, `$isDone`), a method
   by a verb. It stays a method where PHP or an interface requires one: an enum has no properties

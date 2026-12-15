@@ -107,7 +107,7 @@ final class FakeDns
             $query = stream_socket_recvfrom($udp, length: 512, flags: 0, address: $peer);
 
             if ($query === false || $query === '') {
-                $watcher->readable();
+                $watcher->awaitReadable();
 
                 continue;
             }

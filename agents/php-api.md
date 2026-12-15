@@ -6,6 +6,11 @@
   For example, async supports calling `Deferred::complete()` from an `onSignal()` callback between tasks.
   Calling it directly from a `pcntl_signal()` handler is unsupported because it could interrupt a queue update.
   This lets the loop use an ordinary FIFO without handling reentrant writes during that update.
+- Use an `is...` property for a boolean state the object can report without waiting or doing I/O (`$socket->isClosed`).
+  Use `await...` to wait for an event or condition (`awaitReadable()`) and `on...` to register a callback
+  (`onReadable()`). This tells callers whether the current task may suspend or can continue after registration.
+  Keep names such as `read()`, `write()` and `accept()` when waiting is just part of the operation.
+  Add only the forms callers need.
 - Every top-level symbol (class, interface, trait, enum, function, constant) in `src/` is marked either `@api`
   or `@internal` in its PHPDoc, never both. An `Internal` namespace contains only internal symbols, so callers can
   recognize private implementation details by name. Put each internal symbol in the `Internal` namespace

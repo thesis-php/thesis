@@ -18,6 +18,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Check cancellation without yielding with `throwIfCancelled()`.
 
+- Call `queue()` to run a callback in the next batch of ready work. Call the returned closure to cancel it.
 - Schedule a one-shot callback with `timer()`. Pass `referenced: false` for diagnostic timers.
 
 - Pass an optional non-empty `$label` to tasks and observe their lifecycle, waits and cancellation with `observe()`. Each event exposes its task ID as `$taskId`.
@@ -37,8 +38,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.
-- Register a one-shot read callback with `StreamWatcher::onReadable()`. Pass `probe: true` for a deferred buffer check.
-  Use `StreamWatcher::readHangUp()` to wait for peer write shutdown.
+- Subscribe once to read readiness with `StreamWatcher::onReadable()` or peer write shutdown with `onReadHangUp()`.
+  Call the returned closure to unsubscribe.
 
 - Limit immediate operations per event loop tick with `Pacer::pace()` and its non-suspending counterpart `tryPace()`.
 
@@ -47,7 +48,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 - Run concurrent calls with `all()`, collect a keyed array of `Settled` outcomes with `allSettled()`, or take the first success from a non-empty array of tasks with `race()`.
 
-- Wait for stream readiness or a retry delay with `StreamWatcher::readable()`, `writable()` and `delay()`.
+- Wait for stream readiness with `StreamWatcher::awaitReadable()`, `awaitWritable()` and `awaitReadHangUp()`.
   Closing the watcher ends its pending waits. Pass `unbuffered: true` for streams that never buffer input in PHP.
 
 - Guard a critical section in one process with `synchronized()` and a `Semaphore` or `synchronizedKey()` and

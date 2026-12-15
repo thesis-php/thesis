@@ -138,6 +138,14 @@ final class Loop
     }
 
     /**
+     * Wakes a stream wait when its owner closes. Readiness may already have removed it.
+     */
+    public function interruptStream(string $id): void
+    {
+        $this->streams->cancel($id, wake: true);
+    }
+
+    /**
      * @param positive-int $signal
      * @param \Closure(int): void $handler
      */

@@ -153,11 +153,58 @@ The lock also returns the permit when its last reference goes away.
 
 To run an initializer once and share the result with all callers, use `Thesis\Async\Once`.
 
-## Read callbacks
+## Queued callbacks
 
-Use `StreamWatcher::onReadable($callback)` for a one-time notification when a stream becomes readable.
-If PHP or TLS may already have buffered input, pass `probe: true` to run the callback in the next batch
-without waiting for a kernel event. If the probe finds no input, register again without `probe`.
+Use `Thesis\Async\queue($callback)` to run a callback once between tasks in the next batch of ready work.
+The call returns immediately. The callback must not suspend.
 
-The callback runs between tasks and must not suspend. A watcher allows one pending callback.
-Closing the watcher suppresses a pending callback, including a queued probe.
+```php
+use function Thesis\Async\queue;
+
+$cancel = queue($callback);
+```
+
+Call `$cancel()` to prevent the callback from starting. Repeated calls and calls after delivery are harmless.
+The callback can outlive the task or group that queued it. If it uses a resource, cancel it when closing the resource.
+
+## Stream readiness
+
+Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS
+may already have buffered data. If the operation would block, wait with `$watcher->awaitReadable()` or
+`$watcher->awaitWritable()` and try again. Read readiness includes EOF.
+
+Several tasks can share the watcher. Cancelling a task ends only its own wait.
+Call `$watcher->close()` before [`fclose()`](https://www.php.net/fclose). Pending and later waits on that watcher
+return `false`. Other watchers on the same stream remain independent.
+
+If reads never leave bytes in PHP's stream buffer, use `new StreamWatcher($stream, unbuffered: true)`
+to skip buffer checks on epoll. This option leaves the stream's buffering unchanged.
+
+### Read callbacks
+
+Use `awaitReadable()` to wait in the current task or `onReadable()` to run a callback once while the task continues.
+For example, cancel a task when a control pipe has input or reaches EOF.
+
+```php
+use Thesis\Async\StreamWatcher;
+
+$watcher = new StreamWatcher($pipe);
+$unsubscribe = $watcher->onReadable($task->cancel(...));
+
+try {
+    $task->await();
+} finally {
+    $unsubscribe();
+}
+```
+
+To watch for the peer finishing its writes, use `awaitReadHangUp()` or `onReadHangUp($callback)`.
+On backends other than epoll, these wake on readability. Check for unread bytes before treating a wake as EOF.
+
+Each watcher allows one pending callback across `onReadable()` and `onReadHangUp()`.
+It runs between tasks, must not suspend and can register the next callback.
+Calling the returned closure cancels only this subscription, even after the loop has queued it.
+Repeated calls are harmless. Closing the watcher also cancels pending delivery.
+
+If PHP or TLS may have buffered input, check for it before subscribing. Use [`queue()`](#queued-callbacks)
+to defer that first check. Closing the watcher leaves callbacks scheduled separately with `queue()` intact.

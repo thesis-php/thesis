@@ -73,7 +73,7 @@ final class UdpSocket implements Closer
         $this->isReceiving = true;
 
         try {
-            $this->watcher->readable();
+            $this->watcher->awaitReadable();
             $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
             error_clear_last();
             $bytes = @stream_socket_recvfrom($stream, length: self::RECEIVE_BUFFER, address: $peer);
@@ -98,7 +98,7 @@ final class UdpSocket implements Closer
      */
     public function send(InetAddress $destination, string $bytes): void
     {
-        $this->watcher->writable();
+        $this->watcher->awaitWritable();
         $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
         // sendto reports the OS error in its own warning on failure.
         // @infection-ignore FunctionCallRemoval

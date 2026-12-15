@@ -158,6 +158,12 @@ inherit the caller’s bindings when they are created, even if the callback retu
 A nested binding applies to that callback and the tasks it starts. After it returns or throws,
 `get()` reads the previous binding or the default. A bound null counts as set for `isset()`.
 
+### Queued callbacks
+
+Use `queue($callback)` to run a callback once in the next batch of ready work. It runs between tasks and must
+not suspend. Call the returned closure to cancel it before it starts. Calling it again is harmless.
+The callback can outlive its task or group. Cancel it when closing any resource it uses.
+
 ### Timer callbacks
 
 `timer($delay, $callback)` schedules a one-shot callback on the loop clock and returns a closure
@@ -212,7 +218,7 @@ Both the concurrency limit and the success count must be positive.
 ### Stream readiness
 
 Create a `StreamWatcher` for a non-blocking socket or pipe. Try the read or write first, since PHP or TLS
-may already have buffered data. When the operation would block, wait with `readable()` or `writable()`
+may already have buffered data. When the operation would block, wait with `awaitReadable()` or `awaitWritable()`
 and retry. Read readiness also includes EOF. Several tasks can wait on the same stream in either direction.
 Cancelling a task interrupts its own wait. Closing one watcher ends only its own waits.
 
@@ -223,12 +229,13 @@ Leave it off if PHP can read ahead, or a wait may stall with unread bytes in the
 Call `$watcher->close()` before `fclose($stream)`. Pending and subsequent waits return false.
 You can call `close()` more than once. A wait on a closed watcher returns immediately.
 
-Use `$watcher->delay($duration)` for a retry delay that ends early when the watcher closes.
-Use `readHangUp()` to wait for peer write shutdown on epoll. Other backends wake on readability.
-Use `onReadable($callback, hangUpOnly: true)` to register a one-shot callback for the same event.
-Each watcher can have one pending read callback. Watchers on the same resource can register independently.
-The callback runs between tasks and may register the next callback. Closing the watcher suppresses pending delivery.
-Use `onReadable($callback, probe: true)` to check for buffered input in the next batch without waiting for readiness.
+Use `awaitReadHangUp()` to wait for peer write shutdown on epoll. Other backends wake on readability.
+Use `onReadHangUp($callback)` for a one-shot notification of that event or `onReadable($callback)` for readability.
+The two methods share one pending callback per watcher. Watchers on the same resource can register independently.
+The callback runs between tasks and may register the next callback. It must not suspend.
+Call the returned closure to cancel just that subscription, even after the loop has queued it.
+Repeated calls are harmless. Closing the watcher also suppresses pending delivery.
+To defer the initial check for buffered bytes, call `queue($callback)` and cancel it separately on close.
 
 ### Awaiting a result
 

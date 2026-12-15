@@ -216,10 +216,14 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   All listeners share one shutdown deadline. Close them all before joining the serving task.
 - Like the AMQP client, the server starts a daemon in the group passed to `start()`. It returns once the daemon
   has started every listener. The owner calls `stop()` from outside request handlers because it waits for every active exchange.
-- One callback on the existing loop watches each socket for a kernel shutdown event on epoll, or readability on other backends
-  and TLS. After the body decoder finishes, probe the socket and keep any pipelined byte for the next head.
-  Pause the callback while the decoder owns the stream or the next head has buffered bytes. Recheck once
-  after the decoder completes or the next exchange starts. Cancel the connection task on EOF or a read failure. Rejected: a group and reader daemon per exchange. They roughly halved
+- Use `queue()` for the first disconnect check. TLS may already have buffered bytes without a new kernel event.
+  Checking before `Exchange::run()` could take a byte from the body before the exchange creates its decoder.
+  The connection cancels the queued check on close. The socket owns the subsequent `onReadHangUp()` subscription,
+  which watches for kernel shutdown on epoll or readability on other backends and TLS.
+  While the decoder owns the stream, wait for it to finish before queuing another check.
+  Keep any pipelined byte for the next head and resume checks at the next exchange.
+  Cancel the connection task on EOF or a read failure.
+  Rejected: a group and reader daemon per exchange. They roughly halved
   short GET throughput even for synchronous handlers (see performance.md). With the lazy scopes in
   `499def1`, an unused group raised the median in-memory plaintext GET from 3.67 to 5.01 µs.
   A handler can open a group for parallel work that finishes before it returns. A streaming body can

@@ -57,6 +57,19 @@ function throwIfCancelled(): void
 }
 
 /**
+ * Runs the callback once between tasks in the next batch of ready work.
+ * The callback can outlive the calling task and its group.
+ *
+ * @api
+ * @param callable(): void $callback must not suspend
+ * @return \Closure(): void cancels the callback if it has not started
+ */
+function queue(callable $callback): \Closure
+{
+    return Internal\PendingCallback::queue($callback(...))->cancel(...);
+}
+
+/**
  * Yields to the event loop and observes cancellation before and after the wait.
  *
  * @api

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Io;
 
-use Thesis\Async\Channel;
+use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use function Thesis\Io\Internal\lastError;
@@ -45,14 +45,7 @@ final class Stream extends ExclusiveReader implements Writer, Closer
 
     private readonly Pacer $pacer;
 
-    private bool $writing = false;
-
-    /**
-     * Only allocated on contention. A rendezvous hands ownership directly to the first waiting writer.
-     *
-     * @var ?Channel<null>
-     */
-    private ?Channel $waitingWriters = null;
+    private ?Mutex $writeMutex = null;
 
     /**
      * @param resource $stream
@@ -105,7 +98,7 @@ final class Stream extends ExclusiveReader implements Writer, Closer
                 return null;
             }
 
-            if (!$this->watcher->readable()) {
+            if (!$this->watcher->awaitReadable()) {
                 throw new StreamClosed('The stream was closed while reading.');
             }
         }
@@ -125,13 +118,7 @@ final class Stream extends ExclusiveReader implements Writer, Closer
             throw new StreamClosed('The stream is closed.');
         }
 
-        if ($this->writing) {
-            // A negative capacity also buffers nothing. Capacity one parks a spare token after the last
-            // writer leaves. The next writer takes it immediately, with the same order and extra work.
-            ($this->waitingWriters ??= new Channel(/* @infection-ignore DecrementInteger, IncrementInteger */ 0))->receive();
-        }
-
-        $this->writing = true;
+        $lock = ($this->writeMutex ??= new Mutex())->acquire();
         $chunk = $bytes;
         $length = \strlen($bytes);
         $written = 0;
@@ -155,7 +142,7 @@ final class Stream extends ExclusiveReader implements Writer, Closer
                 }
 
                 if ($sent === 0) {
-                    $this->watcher->writable();
+                    $this->watcher->awaitWritable();
                 }
 
                 $chunk = substr($bytes, $written, self::WRITE_CHUNK);
@@ -166,8 +153,6 @@ final class Stream extends ExclusiveReader implements Writer, Closer
             }
 
             throw $error;
-        } finally {
-            $this->writing = $this->waitingWriters?->trySend(null) === Channel\SendResult::Sent;
         }
     }
 

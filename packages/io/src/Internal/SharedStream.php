@@ -75,7 +75,7 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
             $stream = $this->stream ?? throw new StreamClosed('The stream is closed.');
 
             if (!self::ready($stream, write: false)) {
-                if (!$this->watcher->readable()) {
+                if (!$this->watcher->awaitReadable()) {
                     throw new StreamClosed('The stream was closed while reading.');
                 }
 
@@ -116,7 +116,7 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
             $stream = $this->stream ?? throw new StreamClosed('The stream was closed while writing.');
 
             if (!self::ready($stream, write: true)) {
-                if (!$this->watcher->writable()) {
+                if (!$this->watcher->awaitWritable()) {
                     throw new StreamClosed('The stream was closed while writing.');
                 }
 

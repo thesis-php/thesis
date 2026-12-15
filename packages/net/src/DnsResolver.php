@@ -352,7 +352,7 @@ final class DnsResolver implements HostResolver
                 }
 
                 if ($bytes === '') {
-                    $watcher->readable();
+                    $watcher->awaitReadable();
 
                     continue;
                 }

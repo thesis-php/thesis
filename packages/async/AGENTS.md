@@ -54,14 +54,14 @@
   Record the body failure before releasing bindings so a throwing destructor becomes a suppressed failure.
 - A pacer tracks the last tick and its count. Changing clocks preserves the tick and its budget. Tick labels advance from `a` with `str_increment()`. An integer
   would overflow after about 2.15 billion ticks on 32-bit PHP. A resumed caller spends a slot if one is still available.
-- Read observers share the poll registration with waiting fibers. Queue a ready probe so it runs after
-  the loop detaches ready waits. An initial probe for buffered data uses the same callback slot without
-  a poll registration. Closing the watcher suppresses either queued callback.
-  Wake the waiters before releasing the callback on close
-  because destroying a captured object can throw.
-- A StreamWatcher keeps a weak reference and registration ID for the first stream wait.
-  Allocate a WeakMap only when waits overlap. Once allocated, use the map for all new waits
-  so close() wakes them in registration order even after the first wait ends.
+- Stream callbacks share the poll registration with waiting fibers. Queue notifications after detaching
+  the ready waits. Each subscription owns its callback until delivery or cancellation. The poll ID is
+  already gone when the notification runs. Reusing a callback slot could deliver an old event to a new subscriber.
+- For readiness waits a StreamWatcher keeps only IDs. The loop holds each suspension until readiness or interruption.
+  Closing the watcher interrupts its waits in registration order. Keep the first ID outside the table until
+  waits overlap. Reuse the first slot only when the table is empty, or a new wait could overtake an older one.
+  On PHP 8.6.0 aarch64, the smaller watcher saved 32 bytes before the first wait and 80 bytes
+  with one task waiting on each of 512 socket pairs.
 - On epoll use edge notifications for unbuffered streams and the signal pipe. In PHP 8.6.0 the first
   level-triggered read enables a scan of all watchers on every Context::wait(), even after removal.
   With 1024 idle socket pairs on Linux x86_64 a zero-timeout wait took 7.93 µs with level reads,
@@ -229,8 +229,10 @@
   constructor. This lets every semaphore caller accept a mutex without a union type or a separate wrapper.
   Keep `acquire()` final and use `@phpstan-sealed` to restrict each parent to its mutex in static analysis.
 
-- Keep the ready queue internal. A queued callback can outlive its group. A stream watcher owns its read
-  probes so closing the stream can suppress pending delivery.
+- `queue()` schedules a callback in the next ready batch. As with `timer()`, it can outlive its group.
+  The owner cancels it when closing a resource it uses. A deferred check for buffered input needs no stream
+  registration. A zero-delay timer would run during timer processing and change the order of callbacks.
+  Clear the callback before invoking it so keeping the cancellation closure cannot retain its captures.
 
 - Store the keys held by synchronizedKey() in a PHP array. FiberLocal::with() restores the outer keys when the
   callback returns or throws. Each nested acquisition of a different key copies the array. At 256 nested string
@@ -242,8 +244,16 @@
 
 - `scope()` selects the current task or Loop before a wait registers. Each suspension wakes its own caller.
 
-- Keep waiter registration explicit in tasks, Deferred and StreamWatcher. Only stream waits own a poll subscription
-  that the stream owner must remove on close.
+- Keep waiter registration explicit in tasks, Deferred and StreamWatcher. Register the suspension directly
+  for stream waits. `onReadable()` and `onReadHangUp()` share one pending callback per watcher.
+  Closing a StreamWatcher wakes all its waiting tasks before cancelling the callback. Releasing a capture can throw.
+  The returned closure cancels just that subscription. A stale closure cannot cancel the next callback.
+  Rejected: standalone functions for stream waits. They would duplicate the methods on `StreamWatcher`
+  even for a single wait. Revisit them if skipping the watcher has a measured benefit.
+  Rejected: standalone read subscriptions. The socket would have to track its own pending callback and cancel
+  it on close. Across 512 Unix socket pairs on PHP 8.6.0 aarch64, a socket with a pending shutdown callback
+  and its peer used 3640 bytes of PHP heap with the extra closures, 2496 with the subscription on the watcher
+  and 2480 before explicit cancellation. Add a write callback when a caller needs it while its task continues.
 
 - Use a Deferred to wake all waiters for a single event. Once shares a fresh completion signal for each
   contended attempt because cancellation may reopen initialization. Revisit public `suspend()` for a concrete use case.

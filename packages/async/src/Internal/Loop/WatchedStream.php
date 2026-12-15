@@ -95,9 +95,14 @@ final class WatchedStream
         $this->waiters[$event->name][$id] = $waiter;
     }
 
-    public function remove(string $id): bool
+    public function remove(string $id, bool $wake = false): bool
     {
         if ($this->singleId === $id) {
+            if ($wake) {
+                \assert($this->single instanceof Suspension);
+                $this->single->wake();
+            }
+
             $this->single = $this->singleId = $this->direction = null;
 
             return true;
@@ -107,6 +112,12 @@ final class WatchedStream
             $direction = $event->name;
 
             if (isset($this->waiters[$direction][$id])) {
+                if ($wake) {
+                    $waiter = $this->waiters[$direction][$id];
+                    \assert($waiter instanceof Suspension);
+                    $waiter->wake();
+                }
+
                 if (\count($this->waiters[$direction]) === 1) {
                     unset($this->waiters[$direction]);
 

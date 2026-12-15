@@ -21,6 +21,7 @@ use Thesis\Io\Reader;
 use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Time\WallClock;
+use function Thesis\Async\queue;
 use function Thesis\Io\close;
 
 /**
@@ -40,6 +41,11 @@ final class Connection
     public ?Task $task = null;
 
     private bool $recheckOnNextRequest = false;
+
+    /**
+     * @var (\Closure(): void)|null
+     */
+    private ?\Closure $cancelProbe = null;
 
     private ?Exchange $exchange = null;
 
@@ -171,13 +177,19 @@ final class Connection
         \assert($this->input instanceof Socket);
 
         if (!$this->input->isClosed) {
-            $this->input->onReadHangUp($this->probeDisconnect(...), probe: true);
+            $this->cancelProbe = queue($this->probeDisconnect(...));
         }
     }
 
     private function probeDisconnect(): void
     {
+        $this->cancelProbe = null;
         \assert($this->task !== null);
+        \assert($this->input instanceof Socket);
+
+        if ($this->input->isClosed) {
+            return;
+        }
 
         $exchange = $this->exchange;
 
@@ -188,8 +200,6 @@ final class Connection
         }
 
         if ($exchange !== null && $this->buffer->count() === 0) {
-            \assert($this->input instanceof Socket);
-
             try {
                 // Any bytes read here go back into the head buffer. Reading two would only prefetch another byte.
                 // @infection-ignore IncrementInteger
@@ -225,6 +235,8 @@ final class Connection
     {
         $this->requestsRemaining = 0;
 
+        $this->cancelProbe?->__invoke();
+        $this->cancelProbe = null;
         $this->task = null;
         close($this->input);
         $this->output->close();

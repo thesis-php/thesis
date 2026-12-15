@@ -50,8 +50,9 @@ The README documents the stream and buffer APIs and their design decisions.
 - `Stream` reads first and waits only on an empty read, never the other way round: a regular file or php://memory
   never has to wait, and the event loop cannot watch them at all (`Io\Poll` rejects a file). Its PHP read buffer
   is off for the same reason. Both `Stream` and thesis/net's `Socket` close the `StreamWatcher` before
-  `fclose()`. A write takes its turn before pacing or calling a stream wrapper, which can suspend
-  inside `fwrite()`. When you fix either class, check the other class too.
+  `fclose()`. Both take the write mutex before pacing or calling a stream wrapper, which can suspend
+  inside `fwrite()`. Keep the lock until the write finishes, including cleanup after a partial write.
+  When you fix either class, check the other class too.
 - stdio is `Internal\SharedStream`, which never touches the mode of the descriptor: `O_NONBLOCK` belongs
   to the open file description, shared with the shell, the jobs of the same terminal, the children that inherit it
   and the next commands of a pipeline, and they would get `EAGAIN` while it is on (or `echo` of our own process
@@ -70,6 +71,11 @@ The README documents the stream and buffer APIs and their design decisions.
   of `Buffer` (a protobuf codec in FPM); async and time are pure PHP and cost them only files in `vendor/`.
 - `Stream` is non-blocking, not a blocking adapter beside a non-blocking one: in a fiber a blocking read holds
   every other task. Sockets stay in thesis/net: TLS, addresses and half-close are theirs.
+- Create the `Stream` mutex on the first write to avoid allocating it on read-only streams. It handles cancellation
+  and hands the lock to the next writer in order. Compared with a flag and a channel, it took 683 ns instead of
+  433 ns per 64-byte write to /dev/null with one writer and 1737 ns instead of 1895 ns with two writers
+  (medians of nine runs on PHP 8.6.0 aarch64 without OPcache). We accept the cost for one writer to keep
+  the queue and handover logic in one place.
 - No zlib streams and no in-memory pipe until HTTP needs them (`Content-Encoding`, a request body that the parser
   writes and the handler reads). Nobody else does: WebSocket permessage-deflate is raw deflate per message
   on `deflate_add()`, MongoDB compresses whole messages, protocol tests use `socketPair()` of thesis/net,

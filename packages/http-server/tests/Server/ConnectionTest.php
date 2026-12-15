@@ -154,6 +154,28 @@ final class ConnectionTest
         });
     }
 
+    public function closingBeforeTheQueuedProbeRunsReleasesTheConnection(): void
+    {
+        async(static function (Group $group) {
+            $serving = $group->task(static function () use (&$serving) {
+                [$socket, $peer] = socketPair();
+                $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
+                $connection = new Connection($socket, new RecordingWriter(), new Config(0));
+                $connection->task = $serving;
+                $reference = \WeakReference::create($connection);
+
+                try {
+                    $connection->run(serverContext(), static fn() => new Response());
+                } finally {
+                    $connection->close();
+                }
+
+                unset($connection);
+                Assert::null($reference->get());
+            });
+        });
+    }
+
     public function ignoresALocalCloseDuringADisconnectProbe(): void
     {
         async(static function (Group $group) {

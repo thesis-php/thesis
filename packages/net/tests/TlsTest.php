@@ -16,6 +16,7 @@ use function Thesis\Async\all;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Time\ms;
@@ -62,16 +63,16 @@ final class TlsTest
         Assert::same(self::commonName($client->tls?->peerCertificate), 'server.test');
     }
 
-    public function deferredProbeReadsTheRestOfATlsRecord(): void
+    public function queuedReadGetsTheRestOfATlsRecord(): void
     {
         [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));
         $client->write('ab');
         Assert::same($server->read(1), 'a');
 
         $next = null;
-        $server->onReadHangUp(static function () use ($server, &$next) {
+        queue(static function () use ($server, &$next) {
             $next = $server->tryRead(1);
-        }, probe: true);
+        });
         Assert::null($next);
         checkpoint();
 

@@ -6,20 +6,24 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
 ## Invariants that must not be broken
 
-- No method takes a timeout or a cancellation: every wait goes through a `StreamWatcher` of thesis/async.
+- No method takes a timeout or a cancellation. Every wait goes through thesis/async.
   Only DNS has timeouts of its own (`timeoutOr()` per server), because the protocol defines them.
-- A wait on a stream goes through the `StreamWatcher` of its owner, and `close()` calls `StreamWatcher::close()`
-  before `fclose()`: the kernel drops a closed descriptor, and the waiting fiber would never wake up.
+- A wait on a stream goes through the owner's `StreamWatcher`. If another task can close the stream,
+  call `StreamWatcher::close()` before `fclose()`. The kernel drops a closed descriptor and the waiting fiber
+  would never wake up.
   `Socket` and `Server` take an open stream and clear the stored resource on close.
   After any wait, re-read `$this->stream`: it may have been closed meanwhile, even if the wait returned true.
 - TLS shutdown can arrive as a TLS record while the TCP connection stays open. Wait for read readiness
-  on TLS and confirm shutdown by reading through the TLS stream.
+  on TLS and confirm shutdown by reading through the TLS stream. Check buffered input before subscribing.
+  A caller that defers this check with `queue()` owns its cancellation separately from the socket.
+- Let the watcher own the socket's pending shutdown callback. Return its cancellation closure directly.
+  Close the stream in `finally`. Releasing an object captured by the callback can throw.
 - Read first, wait only on an empty read, never the other way round. TLS keeps decrypted bytes inside OpenSSL
   where the event loop cannot see them, so waiting for readability first would hang with data pending.
   The PHP read buffer is off (`stream_set_read_buffer(0)`) for the same reason and so that `enableTls()` finds
   no plaintext bytes read ahead.
-- Use an unbuffered StreamWatcher for sockets. A listener accepts connections, UDP receives whole datagrams
-  and connected stream sockets disable PHP read buffering. One buffered read subscription makes PHP 8.6
+- Use `unbuffered: true` for socket read waits and subscriptions. A listener accepts connections, UDP receives
+  whole datagrams and connected stream sockets disable PHP read buffering. One buffered read subscription makes PHP 8.6
   scan every watcher on each poll, even after that subscription ends.
 - Every stream gets a context of its own (`stream_context_create()`): without one PHP uses the default context,
   shared by every stream, and `enableTls()` setting options on it leaks them (trusted CAs!) into other connections.
@@ -31,9 +35,10 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   Cancelling `write()` then closes the socket. Cancelling `writeSome()` keeps reads available and rejects later writes.
   A short positive TLS write may already have started the next record. Finish the bounded slice offered to PHP
   before returning from `writeSome()` or handing the socket to another writer. A failed or cancelled handshake closes the socket.
-- Writes and half-closes take their turn before pacing or touching the socket. The current writer hands its
-  turn to the next waiting fiber so a new caller cannot overtake either one. After an `fwrite()` that sent
-  nothing, the retry begins with the same bytes: OpenSSL has made a record of them and sends it first.
+- Writes and half-closes take the same mutex before pacing or touching the socket. `tryWrite()` and
+  `enableTls()` check `isLocked` so they cannot overtake a writer that has the lock but has yet to resume.
+  After an `fwrite()` that sent nothing, retry with the same bytes. OpenSSL has made a record of them
+  and sends it first.
   PHP turns on `SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER` and `SSL_MODE_ENABLE_PARTIAL_WRITE`, so a retry
   can use another buffer or a shorter chunk that holds the record.
 - An `fwrite()` that returns 0 *with* an error has failed: OpenSSL reports a broken pipe this way, not as `false`,
@@ -53,7 +58,9 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - One `fread()` asks for at most 1 MiB (`MAX_READ`): PHP allocates the whole length before reading, so a length
   from a header would cost its size in memory before a byte has arrived.
 - `Server::accept()` never spins: a failed accept after a readiness wake-up backs off (5 ms doubling to 1 s),
-  in a wait that `close()` ends.
+  in a wait that `close()` ends. The timer and close can both fire before the caller resumes. Complete each
+  retry's Deferred only once. Rejected: `timeoutOr()` around `awaitClose()`. It would start a child task,
+  which a cancelled parent rejects even inside `shield()`.
 - `Server::awaitClose()` wakes on close even when nobody is accepting. A server can stop listening while all
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
@@ -66,6 +73,10 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
 ## Decisions
 
+- Allocate the write mutex only on the first write that can suspend or on half-close. A prototype using
+  `Mutex::acquire()` instead of a flag and a channel took 1584 ns instead of 1378 ns for a 64-byte Unix
+  socket write and peer read with one writer, and 2702 ns instead of 2932 ns with two writers
+  (nine runs on PHP 8.6.0 aarch64 without OPcache). The mutex owns the queue and cancellation during handover.
 - PHP streams, not ext-sockets: TLS exists only for streams. ext-sockets is optional, only to read `SO_ERROR`
   of a failed connect (`Connector::socketError()`); a plain read reset has no message since PHP raises none.
 - A DNS stub resolver of our own instead of `gethostbyname()`/`dns_get_record()` (they block the event loop).

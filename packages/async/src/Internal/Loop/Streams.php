@@ -30,7 +30,7 @@ final class Streams
      */
     private array $registrations = [];
 
-    private readonly bool $epoll;
+    private readonly bool $isEpoll;
 
     public bool $isEmpty {
         get => $this->streams === [];
@@ -39,7 +39,7 @@ final class Streams
     public function __construct(
         private readonly Context $poll,
     ) {
-        $this->epoll = $poll->getBackend() === Backend::Epoll;
+        $this->isEpoll = $poll->getBackend() === Backend::Epoll;
     }
 
     /**
@@ -49,13 +49,13 @@ final class Streams
      */
     public function add(mixed $stream, Event $event, Suspension|\Closure $waiter, bool $unbuffered = false): string
     {
-        if ($event === Event::ReadHangUp && !$this->epoll) {
+        if ($event === Event::ReadHangUp && !$this->isEpoll) {
             $event = Event::Read;
         }
 
         $streamId = get_resource_id($stream);
         $id = nextWatcherId();
-        $edgeTriggered = $this->epoll && $unbuffered;
+        $edgeTriggered = $this->isEpoll && $unbuffered;
 
         if (isset($this->streams[$streamId])) {
             $this->streams[$streamId]->add($id, $event, $waiter, $edgeTriggered);
@@ -68,7 +68,7 @@ final class Streams
         return $id;
     }
 
-    public function cancel(string $id): bool
+    public function cancel(string $id, bool $wake = false): bool
     {
         if (!isset($this->registrations[$id])) {
             return false;
@@ -79,7 +79,7 @@ final class Streams
         \assert(isset($this->streams[$streamId]));
         $registration = $this->streams[$streamId];
 
-        if (!$registration->remove($id)) {
+        if (!$registration->remove($id, $wake)) {
             // Other waiters still need every watched direction. An update would keep them all.
             // @infection-ignore ReturnRemoval
             return true;
