@@ -53,6 +53,8 @@ The README documents the stream and buffer APIs and their design decisions.
   `fclose()`. Both take the write mutex before pacing or calling a stream wrapper, which can suspend
   inside `fwrite()`. Keep the lock until the write finishes, including cleanup after a partial write.
   When you fix either class, check the other class too.
+- Keep buffer checks on by default in `Stream`. A wrapper can ignore `stream_set_read_buffer()`.
+  Pass `unbuffered: true` only for a stream whose reads cannot leave bytes in PHP's buffer.
 - stdio is `Internal\SharedStream`, which never touches the mode of the descriptor: `O_NONBLOCK` belongs
   to the open file description, shared with the shell, the jobs of the same terminal, the children that inherit it
   and the next commands of a pipeline, and they would get `EAGAIN` while it is on (or `echo` of our own process

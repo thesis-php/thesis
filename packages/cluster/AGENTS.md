@@ -11,6 +11,10 @@
   for that listener's TCP sockets only. Run one accept loop per listener so a full queue only stalls that loop.
   A read on a stream carrying descriptors can discard them. A worker at its connection limit must still
   receive the stop request.
+- Use `Stream(..., unbuffered: true)` at both ends of the control socket. This plain Unix socket has
+  no read filters or TLS. On PHP 8.6.0 with epoll, even one buffered read wait makes the loop scan
+  all registrations on every poll for the rest of the context's lifetime, including every idle client.
+  See [php-src#25602](https://github.com/php/php-src/issues/25602#issuecomment-7746482127).
 - Each new connection goes to one worker for its lifetime. After a handoff the parent closes its own copy
   even when the send fails or is cancelled. Never read application data in the parent.
 - Round robin rotates separately on each listener. Least connections counts all listeners together for

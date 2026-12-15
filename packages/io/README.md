@@ -115,6 +115,10 @@ A `Stream` makes the resource non-blocking and waits through [thesis/async](http
 A wait on the main thread drives the loop. In a task, cancellation interrupts a suspended read or write.
 Each read returns at most 1 MiB. Even when a resource stays ready, repeated operations yield to other tasks.
 
+For a plain Unix socket without filters, `new Stream($resource, unbuffered: true)` lets the event loop
+skip PHP buffer checks on epoll. Use this option only when reads never leave bytes in PHP's stream buffer.
+By default the loop checks for buffered bytes because some stream wrappers ignore requests to disable buffering.
+
 ## Stream contracts
 
 ### Reader

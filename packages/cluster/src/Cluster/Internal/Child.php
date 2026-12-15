@@ -57,7 +57,7 @@ final readonly class Child
                 exceptionally(static fn() => pcntl_setcpuaffinity($process->pid, [$cpu]));
             }
 
-            return new self($process, new Stream($parent), $channels, $distribution);
+            return new self($process, new Stream($parent, unbuffered: true), $channels, $distribution);
         } catch (\ErrorException $error) {
             throw new ClusterException($error->getMessage(), previous: $error);
         }

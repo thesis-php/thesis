@@ -42,7 +42,7 @@ final class Worker
     public static function fromDescriptors(\Closure $open): self
     {
         try {
-            $control = new Stream($open(3));
+            $control = new Stream($open(3), unbuffered: true);
             $buffer = new Buffer();
             $buffer->fillUntil($control, "\n");
             $line = $buffer->readUntil("\n");

@@ -32,6 +32,7 @@ final class MultipleListenersTest
                 cpu: null,
             );
             Assert::count($child->channels, 2);
+            assertUnbufferedControl($child->control);
             $child->close();
             Assert::true($child->control->isClosed);
 

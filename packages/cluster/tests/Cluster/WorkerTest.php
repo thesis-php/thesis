@@ -92,6 +92,7 @@ final class WorkerTest
             5 => $https,
             default => throw new \LogicException("Unexpected descriptor {$fd}."),
         });
+        assertUnbufferedControl(\Closure::bind(static fn() => $worker->control, null, Worker::class)());
 
         Assert::instanceOf(thrown(static fn() => $worker->listen(-1)), \ValueError::class);
         Assert::instanceOf(thrown(static fn() => $worker->listen(2)), \ValueError::class);

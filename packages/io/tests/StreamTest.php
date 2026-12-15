@@ -123,6 +123,28 @@ final class StreamTest
         Assert::same(\strlen($in->read(65_536) ?? ''), 20_000);
     }
 
+    public function unbufferedReadsSeeRemainingBytesAndEof(): void
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        \assert(isset($pair[0], $pair[1]));
+        $reader = new Stream($pair[0], unbuffered: true);
+        $writer = new Stream($pair[1]);
+
+        timeout(sec(1), static function (Group $group) use ($reader, $writer) {
+            $first = $group->task(static fn() => $reader->read(1));
+            checkpoint();
+            Assert::false($first->isDone);
+            $writer->write('ab');
+            Assert::same($first->await(), 'a');
+            Assert::same($reader->read(1), 'b');
+            $eof = $group->task(static fn() => $reader->read(1));
+            checkpoint();
+            Assert::false($eof->isDone);
+            $writer->close();
+            Assert::null($eof->await());
+        });
+    }
+
     public function readWaitsForThePeer(): void
     {
         [$left, $right] = self::pair();
