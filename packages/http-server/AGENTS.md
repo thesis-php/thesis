@@ -198,6 +198,11 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   but improved scheduled p99 in only one of four pairs on two workers. See
   [the keep-alive measurements](performance.md#how-much-does-the-keep-alive-connection-split-matter).
 
+- For Arena latency runs record worker CPU masks, time waiting to run and `gc_status()` alongside p99.
+  zrk includes time spent behind each connection's send schedule. On two dedicated cores the workers
+  could wait seconds in total for CPU without a single GC run. Set affinity in the process launcher.
+  See [worker placement](performance.md#worker-placement-in-latency-1m).
+
 - Exact paths have their own table. Dynamic paths share segment prefixes. Try literal children before
   expressions, ordinary parameters and the remainder. Only try another branch after an incomplete path.
   After registration, index a final plain parameter by prefix only when its parent has no literal or expression children.

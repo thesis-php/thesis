@@ -1312,6 +1312,104 @@ one pair of workers used 69% and 52% of their vCPUs. Keep `SO_REUSEPORT` in the
 Arena example. The local tests show that a busy worker can fall behind. They do
 not establish what caused the tail on the official host.
 
+#### Worker placement in latency-1m
+
+The [last run in PR 1976](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7721222521)
+used GC and delivered 994,086 replies/s with p99 of 1325.568 ms. In the
+[previous run](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7720980989)
+the same packages with GC off delivered 995,651 replies/s with p99 of 558.848 ms.
+An [earlier run](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7669615983)
+with other package revisions and GC on reached 49.968 ms. A single comparison cannot isolate GC.
+
+[zrk 2.3.0](https://github.com/zoxy-io/zrk/blob/v2.3.0/src/connection.zig)
+schedules one request every 1024 µs on each connection. Only one request can be in flight per connection.
+Each late response leaves less time for the next request to meet its schedule.
+The [last result](https://github.com/vudaltsov/HttpArena/blob/86ff4c9001ebea7071c22045571ac2168dda4813/site/data/results/thesis-http-server.json#L189-L213)
+has a mean of 29.513 ms. With 1024 connections, the mean time from actual send to reply is at most
+1024 / 994,086 seconds, about 1.03 ms. At least 28.48 ms of the mean was spent behind schedule.
+Even if all the in-flight time belonged to the slowest 1%, those requests could average only about
+103 ms in flight. The published p99 includes a substantial backlog before the server receives the requests.
+
+On the Linux benchmark host (Ryzen 7 3700X, SMT off), use the
+[entry at 41e38a592](https://github.com/vudaltsov/HttpArena/tree/41e38a5921de8f54dc123cd0e08cb6040a9173a5/frameworks/thesis-http-server)
+with its locked Composer dependencies, PHP 8.6.0 ZTS, pcntl, tracing JIT (128 MiB) and `zend.enable_gc=1`.
+The PHP image was `php@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13`.
+Run two PHP processes on CPUs 6 and 7 with the original `start.sh`. For B, give each process one of
+those CPUs with `taskset -c` before launching PHP. Keep `SO_REUSEPORT` and the handler unchanged.
+Run zrk on CPUs 3 and 4 in the same isolated Docker network namespace.
+
+```sh
+taskset -c 3,4 zrk -t 2 -c 32 -R 31250 -d 20s --format json --plain \
+  'http://127.0.0.1:8080/baseline11?a=1&b=2'
+```
+
+The [Arena server](https://github.com/http-arena/HttpArena/blob/e5ffc442920685d9087cb2b9f22efcfcd7c54629/site/content/docs/hardware/_index.md)
+has 64 logical CPUs on 32 physical cores. The command matches the mean load per worker.
+With `-c 64 -R 62500` it matches the mean load per physical core. Neither reproduces SMT.
+Start fresh workers for each run and warm them for two seconds at the same rate.
+Run ABBA twice at each load, then repeat in BAAB order. Keep all six pairs.
+The host lock was present when the final BAAB series started and gone at cleanup.
+Exclusive access through the end of that series is unconfirmed.
+Measure worker runtime and time runnable but waiting for CPU from Linux `/proc/<pid>/schedstat`.
+Read migrations from `/proc/<pid>/sched` and `gc_status()` at worker shutdown.
+
+These are medians across runs, before and after pinning. Wait time sums both workers over 20 seconds.
+All 22,497,175 measured requests returned 2xx. GC was enabled and ran zero times in every worker.
+
+| GET/s offered | Connections | Replies/s | CPU µs/reply | Runnable wait (ms) | p99 (µs) | p99.9 (µs) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 31,250 | 32 | 31,248 → 31,248 | 34.10 → 34.28 | 305 → 12 | 133.5 → 95 | 340.5 → 192 |
+| 62,500 | 64 | 62,488 → 62,488 | 26.93 → 28.38 | 2553 → 5 | 1959.5 → 191.5 | 3530 → 4394 |
+
+Taking the percentage change within each pair, median p99 fell by 28.2% and 90.0% respectively.
+The reduction reached 30% in three of six pairs at the lower rate and five of six at the higher rate.
+The first four pairs alone reached 30% in two and four pairs respectively.
+At 62,500 GET/s the two workers migrated a median of 2042 times per run before pinning and never
+afterwards. Even the pinned workers had one run with 113 ms of runnable wait and p99 of 3075 µs,
+up from 2387 µs. At that rate pinning also raised median CPU per reply and p99.9.
+Worker placement can reduce scheduling delay. It cannot guarantee a 30% gain or establish
+which workers fell behind on Arena, where we have no per-worker measurements.
+
+In the entry's Bash launcher, read the allowed CPU IDs once with
+[`pcntl_getcpuaffinity()`](https://www.php.net/pcntl_getcpuaffinity).
+Arena uses a non-contiguous set (`0-31,64-95`). Use the original command if the number of workers
+differs from the number of CPUs. Keep the original signal traps and PID tracking.
+
+```bash
+read -ra cpus <<< "$(php -r 'echo implode(" ", pcntl_getcpuaffinity());')"
+for ((i=0; i<workers; ++i)); do
+    pin=()
+    if (( workers == ${#cpus[@]} )); then
+        pin=(taskset -c "${cpus[i]}")
+    fi
+    "${pin[@]}" php -d zend.enable_gc=1 -d memory_limit=1G -d opcache.enable_cli=1 \
+        -d opcache.jit=tracing -d opcache.jit_buffer_size=128M server.php &
+    pids="$pids $!"
+done
+```
+
+At the full target of 1,000,000 GET/s with 1024 connections and two generator threads, both
+variants overloaded the two server cores. In one 20-second pair without warm-up they served
+113,949 and 113,550 replies/s. Both recorded p99 of 17.49 seconds. Peak schedule lag was
+17.70 and 17.84 seconds. Each worker ran GC once and spent 0.93–1.31 ms in the collector.
+This pair shows the effect of backlog. It cannot tell us how much pinning will save on Arena.
+
+Two shorter ABBA controls used the same two workers. With 64 clients posting `3` to the same URL
+at 62,500 requests/s for eight seconds after two seconds of warm-up, median p99 fell from
+327.5 to 218 µs and CPU per reply from 30.50 to 30.14 µs. With 128 clients in zrk's `--closed`
+mode for six seconds after one second of warm-up, GET throughput fell from 129,558 to 128,666
+replies/s and round-trip p99 rose from 1432 to 1512 µs. The workers barely waited for CPU in
+either control. Check throughput and p99.9 before adopting affinity on a different host.
+
+Rejected in preliminary tests at monorepo revision `5447b3f9`: changing the HTTP read path
+to fix this tail. With one pinned worker, 16 clients and 15,625 GET/s, a prototype read first
+and yielded only if the read had not suspended in the current tick. In an ABBA run with
+one second of warm-up and five seconds of measurement, p99 was 63, 66, 70 and 75 µs.
+Another prototype waited for plaintext read readiness in place of the keep-alive checkpoint.
+It reduced p99 from 251 to 119 µs at 39,063 GET/s on 40 connections in one pair. At 54,688
+GET/s on 56 connections it delivered 52,968 replies/s against 54,653 and p99 rose from
+6.8 to 153 ms. Keep the optimistic read after the checkpoint.
+
 ### Cycle collection on idle HTTP connections
 
 On Linux with PHP 8.6.0 ZTS at `a29cf8b0`, one worker held 15,625 loopback TCP connections

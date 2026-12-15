@@ -481,6 +481,19 @@ It skips exactly those bytes. Other unread request bodies cause the connection t
 A fixed-length request is complete when its final payload byte is read. A chunked request is complete when
 the decoder has consumed the terminating chunk and all its trailers.
 
+### Worker placement
+
+To serve one TCP port from several processes on Linux, set `reusePort: true` on each `TcpEndpoint`.
+The kernel distributes new connections among the workers. Each keep-alive connection stays with the
+worker that accepted it.
+
+On a dedicated host with one worker per available CPU, try pinning each worker to a different CPU
+if the workers spend time waiting to run. For example, start one worker with
+[`taskset -c 6 php server.php`](https://man7.org/linux/man-pages/man1/taskset.1.html) and another on CPU 7.
+Choose CPU IDs from the process's allowed set, which can have gaps in a container.
+Compare p99 and CPU time per response at the same request rate. Check the busiest worker too.
+Pinning limits where it can run, and two logical CPUs can share a physical core.
+
 ### Server events
 
 The server uses an empty dispatcher by default. Pass a `Thesis\Dispatcher` as the named `dispatcher` argument to observe events.
