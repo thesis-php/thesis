@@ -91,5 +91,5 @@ For tests that depend on callback order, read `fibers.md`.
   It fits a test of the scope tree itself: who has cancelled whom, where a task waits. These tests check results
   (values, bytes, frames). io, net and most of amqp run on real time, where the seconds of a line differ
   on every run. On virtual time the log holds the scopes and waits inside the package (for example,
-  `synchronizedKey()` in `LockingCache`), so a refactoring there would fail the test, and the seed
+  `synchronizedKey()` in `LocalCache`), so a refactoring there would fail the test, and the seed
   of `#[RandomizeSchedule]` reorders the lines of a tick. One line of it is no shorter than `now()->sub($start)`.

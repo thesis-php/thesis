@@ -28,9 +28,9 @@ This package defines the cache interface, provides an in-process cache and prote
 - A numeric string key becomes an int as an array key: `LocalCache` takes keys from `Entry::$key`, never from
   the array, and the contract tests `'1'`, `'01'` and `'-1'`.
 - Time is taken from `Thesis\Async\now()`, never from `hrtime()` or a wall clock: virtual time must move it.
-- `LocalCache` and `LockingCache` compute in the caller's fiber. A cancellation reaches only that caller
+- `LocalCache` computes in the caller's fiber. A cancellation reaches only that caller
   and the computation it started. The fiber may reenter its key. Waiting for a child that needs to write the
-  same key deadlocks. `tests/LocalLoadingContract.php` checks the guarantees of both implementations.
+  same key deadlocks. `tests/LocalCacheLoadingTest.php` checks these guarantees.
 - `get()` and a hit of `getOrCompute()` never wait for a load. `set()` and `delete()` wait for a load by another
   fiber on the same key. Otherwise the load could restore a stale value after invalidation for a whole TTL.
   Cancellation while waiting skips the write. Rejected: shielding writes inside the cache would make an
@@ -60,16 +60,15 @@ This package defines the cache interface, provides an in-process cache and prote
 - Let `KeyedMutex` manage the queue for each key. In 12 runs on PHP 8.6 aarch64, replacing a `Load` and
   `Mutex` per busy key cut the median cost of an uncontended miss without a TTL from 2.64 to 2.27 µs.
   With `PermitPool::$isLocked`, skipping the lock on a free key cut `set()` without a TTL from 2.16 to
-  0.93 µs and `delete()` from 1.48 to 0.30 µs in 12 paired runs. Keep this shortcut local to `LocalCache`.
-  A wrapped store may suspend during a write. Rejected: checking `isLocked()` to skip the second read on
+  0.93 µs and `delete()` from 1.48 to 0.30 µs in 12 paired runs.
+  Rejected: checking `isLocked()` to skip the second read on
   an uncontended miss. The extra branch changed the median cost by less than 1%.
-- `LockingCache` adds loading to any `Cache`. It uses `synchronizedKey()` with a concrete `KeyedMutex`
-  and rereads misses under the lock. Wrappers over the same keys can share a mutex in one process.
-  A shared remote store alone cannot extend that guarantee to other processes.
+- Rejected: a generic loading decorator. `LocalCache` already coordinates its callers, and a local mutex
+  cannot coordinate processes that share a remote store.
   Rejected: a function `getOrCompute($cache, ...)` with a mutex per cache in a `WeakMap`. A direct
   `$cache->delete()` would bypass the lock, and a second function for it would be forgotten.
 - From amphp's `AtomicCache` we take the locked writes and the read again under the lock. Rejected:
-  a required mutex (the default is one of the object, a pair with it), `null` as a miss, wrapping every failure
+  `null` as a miss, wrapping every failure
   in `CacheException` (the caller loses the type of the failure of its own `$compute`), a non-reentrant lock
   (a nested call of the same key deadlocks), `compute()` and `computeIfPresent()` until someone needs them.
 - Rejected: sharing the first caller's result or exception directly with waiters. Its cancellation would fail

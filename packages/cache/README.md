@@ -97,13 +97,11 @@ You cannot clone a `LocalCache`. Create a new instance for an independent cache.
 While one task loads a missing key, other tasks that miss on that key wait and then check the cache again.
 Hits return immediately. Different keys can load concurrently.
 
-For a store that only implements `Cache`, wrap it in `LockingCache`.
-
 ```php
-use Thesis\Cache\LockingCache;
+use Thesis\Cache\LocalCache;
 use function Thesis\Time\minutes;
 
-$users = new LockingCache($store);
+$users = new LocalCache(capacity: 1000);
 $user = $users->getOrCompute(
     key: $email,
     compute: $repository->findByEmail(...),
@@ -111,11 +109,7 @@ $user = $users->getOrCompute(
 );
 ```
 
-The wrapper coordinates callers in one process even when the store is remote. Share the wrapper or pass
-the same `Thesis\Async\KeyedMutex` to wrappers that use the same store and keys. For coordination across
-processes, choose a `LoadingCache` implementation that explicitly guarantees it.
-
-Both local implementations run the callback in the caller's fiber. If it throws, including on cancellation,
+`LocalCache` runs the callback in the caller's fiber. If it throws, including on cancellation,
 a waiter can retry a missing key. With a zero or negative TTL, callers run their callbacks in turn.
 Waiting writers get their turn before later misses.
 
@@ -125,12 +119,12 @@ the cache after its caller's deadline.
 
 ## Invalidating entries
 
-After changing the source data, call `delete()` on the same `LocalCache` or `LockingCache` used for reads.
+After changing the source data, call `delete()` on the same `LocalCache` used for reads.
 If another task is still loading the old value, deletion waits for it to finish and then removes it.
-`set()` also waits for the load. Writing directly to a wrapped store bypasses this ordering.
+`set()` also waits for the load.
 
-Cancellation while waiting for the key skips the write. Once a remote store receives a write, it may apply
-it even if the caller is cancelled. Use `shield()` when a successful save must invalidate the cached value
+Cancellation while waiting for the key skips the write.
+Use `shield()` when a successful save must invalidate the cached value
 even if the request is cancelled.
 
 ```php
@@ -160,12 +154,10 @@ $users->set('42', $user);   // users:42
 $orders->set('42', $order); // orders:42
 ```
 
-Include the separator in each prefix. If both namespaces need `getOrCompute()`, wrap each `PrefixCache` in its own
-`LockingCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
-of user `42` can proceed independently of a lookup of order `42`.
+Include the separator in each prefix. If you need `getOrCompute()`, pass the full key (for example, `users:42`)
+directly to the shared `LocalCache`.
 
 ## Disabling the cache
 
 Type consumers against `Cache` and pass a `NullCache` to disable caching. It discards writes and returns the
-caller's default on every read. For consumers of `LoadingCache`, pass `new LockingCache(new NullCache())`
-to run the callback on every lookup.
+caller's default on every read.

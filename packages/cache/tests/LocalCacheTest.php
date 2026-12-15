@@ -22,16 +22,11 @@ use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class LocalCacheTest extends LocalLoadingContract
+final class LocalCacheTest extends CacheContract
 {
     protected function createCache(): Cache
     {
         /** @var LocalCache<string> */
-        return new LocalCache();
-    }
-
-    protected function createLoadingCache(): LoadingCache
-    {
         return new LocalCache();
     }
 

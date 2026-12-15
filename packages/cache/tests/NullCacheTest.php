@@ -33,18 +33,4 @@ final class NullCacheTest
 
         Assert::null($cache->get('a'));
     }
-
-    public function lockingCacheOverItComputesEveryTime(): void
-    {
-        $cache = new LockingCache(new NullCache());
-        $computations = 0;
-        $compute = static function () use (&$computations) {
-            return ++$computations;
-        };
-
-        $first = $cache->getOrCompute('a', $compute);
-        $second = $cache->getOrCompute('a', $compute);
-
-        Assert::same([$first, $second], [1, 2]);
-    }
 }

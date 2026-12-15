@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Thesis\Cache;
 
 use Testo\Assert;
+use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TimedOut;
+use Thesis\TestoPlugin\RandomizeSchedule;
+use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
@@ -17,19 +20,13 @@ use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
 
-/**
- * Local coordination guarantees shared by the in-process cache and the decorator.
- */
-abstract class LocalLoadingContract extends CacheContract
+#[Test]
+#[VirtualTime, RandomizeSchedule]
+final class LocalCacheLoadingTest
 {
-    /**
-     * @return LoadingCache<mixed>
-     */
-    abstract protected function createLoadingCache(): LoadingCache;
-
-    final public function callbackReceivesTheOriginalStringKey(): void
+    public function callbackReceivesTheOriginalStringKey(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $value = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}");
 
@@ -37,9 +34,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('42'), $value);
     }
 
-    final public function readersSeeAnIntermediateWriteWithoutWaitingForTheLoad(): void
+    public function readersSeeAnIntermediateWriteWithoutWaitingForTheLoad(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $read = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () use ($cache) {
@@ -57,9 +54,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'final');
     }
 
-    final public function storesWithTtl(): void
+    public function storesWithTtl(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $cache->getOrCompute('a', static fn() => 1, sec(10));
         $beforeExpiry = $cache->get('a');
@@ -69,9 +66,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::null($cache->get('a'));
     }
 
-    final public function hitDoesNotCompute(): void
+    public function hitDoesNotCompute(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $cache->set('a', 'stored');
 
         $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
@@ -79,9 +76,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($value, 'stored');
     }
 
-    final public function storedNullIsHit(): void
+    public function storedNullIsHit(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $cache->set('a', null);
 
         $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
@@ -89,9 +86,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::null($value);
     }
 
-    final public function concurrentCallersOfKeyComputeOnce(): void
+    public function concurrentCallersOfKeyComputeOnce(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));
@@ -113,9 +110,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($values, [1, 1, 1, 1, 1]);
     }
 
-    final public function keysComputeConcurrently(): void
+    public function keysComputeConcurrently(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $start = now();
         async(static function (Group $group) use ($cache) {
@@ -128,9 +125,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::equals($elapsed, sec(1));
     }
 
-    final public function failureStoresNothingAndNextCallerComputes(): void
+    public function failureStoresNothingAndNextCallerComputes(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $failure = new \RuntimeException('Failed to compute.');
 
         $exception = thrown(static fn() => $cache->getOrCompute('a', static fn() => throw $failure));
@@ -142,9 +139,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($value, 'computed');
     }
 
-    final public function cancelledComputationLetsNextWaiterCompute(): void
+    public function cancelledComputationLetsNextWaiterCompute(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         [$first, $second] = async(static function (Group $group) use ($cache) {
             $first = $group->task(static fn() => thrown(static fn() => timeout(
@@ -165,9 +162,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'second');
     }
 
-    final public function shieldedComputationCanFillTheCacheAfterItsDeadline(): void
+    public function shieldedComputationCanFillTheCacheAfterItsDeadline(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $compute = static fn() => shield(static function () {
             delay(sec(2));
 
@@ -180,9 +177,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'loaded');
     }
 
-    final public function deleteWaitsForComputationAndWins(): void
+    public function deleteWaitsForComputationAndWins(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $deletedAfter = async(static function (Group $group) use ($cache) {
             $start = now();
@@ -205,9 +202,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
-    final public function setWaitsForComputationAndWins(): void
+    public function setWaitsForComputationAndWins(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -224,9 +221,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'fresh');
     }
 
-    final public function aNewMissCannotOvertakeAWaitingWriter(): void
+    public function aNewMissCannotOvertakeAWaitingWriter(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $next = async(static function (Group $group) use ($cache) {
             $writer = $group->task(static function () use ($cache) {
@@ -242,9 +239,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($next, 'fresh');
     }
 
-    final public function deleteCannotOvertakeAWaitingWriter(): void
+    public function deleteCannotOvertakeAWaitingWriter(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         async(static function (Group $group) use ($cache) {
             $writer = $group->task(static function () use ($cache) {
@@ -259,9 +256,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
-    final public function computationMaySetAndDeleteItsKey(): void
+    public function computationMaySetAndDeleteItsKey(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->set('a', 'inner');
@@ -274,9 +271,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'outer');
     }
 
-    final public function waiterCancelledWhileWaitingLeavesOthersUnaffected(): void
+    public function waiterCancelledWhileWaitingLeavesOthersUnaffected(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $compute = static function () {
             delay(sec(1));
 
@@ -298,9 +295,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($results, ['first', TimedOut::class, 'first']);
     }
 
-    final public function waiterComputesAfterFailureOfConcurrentComputation(): void
+    public function waiterComputesAfterFailureOfConcurrentComputation(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         [$failure, $value] = async(static function (Group $group) use ($cache) {
             $failed = $group->task(static fn() => thrown(static fn() => $cache->getOrCompute('a', static function () {
@@ -318,9 +315,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($value, 'waiter');
     }
 
-    final public function computationMayComputeOtherKeys(): void
+    public function computationMayComputeOtherKeys(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $value = $cache->getOrCompute('a', static fn() => ['a', $cache->getOrCompute('b', static fn() => 'b')]);
 
@@ -328,9 +325,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('b'), 'b');
     }
 
-    final public function resultOfComputationReplacesWhatItStoredUnderItsKey(): void
+    public function resultOfComputationReplacesWhatItStoredUnderItsKey(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->getOrCompute('a', static fn() => 'inner');
@@ -342,9 +339,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'outer');
     }
 
-    final public function childTaskWaitsForItsParentToFinishLoadingTheKey(): void
+    public function childTaskWaitsForItsParentToFinishLoadingTheKey(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $exception = thrown(static fn() => timeout(
             limit: sec(1),
@@ -354,9 +351,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::instanceOf($exception, TimedOut::class);
     }
 
-    final public function deleteCancelledWhileWaitingIsNotApplied(): void
+    public function deleteCancelledWhileWaitingIsNotApplied(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         $deleteFailure = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -377,9 +374,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a'), 'stale');
     }
 
-    final public function shieldedDeleteWinsOverCancellation(): void
+    public function shieldedDeleteWinsOverCancellation(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -399,9 +396,9 @@ abstract class LocalLoadingContract extends CacheContract
         Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
-    final public function nonPositiveTtlStoresNothingAndCallersComputeInTurn(): void
+    public function nonPositiveTtlStoresNothingAndCallersComputeInTurn(): void
     {
-        $cache = $this->createLoadingCache();
+        $cache = new LocalCache();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));
