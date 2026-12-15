@@ -49,7 +49,7 @@ composer require thesis/cache
 
 ## Caching values
 
-`Cache` defines `get()`, `set()` and `delete()` for any store.
+`Cache` defines `get()`, `getOrCompute()`, `set()` and `delete()` for any store.
 `LocalCache` implements this interface in memory. Choose a capacity in entries.
 When the cache is full, it evicts the least recently used entry to make room. Omit the capacity for an unlimited cache.
 
@@ -88,11 +88,11 @@ The count includes only live entries. A deadline beyond the clock's range leaves
 
 ## Loading on demand
 
-Use `LoadingCache` when a caller needs `getOrCompute()` in addition to the three `Cache` operations.
-On a miss, `getOrCompute()` passes the key to your callback and stores the result. A cached `null` is a hit.
-Each implementation defines which callers coordinate with one another.
+On a hit, `getOrCompute()` returns the cached value, including `null`, and keeps the original expiry.
+On a miss, it passes the key to your callback, stores the result with the supplied TTL and returns it.
+Each implementation defines which callers share a load and how writes interact with a pending load.
 
-`LocalCache` implements `LoadingCache` directly. Share one instance between tasks in a process.
+Share one `LocalCache` instance between tasks in a process.
 You cannot clone a `LocalCache`. Create a new instance for an independent cache.
 While one task loads a missing key, other tasks that miss on that key wait and then check the cache again.
 Hits return immediately. Different keys can load concurrently.
@@ -109,12 +109,28 @@ $user = $users->getOrCompute(
 );
 ```
 
-`LocalCache` runs the callback in the caller's fiber. If it throws, including on cancellation,
+To choose the TTL from the computed value, pass a callback as `ttl`. For example, cache a missing user
+for one minute and a known user for an hour.
+
+```php
+use function Thesis\Time\hours;
+
+$user = $users->getOrCompute(
+    key: $email,
+    compute: $repository->findByEmail(...),
+    ttl: static fn(?User $user) => $user === null ? minutes(1) : hours(1),
+);
+```
+
+The TTL callback runs once after a successful computation. A hit skips both callbacks.
+Return `null` for no expiry or `Thesis\Time\ZERO_DURATION` to return the computed value without caching it.
+
+`LocalCache` runs both callbacks in the caller's fiber. If either throws, including on cancellation,
 a waiter can retry a missing key. With a zero or negative TTL, callers run their callbacks in turn.
 Waiting writers get their turn before later misses.
 
-The cache checks cancellation only when waiting for its turn. If the callback returns a value, the cache
-tries to store it even if the task was cancelled. For example, a callback protected by `shield()` can fill
+The cache checks cancellation only when waiting for its turn. Once the value and TTL are ready, the cache
+tries to store the value even if the task was cancelled. For example, a callback protected by `shield()` can fill
 the cache after its caller's deadline.
 
 ## Invalidating entries
@@ -154,10 +170,11 @@ $users->set('42', $user);   // users:42
 $orders->set('42', $order); // orders:42
 ```
 
-Include the separator in each prefix. If you need `getOrCompute()`, pass the full key (for example, `users:42`)
-directly to the shared `LocalCache`.
+Include the separator in each prefix. When you call `$users->getOrCompute('42', $compute)`, the shared cache
+coordinates loads and writes for `users:42`. On a miss, `$compute` receives `'42'`.
 
 ## Disabling the cache
 
 Type consumers against `Cache` and pass a `NullCache` to disable caching. It discards writes and returns the
-caller's default on every read.
+caller's default on every read. Each `getOrCompute()` computes the value independently and runs the TTL
+callback if supplied, so disabling the cache preserves errors from either callback.

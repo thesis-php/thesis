@@ -8,6 +8,7 @@ use Time\Duration;
 
 /**
  * Prepends the prefix verbatim to each key. Choose disjoint prefixes when sharing a store.
+ * The underlying cache coordinates loads and writes by the prefixed key.
  *
  * @api
  * @template V
@@ -26,6 +27,11 @@ final readonly class PrefixCache implements Cache
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->cache->get($this->prefix . $key, $default);
+    }
+
+    public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
+    {
+        return $this->cache->getOrCompute($this->prefix . $key, static fn() => $compute($key), $ttl);
     }
 
     public function set(string $key, mixed $value, ?Duration $ttl = null): void

@@ -24,16 +24,6 @@ use const Thesis\Time\ZERO_DURATION;
 #[VirtualTime, RandomizeSchedule]
 final class LocalCacheLoadingTest
 {
-    public function callbackReceivesTheOriginalStringKey(): void
-    {
-        $cache = new LocalCache();
-
-        $value = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}");
-
-        Assert::same($value, 'value of 42');
-        Assert::same($cache->get('42'), $value);
-    }
-
     public function readersSeeAnIntermediateWriteWithoutWaitingForTheLoad(): void
     {
         $cache = new LocalCache();
@@ -66,14 +56,15 @@ final class LocalCacheLoadingTest
         Assert::null($cache->get('a'));
     }
 
-    public function hitDoesNotCompute(): void
+    public function ttlCanSkipCachingNull(): void
     {
         $cache = new LocalCache();
-        $cache->set('a', 'stored');
+        $ttl = static fn(mixed $value) => $value === null ? ZERO_DURATION : null;
 
-        $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
+        $value = $cache->getOrCompute('a', static fn() => null, $ttl);
 
-        Assert::same($value, 'stored');
+        Assert::null($value);
+        Assert::same($cache->get('a', 'missing'), 'missing');
     }
 
     public function storedNullIsHit(): void
@@ -108,6 +99,29 @@ final class LocalCacheLoadingTest
 
         Assert::same($computations, 1);
         Assert::same($values, [1, 1, 1, 1, 1]);
+    }
+
+    public function concurrentMissWaitsForTtlAndReusesTheValue(): void
+    {
+        $cache = new LocalCache();
+        $calls = 0;
+        $ttl = static function () use (&$calls) {
+            ++$calls;
+            delay(sec(1));
+
+            return ms(100);
+        };
+
+        $value = async(static function (Group $group) use ($cache, $ttl) {
+            $group->task(static fn() => $cache->getOrCompute('a', static fn() => 'first', $ttl));
+            delay(ms(1));
+
+            return $cache->getOrCompute('a', static fn() => 'second', $ttl);
+        });
+
+        Assert::same($calls, 1);
+        Assert::same($value, 'first');
+        Assert::same($cache->get('a'), 'first');
     }
 
     public function keysComputeConcurrently(): void

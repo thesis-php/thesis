@@ -26,6 +26,22 @@ interface Cache
     public function get(string $key, mixed $default = null): mixed;
 
     /**
+     * Returns a cached value, including null, without changing its expiry.
+     * On a miss, calls $compute with the original key, stores the result with $ttl and returns it.
+     * A TTL callback runs once per successful computation, before storage. A hit skips both callbacks.
+     * If either callback throws, the cache does not store the result.
+     * Each implementation defines which callers share a load and how writes interact with a pending load.
+     * If the key stays missing, a waiting caller may run its own callback.
+     *
+     * @param callable(string): V $compute receives the key passed to getOrCompute()
+     * @param Duration|(callable(V): ?Duration)|null $ttl a duration or a callback that receives the computed value.
+     *     Null keeps the value until deletion or eviction. Zero or a negative duration skips storage.
+     * @return V
+     * @throws \Throwable if either callback or the store fails
+     */
+    public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed;
+
+    /**
      * Replaces the value and TTL. Round positive TTLs up to the store's resolution and cap them at its maximum.
      *
      * @param V $value

@@ -22,9 +22,9 @@ use function Thesis\Time\toNs;
  *
  * @api
  * @template V
- * @implements LoadingCache<V>
+ * @implements Cache<V>
  */
-final class LocalCache implements LoadingCache, \Countable
+final class LocalCache implements Cache, \Countable
 {
     private readonly KeyedMutex $mutex;
 
@@ -87,7 +87,7 @@ final class LocalCache implements LoadingCache, \Countable
         return $entry->value;
     }
 
-    public function getOrCompute(string $key, callable $compute, ?Duration $ttl = null): mixed
+    public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         $value = $this->get($key, Missing::Value);
 
@@ -103,7 +103,7 @@ final class LocalCache implements LoadingCache, \Countable
             }
 
             $value = $compute($key);
-            $this->store($key, $value, $ttl);
+            $this->store($key, $value, \is_callable($ttl) ? $ttl($value) : $ttl);
 
             return $value;
         });

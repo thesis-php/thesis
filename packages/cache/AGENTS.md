@@ -5,6 +5,9 @@ This package defines the cache interface, provides an in-process cache and prote
 ## Invariants that must not be broken
 
 - A TTL is `?Time\Duration`: null keeps the entry, zero or negative deletes it (as in PSR-16).
+  `getOrCompute()` also accepts a TTL callback. Run it once on the computed value before storing it, under
+  the same lock as the computation in `LocalCache`. A hit skips both callbacks. Even `NullCache` runs the
+  TTL callback so disabling caching cannot hide a failure.
 - Use the default of `get()` to distinguish a miss from a stored null. A cached null is a hit.
 - Nothing in the package runs in the background: no timers, no spawned tasks, so a cache needs no `Group`
   and no `start()` (`services.md`).
@@ -55,8 +58,8 @@ This package defines the cache interface, provides an in-process cache and prote
   Rejected: a default in the constructor of the cache. The default belongs to the call site, and one cache
   is shared by callers that need different ones.
 - No `has()`: it races with other fibers, `get()` with a default answers the same question atomically.
-- `LoadingCache` extends `Cache` with `getOrCompute()`. A store can coordinate a load as part of its own
-  protocol and must document which callers it coordinates.
+- Keep `getOrCompute()` on `Cache` so callers can add a prefix or disable caching without changing interfaces.
+  Each store documents which callers share a load and how writes interact with a pending load.
 - Let `KeyedMutex` manage the queue for each key. In 12 runs on PHP 8.6 aarch64, replacing a `Load` and
   `Mutex` per busy key cut the median cost of an uncontended miss without a TTL from 2.64 to 2.27 µs.
   With `PermitPool::$isLocked`, skipping the lock on a free key cut `set()` without a TTL from 2.16 to
@@ -87,7 +90,10 @@ This package defines the cache interface, provides an in-process cache and prote
 - `PrefixCache` prepends the prefix as is: no separator of its own (the store may have a convention) and no check
   that prefixes of one store do not collide. The prefix is a `public readonly` property, not a getter
   (`getKeyPrefix()` of amphp).
-- `NullCache` does not extend `CacheContract`: it breaks every rule there that a stored value is read back.
+- `PrefixCache` delegates loading with the prefixed key so the store coordinates it with writes to the same key.
+  The callback receives the original key so a repository lookup never sees the storage prefix.
+- `NullCache` calls the callback on every lookup without coordination. Its tests do not extend `CacheContract`
+  because the contract tests read back stored values.
 - Taken from amphp later, when a store needs it: a decorator with a codec over `Cache<string>`
   (`SerializedCache`), `compute()` (an atomic read-modify-write), a marker interface for failures of a store.
   Rejected: `StringCache` and its adapter (it is `Cache<string>`), `delete(): ?bool`, iteration of `LocalCache`

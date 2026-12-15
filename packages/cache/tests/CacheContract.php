@@ -8,6 +8,7 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Time\Duration;
 use function Thesis\Async\delay;
+use function Thesis\Cache\Tests\thrown;
 use function Thesis\Time\multiply;
 use function Thesis\Time\ns;
 use function Thesis\Time\sec;
@@ -67,6 +68,67 @@ abstract class CacheContract
         $cache->set('a', $value);
 
         Assert::same($cache->get('a', 'missing'), $value);
+    }
+
+    final public function callbackReceivesTheOriginalStringKey(): void
+    {
+        $cache = $this->createCache();
+
+        $value = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}");
+
+        Assert::same($value, 'value of 42');
+        Assert::same($cache->get('42'), $value);
+    }
+
+    final public function hitSkipsComputationAndKeepsOriginalExpiry(): void
+    {
+        $cache = $this->createCache();
+        $cache->getOrCompute('a', static fn() => 'stored', $this->ttl());
+
+        $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
+        $this->wait(multiply($this->ttl(), 2));
+
+        Assert::same($value, 'stored');
+        Assert::null($cache->get('a'));
+    }
+
+    #[DataSet([0])]
+    #[DataSet([-1])]
+    final public function nonPositiveTtlReturnsComputedValueWithoutStoringIt(int $seconds): void
+    {
+        $cache = $this->createCache();
+
+        $value = $cache->getOrCompute('a', static fn() => 'value', sec($seconds));
+
+        Assert::same($value, 'value');
+        Assert::null($cache->get('a'));
+    }
+
+    final public function ttlDependsOnComputedValueAndRunsOnlyOnMiss(): void
+    {
+        $cache = $this->createCache();
+        $ttl = fn(string $value) => $value === 'short' ? $this->ttl() : null;
+
+        $cache->getOrCompute('a', static fn() => 'short', $ttl);
+        $cache->getOrCompute('b', static fn() => 'long', $ttl);
+        $hit = $cache->getOrCompute('a', static fn() => 'other', static fn() => Assert::fail('TTL on a hit.'));
+        $this->wait(multiply($this->ttl(), 2));
+
+        Assert::same($hit, 'short');
+        Assert::null($cache->get('a'));
+        Assert::same($cache->get('b'), 'long');
+    }
+
+    final public function ttlFailureLeavesTheKeyMissing(): void
+    {
+        $cache = $this->createCache();
+        $failure = new \RuntimeException('Failed to determine TTL.');
+        $ttl = static fn() => throw $failure;
+
+        $exception = thrown(static fn() => $cache->getOrCompute('a', static fn() => 'value', $ttl));
+
+        Assert::true($exception === $failure);
+        Assert::null($cache->get('a'));
     }
 
     final public function setReplacesValue(): void

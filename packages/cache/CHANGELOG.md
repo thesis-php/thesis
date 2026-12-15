@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `Cache` interface uses `Time\Duration` for TTLs. `LocalCache` evicts the least recently used entries
   and expires entries lazily.
-- `LoadingCache` extends `Cache` with `getOrCompute()`. In `LocalCache`, concurrent misses and writes take
-  turns per key.
+- `Cache::getOrCompute()` loads missing values with a fixed TTL or a TTL derived from the computed value.
+  In `LocalCache`, concurrent misses and writes take turns per key.
 - `PrefixCache` prefixes cache keys. `NullCache` never stores values.
 - `LocalCache` implements `Countable` and counts only unexpired entries.
