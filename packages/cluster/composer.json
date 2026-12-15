@@ -1,6 +1,6 @@
 {
     "name": "thesis/cluster",
-    "description": "Run a TCP server across worker processes with round robin or port sharing.",
+    "description": "TCP load balancing with round robin, least connections or port sharing.",
     "keywords": [
         "php",
         "async",
@@ -8,7 +8,9 @@
         "cluster",
         "workers",
         "tcp",
+        "load-balancing",
         "round-robin",
+        "least-connections",
         "reuseport",
         "unix"
     ],

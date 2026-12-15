@@ -116,7 +116,7 @@ the whole monorepo is for the final check.
 - `async`: Native structured concurrency for PHP. Requires: dispatcher, source-location, time.
 - `async-trace`: Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. Requires: async, dispatcher, exceptionally, formatter, source-location, time.
 - `cache`: Pluggable fiber-safe caching with stampede protection. Requires: async, time.
-- `cluster`: Run a TCP server across worker processes with round robin or port sharing. Requires: async, exceptionally, io, net, process.
+- `cluster`: TCP load balancing with round robin, least connections or port sharing. Requires: async, exceptionally, io, net, process.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http-server, io, logger, net, time.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions.

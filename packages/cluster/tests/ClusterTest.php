@@ -212,6 +212,7 @@ final class ClusterTest
 
     #[DataSet([Distribution::ReusePort], 'shared port')]
     #[DataSet([Distribution::RoundRobin], 'round robin')]
+    #[DataSet([Distribution::LeastConnections], 'least connections')]
     public function closingTheGroupReleasesTheListenerAndWorkers(Distribution $distribution): void
     {
         $cluster = self::cluster($distribution);

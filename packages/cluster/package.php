@@ -8,13 +8,16 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Run a TCP server across worker processes with round robin or port sharing.',
+    description: 'TCP load balancing with round robin, least connections or port sharing.',
     licenseSince: 2026,
     version: '0.1',
-    keywords: ['php', 'async', 'fibers', 'cluster', 'workers', 'tcp', 'round-robin', 'reuseport', 'unix'],
+    keywords: [
+        'php', 'async', 'fibers', 'cluster', 'workers', 'tcp', 'load-balancing',
+        'round-robin', 'least-connections', 'reuseport', 'unix',
+    ],
     require: [
         new Dependency('ext-pcntl', purpose: 'Pins workers to individual CPUs on request.'),
-        new Dependency('ext-sockets', purpose: 'Passes TCP connections to workers in round-robin order.'),
+        new Dependency('ext-sockets', purpose: 'Passes TCP sockets to workers for round robin and least connections.'),
         new Dependency('thesis/async'),
         new Dependency('thesis/exceptionally'),
         new Dependency('thesis/io'),

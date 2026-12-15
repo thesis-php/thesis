@@ -26,10 +26,13 @@ final class SocketChannel implements Closer
 
     /**
      * @param resource $stream a connected Unix stream socket, owned from now on
+     * @param (\Closure(): void)|null $onClose called once when each received socket closes or is released.
+     *        The callback must neither suspend nor throw.
      * @throws \TypeError if the stream is not a connected Unix stream socket
      */
     public function __construct(
         private readonly mixed $stream,
+        private readonly ?\Closure $onClose = null,
     ) {
         $channel = @socket_import_stream($stream);
 
@@ -150,7 +153,7 @@ final class SocketChannel implements Closer
                 throw new ReadFailed('Failed to open the received socket.');
             }
 
-            return Socket::create($client, unix: false);
+            return Socket::create($client, unix: false, onClose: $this->onClose);
         }
 
         return null;

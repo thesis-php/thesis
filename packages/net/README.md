@@ -191,6 +191,12 @@ sockets open. A pending or later `receive()` returns `null` on local close or at
 Cancelling a wait sends or receives nothing. A transfer failure raises `Thesis\Io\WriteFailed` or
 `Thesis\Io\ReadFailed`. Sending over a closed channel raises `SocketClosed`.
 
+To track open connections, pass `onClose` to the receiving channel. For example,
+`new SocketChannel($stream, onClose: $counter->decrement(...))` calls `decrement()` once per received
+socket when the worker calls `close()` or releases its last reference to the socket. The callback
+still runs if the channel closes first. Neither EOF nor `closeWrite()` triggers it.
+The callback takes no arguments and must neither suspend nor throw.
+
 ## TLS
 
 For a private CA, pass its PEM file as `ClientTls::$caFile`. For mutual TLS, also supply a client certificate:

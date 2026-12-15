@@ -85,6 +85,10 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   Check both `MSG_CTRUNC` and the descriptor count. On Linux, alignment can fit two descriptors in
   `socket_cmsg_space(SOL_SOCKET, SCM_RIGHTS, 1)`. In PHP 8.6, `socket_recvmsg()` sets the global
   `socket_last_error()` on an empty channel while `socket_last_error($channel)` can still be zero.
+- Set `onClose` on the receiving `SocketChannel`. Keep `receive()` free of arguments so a task can call
+  `$channel->receive(...)` with its implicit group. Attach a notification only after validating the socket.
+  Release it after `fclose()`. Its destructor also covers a worker dropping the last reference without
+  calling `close()`. Sockets without a callback need no extra object or destructor.
 - A DNS stub resolver of our own instead of `gethostbyname()`/`dns_get_record()` (they block the event loop).
   It lives here, not in a `dns` package: it needs sockets, and sockets need it. A UDP socket per query (random port).
   Owner names of answers are not checked (CNAME chains are trusted to the recursive server), so compression pointers

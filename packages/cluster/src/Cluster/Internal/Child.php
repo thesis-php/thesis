@@ -31,7 +31,7 @@ final readonly class Child
             $channel = null;
 
             try {
-                if ($distribution === Distribution::RoundRobin) {
+                if ($distribution !== Distribution::ReusePort) {
                     [$sender, $descriptors[4]] = self::pair();
                     $channel = new SocketChannel($sender);
                 }
@@ -47,7 +47,7 @@ final readonly class Child
                 exceptionally(static fn() => pcntl_setcpuaffinity($process->pid, [$cpu]));
             }
 
-            return new self($process, new Stream($parent), $channel);
+            return new self($process, new Stream($parent), $channel, $distribution);
         } catch (\ErrorException $error) {
             throw new ClusterException($error->getMessage(), previous: $error);
         }
@@ -72,6 +72,7 @@ final readonly class Child
         public Process $process,
         public Stream $control,
         public ?SocketChannel $channel,
+        private Distribution $distribution,
     ) {}
 
     /**
@@ -80,10 +81,10 @@ final readonly class Child
      */
     public function start(int $index, InetAddress $address, int $backlog, bool $noDelay): InetAddress
     {
-        $mode = $this->channel === null ? Distribution::ReusePort : Distribution::RoundRobin;
+        $mode = $this->distribution->value;
 
         try {
-            $this->control->write("{$index} {$mode->value} {$address} {$backlog} " . (int) $noDelay . "\n");
+            $this->control->write("{$index} {$mode} {$address} {$backlog} " . (int) $noDelay . "\n");
             $reply = new Buffer();
             $reply->fill($this->control, 3);
             $ready = $reply->read(1);
@@ -97,6 +98,16 @@ final readonly class Child
         }
 
         return new InetAddress($address->ip, $port);
+    }
+
+    public function requestStop(): void
+    {
+        if ($this->distribution === Distribution::LeastConnections) {
+            // Keep the reverse direction open while the worker cancels its report writer.
+            $this->control->write('S');
+        } else {
+            $this->control->close();
+        }
     }
 
     public function close(): void

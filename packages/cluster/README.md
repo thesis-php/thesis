@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Run a TCP server across worker processes with round robin or port sharing.
+TCP load balancing with round robin, least connections or port sharing.
 <!-- #endregion description -->
 
 <!-- #region badges -->
@@ -107,25 +107,39 @@ For another TCP protocol, call `$worker->listen()` once and use the returned
 [accept loop](https://thesis-php.dev/net/#accepting-connections). Start the loop in the worker's group,
 call `ready()`, then wait for `awaitStop()` before closing the listener and draining active connections.
 The zero-based `$worker->index` identifies this process within the cluster.
+Call `awaitStop()` immediately after `ready()`. With least connections, the worker sends reports
+to the parent while it waits for shutdown.
 
 ## Distribution
 
-Change only `distribution` in the parent to switch between the two policies.
+Choose the policy with `distribution` in the parent. The worker script above works with all three.
 
-- `Distribution::RoundRobin` (default) assigns successive connections in order. The parent accepts TCP sockets
-  and passes them to workers. This evens out the initial connection counts for long-lived clients.
-  The parent waits when the next worker's queue is full, which can slow down new connections for all workers.
+- `Distribution::RoundRobin` (default) gives each worker a turn in order. It spreads the initial connections
+  evenly when clients stay connected for similar lengths of time.
+- `Distribution::LeastConnections` sends each new connection to a worker with the fewest open connections.
+  Use it when some clients disconnect much sooner than others. If several workers tie, the parent starts
+  looking just after the last worker it chose.
 - `Distribution::ReusePort` lets the OS choose a worker. Each worker accepts connections on its own listener.
   This avoids a central accept loop when clients connect frequently. The OS must support sharing the port.
 
-Neither policy moves established connections. The workers handle application traffic and TLS directly.
+For example, set `distribution: Distribution::LeastConnections` for a server with a mix of short requests
+and long-lived streams. If the workers have 8, 2 and 6 connections, the second worker gets the next four
+as long as no connections close. The parent counts sockets as soon as it assigns them, including those
+queued for a worker. Workers report closes in batches, so the counts can briefly lag behind.
+An idle keep-alive connection counts as much as a busy stream.
+
+With round robin and least connections, the parent accepts sockets and passes them to workers.
+If the chosen worker's queue fills up, the parent waits, which can delay new connections for all workers.
+Each connection stays with its worker for its lifetime. Workers handle application traffic and TLS directly.
+
 With `pinWorkers: true`, the parent assigns one available CPU to each worker, in the order returned by
 [`pcntl_getcpuaffinity()`](https://www.php.net/pcntl_getcpuaffinity). Pinning defaults to off.
 It requires CPU affinity support and at least as many available CPUs as workers.
 
 ## Shutdown and failures
 
-The command starts a fresh process per worker. Leave descriptor 3 for control and descriptor 4 for socket transfers.
+The command starts a fresh process per worker. Leave descriptor 3 for control and close reports,
+and descriptor 4 for socket transfers.
 Standard input, output and error remain available to the application.
 
 A failed start releases the workers and allows a retry. After a successful start, any unexpected worker exit

@@ -1,4 +1,4 @@
 {
     "ext-pcntl": "Pins workers to individual CPUs on request.",
-    "ext-sockets": "Passes TCP connections to workers in round-robin order."
+    "ext-sockets": "Passes TCP sockets to workers for round robin and least connections."
 }

@@ -4,15 +4,20 @@
 
 - The supervisor owns every worker through `Thesis\Process`. Wait for every worker to start its application.
   A failed start releases the listener and all children before the caller retries.
-- Descriptor 3 carries startup and shutdown. Round robin uses descriptor 4 for TCP sockets only.
+- Descriptor 3 carries startup, shutdown and close reports. Keep descriptor 4 for TCP sockets only.
   A read on a stream carrying descriptors can discard them. A worker at its connection limit must still
   receive the stop request.
 - Each new connection goes to one worker for its lifetime. After a handoff the parent closes its own copy
   even when the send fails or is cancelled. Never read application data in the parent.
+- Least connections counts a handoff before sending can suspend. The worker reports each local close once.
+  Rotate ties starting after the last assignment. A failed handoff ends the dispatcher and its counters.
+- Only least connections runs a report reader per child and a writer inside the worker's `awaitStop()`.
+  Batch closes in memory. The socket callback can run in a destructor and must never wait for I/O.
+  Send a stop byte in this mode so the worker can still write to descriptor 3 until it cancels its writer.
 
 ## Decisions
 
-- Use the same `Net\Acceptor` contract for both policies. Keep protocol handling, TLS, connection limits
+- Use the same `Net\Acceptor` contract for all policies. Keep protocol handling, TLS, connection limits
   and graceful draining in the worker's server. The cluster has no runtime dependency on HTTP.
 - Rejected: forking the process that runs the event loop. Launch a fresh command per worker to avoid
   sharing watchers or other applications' descriptors.

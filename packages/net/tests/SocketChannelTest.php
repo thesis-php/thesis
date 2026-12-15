@@ -20,6 +20,64 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class SocketChannelTest
 {
+    public function reportsEachReceivedSocketOnceAtLocalClose(): void
+    {
+        $closed = 0;
+        [$sender, $receiver] = self::pair(static function () use (&$closed) {
+            ++$closed;
+        });
+        [$client, $server] = tcpPair();
+        $sender->send($server);
+        $server->close();
+        $first = $receiver->receive();
+        Assert::instanceOf($first, Socket::class);
+
+        [$otherClient, $otherServer] = tcpPair();
+        $sender->send($otherServer);
+        $otherServer->close();
+        $second = $receiver->receive();
+        Assert::instanceOf($second, Socket::class);
+        $receiver->close();
+        $sender->close();
+        $first->closeWrite();
+        Assert::null($client->read(1));
+        $client->close();
+        Assert::null($first->read(1));
+        Assert::same($closed, 0);
+
+        $first->close();
+        Assert::same($closed, 1);
+        $first->close();
+        unset($first);
+
+        $alias = $second;
+        unset($second);
+        Assert::same($closed, 1);
+        unset($alias);
+        Assert::same($closed, 2);
+        Assert::null($otherClient->read(1));
+    }
+
+    public function reportsNothingWhenReceiveReturnsNoSocket(): void
+    {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+        \assert(isset($pair[0], $pair[1]));
+        $closed = 0;
+        $receiver = new SocketChannel($pair[1], onClose: static function () use (&$closed) {
+            ++$closed;
+        });
+
+        Assert::same(timeoutOr(ms(10), $receiver->receive(...), default: 'cancelled'), 'cancelled');
+        fwrite($pair[0], 'F');
+        Assert::instanceOf(thrown($receiver->receive(...)), ReadFailed::class);
+        fclose($pair[0]);
+        Assert::null($receiver->receive());
+        $receiver->close();
+        Assert::null($receiver->receive());
+        unset($receiver);
+        Assert::same($closed, 0);
+    }
+
     public function passesTcpConnectionsWithoutReadingTheirBytes(): void
     {
         [$sender, $receiver] = self::pair();
@@ -240,13 +298,14 @@ final class SocketChannelTest
     }
 
     /**
+     * @param (\Closure(): void)|null $onClose
      * @return array{SocketChannel, SocketChannel}
      */
-    private static function pair(): array
+    private static function pair(?\Closure $onClose = null): array
     {
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
 
-        return [new SocketChannel($pair[0]), new SocketChannel($pair[1])];
+        return [new SocketChannel($pair[0]), new SocketChannel($pair[1], onClose: $onClose)];
     }
 }

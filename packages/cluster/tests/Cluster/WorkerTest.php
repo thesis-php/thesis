@@ -120,6 +120,59 @@ final class WorkerTest
         });
     }
 
+    public function leastConnectionsBatchesOnlyLocalClosesAndKeepsListeningForStop(): void
+    {
+        timeout(sec(2), static function (Group $group) {
+            [$sender, $receiver] = self::pair();
+            $channel = new SocketChannel($sender);
+            [$worker, $parent] = self::worker('2 least-connections 127.0.0.1:8080 511 1', $receiver);
+            Assert::same($worker->distribution, Distribution::LeastConnections);
+            $listener = $worker->listen();
+            $worker->ready();
+            $reply = new Buffer();
+            $reply->fill($parent, 3);
+            Assert::same($reply->read(3), 'R' . pack('n', 8080));
+            $stop = $group->task($worker->awaitStop(...));
+            $server = listen('127.0.0.1', 0);
+            $address = $server->address;
+            \assert($address instanceof InetAddress);
+            $clients = [];
+            $received = [];
+
+            for ($i = 0; $i < 3; ++$i) {
+                $clients[] = connect($address->ip, $address->port);
+                $socket = $server->accept();
+                \assert($socket !== null);
+                $channel->send($socket);
+                $socket->close();
+                $received[] = $listener->accept() ?? throw new \LogicException();
+            }
+
+            \assert(isset($received[0], $received[1], $received[2]));
+            $received[0]->close();
+            $received[0]->close();
+            $received[1]->close();
+            $reply->fill($parent, 4);
+            Assert::same($reply->readUint32(), 2);
+            $received[2]->close();
+            $reply->fill($parent, 4);
+            Assert::same($reply->readUint32(), 1);
+            Assert::false($stop->isDone);
+            $parent->write('SS');
+            $stop->await();
+            $worker->awaitStop();
+            Assert::false($listener->isClosed);
+            $listener->close();
+            $server->close();
+            $channel->close();
+            $parent->close();
+
+            foreach ($clients as $client) {
+                $client->close();
+            }
+        });
+    }
+
     public function closingTheListenerWakesAPendingAccept(): void
     {
         timeout(sec(2), static function (Group $group) {

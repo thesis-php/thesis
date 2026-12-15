@@ -10,4 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Start and stop a group of TCP workers with `Thesis\Cluster` and `Thesis\Cluster\Worker`.
-- Choose round robin or a shared TCP port and optionally pin workers to individual CPUs.
+- Choose round robin, least connections or a shared TCP port and optionally pin workers to individual CPUs.

@@ -13,6 +13,7 @@ use Thesis\Async\TaskCancelled;
 use Thesis\Cluster\ClusterException;
 use Thesis\Cluster\Distribution;
 use Thesis\Cluster\Internal\Child;
+use Thesis\Cluster\Internal\ConnectionCounts;
 use Thesis\Net\InetAddress;
 use Thesis\Net\Server;
 use Thesis\Net\SocketChannel;
@@ -164,7 +165,7 @@ final class Cluster implements Service
         $exits = [];
 
         try {
-            if ($this->distribution === Distribution::RoundRobin) {
+            if ($this->distribution !== Distribution::ReusePort) {
                 $server = listen($address->ip, $address->port, $this->backlog, noDelay: $this->noDelay);
                 $address = $server->address;
                 \assert($address instanceof InetAddress);
@@ -186,7 +187,19 @@ final class Cluster implements Service
 
             if ($server !== null) {
                 \assert($channels !== []);
-                $dispatcher = $group->daemon(static fn() => self::dispatch($server, $channels), label: 'TCP acceptor');
+                $dispatcher = $group->daemon(function (Group $acceptors) use ($server, $channels, $children) {
+                    $counts = null;
+
+                    if ($this->distribution === Distribution::LeastConnections) {
+                        $counts = new ConnectionCounts(\count($channels));
+
+                        foreach ($children as $index => $child) {
+                            $acceptors->daemon(static fn() => $counts->receive($index, $child->control));
+                        }
+                    }
+
+                    self::dispatch($server, $channels, $counts);
+                }, label: 'TCP acceptor');
             }
 
             \assert($this->ready !== null);
@@ -204,7 +217,7 @@ final class Cluster implements Service
             }
 
             foreach ($children as $child) {
-                $child->control->close();
+                $child->requestStop();
             }
 
             foreach ($exits as $exit) {
@@ -258,7 +271,7 @@ final class Cluster implements Service
     /**
      * @param non-empty-list<SocketChannel> $channels
      */
-    private static function dispatch(Server $server, array $channels): void
+    private static function dispatch(Server $server, array $channels, ?ConnectionCounts $counts): void
     {
         while (true) {
             foreach ($channels as $channel) {
@@ -269,6 +282,12 @@ final class Cluster implements Service
                 }
 
                 try {
+                    if ($counts !== null) {
+                        $index = $counts->assign();
+                        \assert(isset($channels[$index]));
+                        $channel = $channels[$index];
+                    }
+
                     $channel->send($client);
                 } finally {
                     $client->close();

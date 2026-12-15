@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Cluster;
 
+use Thesis\Async\Group;
+use Thesis\Cluster\Internal\CloseReports;
 use Thesis\Cluster\Internal\Receiver;
 use Thesis\Io\Buffer;
 use Thesis\Io\IoException;
@@ -12,6 +14,7 @@ use Thesis\Net\Acceptor;
 use Thesis\Net\InetAddress;
 use Thesis\Net\ListenFailed;
 use Thesis\Net\SocketChannel;
+use function Thesis\Async\async;
 use function Thesis\exceptionally;
 use function Thesis\Net\listen;
 
@@ -81,6 +84,8 @@ final class Worker
 
     private bool $ready = false;
 
+    private readonly ?CloseReports $reports;
+
     /**
      * @param non-negative-int $index position in the cluster, starting at zero
      * @param positive-int $backlog
@@ -94,7 +99,9 @@ final class Worker
         private readonly bool $noDelay,
         private readonly Stream $control,
         private readonly \Closure $open,
-    ) {}
+    ) {
+        $this->reports = $distribution === Distribution::LeastConnections ? new CloseReports() : null;
+    }
 
     /**
      * Opens the TCP listener or the channel receiving sockets from the parent.
@@ -112,9 +119,12 @@ final class Worker
 
         try {
             return $this->listener = match ($this->distribution) {
-                Distribution::RoundRobin => new Receiver(
+                Distribution::RoundRobin, Distribution::LeastConnections => new Receiver(
                     address: $this->address,
-                    channel: new SocketChannel(($this->open)(4)),
+                    channel: new SocketChannel(
+                        stream: ($this->open)(4),
+                        onClose: $this->reports?->onClose(),
+                    ),
                 ),
                 Distribution::ReusePort => listen(
                     host: $this->address->ip,
@@ -149,6 +159,7 @@ final class Worker
 
     /**
      * Waits for the parent to request shutdown or exit. Stop the application afterwards.
+     * With least connections, call this immediately after ready() to send close reports while waiting.
      *
      * @throws \LogicException if called before ready()
      * @throws IoException if the control channel fails
@@ -159,7 +170,19 @@ final class Worker
             throw new \LogicException('Report readiness before waiting for shutdown.');
         }
 
-        $this->control->read(1);
+        $reports = $this->reports;
+        $control = $this->control;
+
+        if ($reports === null) {
+            $control->read(1);
+
+            return;
+        }
+
+        async(static function (Group $group) use ($reports, $control) {
+            $group->daemon(static fn() => $reports->send($control), label: 'Connection reports');
+            $control->read(1);
+        });
     }
 
     private function __clone() {}
