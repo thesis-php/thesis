@@ -34,9 +34,9 @@ final class NullCacheTest
         Assert::null($cache->get('a'));
     }
 
-    public function locallyAtomicCacheOverItComputesEveryTime(): void
+    public function lockingCacheOverItComputesEveryTime(): void
     {
-        $cache = new LocallyAtomicCache(new NullCache());
+        $cache = new LockingCache(new NullCache());
         $computations = 0;
         $compute = static function () use (&$computations) {
             return ++$computations;

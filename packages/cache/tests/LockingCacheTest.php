@@ -17,23 +17,23 @@ use function Thesis\Time\sec;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class LocallyAtomicCacheTest extends LocalLoadingContract
+final class LockingCacheTest extends LocalLoadingContract
 {
     protected function createCache(): Cache
     {
-        /** @var LocallyAtomicCache<string> */
-        return new LocallyAtomicCache(new LocalCache());
+        /** @var LockingCache<string> */
+        return new LockingCache(new LocalCache());
     }
 
     protected function createLoadingCache(): LoadingCache
     {
-        return new LocallyAtomicCache(new LocalCache());
+        return new LockingCache(new LocalCache());
     }
 
     public function prefixChangesTheStorageKeyAndPreservesTheCallbackKey(): void
     {
         $inner = new LocalCache();
-        $cache = new LocallyAtomicCache(new PrefixCache($inner, 'users:'));
+        $cache = new LockingCache(new PrefixCache($inner, 'users:'));
 
         $value = $cache->getOrCompute('a', static fn(string $key) => "value of {$key}", sec(10));
 
@@ -44,7 +44,7 @@ final class LocallyAtomicCacheTest extends LocalLoadingContract
     public function hitTakesNoLock(): void
     {
         $mutex = new KeyedMutex();
-        $cache = new LocallyAtomicCache(new LocalCache(), $mutex);
+        $cache = new LockingCache(new LocalCache(), $mutex);
         $cache->set('a', 'stored');
         $lock = $mutex->acquire('a');
 
@@ -60,8 +60,8 @@ final class LocallyAtomicCacheTest extends LocalLoadingContract
     {
         $inner = new LocalCache();
         $mutex = new KeyedMutex();
-        $first = new LocallyAtomicCache($inner, $mutex);
-        $second = new LocallyAtomicCache($inner, $mutex);
+        $first = new LockingCache($inner, $mutex);
+        $second = new LockingCache($inner, $mutex);
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));

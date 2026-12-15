@@ -28,7 +28,7 @@ This package defines the cache interface, provides an in-process cache and prote
 - A numeric string key becomes an int as an array key: `LocalCache` takes keys from `Entry::$key`, never from
   the array, and the contract tests `'1'`, `'01'` and `'-1'`.
 - Time is taken from `Thesis\Async\now()`, never from `hrtime()` or a wall clock: virtual time must move it.
-- `LocalCache` and `LocallyAtomicCache` compute in the caller's fiber. A cancellation reaches only that caller
+- `LocalCache` and `LockingCache` compute in the caller's fiber. A cancellation reaches only that caller
   and the computation it started. The fiber may reenter its key. Waiting for a child that needs to write the
   same key deadlocks. `tests/LocalLoadingContract.php` checks the guarantees of both implementations.
 - `get()` and a hit of `getOrCompute()` never wait for a load. `set()` and `delete()` wait for a load by another
@@ -63,7 +63,7 @@ This package defines the cache interface, provides an in-process cache and prote
   0.93 µs and `delete()` from 1.48 to 0.30 µs in 12 paired runs. Keep this shortcut local to `LocalCache`.
   A wrapped store may suspend during a write. Rejected: checking `isLocked()` to skip the second read on
   an uncontended miss. The extra branch changed the median cost by less than 1%.
-- `LocallyAtomicCache` adds loading to any `Cache`. It uses `synchronizedKey()` with a concrete `KeyedMutex`
+- `LockingCache` adds loading to any `Cache`. It uses `synchronizedKey()` with a concrete `KeyedMutex`
   and rereads misses under the lock. Wrappers over the same keys can share a mutex in one process.
   A shared remote store alone cannot extend that guarantee to other processes.
   Rejected: a function `getOrCompute($cache, ...)` with a mutex per cache in a `WeakMap`. A direct

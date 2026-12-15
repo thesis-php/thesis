@@ -18,7 +18,7 @@ use function Thesis\Async\synchronizedKey;
  * @template V
  * @implements LoadingCache<V>
  */
-final readonly class LocallyAtomicCache implements LoadingCache
+final readonly class LockingCache implements LoadingCache
 {
     /**
      * @param Cache<V> $cache

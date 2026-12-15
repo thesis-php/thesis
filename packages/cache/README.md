@@ -97,13 +97,13 @@ You cannot clone a `LocalCache`. Create a new instance for an independent cache.
 While one task loads a missing key, other tasks that miss on that key wait and then check the cache again.
 Hits return immediately. Different keys can load concurrently.
 
-For a store that only implements `Cache`, wrap it in `LocallyAtomicCache`.
+For a store that only implements `Cache`, wrap it in `LockingCache`.
 
 ```php
-use Thesis\Cache\LocallyAtomicCache;
+use Thesis\Cache\LockingCache;
 use function Thesis\Time\minutes;
 
-$users = new LocallyAtomicCache($store);
+$users = new LockingCache($store);
 $user = $users->getOrCompute(
     key: $email,
     compute: $repository->findByEmail(...),
@@ -125,7 +125,7 @@ the cache after its caller's deadline.
 
 ## Invalidating entries
 
-After changing the source data, call `delete()` on the same `LocalCache` or `LocallyAtomicCache` used for reads.
+After changing the source data, call `delete()` on the same `LocalCache` or `LockingCache` used for reads.
 If another task is still loading the old value, deletion waits for it to finish and then removes it.
 `set()` also waits for the load. Writing directly to a wrapped store bypasses this ordering.
 
@@ -161,11 +161,11 @@ $orders->set('42', $order); // orders:42
 ```
 
 Include the separator in each prefix. If both namespaces need `getOrCompute()`, wrap each `PrefixCache` in its own
-`LocallyAtomicCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
+`LockingCache`. The lock sees the key before the prefix is added. Give each namespace its own mutex so a lookup
 of user `42` can proceed independently of a lookup of order `42`.
 
 ## Disabling the cache
 
 Type consumers against `Cache` and pass a `NullCache` to disable caching. It discards writes and returns the
-caller's default on every read. For consumers of `LoadingCache`, pass `new LocallyAtomicCache(new NullCache())`
+caller's default on every read. For consumers of `LoadingCache`, pass `new LockingCache(new NullCache())`
 to run the callback on every lookup.
