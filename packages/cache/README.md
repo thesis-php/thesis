@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-A common cache interface for loading values on demand, prefixing keys and disabling caching.
+A cache contract for async PHP with on-demand loading and atomic take().
 <!-- #endregion description -->
 
 <!-- #region badges -->
@@ -99,13 +99,13 @@ Return `null` for no expiry or `Duration::fromSeconds(0)` to return the computed
 
 ## Sharing a store
 
-Wrap the same store in two instances of `PrefixCache` to keep user and order keys separate.
+Wrap the same store in two instances of `Cache\Prefixed` to keep user and order keys separate.
 
 ```php
-use Thesis\Cache\PrefixCache;
+use Thesis\Cache;
 
-$users = new PrefixCache($store, prefix: 'users:');
-$orders = new PrefixCache($store, prefix: 'orders:');
+$users = new Cache\Prefixed($store, prefix: 'users:');
+$orders = new Cache\Prefixed($store, prefix: 'orders:');
 
 $users->set('42', $user);   // users:42
 $orders->set('42', $order); // orders:42
@@ -116,5 +116,5 @@ and passes `'42'` to your callback.
 
 ## Disabling caching
 
-Pass a `Thesis\Cache\NullCache` to disable caching. It discards writes and returns the default on every read.
+Pass a `Thesis\Cache\None` to disable caching. It discards writes and returns the default on every read.
 Each `getOrCompute()` runs the computation and any TTL callback independently, so errors still propagate.

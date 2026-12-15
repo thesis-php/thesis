@@ -8,7 +8,7 @@ use function Thesis\Async\now;
 use function Thesis\Time\toNs;
 
 /**
- * An entry of `LocalCache`. Only a bounded cache links entries in order of use.
+ * An entry of `Cache\Local`. Only a bounded cache links entries in order of use.
  *
  * @internal
  * @template V

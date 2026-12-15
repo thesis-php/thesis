@@ -15,7 +15,7 @@ use Time\Duration;
  * @template V
  * @implements Cache<V>
  */
-final readonly class PrefixCache implements Cache
+final readonly class Prefixed implements Cache
 {
     /**
      * @param Cache<V> $cache

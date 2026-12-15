@@ -11,6 +11,7 @@ return new Manifest(
     description: 'An in-memory LRU cache that protects against cache stampedes within a process.',
     licenseSince: 2026,
     version: '0.1',
+    title: 'Thesis Local Cache',
     keywords: ['php', 'async', 'cache', 'lru-cache', 'cache-stampede'],
     require: [
         new Dependency('php-64bit', purpose: 'Stores cache expiry times in integer nanoseconds.'),
@@ -28,5 +29,5 @@ return new Manifest(
     rootEntry: true,
     requireFullMsi: true,
     nestedNamespace: true,
-    documentation: new Documentation(group: ComponentGroup::Services, icon: 'memory-stick'),
+    documentation: new Documentation(group: ComponentGroup::Caching, icon: 'memory-stick'),
 );

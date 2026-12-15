@@ -26,28 +26,28 @@ The in-process implementation of `Thesis\Cache` owns the async and 64-bit requir
   the destructor, reporting a miss would let `getOrCompute()` overwrite it.
 - Expiry times use 64-bit integer nanoseconds. A TTL that would overflow the deadline is no expiry, and nothing changes before it is computed:
   `set()` never throws for a TTL and never loses the old value on a failure.
-- A numeric string key becomes an int as an array key: `LocalCache` takes keys from `Entry::$key`, never from
+- A numeric string key becomes an int as an array key: `Cache\Local` takes keys from `Entry::$key`, never from
   the array, and the contract tests `'1'`, `'01'` and `'-1'`.
 - Time is taken from `Thesis\Async\now()`, never from `hrtime()` or a wall clock: virtual time must move it.
-- `LocalCache` computes in the caller's fiber. A cancellation reaches only that caller
+- `Cache\Local` computes in the caller's fiber. A cancellation reaches only that caller
   and the computation it started. The fiber may reenter its key. Waiting for a child that needs to write the
-  same key deadlocks. `tests/LocalCacheLoadingTest.php` checks these guarantees.
+  same key deadlocks. `tests/LocalLoadingTest.php` checks these guarantees.
 - `get()` and a hit of `getOrCompute()` never wait for a load. `set()`, `delete()` and `take()` wait for another
   fiber to finish loading the same key. Otherwise a load could restore a stale value for a whole TTL.
   Cancellation while waiting skips the write. Rejected: shielding writes inside the cache would make an
   unbounded wait uncancellable. The caller can use `shield()`.
-- `LocalCache` uses one `KeyedMutex`. On every miss, reread the entry inside `synchronizedKey()` before
+- `Cache\Local` uses one `KeyedMutex`. On every miss, reread the entry inside `synchronizedKey()` before
   computing. Another caller may have filled the key while this one waited.
   `set()`, `delete()` and `take()` use `isLocked()` to skip the lock on a free key. A key reserved for a waiter
   still counts as locked. Nothing may suspend between the check and completing a direct update.
   Destructors may suspend once the cache is consistent.
   Rejected: waking all waiters with a `Deferred`.
   Repeated misses with a zero TTL could overtake a queued writer forever and wake every waiter on each miss.
-- Keep `LocalCache` uncloneable. A shallow copy shares the LRU links, expiry heap and mutex.
+- Keep `Cache\Local` uncloneable. A shallow copy shares the LRU links, expiry heap and mutex.
 
 ## Decisions
 
-- Keep `LocalCache` in `Thesis\Cache` and its helpers in `src/Local/Internal`. Other cache packages share
+- Keep `Thesis\Cache\Local` in `src/Local.php` and its helpers in `src/Local/Internal`. Other cache packages share
   the `Thesis\Cache\` prefix, so each needs its own namespace for internals.
 - Let `KeyedMutex` manage the queue for each key. In 12 runs on PHP 8.6 aarch64, replacing a `Load` and
   `Mutex` per busy key cut the median cost of an uncontended miss without a TTL from 2.64 to 2.27 µs.

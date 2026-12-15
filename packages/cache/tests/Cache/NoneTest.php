@@ -10,11 +10,11 @@ use Time\Duration;
 use function Thesis\Cache\Tests\thrown;
 
 #[Test]
-final class NullCacheTest
+final class NoneTest
 {
     public function getReturnsDefaultAfterSet(): void
     {
-        $cache = new NullCache();
+        $cache = new None();
 
         $cache->set('a', 'value');
         $cache->set('b', 'value', Duration::fromHours(1));
@@ -25,7 +25,7 @@ final class NullCacheTest
 
     public function takeAlwaysReturnsTheDefault(): void
     {
-        $cache = new NullCache();
+        $cache = new None();
         $cache->set('a', 'value');
         $missing = new \stdClass();
 
@@ -35,7 +35,7 @@ final class NullCacheTest
 
     public function computesEveryTimeWithTheOriginalKey(): void
     {
-        $cache = new NullCache();
+        $cache = new None();
 
         $first = $cache->getOrCompute('42', static fn(string $key) => "value of {$key}", Duration::fromHours(1));
         $second = $cache->getOrCompute('42', static fn() => 'another value');
@@ -47,7 +47,7 @@ final class NullCacheTest
 
     public function propagatesTtlFailureEvenWhenCachingIsDisabled(): void
     {
-        $cache = new NullCache();
+        $cache = new None();
         $failure = new \RuntimeException('Failed to determine TTL.');
         $ttl = static fn(mixed $value) => $value === 'value' ? throw $failure : null;
 
@@ -58,7 +58,7 @@ final class NullCacheTest
 
     public function deleteIsNotError(): void
     {
-        $cache = new NullCache();
+        $cache = new None();
 
         $cache->delete('a');
 

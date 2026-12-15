@@ -22,11 +22,11 @@ use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class LocalCacheLoadingTest
+final class LocalLoadingTest
 {
     public function readersSeeAnIntermediateWriteWithoutWaitingForTheLoad(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $read = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () use ($cache) {
@@ -46,7 +46,7 @@ final class LocalCacheLoadingTest
 
     public function storesWithTtl(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $cache->getOrCompute('a', static fn() => 1, sec(10));
         $beforeExpiry = $cache->get('a');
@@ -58,7 +58,7 @@ final class LocalCacheLoadingTest
 
     public function ttlCanSkipCachingNull(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $ttl = static fn(mixed $value) => $value === null ? ZERO_DURATION : null;
 
         $value = $cache->getOrCompute('a', static fn() => null, $ttl);
@@ -69,7 +69,7 @@ final class LocalCacheLoadingTest
 
     public function storedNullIsHit(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', null);
 
         $value = $cache->getOrCompute('a', static fn() => Assert::fail('Computed on a hit.'));
@@ -79,7 +79,7 @@ final class LocalCacheLoadingTest
 
     public function concurrentCallersOfKeyComputeOnce(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));
@@ -103,7 +103,7 @@ final class LocalCacheLoadingTest
 
     public function concurrentMissWaitsForTtlAndReusesTheValue(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $calls = 0;
         $ttl = static function () use (&$calls) {
             ++$calls;
@@ -126,7 +126,7 @@ final class LocalCacheLoadingTest
 
     public function keysComputeConcurrently(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $start = now();
         async(static function (Group $group) use ($cache) {
@@ -141,7 +141,7 @@ final class LocalCacheLoadingTest
 
     public function failureStoresNothingAndNextCallerComputes(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $failure = new \RuntimeException('Failed to compute.');
 
         $exception = thrown(static fn() => $cache->getOrCompute('a', static fn() => throw $failure));
@@ -155,7 +155,7 @@ final class LocalCacheLoadingTest
 
     public function cancelledComputationLetsNextWaiterCompute(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         [$first, $second] = async(static function (Group $group) use ($cache) {
             $first = $group->task(static fn() => thrown(static fn() => timeout(
@@ -178,7 +178,7 @@ final class LocalCacheLoadingTest
 
     public function shieldedComputationCanFillTheCacheAfterItsDeadline(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $compute = static fn() => shield(static function () {
             delay(sec(2));
 
@@ -193,7 +193,7 @@ final class LocalCacheLoadingTest
 
     public function onlyOneWaitingTaskTakesTheLoadedValue(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $values = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () use ($cache) {
@@ -216,7 +216,7 @@ final class LocalCacheLoadingTest
 
     public function cancelledTakeLeavesTheLoadedValueAlone(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $failure = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -235,7 +235,7 @@ final class LocalCacheLoadingTest
 
     public function deleteWaitsForComputationAndWins(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $deletedAfter = async(static function (Group $group) use ($cache) {
             $start = now();
@@ -260,7 +260,7 @@ final class LocalCacheLoadingTest
 
     public function setWaitsForComputationAndWins(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -279,7 +279,7 @@ final class LocalCacheLoadingTest
 
     public function aNewMissCannotOvertakeAWaitingWriter(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $next = async(static function (Group $group) use ($cache) {
             $writer = $group->task(static function () use ($cache) {
@@ -297,7 +297,7 @@ final class LocalCacheLoadingTest
 
     public function deleteCannotOvertakeAWaitingWriter(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         async(static function (Group $group) use ($cache) {
             $writer = $group->task(static function () use ($cache) {
@@ -314,7 +314,7 @@ final class LocalCacheLoadingTest
 
     public function computationMaySetAndDeleteItsKey(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->set('a', 'inner');
@@ -329,7 +329,7 @@ final class LocalCacheLoadingTest
 
     public function waiterCancelledWhileWaitingLeavesOthersUnaffected(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $compute = static function () {
             delay(sec(1));
 
@@ -353,7 +353,7 @@ final class LocalCacheLoadingTest
 
     public function waiterComputesAfterFailureOfConcurrentComputation(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         [$failure, $value] = async(static function (Group $group) use ($cache) {
             $failed = $group->task(static fn() => thrown(static fn() => $cache->getOrCompute('a', static function () {
@@ -373,7 +373,7 @@ final class LocalCacheLoadingTest
 
     public function computationMayComputeOtherKeys(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $value = $cache->getOrCompute('a', static fn() => ['a', $cache->getOrCompute('b', static fn() => 'b')]);
 
@@ -383,7 +383,7 @@ final class LocalCacheLoadingTest
 
     public function resultOfComputationReplacesWhatItStoredUnderItsKey(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $value = timeout(sec(1), static fn() => $cache->getOrCompute('a', static function () use ($cache) {
             $cache->getOrCompute('a', static fn() => 'inner');
@@ -397,7 +397,7 @@ final class LocalCacheLoadingTest
 
     public function childTaskWaitsForItsParentToFinishLoadingTheKey(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $exception = thrown(static fn() => timeout(
             limit: sec(1),
@@ -409,7 +409,7 @@ final class LocalCacheLoadingTest
 
     public function deleteCancelledWhileWaitingIsNotApplied(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         $deleteFailure = async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -432,7 +432,7 @@ final class LocalCacheLoadingTest
 
     public function shieldedDeleteWinsOverCancellation(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         async(static function (Group $group) use ($cache) {
             $group->task(static fn() => $cache->getOrCompute('a', static function () {
@@ -454,7 +454,7 @@ final class LocalCacheLoadingTest
 
     public function nonPositiveTtlStoresNothingAndCallersComputeInTurn(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $computations = 0;
         $compute = static function () use (&$computations) {
             delay(sec(1));

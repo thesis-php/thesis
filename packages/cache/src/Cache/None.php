@@ -15,7 +15,7 @@ use Time\Duration;
  * @template V
  * @implements Cache<V>
  */
-final readonly class NullCache implements Cache
+final readonly class None implements Cache
 {
     public function get(string $key, mixed $default = null): mixed
     {

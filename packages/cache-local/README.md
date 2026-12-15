@@ -1,5 +1,5 @@
 <!-- #region title -->
-# Thesis Cache Local
+# Thesis Local Cache
 <!-- #endregion title -->
 
 <!-- #region description -->
@@ -27,11 +27,11 @@ An in-memory LRU cache that protects against cache stampedes within a process.
 <!-- #endregion repository -->
 
 ```php
-use Thesis\Cache\LocalCache;
+use Thesis\Cache;
 use function Thesis\Time\minutes;
 
-/** @var LocalCache<User> $users */
-$users = new LocalCache(capacity: 10_000);
+/** @var Cache\Local<User> $users */
+$users = new Cache\Local(capacity: 10_000);
 
 // Concurrent requests for the same user share the cached result.
 $user = $users->getOrCompute(
@@ -49,14 +49,14 @@ composer require thesis/cache-local
 
 ## Caching values
 
-`LocalCache` implements [`Thesis\Cache`](https://thesis-php.dev/cache/) in memory. Choose a capacity in entries.
+`Cache\Local` implements [`Thesis\Cache`](https://thesis-php.dev/cache/) in memory. Choose a capacity in entries.
 When the cache is full, it evicts the least recently used entry to make room. Omit the capacity for an unlimited cache.
 
 ```php
-use Thesis\Cache\LocalCache;
+use Thesis\Cache;
 use function Thesis\Time\minutes;
 
-$cache = new LocalCache(capacity: 1000);
+$cache = new Cache\Local(capacity: 1000);
 $cache->set('locale:42', 'fr', ttl: minutes(5));
 
 $cache->get('locale:42', default: 'en'); // 'fr'
@@ -68,18 +68,18 @@ A write replaces both the value and its expiry. Omit the TTL to keep the value u
 A zero or negative TTL deletes the entry. A hit on `get()` or `getOrCompute()` marks the entry as recently used
 and keeps its original expiry. [`take()`](https://thesis-php.dev/cache/#taking-a-value) reads and removes it atomically.
 
-`LocalCache` accepts any string as a key and keeps objects by reference. Expiry follows the async clock, including
+`Cache\Local` accepts any string as a key and keeps objects by reference. Expiry follows the async clock, including
 virtual time in tests. Expired entries are removed on access and swept on writes or when you call `count($cache)`.
 The count includes only live entries. A deadline beyond the clock's range leaves the entry without an expiry.
 
 ## Concurrent loads
 
-Share one `LocalCache` instance between tasks in a process.
-You cannot clone a `LocalCache`. Create a new instance for an independent cache.
+Share one `Cache\Local` instance between tasks in a process.
+You cannot clone a `Cache\Local`. Create a new instance for an independent cache.
 While one task loads a missing key, other tasks that miss on that key wait and then check the cache again.
 Hits return immediately. Different keys can load concurrently.
 
-`LocalCache` runs the computation and any [TTL callback](https://thesis-php.dev/cache/#loading-values)
+`Cache\Local` runs the computation and any [TTL callback](https://thesis-php.dev/cache/#loading-values)
 in the caller's fiber. If either throws, including on cancellation,
 a waiter can retry a missing key. With a zero or negative TTL, callers run their callbacks in turn.
 Waiting writers get their turn before later misses.
@@ -90,7 +90,7 @@ the cache after its caller's deadline.
 
 ## Invalidating entries
 
-After changing the source data, call `delete()` on the same `LocalCache` used for reads.
+After changing the source data, call `delete()` on the same `Cache\Local` used for reads.
 If another task is still loading the old value, deletion waits for it to finish and then removes it.
 `set()` and `take()` also wait for the load. If two tasks wait to take the same entry, the first gets the
 stored value and the second gets its default unless another write intervenes.

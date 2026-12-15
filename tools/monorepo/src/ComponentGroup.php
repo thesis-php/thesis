@@ -11,6 +11,7 @@ enum ComponentGroup
 {
     case Core;
     case Services;
+    case Caching;
     case Utilities;
     case Tooling;
 }

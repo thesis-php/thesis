@@ -22,7 +22,7 @@ use function Thesis\Time\toNs;
  * @template V
  * @implements Cache<V>
  */
-final class LocalCache implements Cache, \Countable
+final class Local implements Cache, \Countable
 {
     private readonly KeyedMutex $mutex;
 

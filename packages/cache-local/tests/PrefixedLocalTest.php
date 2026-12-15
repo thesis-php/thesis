@@ -13,18 +13,18 @@ use function Thesis\Time\hours;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class PrefixedLocalCacheTest extends CacheContract
+final class PrefixedLocalTest extends CacheContract
 {
     protected function createCache(): Cache
     {
-        /** @var PrefixCache<string> */
-        return new PrefixCache(new LocalCache(), prefix: 'prefix:');
+        /** @var Prefixed<string> */
+        return new Prefixed(new Local(), prefix: 'prefix:');
     }
 
     public function writesToInnerCacheUnderPrefixedKey(): void
     {
-        $inner = new LocalCache();
-        $cache = new PrefixCache($inner, prefix: 'users:');
+        $inner = new Local();
+        $cache = new Prefixed($inner, prefix: 'users:');
 
         $cache->set('1', 'value', hours(1));
 
@@ -34,8 +34,8 @@ final class PrefixedLocalCacheTest extends CacheContract
 
     public function readsAndDeletesUnderPrefixedKey(): void
     {
-        $inner = new LocalCache();
-        $cache = new PrefixCache($inner, prefix: 'users:');
+        $inner = new Local();
+        $cache = new Prefixed($inner, prefix: 'users:');
         $inner->set('users:1', 'value');
         $inner->set('1', 'not prefixed');
 
@@ -49,9 +49,9 @@ final class PrefixedLocalCacheTest extends CacheContract
 
     public function prefixesOverOneCacheDoNotMix(): void
     {
-        $inner = new LocalCache();
-        $users = new PrefixCache($inner, prefix: 'users:');
-        $orders = new PrefixCache($inner, prefix: 'orders:');
+        $inner = new Local();
+        $users = new Prefixed($inner, prefix: 'users:');
+        $orders = new Prefixed($inner, prefix: 'orders:');
 
         $users->set('1', 'user');
         $orders->set('1', 'order');
@@ -62,7 +62,7 @@ final class PrefixedLocalCacheTest extends CacheContract
 
     public function exposesPrefix(): void
     {
-        $cache = new PrefixCache(new LocalCache(), prefix: 'users:');
+        $cache = new Prefixed(new Local(), prefix: 'users:');
 
         Assert::same($cache->prefix, 'users:');
     }

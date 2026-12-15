@@ -5,7 +5,7 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 ## Invariants that must not be broken
 
 - A TTL is `?Time\Duration`: null keeps the entry, zero or negative deletes it (as in PSR-16).
-  `getOrCompute()` accepts a TTL callback. Run it once per successful computation, even in `NullCache`.
+  `getOrCompute()` accepts a TTL callback. Run it once per successful computation, even in `Cache\None`.
   A hit skips both callbacks.
 - Use the default of `get()` and `take()` to distinguish a miss from a stored null. A cached null is a hit.
 - Each store implements `take()` atomically. Decorators must delegate it in one call. A separate `get()` and
@@ -13,6 +13,8 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 
 ## Decisions
 
+- Use short names under `Thesis\Cache` so one `use Thesis\Cache;` covers the contract and classes
+  such as `Cache\None`, `Cache\Prefixed` and `Cache\Local` without repeating `Cache`.
 - Our own interface, not PSR-6/PSR-16: their TTL is `null|int|DateInterval`, values are `mixed` without generics,
   keys are restricted to the characters of other backends, and PSR-6 adds items and deferred saves for nothing.
   PSR-16 may come as a bridge (`cache-psr16`) for libraries that take it; the other direction is useless,
@@ -24,18 +26,18 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 - No `has()`: it races with other fibers, `get()` with a default answers the same question atomically.
 - Keep `getOrCompute()` on `Cache` so callers can add a prefix or disable caching without changing interfaces.
   Each store documents which callers share a load and how writes interact with a pending load.
-- Rejected: a generic loading decorator. `LocalCache` already coordinates its callers, and a local mutex
+- Rejected: a generic loading decorator. `Cache\Local` already coordinates its callers, and a local mutex
   cannot coordinate processes that share a remote store.
   Rejected: a function `getOrCompute($cache, ...)` with a mutex per cache in a `WeakMap`. A direct
   `$cache->delete()` would bypass the lock, and a second function for it would be forgotten.
-- `PrefixCache` prepends the prefix as is: no separator of its own (the store may have a convention) and no check
+- `Cache\Prefixed` prepends the prefix as is: no separator of its own (the store may have a convention) and no check
   that prefixes of one store do not collide. The prefix is a `public readonly` property, not a getter
   (`getKeyPrefix()` of amphp).
-- `PrefixCache` delegates loading with the prefixed key so the store coordinates it with writes to the same key.
+- `Cache\Prefixed` delegates loading with the prefixed key so the store coordinates it with writes to the same key.
   The callback receives the original key so a repository lookup never sees the storage prefix.
-- `NullCache` calls the callback on every lookup without coordination. Its tests do not extend `CacheContract`
+- `Cache\None` calls the callback on every lookup without coordination. Its tests do not extend `CacheContract`
   because the contract tests read back stored values.
 - Taken from amphp later, when a store needs it: a decorator with a codec over `Cache<string>`
   (`SerializedCache`), `compute()` (an atomic read-modify-write), a marker interface for failures of a store.
-  Rejected: `StringCache` and its adapter (it is `Cache<string>`), `delete(): ?bool`, iteration of `LocalCache`
+  Rejected: `StringCache` and its adapter (it is `Cache<string>`), `delete(): ?bool`, iteration of `Cache\Local`
   (it exposes the internals; `Countable` is taken, for tests and metrics), `ForbidCloning`/`ForbidSerialization`.

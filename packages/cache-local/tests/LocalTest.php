@@ -24,22 +24,22 @@ use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 #[VirtualTime, RandomizeSchedule]
-final class LocalCacheTest extends CacheContract
+final class LocalTest extends CacheContract
 {
     protected function createCache(): Cache
     {
-        /** @var LocalCache<string> */
-        return new LocalCache();
+        /** @var Local<string> */
+        return new Local();
     }
 
     public function localCachesCannotBeCloned(): void
     {
-        Assert::false(new \ReflectionClass(LocalCache::class)->isCloneable());
+        Assert::false(new \ReflectionClass(Local::class)->isCloneable());
     }
 
     public function storedNullIsToldFromMissByDefault(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $missing = new \stdClass();
 
         $cache->set('a', null);
@@ -50,7 +50,7 @@ final class LocalCacheTest extends CacheContract
 
     public function takeDistinguishesStoredNullFromAMiss(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', null);
 
         Assert::null($cache->take('a', 'missing'));
@@ -59,7 +59,7 @@ final class LocalCacheTest extends CacheContract
 
     public function takeReleasesTheEntryAndItsExpiry(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
         $reference = self::storeObject($cache, 'a', ttl: hours(1));
         $cache->set('b', 2);
 
@@ -76,7 +76,7 @@ final class LocalCacheTest extends CacheContract
 
     public function takeAtTheDeadlineRemovesTheExpiredEntry(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1, sec(1));
         delay(sec(1));
 
@@ -86,7 +86,7 @@ final class LocalCacheTest extends CacheContract
 
     public function keepsObjectsAsTheyAre(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $object = new \stdClass();
 
         $cache->set('a', $object);
@@ -96,7 +96,7 @@ final class LocalCacheTest extends CacheContract
 
     public function ttlIsExact(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1, ns(1_000_000_001));
 
         delay(sec(1));
@@ -109,7 +109,7 @@ final class LocalCacheTest extends CacheContract
 
     public function entryWithoutTtlOutlivesAnyWait(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1);
 
         delay(hours(1000));
@@ -119,18 +119,18 @@ final class LocalCacheTest extends CacheContract
 
     public function unlimitedCacheDoesNotBuildAnEvictionList(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1);
         $cache->set('b', 2, hours(1));
         $cache->get('a');
 
-        Assert::null(new \ReflectionProperty(LocalCache::class, 'leastRecentlyUsed')->getValue($cache));
-        Assert::null(new \ReflectionProperty(LocalCache::class, 'mostRecentlyUsed')->getValue($cache));
+        Assert::null(new \ReflectionProperty(Local::class, 'leastRecentlyUsed')->getValue($cache));
+        Assert::null(new \ReflectionProperty(Local::class, 'mostRecentlyUsed')->getValue($cache));
     }
 
     public function capacityCountsNumericStringKeys(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
 
         $cache->set('1', 'one');
         $cache->set('2', 'two');
@@ -143,7 +143,7 @@ final class LocalCacheTest extends CacheContract
 
     public function evictsLeastRecentlyUsedOverCapacity(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
         $cache->set('a', 1);
         $cache->set('b', 2);
 
@@ -157,7 +157,7 @@ final class LocalCacheTest extends CacheContract
 
     public function setOfExistingKeyEvictsNothing(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
         $cache->set('a', 1);
         $cache->set('b', 2);
 
@@ -169,7 +169,7 @@ final class LocalCacheTest extends CacheContract
 
     public function setOfExistingKeyMakesItMostRecentlyUsed(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
         $cache->set('a', 1);
         $cache->set('b', 2);
 
@@ -182,7 +182,7 @@ final class LocalCacheTest extends CacheContract
 
     public function capacityOfOne(): void
     {
-        $cache = new LocalCache(capacity: 1);
+        $cache = new Local(capacity: 1);
 
         $cache->set('a', 1);
         $cache->get('a');
@@ -194,7 +194,7 @@ final class LocalCacheTest extends CacheContract
 
     public function countDropsEntryAtTheEndOfItsTtl(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1, sec(1));
 
         delay(sec(1));
@@ -204,7 +204,7 @@ final class LocalCacheTest extends CacheContract
 
     public function countsEntries(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $empty = \count($cache);
 
         $cache->set('a', 1);
@@ -219,7 +219,7 @@ final class LocalCacheTest extends CacheContract
 
     public function countIsAtMostCapacity(): void
     {
-        $cache = new LocalCache(capacity: 2);
+        $cache = new Local(capacity: 2);
 
         $cache->set('a', 1);
         $cache->set('b', 2);
@@ -230,7 +230,7 @@ final class LocalCacheTest extends CacheContract
 
     public function countSkipsExpiredEntriesThatAreNotRead(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('expiring', 1, sec(1));
         $cache->set('lasting', 2, hours(1));
         $cache->set('forever', 3);
@@ -244,7 +244,7 @@ final class LocalCacheTest extends CacheContract
     {
         $random = new Randomizer(new Mt19937(seed: 42));
         $capacity = 4;
-        $cache = new LocalCache($capacity);
+        $cache = new Local($capacity);
         /** @var array<string, int> in the order of use, the least recently used first */
         $model = [];
 
@@ -286,7 +286,7 @@ final class LocalCacheTest extends CacheContract
 
     public function expiryOfReplacedEntryDoesNotDropItsReplacement(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('with ttl', 1, sec(1));
         $cache->set('without ttl', 1, sec(1));
 
@@ -301,7 +301,7 @@ final class LocalCacheTest extends CacheContract
 
     public function deletionCompactsWhenDeadExpiriesOutnumberLiveOnes(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('permanent', 1);
         $cache->set('first', 1, sec(1));
         $cache->set('a', 1, hours(1));
@@ -322,7 +322,7 @@ final class LocalCacheTest extends CacheContract
 
     public function zeroTtlAlsoCompactsTheExpiryHeap(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('first', 1, sec(1));
         $cache->set('a', 1, hours(1));
         $cache->set('b', 1, hours(1));
@@ -336,7 +336,7 @@ final class LocalCacheTest extends CacheContract
 
     public function readingAnExpiredKeyReleasesItsLastExpiry(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1, sec(1));
         delay(sec(1));
 
@@ -346,7 +346,7 @@ final class LocalCacheTest extends CacheContract
 
     public function countCompactsDeadExpiriesBehindALiveEntryAfterABatchExpires(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', 1, sec(1));
         $cache->set('b', 1, sec(1));
         $cache->set('live', 1, sec(2));
@@ -364,7 +364,7 @@ final class LocalCacheTest extends CacheContract
 
     public function entriesExpireAfterHeapIsRebuilt(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         for ($i = 0; $i < 10; ++$i) {
             $cache->set('rewritten', $i, sec(1));
@@ -382,7 +382,7 @@ final class LocalCacheTest extends CacheContract
 
     public function entryKeepsItsExpiryWhenHeapIsRebuiltByOthers(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('kept', 1, sec(1));
 
         for ($i = 0; $i < 10; ++$i) {
@@ -397,7 +397,7 @@ final class LocalCacheTest extends CacheContract
 
     public function ttlBeyondClockIsNoExpiry(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
 
         delay(sec(10));
         $cache->set('a', 1, sec(9_223_372_035));
@@ -408,7 +408,7 @@ final class LocalCacheTest extends CacheContract
 
     public function valueOfTtlThatIsNotPositiveIsNotKept(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $reference = self::storeObject($cache, 'a', ttl: ZERO_DURATION);
 
         Assert::null($reference->get());
@@ -416,7 +416,7 @@ final class LocalCacheTest extends CacheContract
 
     public function deletedValueIsFreed(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $reference = self::storeObject($cache, 'a', ttl: hours(1));
 
         $cache->delete('a');
@@ -426,7 +426,7 @@ final class LocalCacheTest extends CacheContract
 
     public function replacedValueIsFreed(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $withTtl = self::storeObject($cache, 'with ttl', ttl: hours(1));
         $withoutTtl = self::storeObject($cache, 'without ttl', ttl: null);
 
@@ -439,7 +439,7 @@ final class LocalCacheTest extends CacheContract
 
     public function evictedValueIsFreed(): void
     {
-        $cache = new LocalCache(capacity: 1);
+        $cache = new Local(capacity: 1);
         $reference = self::storeObject($cache, 'a', ttl: hours(1));
 
         $cache->set('b', 2);
@@ -449,7 +449,7 @@ final class LocalCacheTest extends CacheContract
 
     public function expiredValueIsFreedWhenRead(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $reference = self::storeObject($cache, 'a', ttl: sec(1));
         delay(sec(2));
 
@@ -460,7 +460,7 @@ final class LocalCacheTest extends CacheContract
 
     public function expiredValueThatIsNotReadIsFreedBySet(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $reference = self::storeObject($cache, 'a', ttl: sec(1));
         delay(sec(2));
 
@@ -473,7 +473,7 @@ final class LocalCacheTest extends CacheContract
     #[DataSet([true])]
     public function readSeesTheValueStoredWhileTheExpiredValueIsFreed(bool $load): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', new class {
             public function __destruct()
             {
@@ -497,7 +497,7 @@ final class LocalCacheTest extends CacheContract
 
     public function destructorOfSecondExpiredValueSeesTheNewEntry(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('first', 1, sec(1));
         $seen = null;
         $observe = static function () use ($cache, &$seen) {
@@ -525,7 +525,7 @@ final class LocalCacheTest extends CacheContract
 
     public function overCapacityExpiredEntriesAreDroppedBeforeLiveOnes(): void
     {
-        $cache = new LocalCache(capacity: 3);
+        $cache = new Local(capacity: 3);
         $cache->set('live', 1);
         $cache->set('expiring a', 2, sec(1));
         $cache->set('expiring b', 3, sec(1));
@@ -541,7 +541,7 @@ final class LocalCacheTest extends CacheContract
 
     public function setOfSameKeyWhileDestructorOfReplacedValueWaitsKeepsTheLaterValue(): void
     {
-        $cache = new LocalCache();
+        $cache = new Local();
         $cache->set('a', new class {
             public function __destruct()
             {
@@ -562,21 +562,21 @@ final class LocalCacheTest extends CacheContract
     }
 
     /**
-     * @param LocalCache<mixed> $cache
+     * @param Local<mixed> $cache
      */
-    private static function expiryCount(LocalCache $cache): int
+    private static function expiryCount(Local $cache): int
     {
-        $heap = new \ReflectionProperty(LocalCache::class, 'expiries')->getValue($cache);
+        $heap = new \ReflectionProperty(Local::class, 'expiries')->getValue($cache);
         \assert($heap instanceof \Countable);
 
         return \count($heap);
     }
 
     /**
-     * @param LocalCache<mixed> $cache
+     * @param Local<mixed> $cache
      * @return \WeakReference<\stdClass>
      */
-    private static function storeObject(LocalCache $cache, string $key, ?Duration $ttl): \WeakReference
+    private static function storeObject(Local $cache, string $key, ?Duration $ttl): \WeakReference
     {
         $value = new \stdClass();
         $cache->set($key, $value, $ttl);

@@ -9,12 +9,12 @@ use Testo\Test;
 use Time\Duration;
 
 #[Test]
-final class PrefixCacheTest
+final class PrefixedTest
 {
     public function prefixesEveryOperationAndPreservesArguments(): void
     {
         $store = new RecordingCache();
-        $cache = new PrefixCache($store, prefix: 'users:');
+        $cache = new Prefixed($store, prefix: 'users:');
         $ttl = Duration::fromMinutes(1);
 
         $cache->set('1', 'user', $ttl);
@@ -36,7 +36,7 @@ final class PrefixCacheTest
     public function onlyTheStoreSeesThePrefixDuringLoading(): void
     {
         $store = new RecordingCache();
-        $cache = new PrefixCache($store, prefix: 'users:');
+        $cache = new Prefixed($store, prefix: 'users:');
         $ttl = static fn(string $value) => Duration::fromSeconds(\strlen($value));
 
         $value = $cache->getOrCompute('42', static fn(string $key) => "user {$key}", $ttl);

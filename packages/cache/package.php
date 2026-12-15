@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'A common cache interface for loading values on demand, prefixing keys and disabling caching.',
+    description: 'A cache contract for async PHP with on-demand loading and atomic take().',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'cache', 'cache-interface'],
@@ -19,5 +19,5 @@ return new Manifest(
     ],
     rootEntry: true,
     requireFullMsi: true,
-    documentation: new Documentation(group: ComponentGroup::Services, icon: 'layers'),
+    documentation: new Documentation(group: ComponentGroup::Caching, icon: 'layers'),
 );
