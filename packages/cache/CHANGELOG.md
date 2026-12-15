@@ -10,5 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The `Thesis\Cache` interface uses `Time\Duration` for TTLs.
+- `Cache::take()` atomically reads and removes a value, returning the default on a miss.
 - `Cache::getOrCompute()` loads missing values with a fixed TTL or a TTL derived from the computed value.
 - `PrefixCache` prefixes cache keys. `NullCache` never stores values.

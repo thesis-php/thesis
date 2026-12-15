@@ -59,6 +59,32 @@ abstract class CacheContract
         Assert::same($cache->get('a'), 'value');
     }
 
+    final public function takeReturnsTheValueOnceAndLeavesOtherKeysAlone(): void
+    {
+        $cache = $this->createCache();
+        $missing = new \stdClass();
+        $cache->set('1', '');
+        $cache->set('01', 'other');
+
+        Assert::same($cache->take('1', default: $missing), '');
+        Assert::same($cache->take('1', $missing), $missing);
+        Assert::null($cache->get('1'));
+        Assert::same($cache->get('01'), 'other');
+        Assert::null($cache->take('missing'));
+
+        $cache->set('1', 'new', $this->ttl());
+        Assert::same($cache->take('1'), 'new');
+    }
+
+    final public function takeReturnsTheDefaultForAnExpiredEntry(): void
+    {
+        $cache = $this->createCache();
+        $cache->set('a', 'value', $this->ttl());
+        $this->wait(multiply($this->ttl(), 2));
+
+        Assert::same($cache->take('a', 'missing'), 'missing');
+    }
+
     #[DataSet([''])]
     #[DataSet(["\x00\xFF\xFE binary \r\n"])]
     #[DataSet(['значение'])]

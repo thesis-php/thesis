@@ -191,6 +191,48 @@ final class LocalCacheLoadingTest
         Assert::same($cache->get('a'), 'loaded');
     }
 
+    public function onlyOneWaitingTaskTakesTheLoadedValue(): void
+    {
+        $cache = new LocalCache();
+
+        $values = async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () use ($cache) {
+                $cache->set('a', 'intermediate');
+                delay(sec(1));
+
+                return 'loaded';
+            }));
+            delay(ms(1));
+            $first = $group->task(static fn() => $cache->take('a', 'missing'));
+            $second = $group->task(static fn() => $cache->take('a', 'missing'));
+
+            return [$first->await(), $second->await()];
+        });
+        sort($values);
+
+        Assert::same($values, ['loaded', 'missing']);
+        Assert::null($cache->get('a'));
+    }
+
+    public function cancelledTakeLeavesTheLoadedValueAlone(): void
+    {
+        $cache = new LocalCache();
+
+        $failure = async(static function (Group $group) use ($cache) {
+            $group->task(static fn() => $cache->getOrCompute('a', static function () {
+                delay(sec(1));
+
+                return 'loaded';
+            }));
+            delay(ms(1));
+
+            return thrown(static fn() => timeout(ms(10), static fn() => $cache->take('a')));
+        });
+
+        Assert::instanceOf($failure, TimedOut::class);
+        Assert::same($cache->get('a'), 'loaded');
+    }
+
     public function deleteWaitsForComputationAndWins(): void
     {
         $cache = new LocalCache();

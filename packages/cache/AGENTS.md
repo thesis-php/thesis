@@ -7,7 +7,9 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 - A TTL is `?Time\Duration`: null keeps the entry, zero or negative deletes it (as in PSR-16).
   `getOrCompute()` accepts a TTL callback. Run it once per successful computation, even in `NullCache`.
   A hit skips both callbacks.
-- Use the default of `get()` to distinguish a miss from a stored null. A cached null is a hit.
+- Use the default of `get()` and `take()` to distinguish a miss from a stored null. A cached null is a hit.
+- Each store implements `take()` atomically. Decorators must delegate it in one call. A separate `get()` and
+  `delete()` can return the same entry twice or delete a newer write.
 
 ## Decisions
 

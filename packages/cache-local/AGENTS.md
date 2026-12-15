@@ -10,8 +10,8 @@ The in-process implementation of `Thesis\Cache` owns the async and 64-bit requir
 - Only a bounded cache tracks the order of use. The list through `Entry::$newer` and `Entry::$olderKey` allows
   O(1) moves and evictions. The key on the way back avoids cycles. With an array in LRU order, `array_key_first()`
   scans the holes that `unset()` leaves at the start, O(n) per eviction until PHP compacts the table.
-- The expiry queue holds weak references so deleting, replacing, evicting or reading an expired entry frees
-  its value immediately. A test checks a `\WeakReference` for each way out. Use the negated deadline as the
+- The expiry queue holds weak references so it never retains a value after deletion, replacement, eviction,
+  `take()` or a read after expiry. A test checks a `\WeakReference` for each way out. Use the negated deadline as the
   priority so SPL compares integers and the earliest deadline comes first. Check the entry against the index
   even when the weak reference is live. A local variable can still hold a removed entry.
 - Track the number of entries with a TTL on insertion and removal. Moving an entry in the LRU list leaves
@@ -32,13 +32,13 @@ The in-process implementation of `Thesis\Cache` owns the async and 64-bit requir
 - `LocalCache` computes in the caller's fiber. A cancellation reaches only that caller
   and the computation it started. The fiber may reenter its key. Waiting for a child that needs to write the
   same key deadlocks. `tests/LocalCacheLoadingTest.php` checks these guarantees.
-- `get()` and a hit of `getOrCompute()` never wait for a load. `set()` and `delete()` wait for a load by another
-  fiber on the same key. Otherwise the load could restore a stale value after invalidation for a whole TTL.
+- `get()` and a hit of `getOrCompute()` never wait for a load. `set()`, `delete()` and `take()` wait for another
+  fiber to finish loading the same key. Otherwise a load could restore a stale value for a whole TTL.
   Cancellation while waiting skips the write. Rejected: shielding writes inside the cache would make an
   unbounded wait uncancellable. The caller can use `shield()`.
 - `LocalCache` uses one `KeyedMutex`. On every miss, reread the entry inside `synchronizedKey()` before
   computing. Another caller may have filled the key while this one waited.
-  Only `set()` and `delete()` use `isLocked()` to skip the lock on a free key. A key reserved for a waiter
+  `set()`, `delete()` and `take()` use `isLocked()` to skip the lock on a free key. A key reserved for a waiter
   still counts as locked. Nothing may suspend between the check and completing a direct update.
   Destructors may suspend once the cache is consistent.
   Rejected: waking all waiters with a `Deferred`.
@@ -69,6 +69,8 @@ The in-process implementation of `Thesis\Cache` owns the async and 64-bit requir
   It is in `tests/`, so only packages of the monorepo reach it (by `requireDev`): the archive has no `tests/`.
   Shipping it to third parties (`dist` or a package of its own) waits for one who needs it.
 - `find()` returns the entry or null. A stored null is a hit and no value is reserved to signal a miss.
+- `take()` and `delete()` remove the entry directly so neither promotes it in the LRU list. Only `take()`
+  checks the removed entry's expiry to decide whether to return its value.
 - Rejected: a sweep of all entries for expiry (on a timer, or once per as many writes as there are entries):
   a full cache of live entries would pay O(n) on a `set()` that has to evict. The heap costs O(log n) per entry
   with a TTL. Rejected: heap nodes that hold the entry strongly, they kept every replaced value until its TTL.

@@ -22,6 +22,11 @@ final readonly class NullCache implements Cache
         return $default;
     }
 
+    public function take(string $key, mixed $default = null): mixed
+    {
+        return $default;
+    }
+
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         $value = $compute($key);

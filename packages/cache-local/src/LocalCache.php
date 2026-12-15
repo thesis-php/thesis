@@ -75,7 +75,7 @@ final class LocalCache implements Cache, \Countable
     private function find(string $key): ?Entry
     {
         while (($entry = $this->entries[$key] ?? null) !== null) {
-            if ($entry->expiresAt !== null && $entry->expiresAt <= toNs(now())) {
+            if ($entry->hasExpired()) {
                 $this->remove($entry);
                 // The destructor may suspend and let another task fill the key before we report a miss.
                 unset($entry);
@@ -166,20 +166,42 @@ final class LocalCache implements Cache, \Countable
         }
     }
 
-    public function delete(string $key): void
+    public function take(string $key, mixed $default = null): mixed
     {
-        if (!$this->mutex->isLocked($key)) {
-            $this->deleteEntry($key);
-        } else {
-            synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
-        }
+        $entry = $this->extract($key);
+
+        return $entry === null || $entry->hasExpired() ? $default : $entry->value;
     }
 
-    private function deleteEntry(string $key): void
+    public function delete(string $key): void
     {
-        if (isset($this->entries[$key])) {
-            $this->remove($this->entries[$key]);
+        $this->extract($key);
+    }
+
+    /**
+     * @return ?Entry<V>
+     */
+    private function extract(string $key): ?Entry
+    {
+        if ($this->mutex->isLocked($key)) {
+            return synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
         }
+
+        return $this->deleteEntry($key);
+    }
+
+    /**
+     * @return ?Entry<V>
+     */
+    private function deleteEntry(string $key): ?Entry
+    {
+        $entry = $this->entries[$key] ?? null;
+
+        if ($entry !== null) {
+            $this->remove($entry);
+        }
+
+        return $entry;
     }
 
     /**

@@ -30,6 +30,11 @@ final readonly class PrefixCache implements Cache
         return $this->cache->get($this->prefix . $key, $default);
     }
 
+    public function take(string $key, mixed $default = null): mixed
+    {
+        return $this->cache->take($this->prefix . $key, $default);
+    }
+
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         return $this->cache->getOrCompute($this->prefix . $key, static fn() => $compute($key), $ttl);

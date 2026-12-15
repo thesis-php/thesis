@@ -48,6 +48,42 @@ final class LocalCacheTest extends CacheContract
         Assert::same($cache->get('b', $missing), $missing);
     }
 
+    public function takeDistinguishesStoredNullFromAMiss(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', null);
+
+        Assert::null($cache->take('a', 'missing'));
+        Assert::same($cache->take('a', 'missing'), 'missing');
+    }
+
+    public function takeReleasesTheEntryAndItsExpiry(): void
+    {
+        $cache = new LocalCache(capacity: 2);
+        $reference = self::storeObject($cache, 'a', ttl: hours(1));
+        $cache->set('b', 2);
+
+        $value = $cache->take('a');
+
+        Assert::same($value, $reference->get());
+        Assert::same(\count($cache), 1);
+        Assert::same(self::expiryCount($cache), 0);
+        unset($value);
+        Assert::null($reference->get());
+        $cache->set('c', 3);
+        Assert::same($cache->get('b'), 2);
+    }
+
+    public function takeAtTheDeadlineRemovesTheExpiredEntry(): void
+    {
+        $cache = new LocalCache();
+        $cache->set('a', 1, sec(1));
+        delay(sec(1));
+
+        Assert::same($cache->take('a', 'missing'), 'missing');
+        Assert::same(self::expiryCount($cache), 0);
+    }
+
     public function keepsObjectsAsTheyAre(): void
     {
         $cache = new LocalCache();
