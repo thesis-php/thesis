@@ -38,6 +38,6 @@ final class DecodeResponseTest
         $decoded = $pipeline(new Request('GET', 'http://example.test'));
         Assert::same($decoded->status, 201);
         Assert::same($decoded->headers->toArray(), ['x-tag' => ['a']]);
-        Assert::same($decoded->readBytes(), 'data');
+        Assert::same($decoded->body->readBytes(), 'data');
     }
 }

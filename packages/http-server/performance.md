@@ -397,6 +397,34 @@ body. With one worker and 256 clients, GET p99 rose in all four pairs and CPU
 per GET rose by 4% at the paired median. Mixed throughput changed by +0.4%
 and p99 by +19%. Keep the shared request construction path.
 
+### Request body allocation
+
+At `6a9e0e5c` with the local `IncomingBody` refactor, a probe varied when `Request` creates
+`Internal\RequestBody` and when it looks up `Content-Type`. All four variants kept the same public
+property and passed the empty body and multipart checks. Only `readMultipartForm()` needs the
+header to find the boundary. The HTTP/1 decoder already handles `Content-Length`.
+
+On the dedicated Ryzen 7 3700X, one PHP 8.6.0 NTS worker with tracing JIT and a client on a separate
+core ran the Arena `/baseline11` calculation over 128 loopback TCP connections at depth one.
+GET left the body untouched. POST read one byte of `text/plain` with `readBytes()`. Each of 12 blocks
+rotated the four variants, with 0.5 s warm-up and 1.5 s measurement per method and variant.
+The client checked status, length and payload on all 8,725,942 measured replies.
+Values are median paired changes from lazy allocation with shared headers.
+
+| Change | CPU per GET | GET replies/s | CPU per POST | POST replies/s |
+| --- | ---: | ---: | ---: | ---: |
+| Always create the body | +2.73% | −2.67% | +0.14% | −0.14% |
+| Look up Content-Type when creating the body | +0.57% | −0.59% | +2.62% | −2.54% |
+| Both | +3.52% | −3.43% | +1.29% | −1.29% |
+
+Creating the body eagerly used more CPU per GET in 10 of 12 pairs. The lookup alone changed no
+work on these GETs, so its small GET delta illustrates run variation. No clear p99 change emerged.
+In isolation, creating and dropping a GET request took 267 ns with lazy allocation and 460 ns
+with eager allocation. Live PHP heap per request was 256 and 352 bytes respectively, sharing the
+URI, headers and ID generator. Reading `$request->body->isClaimed` brought both to 352 bytes
+and about 560 ns. Looking up `Content-Type` up front added 45 ns to a one-byte POST in memory.
+Sharing `Headers` costs no copy, but retaining the body alone also keeps the headers alive.
+
 ### Peer disconnect cancellation
 
 The connection registers a callback on the event loop after the handshake. On Linux epoll,

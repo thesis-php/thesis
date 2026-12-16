@@ -39,17 +39,17 @@ Install `thesis/http-server` to use the server.
 - Add Date to final HTTP/1 responses, distinguish malformed request framing from unsupported transfer codings,
   and report a method that exhausts the request head limit as 501.
 
-- Answer OPTIONS on a known path with an empty 200 and an Allow header unless a route handles the request.
-  Return 204 for server-wide OPTIONS and 501 for CONNECT.
+- When no route handles `OPTIONS` on a known path, drain any unclaimed body, even an empty one.
+  Return an empty 200 with `Allow` for that path, 204 for `OPTIONS *` and 501 for `CONNECT`.
 
 ### Added
 
-- Read and discard a request body with `RequestBody::drain()`.
+- Read or iterate over `$request->body` (`Server\RequestBody`) once. Check `isClaimed` to see if it is still available.
+  Use `takeReader()` for the decoded stream, `drain()` to discard the payload or `trailers()` for final fields.
 
 - Accept a request ID string or a lazy generator on each request and include it in both access log records.
   Add `AddRequestIdToResponse` to send the same ID in a configurable response header.
 
-- Read or iterate over the decoded payload once through `$request->body`. Use `$request->body->trailers()` for final fields.
 - Set the minimum incoming transport rate with `Config::$minBodyBytesPerSecond`.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
@@ -88,7 +88,8 @@ Install `thesis/http-server` to use the server.
 - Redirect with `Response::movedPermanently()` (301), `Response::found()` (302), `Response::seeOther()` (303),
   `Response::temporaryRedirect()` (307) or `Response::permanentRedirect()` (308).
 - Create plain text, HTML and JSON responses using `Response::text()`, `Response::html()` and `Response::json()`.
-- Decode URL-encoded request bodies with `RequestBody::readUrlEncodedForm()`. Exceeding PHP's field count or nesting limit throws `OverflowException`.
+- Decode URL-encoded request bodies with `RequestBody::readUrlEncodedForm()`.
+  Exceeding PHP's field count or nesting limit throws `OverflowException`.
 
 - Decode request JSON with `RequestBody::readJson()`. It enables `JSON_THROW_ON_ERROR` with any supplied flags.
 

@@ -169,7 +169,9 @@ final class Router
             $allow = implode(', ', $methods);
 
             if ($request->method === Method::OPTIONS) {
-                $request->body->drainIfUnclaimed();
+                if (!$request->body->isClaimed) {
+                    $request->body->drain();
+                }
 
                 return new Response(headers: ['Allow' => $allow]);
             }

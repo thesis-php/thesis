@@ -50,7 +50,7 @@ final readonly class DecodeResponse implements Middleware
         return new Response(
             status: $response->status,
             headers: HeadersForCoding::encoded($response->headers)->without('content-encoding', 'content-length'),
-            body: $decoder->decode($response->body, $this->maxDecodedBytes),
+            body: $decoder->decode($response->body->takeReader(), $this->maxDecodedBytes),
         );
     }
 }

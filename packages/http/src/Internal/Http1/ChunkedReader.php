@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Internal\Http1;
 
-use Thesis\Http\BodyReader;
+use Thesis\Http\Body\Internal\BufferedBodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
@@ -24,7 +24,7 @@ use const Thesis\Http\Internal\TOKEN_CHARS;
  *
  * @internal
  */
-final class ChunkedReader extends ExclusiveReader implements BodyReader
+final class ChunkedReader extends ExclusiveReader implements BufferedBodyReader
 {
     public ?int $size {
         get => null;
@@ -100,10 +100,6 @@ final class ChunkedReader extends ExclusiveReader implements BodyReader
 
     /**
      * Collects a single buffered chunk with no extensions or trailers.
-     * On a miss, leave the cursor and all framing checks to read().
-     *
-     * @param non-negative-int $limit
-     * @return ?non-empty-string
      */
     public function tryReadBufferedBody(int $limit): ?string
     {

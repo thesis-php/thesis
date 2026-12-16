@@ -8,6 +8,12 @@ The client and server depend on the shared headers, cookies, body readers and HT
   use them, including how a framing or content-coding error reaches the caller or the peer.
 - Keep malformed chunk cases in `ChunkedTest`. Its `ScriptedReader` tests the decoder with every piece size
   and with a failure before every read.
+- Server request bodies and client response bodies extend `Body\Internal\IncomingBody`.
+  Each message gives its decoded reader to one consumer, even for an empty body. Claim it before any wait.
+  Only the reader can continue from a partial read. Save trailers before closing after EOF.
+  After a transfer the caller owns the reader and trailers.
+- Claim chunks before returning the iterator. A generator discarded before its first iteration never runs
+  its finally block. A PendingBody owns the reader until the generator starts.
 - A file body can return fewer bytes than requested. Infection's file wrapper can make a large regular-file
   read return 8192 bytes. A test that expects the whole block in one read falsely kills unrelated mutants.
 
@@ -26,6 +32,11 @@ The client and server depend on the shared headers, cookies, body readers and HT
 
 ## Decisions
 
+- Keep `IncomingBody` internal. Its subclasses inherit the single claim and the read methods directly.
+  Wrapping it would add an object per body and repeat the forwarding methods. Each package exposes
+  a sealed interface with `takeReader()` for direct access to the decoded stream. The server adds
+  form parsing. The client lets the caller release an unread download without waiting.
+  A shared public interface can wait until a caller needs to accept both kinds of body.
 - HTTP token validation and chunk extension parsing share `Internal\TOKEN_CHARS`. Rejected: a static
   `Token` class. It only wrapped the alphabet and the `isToken()` check.
 

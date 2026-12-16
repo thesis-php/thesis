@@ -289,7 +289,7 @@ final class Exchange
 
         // A streaming response can claim the request body during writeResponse().
         if ($reply->isPersistent && $bufferedInput !== null && !$request->body->isClaimed) {
-            $request->body->transferBody();
+            $request->body->takeReader();
             $bufferedInput->skipBuffered();
         }
 

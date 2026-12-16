@@ -48,20 +48,24 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   calling that layer again cannot give it a fresh reader.
   Retry work that uses a decoded DTO after deserialization, where the caller can account for side effects.
 
-- RequestBody implements IteratorAggregate. Obtaining its iterator, calling a read method and Request::echo() share one claim on the
-  incoming body. Calling RequestBody::trailers() never claims or advances the body. Failure keeps the claim.
-  Keep the generator in a separate method. A `yield` inside `getIterator()` would delay the claim until iteration starts.
+- `Request::$body` exposes the sealed `RequestBody` interface. Create the empty body on first access.
+  Share the request's immutable headers and look up `Content-Type` only for multipart forms.
+  See [request body allocation](performance.md#request-body-allocation) for the cost of both choices.
+  Keep the implementation in `Request::$requestBody` as described in [php-objects.md](../../agents/php-objects.md).
+  Reading, draining, obtaining an iterator, `takeReader()` and `Request::echo()` share one claim. Failure keeps it.
+  Return the iterator directly. A `yield` in `getIterator()` would delay the claim until iteration starts.
+  Calling `trailers()` never claims or advances the body. After `takeReader()` only the reader has the trailers.
 - URL-encoded forms share the request body handoff. A PHP input limit must fail the whole form because partial fields could change its meaning.
   With `display_errors` enabled, PHP drops fields over `max_input_nesting_level` without raising a warning.
 - Multipart parts share one reader. Advancing the iterator drains the current part before reading the next header.
-  After the closing boundary, consume the remaining HTTP body through EOF so its trailers are available.
+  After the closing boundary, consume the epilogue through EOF and save trailers before closing the reader.
 - Messages share `EMPTY_BODY` for an empty payload without trailers. Each message still owns its body handoff.
 - A request has one identity and one body handoff.
   A handler can copy an outgoing response to change its status, headers or body.
   All metadata copies of a response share one body handoff. A replacement body has its own handoff.
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
   Replacing the response payload replaces its trailers as well.
-- BodyReader reads incrementally. Message helpers collect from the current cursor and limit the remaining bytes.
+- BodyReader reads incrementally.
 - Whole-body collection limits payload bytes after decoding (8 MiB by default). When an active collection
   fails or is cancelled, close the reader to release its resources. A competing read leaves the owner alone.
 - A message carries the meaning of HTTP. Protocol version, reason phrase and framing belong to the codec.
@@ -70,6 +74,11 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   The codec validates the field against the request method and response status.
 
 ## Decisions
+
+- Keep reading and form parsing on `RequestBody` so handlers can pass the body alone to a parser.
+  Expose `isClaimed` so middleware and the router can check whether they can still read the body.
+  Expose `takeReader()` so a parser can use the decoded stream directly. The exchange and `Request::echo()`
+  take the reader through the same interface.
 
 - Rejected: passing raw response strings to the HTTP/1 writer through `takePayload()`.
   Avoiding one `InMemory` allocation per short response improved throughput in the HTTP Arena baseline,
@@ -132,8 +141,9 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   still closes the original body. An empty handler body may stand in for an unknown representation length.
 - Server\Log and Server\AccessLog subscribe independently to server events and request events respectively.
 - RequestEnded exposes the response selected for writing even if the write fails.
-  Cancellation before selection leaves it null. Dispatch the event even if closing the request or response body
-  throws after the write. In that case `RequestEnded::$isResponseWritten` stays true.
+  Cancellation before selection leaves it null. Close the decoded request body before dispatching the event,
+  even after an echo. Dispatch the event even if closing either body throws after the write.
+  In that case `RequestEnded::$isResponseWritten` stays true.
 - The writer takes the response body once, uses it for framing and writing, and closes it even on failure.
   Keep the incoming decoder to check for a direct echo and to decide whether the connection can be reused.
 - Reuse requires zero remaining bytes for fixed-length input or ready trailers for chunked input.

@@ -19,7 +19,6 @@ use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Io\Buffer;
-use Thesis\Io\ConcurrentRead;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Certificate;
@@ -84,17 +83,69 @@ final class ClientTest
         $other->close();
     }
 
-    public function readsTheRemainingBytesAndJsonWithALimit(): void
+    public function collectsTheResponseOnceEvenWhenItFails(): void
     {
-        $response = new Response(200, body: new InMemory('x{"n":2}'));
-        Assert::same($response->body->read(1), 'x');
-        Assert::same($response->readJson(limit: 7), ['n' => 2]);
-        Assert::same(new Response(204)->readBytes(limit: 0), '');
-        $large = new Response(200, body: new Chunks(['abcd']));
-        Assert::instanceOf(self::thrown(static fn() => $large->readBytes(3)), \OverflowException::class);
-        Assert::instanceOf(self::thrown(static fn() => $large->body->read(1)), StreamClosed::class);
+        $response = new Response(200, body: new InMemory('{"n":2}'));
+        Assert::same($response->body->readJson(limit: 7), ['n' => 2]);
+        Assert::instanceOf(self::thrown($response->body->readBytes(...)), \LogicException::class);
+        $empty = new Response(204);
+        Assert::same($empty->body->readBytes(limit: 0), '');
+        Assert::instanceOf(self::thrown($empty->body->takeReader(...)), \LogicException::class);
+        Assert::same(new Response(204)->body->readBytes(), '');
+
+        $source = new Chunks(['abcd']);
+        $large = new Response(200, body: $source);
+        Assert::instanceOf(self::thrown(static fn() => $large->body->readBytes(3)), \OverflowException::class);
+        Assert::instanceOf(self::thrown(static fn() => $source->read(1)), StreamClosed::class);
+        Assert::instanceOf(self::thrown($large->body->getIterator(...)), \LogicException::class);
         $invalid = new Response(200, body: new InMemory('{'));
-        Assert::instanceOf(self::thrown($invalid->readJson(...)), \JsonException::class);
+        Assert::instanceOf(self::thrown($invalid->body->readJson(...)), \JsonException::class);
+        Assert::true($invalid->body->isClaimed);
+        Assert::instanceOf(self::thrown($invalid->body->readBytes(...)), \LogicException::class);
+    }
+
+    public function iteratingTheResponseBodyKeepsTrailersForEveryCopy(): void
+    {
+        $first = str_repeat('a', 8192);
+        $response = new Response(200, body: new InMemory($first . 'b', ['x-end' => 'yes']));
+        $copy = clone $response;
+        Assert::same($copy->body, $response->body);
+        Assert::false(new \ReflectionClass($response->body)->isCloneable());
+        $chunks = [];
+
+        foreach ($response->body as $chunk) {
+            $chunks[] = $chunk;
+        }
+
+        Assert::same($chunks, [$first, 'b']);
+        Assert::same($copy->body->trailers()->get('x-end'), 'yes');
+        Assert::instanceOf(self::thrown($copy->body->drain(...)), \LogicException::class);
+    }
+
+    public function takingTheReaderExcludesCollectionAcrossResponseCopies(): void
+    {
+        $response = new Response(200, body: new Chunks(['xab']));
+        $copy = clone $response;
+        $reader = $response->body->takeReader();
+        Assert::true($copy->body->isClaimed);
+        Assert::same($reader->read(1), 'x');
+        Assert::instanceOf(self::thrown($copy->body->readBytes(...)), \LogicException::class);
+        Assert::instanceOf(self::thrown($copy->body->trailers(...)), \LogicException::class);
+        $copy->body->close();
+        unset($response, $copy);
+        Assert::same($reader->read(2), 'ab');
+        $reader->close();
+    }
+
+    public function openingChunksClaimsTheResponseImmediately(): void
+    {
+        $response = new Response(200, body: new InMemory('abc', ['x-end' => 'yes']));
+        Assert::false($response->body->isClaimed);
+        $chunks = $response->body->getIterator(chunkSize: 2);
+        Assert::true($response->body->isClaimed);
+        Assert::instanceOf(self::thrown($response->body->takeReader(...)), \LogicException::class);
+        Assert::same(iterator_to_array($chunks), ['ab', 'c']);
+        Assert::same($response->body->trailers()->get('x-end'), 'yes');
     }
 
     public function followsARelativeRedirectAndReadsCompressedJsonOnOneSlot(): void
@@ -122,7 +173,7 @@ final class ClientTest
             );
             $response = $client->send(new Request('POST', 'http://example.test/v1/start'));
             Assert::null($response->headers->get('content-encoding'));
-            Assert::same($response->readJson(), ['ok' => true]);
+            Assert::same($response->body->readJson(), ['ok' => true]);
             Assert::same($response->body->trailers()->get('x-end'), 'yes');
         }));
     }
@@ -133,9 +184,9 @@ final class ClientTest
             \Fiber::suspend();
             yield 'body';
         }));
-        $first = new \Fiber($response->readBytes(...));
+        $first = new \Fiber($response->body->readBytes(...));
         $first->start();
-        Assert::instanceOf(self::thrown($response->readBytes(...)), ConcurrentRead::class);
+        Assert::instanceOf(self::thrown($response->body->readBytes(...)), \LogicException::class);
         $first->resume();
         Assert::same($first->getReturn(), 'body');
     }
@@ -300,10 +351,11 @@ final class ClientTest
     public function aBodyFactoryFailureReleasesTheIntermediateResponse(): void
     {
         $redirectBody = new Chunks(['redirect']);
-        $endpoint = new CallbackMiddleware(static function (Request $request) use ($redirectBody) {
+        $redirect = new Response(307, ['Location' => '/next'], $redirectBody);
+        $endpoint = new CallbackMiddleware(static function (Request $request) use ($redirect) {
             $request->takeBody()->close();
 
-            return new Response(307, ['Location' => '/next'], $redirectBody);
+            return $redirect;
         });
         $error = new \RuntimeException('Cannot reopen upload.');
         $opened = 0;
@@ -339,7 +391,7 @@ final class ClientTest
         Assert::same($client->send(new Request('PUT', $uri, $headers, 'payload'))->status, 204);
         $response = $client->send(new Request('PUT', $uri, $headers, new Chunks(['payload'])));
         Assert::same($response->status, 307);
-        Assert::same($response->readBytes(), 'redirect');
+        Assert::same($response->body->readBytes(), 'redirect');
     }
 
     public function decodedOverflowReleasesTheSlotAndExplicitEncodingReturnsWireBytes(): void
@@ -362,11 +414,11 @@ final class ClientTest
             );
             $request = new Request('GET', 'http://example.test');
             $response = $client->send($request);
-            Assert::instanceOf(self::thrown($response->readBytes(...)), DecodingFailed::class);
+            Assert::instanceOf(self::thrown($response->body->readBytes(...)), DecodingFailed::class);
             $raw = $client->send($request->withHeader('Accept-Encoding', 'deflate'));
             Assert::same($raw->headers->get('content-encoding'), 'deflate');
             Assert::same($raw->headers->get('content-length'), (string) \strlen($compressed));
-            Assert::same($raw->readBytes(), $compressed);
+            Assert::same($raw->body->readBytes(), $compressed);
         }));
     }
 
@@ -383,10 +435,13 @@ final class ClientTest
         $request = new Request('GET', 'http://example.test');
         $response = $client->send($request);
         $limit = Duration::fromMilliseconds(5);
-        Assert::instanceOf(self::thrown(static fn() => timeout($limit, static fn() => $client->send($request))), TimedOut::class);
-        Assert::same($response->body->read(1), 'x');
-        Assert::instanceOf(self::thrown(static fn() => timeout($limit, static fn() => $response->body->read(1))), TimedOut::class);
-        Assert::instanceOf(self::thrown(static fn() => $response->body->read(1)), StreamClosed::class);
+        $sendError = self::thrown(static fn() => timeout($limit, static fn() => $client->send($request)));
+        Assert::instanceOf($sendError, TimedOut::class);
+        $reader = $response->body->takeReader();
+        Assert::same($reader->read(1), 'x');
+        $readError = self::thrown(static fn() => timeout($limit, static fn() => $reader->read(1)));
+        Assert::instanceOf($readError, TimedOut::class);
+        Assert::instanceOf(self::thrown(static fn() => $reader->read(1)), StreamClosed::class);
         Assert::same(timeout(Duration::fromSeconds(1), static fn() => $client->send($request))->status, 204);
     }
 
@@ -421,7 +476,7 @@ final class ClientTest
             body: new InMemory($request->uri->getRawPath()),
         ));
         $client = new Client(middleware: [new FollowRedirects(limit: 1), $exchange]);
-        Assert::same($client->send(new Request('GET', 'https://example.test/start'))->readBytes(), '/start/next');
+        Assert::same($client->send(new Request('GET', 'https://example.test/start'))->body->readBytes(), '/start/next');
     }
 
     public function middlewareCanForwardModifiedRequestsAndShortCircuit(): void
@@ -534,9 +589,11 @@ final class ClientTest
         Assert::true(self::thrown(static fn() => $client->send($request)) instanceof \LogicException);
     }
 
-    #[DataSet([true])]
-    #[DataSet([false])]
-    public function releasingAnUnreadResponseFreesTheOnlySlot(bool $close): void
+    #[DataSet(['close'])]
+    #[DataSet(['dropResponse'])]
+    #[DataSet(['dropIterator'])]
+    #[DataSet(['dropReader'])]
+    public function releasingAnUnreadResponseFreesTheOnlySlot(string $release): void
     {
         [$first, $peer] = Socket::pair();
         [$second, $other] = Socket::pair();
@@ -549,11 +606,18 @@ final class ClientTest
         $request = new Request('GET', 'http://example.test');
         $response = $client->send($request);
 
-        if ($close) {
+        if ($release === 'close') {
             $response->body->close();
-            Assert::instanceOf(self::thrown(static fn() => $response->body->read(1)), StreamClosed::class);
+            Assert::true($response->body->isClaimed);
+            Assert::instanceOf(self::thrown($response->body->takeReader(...)), \LogicException::class);
+        } elseif ($release === 'dropResponse') {
+            unset($response);
+        } else {
+            $consumer = $release === 'dropReader' ? $response->body->takeReader() : $response->body->getIterator();
+            Assert::false($first->isClosed);
+            unset($consumer);
         }
-        unset($response);
+
         Assert::true($first->isClosed);
         Assert::same($client->send($request)->status, 204);
         Assert::same($sockets, []);
@@ -569,6 +633,7 @@ final class ClientTest
                 foreach ([
                     "HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\nx",
                     "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\ny\r\n0\r\nX-End: yes\r\n\r\n",
+                    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n1\r\nz\r\n0\r\nX-End: drained\r\n\r\n",
                     "HTTP/1.1 204 No Content\r\n\r\n",
                     "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\n",
                     "HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\n\r\n",
@@ -592,26 +657,31 @@ final class ClientTest
 
             $client = new Client();
             $uri = new Uri("http://{$listener->address}/");
-            $first = $client->send(new Request('GET', $uri))->body;
+            $first = $client->send(new Request('GET', $uri))->body->takeReader();
             Assert::same($first->read(1), 'x');
-            $second = $client->send(new Request('GET', $uri))->body;
+            $second = $client->send(new Request('GET', $uri))->body->takeReader();
             $first->close();
             Assert::same($second->read(1), 'y');
             Assert::null($second->read(1));
             Assert::same($second->trailers()->get('x-end'), 'yes');
+            $third = $client->send(new Request('GET', $uri));
+            Assert::instanceOf(self::thrown($third->body->trailers(...)), \LogicException::class);
+            $third->body->drain();
+            Assert::instanceOf(self::thrown($third->body->readBytes(...)), \LogicException::class);
             Assert::same($client->send(new Request('GET', $uri))->status, 204);
+            Assert::same($third->body->trailers()->get('x-end'), 'drained');
             Assert::same($second->trailers()->get('x-end'), 'yes');
             $head = $client->send(new Request('HEAD', $uri));
             Assert::same($head->headers->get('content-length'), '7');
-            $headBody = $head->body;
+            $headBody = $head->body->takeReader();
             Assert::same($headBody, EMPTY_BODY);
             Assert::null($headBody->read(1));
             $notModified = $client->send(new Request('GET', $uri));
             Assert::same($notModified->status, 304);
             Assert::same($notModified->headers->get('content-length'), '0');
-            Assert::null($notModified->body->read(1));
+            Assert::null($notModified->body->takeReader()->read(1));
             Assert::same($client->send(new Request('GET', $uri))->status, 200);
-            $last = $client->send(new Request('GET', $uri))->body;
+            $last = $client->send(new Request('GET', $uri))->body->takeReader();
             Assert::false($last->mayHaveTrailers);
             Assert::same($last->read(8192), 'last');
             Assert::true($last->trailers()->isEmpty);
@@ -627,7 +697,7 @@ final class ClientTest
             $peer->write("HTTP/1.1 200 OK\r\n{$framing}\r\na");
             $peer->closeWrite();
             $client = new Client(connector: static fn() => $socket);
-            $body = $client->send(new Request('GET', 'http://example.test'))->body;
+            $body = $client->send(new Request('GET', 'http://example.test'))->body->takeReader();
             Assert::same($body->read(1), 'a');
 
             if ($truncated) {
@@ -665,7 +735,7 @@ final class ClientTest
 
             $client = new Client();
             $uri = new Uri("http://{$listener->address}/");
-            $first = $client->send(new Request('GET', $uri))->body;
+            $first = $client->send(new Request('GET', $uri))->body->takeReader();
             Assert::same($first->read(1), 'a');
             Assert::same($client->send(new Request('GET', $uri))->status, 201);
             Assert::same($client->send(new Request('GET', $uri))->status, 202);
@@ -749,7 +819,7 @@ final class ClientTest
             );
             $response = $client->send(new Request('POST', 'http://example.test', body: $upload));
             Assert::same($response->status, 413);
-            Assert::same($response->readBytes(), 'oops');
+            Assert::same($response->body->readBytes(), 'oops');
         }));
     }
 

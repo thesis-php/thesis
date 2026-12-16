@@ -41,11 +41,10 @@ final class Request
 
     public readonly Headers $headers;
 
-    /**
-     * @phpstan-ignore property.uninitialized (An empty body gets its own handoff on first access.)
-     */
-    public private(set) RequestBody $body {
-        get => $this->body ??= new RequestBody(EMPTY_BODY, $this->headers);
+    private ?Internal\RequestBody $requestBody = null;
+
+    public RequestBody $body {
+        get => $this->requestBody ??= new Internal\RequestBody(EMPTY_BODY, $this->headers);
     }
 
     public readonly Uri $uri;
@@ -105,7 +104,7 @@ final class Request
         $this->headers = Headers::from($headers);
 
         if ($body !== EMPTY_BODY && $body !== '') {
-            $this->body = new RequestBody($body, $this->headers);
+            $this->requestBody = new Internal\RequestBody($body, $this->headers);
         }
     }
 
@@ -116,7 +115,7 @@ final class Request
      */
     public function echo(): Response
     {
-        return new Response(body: $this->body->transferBody());
+        return new Response(body: $this->body->takeReader());
     }
 
     private function __clone() {}

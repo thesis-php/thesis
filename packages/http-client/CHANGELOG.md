@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replace a request payload with `Request::withBody()` or release an unclaimed stream with `Request::closeBody()`.
 - Replace all values of one request header with a string or list of strings using `Request::withHeader()`.
 - Derive clients sharing a pool with `withAppendedMiddleware()` and `withPrependedMiddleware()`.
-- Collect responses with `Response::readBytes()` and `readJson()` under a decoded byte limit.
+- Read or iterate over `$response->body` (`Client\ResponseBody`) once. Check `isClaimed` to see if it is available.
+  Use `readBytes()` or `readJson()` to collect it, `trailers()` for final fields or `takeReader()` for direct access.
+- Discard a response with `$response->body->drain()` for reuse or `$response->body->close()` to stop without waiting.
 - Negotiate gzip and deflate responses with ext-zlib and decode them while streaming.
 - Follow HTTP redirects with explicit `Client\Middleware\FollowRedirects` middleware.
   Pass a factory as the request body and use `Request::tryReplay()` to create an independent attempt.

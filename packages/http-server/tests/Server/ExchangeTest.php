@@ -317,14 +317,14 @@ final class ExchangeTest
         Assert::true($body->isClosed);
     }
 
-    public function aBufferedEchoKeepsItsFixedLengthReader(): void
+    public function aBufferedRequestHandsItsFixedLengthReaderToTheResponse(): void
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc";
         $output = new RecordingWriter();
         $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
 
         $connection->run(serverContext(), static function (Request $request) {
-            $body = $request->echo()->takeBody();
+            $body = $request->body->takeReader();
             Assert::instanceOf($body, FixedLengthReader::class);
 
             return new Response(body: $body);
@@ -595,6 +595,37 @@ final class ExchangeTest
 
         Assert::same($error, $cancellation);
         Assert::same($output->bytes, '');
+    }
+
+    #[DataSet([false])]
+    #[DataSet([true])]
+    public function closesTheDecodedBodyBeforeDispatchingRequestEnded(bool $takeReader): void
+    {
+        $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: custom\r\nContent-Length: 1\r\n\r\nx";
+        $body = new StubBodyReader(new StringReader('x'), size: 1);
+        $closedAtEnd = null;
+        $onEnd = static function (Event\RequestEnded $event) use ($body, &$closedAtEnd) {
+            $closedAtEnd = $body->isClosed;
+        };
+        $connection = new Connection(
+            input: new StringReader($wire),
+            output: new RecordingWriter(),
+            config: new Config('/test.sock'),
+            requestEnded: new Dispatcher([$onEnd]),
+        );
+        $connection->run(
+            context: serverContext(),
+            handler: static function (Request $request) use ($takeReader, $body) {
+                if ($takeReader) {
+                    Assert::same($request->body->takeReader(), $body);
+                }
+
+                return new Response(Status::NO_CONTENT);
+            },
+            decoders: new Codings([new CallbackDecoder(['custom'], static fn() => $body)]),
+        );
+
+        Assert::true($closedAtEnd);
     }
 
     public function reportsACompletedWriteWhenRequestBodyCleanupFails(): void

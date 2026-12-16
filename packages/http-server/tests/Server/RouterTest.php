@@ -87,7 +87,9 @@ final readonly class RouterTest
         Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');
         Assert::same(collectBody($response->takeBody()), '');
         Assert::null($body->read(1));
-        $dynamic = $router(new Request(Method::OPTIONS, '/items/42'), $this->context);
+        $empty = new Request(Method::OPTIONS, '/items/42');
+        $dynamic = $router($empty, $this->context);
+        Assert::instanceOf(thrown($empty->body->readBytes(...)), \LogicException::class);
         Assert::same($dynamic->headers->get('Allow'), 'GET, HEAD, OPTIONS');
 
         $custom = $router(new Request(Method::OPTIONS, '/custom', body: 'custom'), $this->context);

@@ -262,16 +262,21 @@ final class MessageTest
         Assert::instanceOf(thrown(static fn() => $source->read(1)), StreamClosed::class);
     }
 
-    public function malformedRequestJsonRaisesAJsonException(): void
+    public function malformedJsonLeavesTheRequestBodyClaimed(): void
     {
-        Expect::exception(\JsonException::class);
-        new Request('POST', '/', body: '{')->body->readJson();
+        $request = new Request('POST', '/', body: '{');
+        Assert::instanceOf(thrown($request->body->readJson(...)), \JsonException::class);
+        Assert::true($request->body->isClaimed);
+        Expect::exception(\LogicException::class);
+        $request->echo();
     }
 
     public function drainingAnEmptyBodyClaimsIt(): void
     {
         $body = new Request('GET', '/')->body;
+        Assert::false($body->isClaimed);
         $body->drain();
+        Assert::true($body->isClaimed);
 
         Expect::exception(\LogicException::class);
         $body->readBytes();
@@ -284,19 +289,56 @@ final class MessageTest
         Assert::same($body, $request->body);
         Assert::false(new \ReflectionClass($body)->isCloneable());
         $chunks = $body->getIterator(2);
+        Assert::true($body->isClaimed);
         Assert::instanceOf(thrown($request->echo(...)), \LogicException::class);
         Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
         Assert::same(iterator_to_array($chunks), ['ab', 'c']);
     }
 
-    public function echoClaimsTheSameBodyAsTheReader(): void
+    public function droppingAnUnstartedIteratorClosesTheReaderAndKeepsTheBodyClaimed(): void
     {
-        $request = new Request('POST', '/', body: new Chunks(['abc']));
+        $source = new StubBodyReader(new StringReader('abc'), 3);
+        $request = new Request('POST', '/', body: $source);
+        $chunks = $request->body->getIterator();
+        Assert::false($source->isClosed);
+        unset($chunks);
+
+        Assert::true($source->isClosed);
+        Expect::exception(\LogicException::class);
+        $request->body->readBytes();
+    }
+
+    public function takingTheRequestReaderTransfersItsTrailers(): void
+    {
+        $fields = new Headers(['x-end' => 'yes']);
+        $request = new Request('POST', '/', body: new InMemory('abc', $fields));
+        $reader = $request->body->takeReader();
+
+        Assert::true($request->body->isClaimed);
+        Assert::instanceOf(thrown($request->body->takeReader(...)), \LogicException::class);
+        Assert::instanceOf(thrown($request->echo(...)), \LogicException::class);
+        Assert::same($reader->read(1), 'a');
+        Assert::same(collectBody($reader), 'bc');
+        Assert::same($reader->trailers(), $fields);
+        Assert::instanceOf(thrown($request->body->trailers(...)), \LogicException::class);
+        $reader->close();
+    }
+
+    public function echoTransfersTheReaderOnce(): void
+    {
+        $source = new StubBodyReader(new StringReader('abc'), 3);
+        $request = new Request('POST', '/', body: $source);
         $response = $request->echo();
+        Assert::true($request->body->isClaimed);
+        Assert::instanceOf(thrown($request->echo(...)), \LogicException::class);
         Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
+        Assert::instanceOf(thrown($request->body->trailers(...)), \LogicException::class);
         unset($request);
 
-        Assert::same(collectBody($response->takeBody()), 'abc');
+        Assert::false($source->isClosed);
+        Assert::same($response->takeBody(), $source);
+        Assert::same(collectBody($source), 'abc');
+        $source->close();
     }
 
     public function discardingARequestClosesAnUnclaimedBody(): void
@@ -358,7 +400,11 @@ final class MessageTest
 
     public function messagesShareTheEmptyReaderAndHandItOffSeparately(): void
     {
-        Assert::same(new Request('POST', '/', body: '')->body->transferBody(), EMPTY_BODY);
+        $request = new Request('POST', '/', body: '');
+        Assert::same($request->body, $request->body);
+        Assert::same($request->body->takeReader(), EMPTY_BODY);
+        Assert::instanceOf(thrown($request->body->readBytes(...)), \LogicException::class);
+        Assert::same(new Request('GET', '/')->body->readBytes(), '');
         $response = new Response();
         $copy = $response->withHeader('accept', '*/*');
         Assert::same($copy->takeBody(), EMPTY_BODY);
@@ -377,6 +423,7 @@ final class MessageTest
         $request = new Request('POST', new Uri('/'), body: $body);
 
         Assert::instanceOf(thrown($request->body->trailers(...)), \LogicException::class);
+        Assert::false($request->body->isClaimed);
         Assert::false($body->isComplete);
         Assert::same(iterator_to_array($request->body->getIterator(1)), ['a', 'b', 'c']);
         Assert::true($body->isComplete);

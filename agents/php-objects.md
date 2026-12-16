@@ -23,6 +23,11 @@
   for checking or normalizing on write. A method is for an operation with a meaning of its own
   (`advance($duration)`), for writing that waits (it may suspend the fiber) or returns something,
   and where an interface requires it.
+- When a constructor stores an internal implementation and a public `get` hook exposes its interface,
+  store the object in a private property typed with the concrete class. Make the public property virtual.
+  Assigning the implementation directly to the public property in the constructor can make PhpStorm
+  suggest each method twice and show methods outside the interface. See
+  [thesis-php/thesis#8](https://github.com/thesis-php/thesis/issues/8).
 - When copying an object with changes to some of its properties, prefer `clone($object, ['name' => $value])`
   over `new`. Only the changed properties are named. On PHP 8.6, Tally counted 40% fewer instructions
   when changing one of four integer properties. Avoid `withX()` methods and separate assignments after `clone`.

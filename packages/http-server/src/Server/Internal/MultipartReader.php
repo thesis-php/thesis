@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
+use Thesis\Http\Body\Internal\IncomingBody;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\Fields;
@@ -40,8 +41,14 @@ final class MultipartReader
      * @param positive-int $maxHeaderBytes
      * @return \Traversable<int, MultipartPart>
      */
-    public static function parts(BodyReader $body, ?string $contentType, int $maxParts, int $maxHeaderBytes): \Traversable
-    {
+    public static function parts(
+        IncomingBody $incoming,
+        ?string $contentType,
+        int $maxParts,
+        int $maxHeaderBytes,
+    ): \Traversable {
+        $body = $incoming->takeReader();
+
         try {
             $parameters = self::parameters($contentType ?? '', 'multipart/form-data');
             $boundary = $parameters['boundary'] ?? '';
@@ -50,7 +57,7 @@ final class MultipartReader
                 throw new InvalidMultipartForm('Invalid multipart boundary.');
             }
 
-            return new self($body, "\r\n--" . $boundary)->iterate($maxParts, $maxHeaderBytes);
+            return new self($body, "\r\n--" . $boundary)->iterate($incoming, $maxParts, $maxHeaderBytes);
         } catch (InvalidMultipartForm $error) {
             $body->close();
 
@@ -63,7 +70,7 @@ final class MultipartReader
      * @param positive-int $maxHeaderBytes
      * @return \Generator<int, MultipartPart>
      */
-    private function iterate(int $maxParts, int $maxHeaderBytes): \Generator
+    private function iterate(IncomingBody $incoming, int $maxParts, int $maxHeaderBytes): \Generator
     {
         try {
             while ($this->readPart(self::READ_SIZE) !== null) {
@@ -91,6 +98,7 @@ final class MultipartReader
 
             // The HTTP body can contain an epilogue after the closing multipart boundary.
             while ($this->body->read(self::READ_SIZE) !== null);
+            $incoming->saveTrailers($this->body);
         } finally {
             $this->close();
         }

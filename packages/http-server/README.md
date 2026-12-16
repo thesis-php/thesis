@@ -44,10 +44,10 @@ Message constructors, `withHeaders()` and `InMemory` trailers accept a `Headers`
 mapping each field name to a string or list of strings.
 
 Requests and responses default to `Thesis\Http\EMPTY_BODY`, a reusable empty body with empty trailers.
-The read-only `$request->body` exposes the final `Server\RequestBody` class. Read the decoded payload once with `$request->body->readBytes(limit: ...)`, a form or JSON helper,
-or iterate over `$request->body` for chunks of up to 8192 decoded bytes. Use `$request->body->getIterator(chunkSize: 4096)`
-to choose the maximum chunk size. Obtaining the iterator claims the body immediately. A second operation raises
-`LogicException`, even before the first chunk is read.
+The read-only `$request->body` implements `Thesis\Http\Server\RequestBody`. The server provides the only implementation.
+Read the decoded payload once. Use `$request->body->readBytes()` to collect it, choose a JSON or form helper,
+or iterate over `$request->body` for chunks of up to 8192 decoded bytes.
+Use `$request->body->getIterator(chunkSize: 4096)` to change the maximum.
 
 ```php
 foreach ($request->body as $bytes) {
@@ -57,15 +57,26 @@ $trailers = $request->body->trailers();
 ```
 
 Call `$request->body->drain()` to discard each chunk and make the final trailers available.
-Use `$request->echo()` to stream the request
-directly into a response. On responses, `takeBody()` transfers the reader to its caller. Metadata copies share that
-handoff. Dropping the last response copy closes an unclaimed body.
+Checking `$request->body->trailers()` alone leaves the body available. Pending trailers raise `LogicException`.
 
+Check `$request->body->isClaimed` to see whether another consumer has already claimed the body.
+Reading, draining, obtaining an iterator, taking the reader or calling `$request->echo()` sets it to `true`
+immediately, even before the first byte is read. It stays `true` after a failure.
+A second attempt throws `LogicException`, even for an empty body.
+
+For direct access to the decoded stream, call `$reader = $request->body->takeReader()`.
+Read the final fields with `$reader->trailers()` at EOF and close the reader when done.
+To stream the body and its trailers directly into a response, use `$request->echo()`.
+After either handoff, `$request->body->trailers()` throws `LogicException`.
+The server closes the reader when the exchange ends, before it dispatches `RequestEnded`.
+
+On responses, `takeBody()` transfers the reader to its caller. Metadata copies share that handoff.
+Dropping the last response copy closes an unclaimed body.
 Read the transferred body with `$body->read(8192)` until it returns `null`, then call `$body->trailers()`.
-Close the reader to release its resources. To collect a request in memory, `$request->body->readBytes()`
-accepts a decoded byte limit (8 MiB by default). Overflow and read failures close the reader.
-Supply ready trailer fields with `new InMemory($bytes, $trailers)`. A streaming body can determine
-its fields while reading. Calling `trailers()` while fields are still pending raises `LogicException`.
+Close the reader when done.
+
+Supply ready trailer fields with `new InMemory($bytes, $trailers)`. A streaming response can determine
+its fields while reading. Read the response body to EOF before asking for the final fields.
 
 For server-sent events, pass an iterable of formatted SSE chunks or a closure returning a generator to
 `Response::eventStream()`. It sets `Content-Type: text/event-stream` and `Cache-Control: no-cache`
@@ -89,6 +100,11 @@ For a local file, use `Response::html(new File($path))` with `Thesis\Http\Body\F
 The body opens the file and gets its size from the same handle. All three response factories default to status 200.
 Use `withAddedHeaders()` to append field lines to the response, or `withHeader()` to replace its `Content-Type`.
 
+Both `$request->body->readBytes()` and `$request->body->readJson()` collect up to 8 MiB of decoded bytes by default.
+Overflow and read failures close the reader. JSON objects decode to associative arrays by default.
+Pass `associative: false` for `stdClass`. The decoder adds `JSON_THROW_ON_ERROR` to the supplied flags,
+so decoding failures throw `JsonException`.
+
 ```php
 $value = $request->body->readJson(associative: false, limit: 64 * 1024);
 return Response::json($value);
@@ -100,8 +116,8 @@ the media type in your handler. It takes the body once and returns an array with
 Exceeding the byte limit or PHP's input limits throws `OverflowException`. If the server locks `display_errors` on,
 form decoding throws `RuntimeException` because PHP silently drops fields over its nesting limit.
 
-Use `$request->body->readMultipartForm()` to take a multipart/form-data body once and stream its `Thesis\Http\Server\MultipartPart` objects in
-wire order. Names are literal and may repeat. Each part is a reader with a field name, an optional
+Use `$request->body->readMultipartForm()` to stream a multipart/form-data body as `Thesis\Http\Server\MultipartPart`
+objects in wire order. Names are literal and may repeat. Each part is a reader with a field name, an optional
 client-supplied filename and an optional content type. Finish using the part before advancing.
 The next iteration skips any unread bytes. Closing an unfinished part abandons the form.
 
@@ -124,12 +140,6 @@ Clients may follow either with a GET after a POST.
 After handling a POST, return `Response::seeOther('/result')` (303) to direct the client to GET the result page.
 Use `Response::temporaryRedirect('/new')` for a 307 redirect or `Response::permanentRedirect('/new')` for a 308.
 Both set the `Location` header and return an empty body. A client following either redirect preserves the request method.
-
-The request body is claimed as soon as `$request->body->readJson()` is called, even if decoding fails.
-The default collection limit is 8 MiB.
-Read `$request->body->trailers()` for the final fields. Accessing pending trailers raises `LogicException` without reading the body. For response trailers, read the response body to EOF.
-JSON objects decode to associative arrays by default. Pass `associative: false` for `stdClass`.
-The decoder adds `JSON_THROW_ON_ERROR` to the supplied flags, so decoding failures throw `JsonException`.
 
 ## Cookies
 

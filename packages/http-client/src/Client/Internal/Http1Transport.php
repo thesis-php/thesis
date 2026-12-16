@@ -199,7 +199,7 @@ final readonly class Http1Transport
         return new Response(
             status: $head->status,
             headers: $head->headers,
-            body: new ResponseBody($reader, $socket, $release),
+            body: new TransportBodyReader($reader, $socket, $release),
         );
     }
 }

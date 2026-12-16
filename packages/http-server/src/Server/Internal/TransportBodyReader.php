@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\BodyReader;
+use Thesis\Http\Body\Internal\BufferedBodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Internal\Http1\FixedLengthReader;
@@ -16,7 +16,7 @@ use Thesis\Io\IoException;
 /**
  * @internal
  */
-final class TransportBodyReader extends ExclusiveReader implements BodyReader
+final class TransportBodyReader extends ExclusiveReader implements BufferedBodyReader
 {
     public ?int $size {
         get => $this->body->size;
@@ -43,10 +43,6 @@ final class TransportBodyReader extends ExclusiveReader implements BodyReader
 
     private function __clone() {}
 
-    /**
-     * @param non-negative-int $limit
-     * @return ?non-empty-string
-     */
     public function tryReadBufferedBody(int $limit): ?string
     {
         if ($this->continue !== null || $this->failure !== null || !$this->body instanceof ChunkedReader) {

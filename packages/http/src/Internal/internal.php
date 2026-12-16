@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Internal;
 
 use Thesis\Http\Body\InMemory;
+use Thesis\Http\Body\Internal\BufferedBodyReader;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Io\ConcurrentRead;
@@ -76,6 +77,10 @@ function quote(string $bytes): string
  */
 function collectBody(BodyReader $body, int $limit = DEFAULT_BUFFER_LIMIT): string
 {
+    if ($body instanceof BufferedBodyReader && ($bytes = $body->tryReadBufferedBody($limit)) !== null) {
+        return $bytes;
+    }
+
     if ($body instanceof FixedLengthReader && $body->remaining <= $limit && $body->isFullyBuffered) {
         return $body->read(max(1, $body->remaining)) ?? '';
     }

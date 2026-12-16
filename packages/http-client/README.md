@@ -42,12 +42,8 @@ use Thesis\Http\Client\Request;
 
 $client = new Client(middleware: [$auth]);
 $response = $client->send(new Request('GET', 'https://example.org/feed'));
-try {
-    while (($bytes = $response->body->read(8192)) !== null) {
-        $consume($bytes);
-    }
-} finally {
-    $response->body->close();
+foreach ($response->body as $bytes) {
+    $consume($bytes);
 }
 ```
 
@@ -86,14 +82,28 @@ $client = new Client(config: $config, middleware: [$auth]);
 
 ## Reading responses
 
-`$response->readBytes(limit: ...)` collects the remaining bytes from the current cursor.
-`$response->readJson()` reads the same bytes and decodes JSON into associative arrays by default.
-Use `associative: false` for objects. Invalid JSON throws `JsonException`.
-Both helpers limit collection to 8 MiB by default and throw `OverflowException` on excess.
-Read `$response->body` incrementally for larger downloads.
+The read-only `$response->body` implements `Thesis\Http\Client\ResponseBody`.
+The client provides the only implementation.
+Copies of a response share the same body. Choose one way to read it, even when it is empty.
+Starting any of these operations sets `$response->body->isClaimed` to `true` immediately for every copy.
+A second attempt throws `LogicException`, even if the first is still running or failed.
 
-Both helpers close the body if collection fails, exceeds the limit or is cancelled. An overlapping read
-throws `Thesis\Io\ConcurrentRead` and leaves the pending read alone. JSON decoding starts after collection.
+- `$response->body->readBytes()` collects the decoded bytes.
+- `$response->body->readJson()` decodes JSON into associative arrays by default. Pass `associative: false` for objects.
+  Invalid JSON throws `JsonException`. Both collection methods accept `limit:` (8 MiB by default)
+  and throw `OverflowException` on excess.
+- Iterate over `$response->body` for chunks of up to 8192 decoded bytes. Use
+  `$response->body->getIterator(chunkSize: 4096)` to change the maximum.
+  Obtaining the iterator claims the body before iteration starts.
+- `$response->body->drain()` reads to the end and discards the bytes, allowing connection reuse.
+- `$response->body->takeReader()` transfers the decoded `BodyReader` to you. Read any prefix and the remaining bytes
+  from that reader and close it when done.
+
+After collection, draining or full iteration, call `$response->body->trailers()` for final fields.
+Checking trailers does not claim the body. Pending trailers raise `LogicException`.
+After `takeReader()`, use the reader’s `trailers()` method.
+To abandon an unclaimed download without waiting, call `$response->body->close()`.
+This also sets `isClaimed` to `true` and leaves an active reader or iterator open.
 
 With ext-zlib the client advertises gzip and deflate. A matching response is decoded as it is read.
 The returned headers describe the decoded body. Trailers are available at EOF.
@@ -161,5 +171,5 @@ receiving headers and reading the response. A deadline around `send()` alone end
 use function Thesis\Async\timeout;
 use function Thesis\Time\sec;
 
-$data = timeout(sec(5), static fn() => $client->send($request)->readJson());
+$data = timeout(sec(5), static fn() => $client->send($request)->body->readJson());
 ```

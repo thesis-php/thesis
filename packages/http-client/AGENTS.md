@@ -4,9 +4,16 @@ The public entry is `Thesis\Http\Client`. Client code uses shared types and HTTP
 Keep server classes out of this package.
 
 - Client middleware delegates with an explicit request. Metadata copies share the streamed upload handoff.
-  A short circuit closes an unclaimed upload. A pool slot stays with the response body through completion or close.
+  A short circuit closes an unclaimed upload.
   A final response during an incomplete upload prevents socket reuse. Stop the writer without closing
   the read side, even if the socket accepted only part of the current chunk.
+- `Response::$body` exposes the sealed `ResponseBody` interface. Keep the body separate from the response
+  so all copies share `isClaimed` and the same final trailers. Closing an unread body also claims it.
+  Transfer the reader to the decoder before decoding a negotiated response.
+  A redirect closes an unclaimed response without waiting.
+  A second consumer fails before touching the reader, so the first read can finish.
+- `Internal\TransportBodyReader` owns the pool slot until the HTTP message ends or the reader closes.
+  Closing or dropping a reader before the message ends frees the slot and closes the socket.
 - Derived clients share the transport and pool. Middleware order belongs to each client.
 - Decode only a representation the client negotiated. Preserve user-selected encodings, HEAD metadata and ranges.
 - Follow redirects within the caller's deadline. Release each intermediate body before acquiring the next slot.
