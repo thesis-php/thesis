@@ -154,6 +154,8 @@ final class FieldsTest
         yield 'bare LF between fields' => [["X: a\nY: b"], \sprintf($value, '"a\nY: b"')];
         yield 'bare CR in value' => [["X: a\rb"], \sprintf($value, '"a\rb"')];
         yield 'NUL in value' => [["X: a\0b"], \sprintf($value, '"a\000b"')];
+        yield 'leading NUL after tab' => [["X:\t\0a "], \sprintf($value, '"\000a"')];
+        yield 'trailing CR before tab' => [["X: a\r\t"], \sprintf($value, '"a\r"')];
         yield 'DEL in value' => [["X: a\x7F"], \sprintf($value, '"a\177"')];
         yield 'invalid upgrade protocol' => [
             ['Connection: upgrade', 'Upgrade: example/1/2'],

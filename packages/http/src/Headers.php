@@ -309,6 +309,6 @@ final class Headers implements \IteratorAggregate
             ));
         }
 
-        return trim($value, " \t");
+        return trim($value);
     }
 }

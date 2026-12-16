@@ -8,7 +8,7 @@ comparisons, run `git show 55febc3e:packages/http-server/performance.md` from th
 
 1. **Full request parsing.** [ServerConnectionBench](benchmarks/ServerConnectionBench.php) reuses the
    parsed head after the first request. Add [changing requests](#building-headers-when-requests-vary)
-   alongside it. Measure field parsing and `Headers` construction separately. Preserve both sets of checks.
+   alongside it. Include repeated fields, a large Cookie and both POST formats.
 2. **Delays during warm-up.** With [1024 active sockets](#socket-reads-and-writes), vary the number
    of requests per socket before timing. Correlate slow replies with poll batch size, queue length and
    time to resume on the same request. Check [client schedule lag](#worker-placement-in-latency-1m) too.
@@ -106,10 +106,19 @@ Revisit only with measured field repetition and a substantial share of CPU in pa
 
 ### HTTP/1 codec performance
 
-Keep the wire checks and the ordinary `Headers` validation. Earlier shortcuts failed for different inputs.
+Keep the wire checks and the ordinary `Headers` validation. Use plain `trim()` after validating the
+whole value. Against `ce117341` on Linux x86_64, ten pairs saved 9.4% CPU in `Fields::lines()` and
+9.9% in `Headers` construction. Full parsing saved 5.3–5.4% for proxied GET, JSON POST and GET
+with a 3 KiB Cookie.
+
+After 2 s of warm-up on the [changing mix](#building-headers-when-requests-vary), CPU per reply at
+saturation fell 1.58% and 1.81% across two series with 64 sockets (14/14 pairs) and 2.07% with
+1024 (7/8). At 10k/s with 1024 sockets the change reversed (+1.01%, −1.02%). No clear p99 gain there.
 
 | Rejected change | Evidence |
 | --- | --- |
+| Scan the name with `strspn()` to find the colon | Added 0.58% CPU to plain `trim()` at saturation with 64 sockets. |
+| Handle string inputs separately in `Headers` | Saved 11.8% on strings alone. Parsed fields are already lists. |
 | PCRE for tokens | Added 2.3% CPU on varying requests compared with the simpler `Headers` alone. |
 | PCRE for field lines or forbidden value bytes | Both slowed large Cookies. |
 | Special cases for GET and POST | TCP throughput changed by 0.5%. |

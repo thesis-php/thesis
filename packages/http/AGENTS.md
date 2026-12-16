@@ -27,6 +27,9 @@ The client and server depend on the shared headers, cookies, body readers and HT
 - `Headers` cannot hold a name that is not a token, or a value with a control character other than the tab.
   The class itself prevents response splitting, there is no "escape it later". Its state is private
   and changes only through its own methods.
+- In `Fields::lines()` and `Headers`, validate the whole value before calling `trim()`. Only spaces and tabs
+  can then be trimmed. Trimming first would hide a trailing CR or a leading NUL. When quoting a rejected
+  wire value, strip only spaces and tabs so the offending byte stays visible.
 - PHP turns a numeric name of `Headers` (`1`) into an int key of the array. The keys are cast back to strings
   when iterating. The codec reads the underlying array and casts names when it writes them.
 

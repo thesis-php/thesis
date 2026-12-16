@@ -240,17 +240,18 @@ final readonly class Fields
                 ));
             }
 
-            $value = trim(substr($line, \strlen($name) + 1), " \t");
+            $value = substr($line, \strlen($name) + 1);
 
             if (!isFieldValue($value)) {
                 throw new MalformedMessage(\sprintf(
                     'A value of the field "%s" must have no control characters, got %s.',
                     $name,
-                    quote($value),
+                    quote(trim($value, " \t")),
                 ));
             }
 
-            $fields[strtolower($name)][] = $value;
+            // After validation, trim() can only remove spaces and tabs.
+            $fields[strtolower($name)][] = trim($value);
         }
 
         return $fields;
