@@ -53,9 +53,13 @@ final class Package
      */
     public string $packageNamespace {
         get {
-            $name = str_replace('-', $this->manifest->nestedNamespace ? '\\' : '', ucwords($this->dir, '-'));
+            $name = ucwords($this->dir, '-');
 
-            return Monorepo::ROOT_NAMESPACE . $name . '\\';
+            if ($this->manifest->nestedNamespace) {
+                $name = implode('\\', explode('-', $name, limit: 2));
+            }
+
+            return Monorepo::ROOT_NAMESPACE . str_replace('-', '', $name) . '\\';
         }
     }
 

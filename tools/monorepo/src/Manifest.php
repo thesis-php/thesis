@@ -63,7 +63,7 @@ final readonly class Manifest
      * @param bool $requireFullMsi the Mutation tests workflow checks this package for a mutation score of 100%
      * @param bool $bit32Testing CI tests the package on 32-bit PHP, which the package then guarantees.
      *     The tests run on the package's minimum PHP version and on the monorepo's PHP version (agents/platform.md).
-     * @param bool $nestedNamespace each hyphen in the package name starts a namespace segment
+     * @param bool $nestedNamespace the first hyphen separates the parent namespace from the component name
      * @param ?Documentation $documentation publish the package guide when set
      */
     public function __construct(

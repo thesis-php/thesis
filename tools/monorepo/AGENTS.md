@@ -42,6 +42,9 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   PHPStan is not modelled: `@phpstan-ignore` in the code is precise and reports itself when it is no longer
   needed. A fixer skip excludes the whole file: the fixer cannot turn off one rule for one file.
 - A named argument such as `class:` also produces `T_CLASS`. Check for the colon when discovering eager files.
+- Composer ignores a dependency's `autoload-dev`. For `make test-alone`, load only the shared files named in
+  `testFiles` on a `requireDev` dependency from its installed path. The root already loads the tests of every
+  package. Split manifests must never depend on test files that stay in the monorepo.
 - `Monorepo::load()` reads the manifests, `Generator` builds every derived file, `sync` writes the changed ones.
 - `Series` is the only place that turns `Manifest::$version` into a range (`^0.Y`, `^X.0`) and an alias
   (`X.Y.x-dev`), for `sync` and for the release alike (`agents/versions.md`).

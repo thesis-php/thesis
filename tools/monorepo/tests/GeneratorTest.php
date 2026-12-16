@@ -243,6 +243,18 @@ final readonly class GeneratorTest
         ]);
     }
 
+    public static function keepsTheWordsOfANestedComponentTogether(): void
+    {
+        $fixture = new Fixture()->package('cache-shared-memory', 'rootEntry: true, nestedNamespace: true');
+        $monorepo = $fixture->load();
+        $package = $monorepo->package('thesis/cache-shared-memory');
+        Assert::same($package?->packageNamespace, 'Thesis\Cache\SharedMemory\\');
+
+        $files = Generator::generate($monorepo);
+        $composer = Json::decode($files['packages/cache-shared-memory/composer.json'] ?? '', 'cache-shared-memory');
+        Assert::same($composer['autoload'] ?? null, ['psr-4' => ['Thesis\Cache\\' => 'src/']]);
+    }
+
     public static function requiresPlatformOfAPackageInItsComposerJsonAndTheRoot(): void
     {
         $fixture = new Fixture()
@@ -673,6 +685,38 @@ final readonly class GeneratorTest
         $files = Generator::generate($fixture->load());
 
         Assert::true(isset($files['packages/bytes/composer.json']));
+    }
+
+    public static function loadsSharedTestFilesOnlyInTheIsolatedInstall(): void
+    {
+        $fixture = new Fixture()
+            ->package('local')
+            ->file('packages/local/tests/Contract.php', '<?php abstract class Contract {}')
+            ->file('packages/local/tests/helpers.php', '<?php function thrown() {}')
+            ->package('remote', <<<'PHP'
+                requireDev: [new Dependency('thesis/local', testFiles: ['tests/helpers.php', 'tests/Contract.php'])],
+                PHP)
+            ->file('packages/remote/tests/helpers.php', '<?php function connect() {}')
+        ;
+        $monorepo = $fixture->load();
+        $dev = Generator::testComposer($monorepo, 'remote');
+        Assert::same($dev['autoload-dev'] ?? null, [
+            'psr-4' => ['Thesis\Remote\\' => 'tests/'],
+            'files' => [
+                'tests/helpers.php',
+                'vendor/thesis/local/tests/helpers.php',
+                'vendor/thesis/local/tests/Contract.php',
+            ],
+        ]);
+
+        $files = Generator::generate($monorepo);
+        $split = Json::decode($files['packages/remote/composer.json'] ?? '', 'remote');
+        Assert::false(isset($split['autoload-dev']));
+        $root = Json::decode($files['composer.json'] ?? '', 'root');
+        Assert::same($root['autoload-dev'] ?? null, [
+            'psr-4' => ['Thesis\Local\\' => 'packages/local/tests/', 'Thesis\Remote\\' => 'packages/remote/tests/'],
+            'files' => ['packages/local/tests/helpers.php', 'packages/remote/tests/helpers.php'],
+        ]);
     }
 
     public static function autoloadsFilesWithoutClassLikeDeclarations(): void

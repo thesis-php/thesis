@@ -44,8 +44,11 @@ $user = $users->getOrCompute(
 composer require thesis/cache
 ```
 
-Use `Thesis\Cache` as a parameter type and pass a store from your application. For an in-memory store with
-stampede protection, install [thesis/cache-local](https://thesis-php.dev/cache-local/) instead. It includes this package.
+Use `Thesis\Cache` as a parameter type and pass a store from your application.
+Both stores include this package and protect against cache stampedes.
+
+- [thesis/cache-local](https://thesis-php.dev/cache-local/) keeps PHP values in one process.
+- [thesis/cache-shared-memory](https://thesis-php.dev/cache-shared-memory/) shares strings across processes on one host.
 
 ## Caching values
 

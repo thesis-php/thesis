@@ -1,0 +1,6 @@
+{
+    "php-64bit": "Stores expiry times and load deadlines in integer nanoseconds.",
+    "ext-shmop": "Reads and writes a shared memory segment.",
+    "ext-sysvsem": "Protects the cache with System V semaphores.",
+    "thesis/async": "Suspends callers while another process holds a lock or loads a key."
+}

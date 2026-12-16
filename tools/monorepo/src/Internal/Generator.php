@@ -199,6 +199,16 @@ final class Generator
 
         $require = $this->versioned($package, $manifest->runtimeConstraints);
         $requireDev = $this->versioned($package, $manifest->devConstraints);
+        $devFiles = $package->devFiles;
+
+        if ($dev) {
+            // Composer ignores autoload-dev on dependencies, including local path repositories.
+            foreach ($manifest->requireDev as $dependency) {
+                foreach ($dependency->testFiles as $file) {
+                    $devFiles[] = "vendor/{$dependency->name}/{$file}";
+                }
+            }
+        }
 
         if ($manifest->devMain) {
             if ($manifest->type !== 'project') {
@@ -236,7 +246,7 @@ final class Generator
             ]),
             'autoload-dev' => $dev ? array_filter([
                 'psr-4' => $package->hasTests ? [$package->namespace => 'tests/'] : [],
-                'files' => $package->devFiles,
+                'files' => $devFiles,
             ]) : [],
             'extra' => [
                 ...$manifest->extra,

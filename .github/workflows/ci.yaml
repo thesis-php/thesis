@@ -149,6 +149,7 @@ jobs:
         package:
           - amqp
           - async-trace
+          - cache-shared-memory
           - process
     steps:
       - name: Check out the repository
