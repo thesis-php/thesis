@@ -95,6 +95,12 @@ Read each applicable topic in `agents/` before starting the work it covers:
 Use the runtime, tools and commands chosen by the project. Use installed skills for details of those tools.
 Everything runs in Docker through `make`.
 
+- Run benchmarks, load tests and one-off timing experiments on the
+  [dedicated Linux server](tools/bench/AGENTS.md) by default.
+  The server has less background activity, so timing measurements are more repeatable.
+  Read the server instructions first and check access with `make -f tools/bench/Makefile check`.
+  Measure locally if the user asks, the server is unavailable or the experiment needs the local environment.
+  Report where you took the measurements and why if you measured locally.
 - Run only the checks relevant to your changes, including at the end of a task. Use `P=<name>` for each
   package you changed. For prose alone, review the diff. A clean rebase or fast-forward needs only Git
   verification. After a conflict, check only what you resolved.

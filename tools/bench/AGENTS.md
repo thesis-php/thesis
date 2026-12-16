@@ -1,6 +1,6 @@
 # Benchmark server
 
-Use this dedicated Linux host for tests and benchmarks of any package. Run local commands
+Use this dedicated Linux host for benchmarks, load tests and timing experiments. Run local commands
 from the repository root. OpenSSH reads the address and host key from this checkout.
 No personal SSH alias is needed. Check access before copying files.
 
