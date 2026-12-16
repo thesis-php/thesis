@@ -263,9 +263,12 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   reads the same request limit when deciding which persistence headers to send.
   Tests and benchmarks run the same connection loop with an in-memory reader and writer.
 - Each connection keeps its last parsed head if the wire head fits in 1 KiB, excluding the final delimiter.
-  A byte-for-byte match can reuse the immutable head. The connection fixes the transport scheme and proxy trust.
-  For a trusted peer, the cached head includes the forwarding fields.
+  Reuse the immutable head only on a byte-for-byte match, including the request line.
+  The connection fixes the transport scheme and proxy trust. For a trusted peer, the cached head
+  includes the forwarding fields.
   Create the request and its body reader anew even when two heads match.
+  Rejected: [reusing fields across request lines](performance.md#changing-the-request-line-on-a-keep-alive-connection).
+  A changing incoming request ID prevented reuse. Misses cost more CPU and each cached head retained more memory.
 - The listener tracks socket operations with the same positive timeout in start order. A keep-alive read and
   a response write can share a timer when their timeouts match. Different durations need separate queues.
   Key each entry by operation: a second write can wait for the same socket while the first still owns it.
