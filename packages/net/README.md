@@ -74,6 +74,11 @@ $socket = timeout(sec(5), $https('example.com', ...));
 The five seconds cover DNS, connection attempts and the handshake together. To include the exchange that follows,
 put the writes and reads inside the same timeout callback. Socket operations inherit cancellation from the calling task.
 
+Use `$control = $socket->connectPeer()` to open another connection to the selected TCP or Unix endpoint,
+even after closing the original socket. It skips DNS. The new socket starts in plaintext and keeps
+the original host name for certificate verification if the protocol upgrades it to TLS.
+Cancelling the wait closes only the new connection attempt.
+
 ## Reading and writing
 
 A TCP or Unix `Socket` carries a stream of bytes. One `read($max)` can return part of a message or several together.

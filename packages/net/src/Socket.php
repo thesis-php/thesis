@@ -56,7 +56,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * @param resource $stream a connected socket, owned from now on
      * @param ?non-empty-string $host the host it was connected to, the default peer name of {@see ClientTls}
      */
-    public static function create(mixed $stream, bool $unix, ?string $host = null): self
+    public static function create(mixed $stream, bool $unix, ?string $host = null, ?string $unixPeerPath = null): self
     {
         stream_set_blocking($stream, false);
         // A read goes straight to the socket: no bytes are left in a PHP buffer where the event loop does not see them,
@@ -70,6 +70,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             localAddress: address(stream_socket_get_name($stream, false), $unix),
             remoteAddress: address(stream_socket_get_name($stream, true), $unix),
             host: $host,
+            unixPeerPath: $unixPeerPath,
         );
     }
 
@@ -108,9 +109,36 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         public readonly Address $localAddress,
         public readonly Address $remoteAddress,
         private readonly ?string $host,
+        private readonly ?string $unixPeerPath,
     ) {
         $this->stream = $stream;
         $this->pacer = new Pacer(self::OPS_PER_TICK);
+    }
+
+    /**
+     * Opens a new plaintext connection to this peer without a DNS lookup, even after close().
+     * A subsequent TLS handshake on the new socket uses the original host name for verification.
+     * Failure closes only the new attempt and leaves this socket unchanged.
+     *
+     * @throws ConnectFailed if the peer has no connectable address or the connection fails
+     * @throws Cancelled if cancellation interrupts the connection wait
+     * @throws \Throwable if a loop callback throws while waiting at top level
+     */
+    public function connectPeer(): self
+    {
+        $peer = $this->remoteAddress;
+
+        if ($peer instanceof InetAddress) {
+            return Internal\Connector::tcp([$peer->ip], $peer->port, noDelay: true, host: $this->host ?? $peer->ip);
+        }
+
+        $path = str_starts_with($peer->path, '/') ? $peer->path : $this->unixPeerPath;
+
+        if ($path === null || $path === '') {
+            throw new ConnectFailed('The peer has no connectable address.');
+        }
+
+        return Internal\Connector::unix($path);
     }
 
     /**

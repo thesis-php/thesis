@@ -65,6 +65,10 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
   `getaddrinfo()`. `connect()` resolves through a `HostResolver`, `listen()` takes IP addresses only.
+- A second connection to a peer uses the selected IP and port and keeps the original TLS host name. For Unix,
+  prefer an absolute address reported by the kernel. When the bound name is relative, use the original dial
+  path, made absolute before the first wait since the working directory can change before the next connection.
+  Use the same connector for `connectPeer()` and an initial connection. It closes the stream if the wait is cancelled.
 
 - UDP receives wait for readiness with one receiver per socket. An empty payload is a valid datagram.
   Receive up to 65,535 bytes so a short buffer cannot discard the end of a message.

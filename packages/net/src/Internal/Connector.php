@@ -50,7 +50,7 @@ final readonly class Connector
 
     /**
      * @param non-empty-string $path
-     * @throws ConnectFailed
+     * @throws ConnectFailed if the Unix socket does not accept the connection
      * @throws Cancelled if cancellation interrupts the wait
      */
     public static function unix(string $path): Socket
@@ -96,6 +96,18 @@ final readonly class Connector
             );
         }
 
+        $unixPeerPath = null;
+
+        if ($scheme === 'unix') {
+            // The working directory may change during the wait.
+            $unixPeerPath = $address;
+
+            if (!str_starts_with($address, '/')) {
+                $cwd = @getcwd();
+                $unixPeerPath = $cwd === false ? null : $cwd . '/' . $address;
+            }
+        }
+
         try {
             new StreamWatcher($stream)->awaitWritable();
         } catch (\Throwable $exception) {
@@ -111,7 +123,7 @@ final readonly class Connector
             return \sprintf('%s: %s', $address, $reason);
         }
 
-        return Socket::create($stream, unix: $scheme === 'unix', host: $host);
+        return Socket::create($stream, unix: $scheme === 'unix', host: $host, unixPeerPath: $unixPeerPath);
     }
 
     /**
@@ -125,7 +137,7 @@ final readonly class Connector
             // A TCP stream is imported and its option is read, and a failed connect has an error:
             // the checks only narrow the types for PHPStan.
             // @infection-ignore DecrementInteger, IncrementInteger
-            $errno = $socket === false ? 0 : socket_get_option($socket, SOL_SOCKET, SO_ERROR);
+            $errno = $socket === false ? 0 : @socket_get_option($socket, SOL_SOCKET, SO_ERROR);
 
             // see above
             // @infection-ignore DecrementInteger, LogicalAnd
