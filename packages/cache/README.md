@@ -117,6 +117,51 @@ $orders->set('42', $order); // orders:42
 Include the separator in each prefix. `$users->getOrCompute('42', $compute)` uses `users:42` in the store
 and passes `'42'` to your callback.
 
+## Storing PHP values in a string cache
+
+Wrap a trusted `Cache<string>` in `Cache\PhpSerialized` to store values using PHP serialization.
+Use it only when you trust everyone who can write these keys. PHP can load classes and run object
+hooks during `unserialize()`. Those hooks and autoloaders must run synchronously.
+
+```php
+use Thesis\Cache;
+
+/** @var Cache\PhpSerialized<\DateTimeImmutable> $dates */
+$dates = new Cache\PhpSerialized($store);
+$dates->set('last-sync', new \DateTimeImmutable());
+$lastSync = $dates->get('last-sync');
+```
+
+Use values that survive a PHP serialization round trip. On a miss, `getOrCompute()` passes the original
+value to the TTL callback and returns that value. A hit restores the stored value, including `false`
+and `null`. The store still coordinates concurrent loads.
+
+A warning from `unserialize()` raises `UnexpectedValueException`. If restoring a value fails during
+`take()`, the store has already removed the entry.
+
+### Using another format
+
+Extend `Cache\Serialized<V>` and implement two protected methods. `serialize()` converts a value to
+a string and `deserialize()` restores it. All callers sharing a key must use the same format.
+
+```php
+/** @extends Cache\Serialized<\DateTimeImmutable> */
+final readonly class Dates extends Cache\Serialized
+{
+    protected function serialize(mixed $value): string
+    {
+        return $value->format('Y-m-d\TH:i:s.uP');
+    }
+
+    protected function deserialize(string $bytes): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($bytes);
+    }
+}
+
+$dates = new Dates($store);
+```
+
 ## Disabling caching
 
 Pass a `Thesis\Cache\None` to disable caching. It discards writes and returns the default on every read.

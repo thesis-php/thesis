@@ -17,25 +17,38 @@ final class RecordingCache implements Cache
      */
     public array $calls = [];
 
+    public ?string $hit = null;
+
+    public ?string $encoded = null;
+
+    public ?Duration $duration = null;
+
     public function get(string $key, mixed $default = null): mixed
     {
         $this->calls[] = ['get', $key, $default];
 
-        return $default;
+        return $this->hit ?? $default;
     }
 
     public function take(string $key, mixed $default = null): mixed
     {
         $this->calls[] = ['take', $key, $default];
 
-        return $default;
+        return $this->hit ?? $default;
     }
 
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         $this->calls[] = ['getOrCompute', $key, $ttl];
 
-        return $compute($key);
+        if ($this->hit !== null) {
+            return $this->hit;
+        }
+
+        $value = $compute($key);
+        $this->duration = \is_callable($ttl) ? $ttl($value) : $ttl;
+
+        return $this->encoded = $value;
     }
 
     public function set(string $key, mixed $value, ?Duration $ttl = null): void

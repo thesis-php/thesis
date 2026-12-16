@@ -4,7 +4,8 @@
     "keywords": [
         "php",
         "cache",
-        "cache-interface"
+        "cache-interface",
+        "serialization"
     ],
     "license": "MIT",
     "type": "library",
