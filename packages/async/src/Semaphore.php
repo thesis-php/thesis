@@ -17,11 +17,6 @@ class Semaphore
     protected readonly PermitPool $pool;
 
     /**
-     * @var ?FiberLocal<bool>
-     */
-    private ?FiberLocal $held = null;
-
-    /**
      * @param positive-int $permits
      */
     public function __construct(int $permits)
@@ -53,19 +48,7 @@ class Semaphore
      */
     final public function synchronized(callable $fn): mixed
     {
-        $held = $this->held ??= new FiberLocal(false);
-
-        if ($held->get()) {
-            return $fn();
-        }
-
-        $lock = $this->acquire();
-
-        try {
-            return $held->with(true, $fn);
-        } finally {
-            $lock->release();
-        }
+        return $this->pool->synchronized($fn);
     }
 
     private function __clone() {}

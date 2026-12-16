@@ -21,6 +21,6 @@ final class KeyedMutex extends KeyedSemaphore
      */
     public function isLocked(int|string $key): bool
     {
-        return $this->pools[$key]->isLocked ?? false;
+        return $this->pools->isLocked($key);
     }
 }

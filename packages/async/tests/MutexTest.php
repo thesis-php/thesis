@@ -90,6 +90,33 @@ final class MutexTest
         Assert::false($mutex->isLocked);
     }
 
+    public function aFailedCallbackDoesNotLetTheNextCallBypassALock(): void
+    {
+        $mutex = new Mutex();
+        $error = new \DomainException();
+        Assert::same(thrown(static fn() => $mutex->synchronized(static fn() => throw $error)), $error);
+
+        $lock = $mutex->acquire();
+        Assert::instanceOf(thrown(static fn() => $mutex->synchronized(static fn() => null)), Deadlock::class);
+        $lock->release();
+    }
+
+    public function theFirstHolderCanReenterAfterAnotherFiberTakesTheLastPermit(): void
+    {
+        $semaphore = new Semaphore(2);
+        async(static function (Group $group) use ($semaphore) {
+            $enter = static function () use ($semaphore) {
+                checkpoint();
+
+                return $semaphore->synchronized(static fn() => 'nested');
+            };
+            $first = $group->task(static fn() => $semaphore->synchronized($enter));
+            checkpoint();
+
+            Assert::same($semaphore->synchronized($first->await(...)), 'nested');
+        });
+    }
+
     public function lockReturnsItsPermitOnlyOnce(): void
     {
         $mutex = new Mutex();
@@ -114,6 +141,7 @@ final class MutexTest
         $semaphore = new KeyedSemaphore(2);
         $one = $semaphore->acquire('shared');
         $two = $semaphore->acquire('shared');
+        $pool = self::poolOf($one);
 
         async(static function (Group $group) use ($semaphore) {
             $waiter = $group->task(static fn() => $semaphore->acquire('shared'));
@@ -123,24 +151,21 @@ final class MutexTest
             Assert::instanceOf(thrown($waiter->await(...)), TaskCancelled::class);
         });
 
-        $pools = new \ReflectionProperty(KeyedSemaphore::class, 'pools');
         $one->release();
         Assert::false($two->isReleased);
-        $keys = $pools->getValue($semaphore);
-        \assert(\is_array($keys));
-        Assert::same(array_keys($keys), ['shared']);
+        $next = $semaphore->acquire('shared');
+        Assert::same(self::poolOf($next)->get(), $pool->get());
+        $next->release();
         $two->release();
-        Assert::same($pools->getValue($semaphore), []);
+        Assert::null($pool->get());
     }
 
     public function releasedLockDropsItsPermitPool(): void
     {
         $mutex = new Mutex();
         $lock = $mutex->acquire();
-        $pool = new \ReflectionProperty(Semaphore::class, 'pool')->getValue($mutex);
-        \assert($pool instanceof Internal\PermitPool);
-        $ref = \WeakReference::create($pool);
-        unset($mutex, $pool);
+        $ref = self::poolOf($lock);
+        unset($mutex);
 
         Assert::instanceOf($ref->get(), Internal\PermitPool::class);
         $lock->release();
@@ -148,16 +173,18 @@ final class MutexTest
         Assert::null($ref->get());
     }
 
-    public function releasedLockDropsItsKeyedSemaphore(): void
+    public function aLockKeepsItsPoolButNotTheKeyedSemaphoreAlive(): void
     {
         $semaphore = new KeyedSemaphore(1);
         $lock = $semaphore->acquire('key');
         $ref = \WeakReference::create($semaphore);
+        $pool = self::poolOf($lock);
         unset($semaphore);
-        Assert::instanceOf($ref->get(), KeyedSemaphore::class);
+        Assert::null($ref->get());
+        Assert::instanceOf($pool->get(), Internal\PermitPool::class);
         $lock->release();
 
-        Assert::null($ref->get());
+        Assert::null($pool->get());
     }
 
     public function releaseSkipsAWokenWaiterAndHandsOverOnlyOnePermit(): void
@@ -198,11 +225,11 @@ final class MutexTest
             $holder->cancel();
 
             Assert::instanceOf(thrown($holder->await(...)), TaskCancelled::class);
-            Assert::true($waiter->await()->release());
+            $lock = $waiter->await();
+            $pool = self::poolOf($lock);
+            Assert::true($lock->release());
+            Assert::null($pool->get());
         });
-
-        $pools = new \ReflectionProperty(KeyedSemaphore::class, 'pools');
-        Assert::same($pools->getValue($mutex), []);
     }
 
     public function criticalSectionsDoNotInterleave(): void
@@ -272,6 +299,7 @@ final class MutexTest
 
         async(static function (Group $group) use ($mutex) {
             $lock = $mutex->acquire(0);
+            $pool = self::poolOf($lock);
             $waiter = $group->task(static fn() => $mutex->acquire('0'));
             checkpoint();
             $lock->release();
@@ -279,11 +307,10 @@ final class MutexTest
             $waiter->cancel();
 
             Assert::instanceOf(thrown($waiter->await(...)), TaskCancelled::class);
+            Assert::null($pool->get());
         });
 
         Assert::false($mutex->isLocked('0'));
-        $pools = new \ReflectionProperty(KeyedSemaphore::class, 'pools');
-        Assert::same($pools->getValue($mutex), []);
     }
 
     public function aNewCallerCannotTakeAPermitReservedForAWaiter(): void
@@ -302,5 +329,16 @@ final class MutexTest
             $handedOver->release();
             Assert::true($next->await()->release());
         });
+    }
+
+    /**
+     * @return \WeakReference<Internal\PermitPool>
+     */
+    private static function poolOf(Lock $lock): \WeakReference
+    {
+        $pool = new \ReflectionProperty(Lock::class, 'pool')->getValue($lock);
+        \assert($pool instanceof Internal\PermitPool);
+
+        return \WeakReference::create($pool);
     }
 }

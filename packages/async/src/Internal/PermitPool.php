@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Async\Internal;
 
-use Thesis\Async\KeyedSemaphore;
 use Thesis\Async\Lock;
 
 /**
@@ -27,6 +26,11 @@ final class PermitPool
      */
     private array $reserved = [];
 
+    /**
+     * @var array<int, true> fibers inside synchronized() on this pool
+     */
+    private array $holders = [];
+
     public bool $isLocked {
         get => $this->available === 0;
     }
@@ -36,7 +40,7 @@ final class PermitPool
      */
     public function __construct(
         private readonly int $permits,
-        private readonly ?KeyedSemaphore $owner = null,
+        private readonly ?PermitPools $owner = null,
         private readonly null|int|string $key = null,
     ) {
         $this->available = $permits;
@@ -44,18 +48,48 @@ final class PermitPool
 
     public function acquire(): Lock
     {
-        // A free permit means nobody waits. release() tries waiting callers first.
-        if ($this->available > 0) {
-            --$this->available;
-        } else {
-            $this->wait();
-        }
+        $this->take();
 
         return new Lock($this);
     }
 
-    private function wait(): void
+    /**
+     * @template T
+     * @param callable(): T $fn
+     * @param-immediately-invoked-callable $fn
+     * @return T
+     */
+    public function synchronized(callable $fn): mixed
     {
+        // Keeping the fiber itself across the callback would keep a suspended stack alive.
+        $id = spl_object_id(fiberKey());
+
+        if (isset($this->holders[$id])) {
+            return $fn();
+        }
+
+        $this->take();
+        // Only membership matters. isset() also finds false.
+        // @infection-ignore TrueValue
+        $this->holders[$id] = true;
+
+        try {
+            return $fn();
+        } finally {
+            unset($this->holders[$id]);
+            $this->release();
+        }
+    }
+
+    private function take(): void
+    {
+        // A free permit means nobody waits. release() tries waiting callers first.
+        if ($this->available > 0) {
+            --$this->available;
+
+            return;
+        }
+
         $scope = scope();
         $suspension = new Suspension();
         $id = $suspension->id;
@@ -77,7 +111,10 @@ final class PermitPool
 
     public function release(): void
     {
-        while (($waiter = dequeue($this->waiters)) !== null) {
+        while ($this->waiters !== []) {
+            $waiter = dequeue($this->waiters);
+            \assert($waiter !== null);
+
             if ($waiter->wake()) {
                 // Only membership is read. isset() also finds false.
                 // @infection-ignore TrueValue

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
-use Thesis\Async\Internal\PermitPool;
+use Thesis\Async\Internal\PermitPools;
 
 /**
  * Grants permits in arrival order per key in this process. PHP array keys 1 and '1' share a permit pool.
@@ -15,22 +15,15 @@ use Thesis\Async\Internal\PermitPool;
  */
 class KeyedSemaphore
 {
-    /**
-     * @var array<array-key, PermitPool> keys in use
-     */
-    protected private(set) array $pools = [];
-
-    /**
-     * @var ?FiberLocal<array<array-key, true>>
-     */
-    private ?FiberLocal $heldKeys = null;
+    protected readonly PermitPools $pools;
 
     /**
      * @param positive-int $permits per key
      */
-    public function __construct(
-        private readonly int $permits,
-    ) {}
+    public function __construct(int $permits)
+    {
+        $this->pools = new PermitPools($permits);
+    }
 
     /**
      * Follows {@see Semaphore::acquire()} for this key, including its cancellation rules.
@@ -40,9 +33,7 @@ class KeyedSemaphore
      */
     final public function acquire(int|string $key): Lock
     {
-        $pool = $this->pools[$key] ??= new PermitPool($this->permits, $this, $key);
-
-        return $pool->acquire();
+        return $this->pools->forKey($key)->acquire();
     }
 
     /**
@@ -58,36 +49,7 @@ class KeyedSemaphore
      */
     final public function synchronized(int|string $key, callable $fn): mixed
     {
-        $held = $this->heldKeys;
-
-        if ($held === null) {
-            /** @var FiberLocal<array<array-key, true>> */
-            $held = new FiberLocal([]);
-            $this->heldKeys = $held;
-        }
-
-        $keys = $held->get();
-
-        if (isset($keys[$key])) {
-            return $fn();
-        }
-
-        $lock = $this->acquire($key);
-        $keys[$key] = true;
-
-        try {
-            return $held->with($keys, $fn);
-        } finally {
-            $lock->release();
-        }
-    }
-
-    /**
-     * @internal
-     */
-    final public function forget(int|string $key): void
-    {
-        unset($this->pools[$key]);
+        return $this->pools->forKey($key)->synchronized($fn);
     }
 
     private function __clone() {}

@@ -197,11 +197,11 @@
   If cancellation interrupts that wait after handover, the waiter passes the permit on before leaving.
   Queue suspensions directly and track only the permits handed over. A closure per blocked waiter cost about
   790 KiB for 1024 waiters on PHP 8.6 aarch64.
-- Each successful acquisition returns a distinct `Lock`. It holds only its `PermitPool` and clears the reference
+- Each successful `acquire()` returns a distinct `Lock`. It holds only its `PermitPool` and clears the reference
   before returning the permit. Release never suspends and needs no shield. Rejected: using the pool as the lock.
   Simultaneous holders need independent release state. An old lock must never release a newer holder's permit.
 - A permit reserved for a woken waiter stays unavailable. Only returning a permit with no live waiter increments
-  `PermitPool::$available`. When all permits are free, remove the pool from its `KeyedSemaphore` to break
+  `PermitPool::$available`. When all permits are free, remove the pool from `Internal\PermitPools` to break
   the reference cycle. This also covers cancellation after the last handover without a separate waiter count.
 - `Mutex::$isLocked` and `KeyedMutex::isLocked()` read `PermitPool::$isLocked`. A reserved permit counts
   as taken throughout handover. Checking an unused key returns false without creating a pool.
@@ -242,12 +242,13 @@
   registration. A zero-delay timer would run during timer processing and change the order of callbacks.
   Clear the callback before invoking it so keeping the cancellation closure cannot retain its captures.
 
-- Each semaphore owns its reentrancy state. Create the `FiberLocal` on the first `synchronized()` call so
-  callers that only use `acquire()` need no fiber map. Only nested calls in the same fiber reuse a permit.
-- Store the keys held by `KeyedSemaphore::synchronized()` in a PHP array. `FiberLocal::with()` restores the outer
-  keys when the callback returns or throws. Each nested acquisition of a different key copies the array.
-  At 256 nested string keys this used 2.77 MB of peak heap compared with 561 KB for a shared ArrayObject
-  on PHP 8.6 aarch64.
+- Keep `Lock` final with an `@internal` constructor. Only a pool issues a lock. A release closure added
+  384 bytes per active key on PHP 8.6 aarch64 even when shared by all holders of the same key.
+- `PermitPool::synchronized()` returns the permit in `finally` without allocating a `Lock`. Only nested calls
+  on the same fiber and pool reuse a permit. Keep the fiber ID until the callback exits, then remove it before
+  releasing the permit. A worker can run another task and a suspended fiber must be free to die.
+  Rejected: copying a fiber's array of held keys on each nested call. At 1024 nested keys on PHP 8.6 aarch64,
+  Tally measured 29.6 MB of peak heap with copies and 1.4 MB with a set of fiber IDs per pool.
 
 - Compute Suspension::$id when a waiter table needs it. On PHP 8.6.0 aarch64, storing it in the constructor
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable

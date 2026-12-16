@@ -10,6 +10,7 @@ use Tally\Attribute\Linearithmic;
 use Tally\Attribute\Warmup;
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
+use Thesis\Async\KeyedMutex;
 use Thesis\Async\Semaphore;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -60,6 +61,20 @@ final class WaitBench
             checkpoint();
             $lock->release();
         });
+    }
+
+    #[DataProvider('counts')]
+    #[Linear('count')]
+    public function benchNestedKeys(int $count): void
+    {
+        self::enter(new KeyedMutex(), $count);
+    }
+
+    private static function enter(KeyedMutex $mutex, int $remaining): void
+    {
+        if ($remaining > 0) {
+            $mutex->synchronized("key-{$remaining}", static fn() => self::enter($mutex, $remaining - 1));
+        }
     }
 
     #[DataProvider('counts')]
