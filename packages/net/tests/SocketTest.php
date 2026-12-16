@@ -28,6 +28,29 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class SocketTest
 {
+    public function takesOwnershipOfAConnectedTcpStream(): void
+    {
+        $server = Server::listen('127.0.0.1', 0);
+        $stream = stream_socket_client('tcp://' . $server->address, context: stream_context_create());
+        \assert($stream !== false);
+        $socket = Socket::fromTcpStream($stream);
+        $peer = $server->accept();
+        \assert($peer !== null);
+
+        try {
+            Assert::false(stream_get_meta_data($stream)['blocked']);
+            Assert::same((string) $socket->remoteAddress, (string) $server->address);
+            $socket->write('x');
+            Assert::same($peer->read(1), 'x');
+        } finally {
+            $socket->close();
+            $peer->close();
+            $server->close();
+        }
+
+        Assert::false(\is_resource($stream));
+    }
+
     public function aPendingReadCallbackPreventsAnotherUntilDelivery(): void
     {
         [$socket, $peer] = Socket::pair();
@@ -131,15 +154,16 @@ final class SocketTest
     {
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
         \assert(\is_array($pair) && isset($pair[0], $pair[1]));
-        $socket = Socket::create($pair[0], unix: true);
+        stream_set_blocking($pair[0], false);
         $bytes = str_repeat('x', 65_536);
 
         while (fwrite($pair[0], $bytes) > 0);
 
+        $socket = Socket::fromUnixStream($pair[0]);
         @trigger_error('unrelated', E_USER_WARNING);
         Assert::same($socket->tryWrite('x'), 0);
         Assert::null(timeoutOr(ms(10), static fn() => $socket->writeSome('x')));
-        $peer = Socket::create($pair[1], unix: true);
+        $peer = Socket::fromUnixStream($pair[1]);
         timeout(sec(1), static function (Group $group) use ($socket, $peer) {
             $write = $group->task(static fn() => $socket->write('!'));
             checkpoint();

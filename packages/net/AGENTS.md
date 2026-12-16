@@ -65,6 +65,9 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
   `getaddrinfo()`. `Socket::connect()` resolves through a `HostResolver`, `Server::listen()` takes IP addresses only.
+- Import only connected plaintext streams without buffered input. The socket owns the stream from then on.
+  Keep the transport flag private to `Socket::create()` so callers can pass a TLS host only for TCP and
+  a fallback peer path only for Unix.
 - A second connection to a peer uses the selected IP and port and keeps the original TLS host name. For Unix,
   prefer an absolute address reported by the kernel. When the bound name is relative, use the original dial
   path, made absolute before the first wait since the working directory can change before the next connection.

@@ -56,7 +56,7 @@ composer require thesis/net
 Use `Socket::connect($host, $port)` for TCP or `Socket::connectUnix($path)` for a Unix socket.
 Use `Socket::pair()` for two connected Unix sockets.
 A socket’s `localAddress` and `remoteAddress` identify the two ends of the connection.
-TCP sockets disable Nagle's algorithm by default so a small write can be sent immediately.
+`Socket::connect()` disables Nagle's algorithm by default so a small write can be sent immediately.
 
 Pass a `ClientTls` to complete the TLS handshake before `Socket::connect()` returns. By default, the client checks the
 server's certificate against the system CA store and the host name you supplied. Both `::1` and `[::1]`
@@ -79,6 +79,15 @@ Use `$control = $socket->connectPeer()` to open another connection to the select
 even after closing the original socket. It skips DNS. The new socket starts in plaintext and keeps
 the original host name for certificate verification if the protocol upgrades it to TLS.
 Cancelling the wait closes only the new connection attempt.
+
+If you already have a connected plaintext PHP stream, pass it to `Socket::fromTcpStream($stream, $host)`
+or `Socket::fromUnixStream($stream, $peerPath)` before reading from it. The socket takes exclusive ownership,
+switches the stream to non-blocking mode, disables read buffering and closes the stream when you close the socket.
+For client TLS, open the stream with its own `stream_context_create()` so TLS options stay local to the connection.
+
+Both second arguments are optional. For TCP, supply the ASCII host name or unbracketed IP address to use for
+certificate verification. For Unix, supply the absolute path for `connectPeer()` if the operating system reports
+a relative path or no path.
 
 ## Reading and writing
 

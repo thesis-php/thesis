@@ -153,7 +153,9 @@ final class Server
             $client = @stream_socket_accept($this->stream, 0);
 
             if ($client !== false) {
-                return Socket::create($client, unix: $this->address instanceof UnixAddress);
+                return $this->address instanceof UnixAddress
+                    ? Socket::fromUnixStream($client)
+                    : Socket::fromTcpStream($client);
             }
 
             if ($woken) {

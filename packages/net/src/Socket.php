@@ -141,18 +141,37 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         [$left, $right] = $pair + [null, null];
         \assert($left !== null && $right !== null);
 
-        return [
-            self::create($left, unix: true),
-            self::create($right, unix: true),
-        ];
+        return [self::fromUnixStream($left), self::fromUnixStream($right)];
     }
 
     /**
-     * @internal
-     * @param resource $stream a connected socket, owned from now on
-     * @param ?non-empty-string $host the host it was connected to, the default peer name of {@see ClientTls}
+     * Takes ownership of a connected plaintext TCP stream and makes it non-blocking.
+     *
+     * @param resource $stream a stream with no buffered input and its own context for client TLS
+     * @param ?non-empty-string $host the default TLS peer name (ASCII host name or unbracketed IP address)
      */
-    public static function create(mixed $stream, bool $unix, ?string $host = null, ?string $unixPeerPath = null): self
+    public static function fromTcpStream(mixed $stream, ?string $host = null): self
+    {
+        return self::create($stream, unix: false, host: $host);
+    }
+
+    /**
+     * Takes ownership of a connected plaintext Unix stream and makes it non-blocking.
+     *
+     * @param resource $stream a stream with no buffered input and its own context for client TLS
+     * @param ?non-empty-string $peerPath absolute path for {@see connectPeer()} if the peer address is relative or unnamed
+     */
+    public static function fromUnixStream(mixed $stream, ?string $peerPath = null): self
+    {
+        return self::create($stream, unix: true, unixPeerPath: $peerPath);
+    }
+
+    /**
+     * @param resource $stream
+     * @param ?non-empty-string $host
+     * @param ?non-empty-string $unixPeerPath
+     */
+    private static function create(mixed $stream, bool $unix, ?string $host = null, ?string $unixPeerPath = null): self
     {
         stream_set_blocking($stream, false);
         // A read goes straight to the socket: no bytes are left in a PHP buffer where the event loop does not see them,

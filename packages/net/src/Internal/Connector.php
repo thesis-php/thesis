@@ -123,7 +123,9 @@ final readonly class Connector
             return \sprintf('%s: %s', $address, $reason);
         }
 
-        return Socket::create($stream, unix: $scheme === 'unix', host: $host, unixPeerPath: $unixPeerPath);
+        return $scheme === 'unix'
+            ? Socket::fromUnixStream($stream, $unixPeerPath)
+            : Socket::fromTcpStream($stream, $host);
     }
 
     /**

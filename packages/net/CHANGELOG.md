@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Socket::fromTcpStream()` and `Socket::fromUnixStream()` take ownership of connected plaintext PHP streams.
+
 - Open sockets with `Socket::connect()`, `Socket::connectUnix()`, `Socket::pair()`, `Server::listen()`,
   `Server::listenUnix()` or `UdpSocket::bind()`.
 
