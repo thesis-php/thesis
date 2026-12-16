@@ -38,7 +38,7 @@ final class InMemory implements BodyReader
         private readonly string $bytes,
         array|Headers $trailers = EMPTY_HEADERS,
     ) {
-        $this->trailers = Headers::normalize($trailers);
+        $this->trailers = Headers::from($trailers);
     }
 
     private function __clone() {}

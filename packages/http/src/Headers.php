@@ -23,11 +23,12 @@ use function Thesis\Http\Internal\quote;
 final class Headers implements \IteratorAggregate
 {
     /**
-     * @internal
+     * Builds headers from an array or returns the given Headers object unchanged.
+     *
      * @param HeadersInput $headers
      * @throws \ValueError if a header name or value is invalid
      */
-    public static function normalize(array|self $headers): self
+    public static function from(array|self $headers): self
     {
         return \is_array($headers) ? new self($headers) : $headers;
     }
@@ -201,7 +202,7 @@ final class Headers implements \IteratorAggregate
     {
         $lines = $this->lines;
 
-        foreach (self::normalize($headers)->lines as $name => $values) {
+        foreach (self::from($headers)->lines as $name => $values) {
             $lines[$name] = [...($lines[$name] ?? []), ...$values];
         }
 

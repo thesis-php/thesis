@@ -56,6 +56,8 @@ unsupported bytes before passing them to the constructor.
 ## `Headers`
 
 `Headers` is immutable. It treats names as case-insensitive and can store several lines under the same name.
+If you accept either an array or a `Headers` object, call `Headers::from($headers)`.
+It validates arrays through the constructor and returns an existing object unchanged.
 
 ```php
 $headers = new Headers([

@@ -34,7 +34,7 @@ final readonly class Response
         array|Headers $headers = EMPTY_HEADERS,
         public BodyReader $body = EMPTY_BODY,
     ) {
-        $this->headers = Headers::normalize($headers);
+        $this->headers = Headers::from($headers);
     }
 
     /**

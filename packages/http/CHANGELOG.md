@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Headers::from()` builds headers from an array or returns the existing `Headers` object unchanged.
 - Append field lines from an array or another header collection with `Headers::withAddedHeaders()`.
 - Implement streaming bodies with `Thesis\Http\BodyReader`, or use `Body\InMemory`, `Body\File` and `Body\Chunks`.
 - Add `Headers::withVary()` to merge field names when composing middleware.

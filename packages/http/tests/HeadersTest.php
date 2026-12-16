@@ -13,6 +13,15 @@ use Testo\Test;
 #[Covers(Headers::class)]
 final class HeadersTest
 {
+    public function fromAcceptsAnArrayOrReusesExistingHeaders(): void
+    {
+        $headers = Headers::from(['Accept' => [' text/html ', 'text/plain']]);
+
+        Assert::same($headers->all('accept'), ['text/html', 'text/plain']);
+        Assert::same(Headers::from($headers), $headers);
+        Assert::notNull(failure(static fn() => Headers::from(['Bad Name' => 'x'])));
+    }
+
     public function isEmptyByDefault(): void
     {
         $headers = new Headers();

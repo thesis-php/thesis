@@ -140,7 +140,7 @@ final readonly class Response
         array|Headers $headers = EMPTY_HEADERS,
         string|BodyReader $body = EMPTY_BODY,
     ) {
-        $this->headers = Headers::normalize($headers);
+        $this->headers = Headers::from($headers);
         $this->pendingBody = new PendingBody($body);
     }
 
@@ -158,7 +158,7 @@ final readonly class Response
      */
     public function withHeaders(array|Headers $headers): self
     {
-        return clone($this, ['headers' => Headers::normalize($headers)]);
+        return clone($this, ['headers' => Headers::from($headers)]);
     }
 
     /**

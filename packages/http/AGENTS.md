@@ -36,6 +36,8 @@ The client and server depend on the shared headers, cookies, body readers and HT
 - `Headers::get()` joins the lines with a comma, as RFC 9110 defines. Rejected: returning the first line
   (`Header.Get` in Go), which silently ignores a second `X-Forwarded-For` or `Authorization` line.
 - `Headers` stores string values. Typed field descriptors can wait until callers need shared parsing and formatting.
+- Keep `Headers::from()` public because both the client and server use it. Reuse an existing `Headers`
+  object so message copies preserve the same immutable collection.
 - A repeated single string field can reuse its checked lines. Remember one exact input name and value
   up to 1 KiB together. Save the two strings by value because a caller's input array can contain references.
 - `Headers` stores names in lowercase (HTTP/2 requires it). The HTTP/1.1 codec writes them as `Content-Type`

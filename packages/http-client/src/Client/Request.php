@@ -45,7 +45,7 @@ final readonly class Request
         $this->pendingBody = new PendingBody($body);
         $this->replayBody = $body instanceof BodyReader ? null : $body;
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
-        $this->headers = Headers::normalize($headers);
+        $this->headers = Headers::from($headers);
     }
 
     /**
@@ -64,7 +64,7 @@ final readonly class Request
      */
     public function withHeaders(array|Headers $headers): self
     {
-        return clone($this, ['headers' => Headers::normalize($headers)]);
+        return clone($this, ['headers' => Headers::from($headers)]);
     }
 
     /**

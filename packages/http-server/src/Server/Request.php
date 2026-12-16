@@ -102,7 +102,7 @@ final class Request
 
         $this->clientIp = $clientIp ?? ($remoteAddress instanceof InetAddress ? $remoteAddress->ip : null);
         $this->uri = \is_string($uri) ? new Uri($uri) : $uri;
-        $this->headers = Headers::normalize($headers);
+        $this->headers = Headers::from($headers);
 
         if ($body !== EMPTY_BODY && $body !== '') {
             $this->body = new RequestBody($body, $this->headers);
