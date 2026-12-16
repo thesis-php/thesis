@@ -124,7 +124,9 @@ or changing the public API of a package that others use. How the generator works
 - Rejected for eager files: one `autoload.files.php` per scope that `require_once`s them (most held
   a single line, a forgotten line showed only as an undefined function in the tests), listing every file
   in the manifest (bookkeeping that the code already says), runtime `glob()` (a cost for every user,
-  magic by file name), static methods instead of functions (a worse API), `functions.php` (holds constants too).
+  magic by file name), moving functions to static methods just to get lazy loading (it makes the API harder
+  to use), `functions.php` (holds constants too). Choose the API first, as described in
+  [php-objects.md](php-objects.md#functions-methods-and-constructors).
 - Rejected: no functions in `Internal` so that the autoloader loads them lazily. An eager file costs microseconds
   once per process, and the processes of this ecosystem live long. Most internal functions serve `api.php`,
   which is eager anyway, so a class would only rename them.

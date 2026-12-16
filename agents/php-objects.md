@@ -44,13 +44,28 @@
   from the first check through the update. AMQP's `confirmSelect()` and `txSelect()` share a mutex across the
   mode check, the wait for the broker's reply and the assignment. The RPC mutex alone let both fibers check
   the old mode before either recorded the new one.
+
+## Functions, methods and constructors
+
+- Give each operation one public entry point. Choose it based on who owns the operation. A function that
+  only forwards to a public static method leaves two signatures and failure contracts to maintain.
+- Use an instance method when an existing object owns the state or resource. This includes issuing another
+  object. A semaphore grants a permit through `$semaphore->acquire()`, and a server accepts a socket through
+  `$server->accept()`. The return type alone does not tell you where the operation belongs.
+- Use a static method when the operation belongs to the type itself. `Gzip::isSupported()` reports whether
+  the codec is available. `Signals::trap()` creates the receiver and manages its subscriptions while the
+  callback runs, even though it returns the callback's result.
+- Use a function when no single type owns the operation. Examples include working with the current task
+  (`delay()`), coordinating several tasks (`race()`), accessing a process stream (`stdout()`) and extending
+  a type outside Thesis (`ms()` returns a PHP `Time\Duration`). Use a namespace to group related functions.
 - Choose how callers create an `@api` object by what the call tells them. Use public `__construct` when the class
   name and arguments make the operation clear. `new Dispatcher($listeners)` checks and prepares its listeners.
   `new Stream($resource)` takes ownership of an open resource and sets it up for non-blocking use.
-  Use a named constructor when its name adds information, such as the source of the data, the resource it opens,
-  or the mode it selects. A class can offer both forms. Make `__construct` private when callers should
-  always use a named constructor. For internal classes and `@internal` constructors, choose the form that suits
-  their callers.
+  Use a static named constructor when its name adds information, such as the source of the data, the resource it opens,
+  or the mode it selects. For example, `Socket::connect()` opens a TCP connection and `Socket::pair()` creates
+  two connected Unix sockets. A class can offer both `new` and named constructors for distinct operations.
+  Make `__construct` private when callers should always use a named constructor. For internal classes and
+  `@internal` constructors, choose the form that suits their callers.
 - Promote a constructor parameter stored directly as a property only when the parameter and the property have the
   same type, including PHPDoc types. When the types differ, declare the property separately and assign it in
   `__construct`. For example, `Stream` takes a `resource` but stores a `?resource` so it can clear it on close.
