@@ -544,7 +544,7 @@ final class TlsTest
 
     public function needsAPeerNameWithoutAHost(): void
     {
-        [$left] = socketPair();
+        [$left] = Socket::pair();
         Expect
             ::exception(\LogicException::class)
             ->withMessage('The socket was not connected to a host name: pass ClientTls::$peerName.')
@@ -587,7 +587,7 @@ final class TlsTest
      */
     private static function handshake(ServerTls $serverTls, ClientTls $clientTls, string $host = '127.0.0.1'): array
     {
-        $server = listen(str_contains($host, ':') ? '::1' : '127.0.0.1', 0);
+        $server = Server::listen(str_contains($host, ':') ? '::1' : '127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $port = $server->address->port;
 
@@ -605,7 +605,7 @@ final class TlsTest
                     return $socket;
                 });
 
-                $client = connect($host, $port, tls: $clientTls, resolver: new StaticResolver(['127.0.0.1']));
+                $client = Socket::connect($host, $port, tls: $clientTls, resolver: new StaticResolver(['127.0.0.1']));
 
                 return [$client, $accepted->await()];
             });
@@ -666,7 +666,12 @@ final class TlsTest
                     return $peer;
                 });
 
-                return connect('127.0.0.1', $port, tls: $clientTls, resolver: new StaticResolver(['127.0.0.1']));
+                return Socket::connect(
+                    host: '127.0.0.1',
+                    port: $port,
+                    tls: $clientTls,
+                    resolver: new StaticResolver(['127.0.0.1']),
+                );
             });
         } finally {
             fclose($server);
@@ -679,7 +684,7 @@ final class TlsTest
      */
     private static function acceptTls12(ServerTls $serverTls): Socket
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $address = 'tcp://' . $server->address;
 

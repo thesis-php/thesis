@@ -21,6 +21,11 @@ class KeyedSemaphore
     protected private(set) array $pools = [];
 
     /**
+     * @var ?FiberLocal<array<array-key, true>>
+     */
+    private ?FiberLocal $heldKeys = null;
+
+    /**
      * @param positive-int $permits per key
      */
     public function __construct(
@@ -38,6 +43,43 @@ class KeyedSemaphore
         $pool = $this->pools[$key] ??= new PermitPool($this->permits, $this, $key);
 
         return $pool->acquire();
+    }
+
+    /**
+     * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit for this key.
+     * If $fn throws, the same exception reaches the caller.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @param-immediately-invoked-callable $fn
+     * @return T
+     * @throws Cancelled if cancellation interrupts the wait for a permit
+     * @throws Deadlock if a top-level wait has no work left that can release a permit for this key
+     */
+    final public function synchronized(int|string $key, callable $fn): mixed
+    {
+        $held = $this->heldKeys;
+
+        if ($held === null) {
+            /** @var FiberLocal<array<array-key, true>> */
+            $held = new FiberLocal([]);
+            $this->heldKeys = $held;
+        }
+
+        $keys = $held->get();
+
+        if (isset($keys[$key])) {
+            return $fn();
+        }
+
+        $lock = $this->acquire($key);
+        $keys[$key] = true;
+
+        try {
+            return $held->with($keys, $fn);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

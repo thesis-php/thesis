@@ -17,6 +17,11 @@ class Semaphore
     protected readonly PermitPool $pool;
 
     /**
+     * @var ?FiberLocal<bool>
+     */
+    private ?FiberLocal $held = null;
+
+    /**
      * @param positive-int $permits
      */
     public function __construct(int $permits)
@@ -33,6 +38,34 @@ class Semaphore
     final public function acquire(): Lock
     {
         return $this->pool->acquire();
+    }
+
+    /**
+     * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit.
+     * If $fn throws, the same exception reaches the caller.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @param-immediately-invoked-callable $fn
+     * @return T
+     * @throws Cancelled if cancellation interrupts the wait for a permit
+     * @throws Deadlock if a top-level wait has no work left that can release a permit
+     */
+    final public function synchronized(callable $fn): mixed
+    {
+        $held = $this->held ??= new FiberLocal(false);
+
+        if ($held->get()) {
+            return $fn();
+        }
+
+        $lock = $this->acquire();
+
+        try {
+            return $held->with(true, $fn);
+        } finally {
+            $lock->release();
+        }
     }
 
     private function __clone() {}

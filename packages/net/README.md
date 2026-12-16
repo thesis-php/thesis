@@ -30,9 +30,9 @@ TCP and Unix sockets carry a byte stream. The example below uses a connected pai
 For messages with a sender address and a distinct payload, see [UDP datagrams](#udp-datagrams).
 
 ```php
-use function Thesis\Net\socketPair;
+use Thesis\Net\Socket;
 
-[$sender, $receiver] = socketPair();
+[$sender, $receiver] = Socket::pair();
 
 $sender->write("Hello!\n");
 $sender->close();
@@ -53,21 +53,22 @@ composer require thesis/net
 
 ## Connecting
 
-Use `connect($host, $port)` for TCP or `connectUnix($path)` for a Unix socket.
-Both return a `Socket`. Its `localAddress` and `remoteAddress` identify the two ends of the connection.
+Use `Socket::connect($host, $port)` for TCP or `Socket::connectUnix($path)` for a Unix socket.
+Use `Socket::pair()` for two connected Unix sockets.
+A socket’s `localAddress` and `remoteAddress` identify the two ends of the connection.
 TCP sockets disable Nagle's algorithm by default so a small write can be sent immediately.
 
-Pass a `ClientTls` to complete the TLS handshake before `connect()` returns. By default, the client checks the
+Pass a `ClientTls` to complete the TLS handshake before `Socket::connect()` returns. By default, the client checks the
 server's certificate against the system CA store and the host name you supplied. Both `::1` and `[::1]`
 use the IP address `::1` for certificate verification.
 
 ```php
 use Thesis\Net\ClientTls;
+use Thesis\Net\Socket;
 use function Thesis\Async\timeout;
-use function Thesis\Net\connect;
 use function Thesis\Time\sec;
 
-$https = connect(?, 443, tls: new ClientTls());
+$https = Socket::connect(?, 443, tls: new ClientTls());
 $socket = timeout(sec(5), $https('example.com', ...));
 ```
 
@@ -120,6 +121,7 @@ Call the closure returned by `queue()` to cancel it.
 
 ## Accepting connections
 
+Use `Server::listen()` for TCP and `Server::listenUnix()` for Unix sockets.
 Bind a TCP listener to an IP address. Use `127.0.0.1` for local clients, `0.0.0.0` for all IPv4 interfaces,
 or `::` for IPv6. An IPv6 listener also accepts IPv4 when the OS enables dual-stack sockets.
 
@@ -128,10 +130,10 @@ This echo server gives each connection its own task so a client waiting for data
 ```php
 use Thesis\Async\Group;
 use Thesis\Io\IoException;
+use Thesis\Net\Server;
 use function Thesis\Async\async;
-use function Thesis\Net\listen;
 
-$server = listen('127.0.0.1', 9000);
+$server = Server::listen('127.0.0.1', 9000);
 
 try {
     async(static function (Group $group) use ($server) {
@@ -159,12 +161,12 @@ A supervisor can wait for the listener with `$server->awaitClose()`. To share a 
 pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose a free port;
 read it from `$server->address`.
 
-Use `listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
+Use `Server::listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
 The listener remembers the absolute path, so changing the working directory does not redirect cleanup.
 On close it checks the socket file’s identity and skips a file already replaced. Processes sharing a path must
 coordinate replacement with bind and close. Recording the identity after binding and checking it before removal
 each take separate filesystem operations.
-For a protocol test, `[$client, $server] = socketPair()` gives you two connected sockets in the same process.
+For a protocol test, `[$client, $server] = Socket::pair()` gives you two connected sockets in the same process.
 
 ## TLS
 
@@ -204,7 +206,7 @@ Use a certificate covering all the names when those clients need ALPN. TLS socke
 
 ## UDP datagrams
 
-Use `bindUdp($host, $port)` for both clients and servers. It binds a `UdpSocket` to a local IP address.
+Use `UdpSocket::bind($host, $port)` to bind a client or server to a local IP address.
 Pass port `0` to let the OS choose a port. The assigned endpoint is available as `$socket->localAddress`.
 
 Each `send($destination, $bytes)` takes an `InetAddress` and sends one datagram. Each `receive()` returns a
@@ -212,9 +214,9 @@ Each `send($destination, $bytes)` takes an `InetAddress` and sends one datagram.
 to its sender:
 
 ```php
-use function Thesis\Net\bindUdp;
+use Thesis\Net\UdpSocket;
 
-$socket = bindUdp('127.0.0.1', 9000);
+$socket = UdpSocket::bind('127.0.0.1', 9000);
 
 try {
     $message = $socket->receive();
@@ -233,8 +235,8 @@ address, so a socket bound to `::` cannot reliably reply to a link-local peer.
 
 ## DNS
 
-By default, `connect()` uses `DnsResolver::system()` for host names. It reads `/etc/hosts` and `/etc/resolv.conf`,
-including search domains, and queries IPv6 and IPv4 addresses concurrently. A truncated UDP reply is retried over TCP.
+`Socket::connect()` uses `DnsResolver::system()` by default. The resolver reads `/etc/hosts` and `/etc/resolv.conf`,
+including search domains, and queries IPv6 and IPv4 addresses concurrently. It retries a truncated UDP reply over TCP.
 Internationalized names require ext-intl for conversion to ASCII, including for TLS verification.
 
 The first address family can start connecting while the other lookup is still running. If IPv4 answers first,
@@ -260,7 +262,7 @@ $resolver = DnsResolver::fromFiles('/etc/app/resolv.conf');
 $addresses = $resolver->resolve('db');
 ```
 
-Pass `resolver: $resolver` to `connect()` to use it for connections. A custom service directory can implement
+Pass `resolver: $resolver` to `Socket::connect()` to use it for connections. A custom service directory can implement
 `HostResolver`. Its `resolve(string $host): array` method returns a non-empty list of IP addresses in order of
 preference, with IPv6 addresses unbracketed. For early DNS answers, pass `onAddresses` to `DnsResolver::resolve()`.
 The callback receives a list of addresses for each positive DNS answer. Local and cached results return directly.
@@ -272,8 +274,8 @@ name again will deadlock.
 - Catch `ConnectFailed` when opening a connection and `ListenFailed` when binding a listener or a UDP socket.
   TCP connection errors show IPv6 endpoints with brackets, for example `[::1]:5432`.
   Installing ext-sockets adds the OS reason to TCP connection errors. A direct DNS lookup throws `DnsFailed`;
-  `connect()` wraps it in `ConnectFailed`.
-- Both `resolve()` and `connect()` can throw `Time\TimeException` if the DNS deadline exceeds the clock's range.
+  `Socket::connect()` wraps it in `ConnectFailed`.
+- Both `resolve()` and `Socket::connect()` can throw `Time\TimeException` if the DNS deadline exceeds the clock's range.
   A cancelled lookup or connection task can report `Thesis\Async\TaskCancelled`. This can happen inside
   `shield()` because the shield protects the caller's wait and cancellation still reaches its children.
   A caller that observes its own cancellation gets `Thesis\Async\Cancelled`.

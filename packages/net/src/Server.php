@@ -13,7 +13,7 @@ use function Thesis\Net\Internal\address;
 use function Thesis\Time\ns;
 
 /**
- * {@see listen()} and {@see listenUnix()} create a listening socket.
+ * {@see Server::listen()} and {@see Server::listenUnix()} create a listening socket.
  *
  * @api
  */
@@ -26,11 +26,58 @@ final class Server
     private const int ACCEPTS_PER_TICK = 16;
 
     /**
-     * @internal
+     * Listens on a TCP port. Accepted sockets have Nagle's algorithm turned off unless $noDelay is false.
+     *
+     * @param non-empty-string $host Pass '0.0.0.0' for all IPv4 interfaces, '::' or '[::]' for all interfaces
+     *     (including IPv4 unless the OS disables it), or '127.0.0.1' for local clients only.
+     *     The method accepts an IP address so binding does not depend on DNS.
+     * @param int<0, 65535> $port Pass 0 to let the OS pick a free port. See {@see Server::$address}.
+     * @param positive-int $backlog connections the OS keeps until they are accepted, capped by the OS (somaxconn)
+     * @param bool $reusePort lets the OS distribute connections among listeners on the same port (SO_REUSEPORT)
+     * @throws ListenFailed if the address cannot be bound
+     * @throws \ValueError if $host is not an IP address
+     */
+    public static function listen(
+        string $host,
+        int $port,
+        int $backlog = 511,
+        bool $reusePort = false,
+        bool $noDelay = true,
+    ): self {
+        $address = new InetAddress(ip: Internal\ip($host) ?? $host, port: $port);
+
+        return self::create(Internal\listen(
+            uri: 'tcp://' . $address,
+            options: [
+                'backlog' => $backlog,
+                'so_reuseport' => $reusePort,
+                'tcp_nodelay' => $noDelay,
+            ],
+        ));
+    }
+
+    /**
+     * Listens on a Unix socket. The file must not exist: remove a stale one first.
+     * {@see Server::close()} checks the file identity before cleanup. Coordinate changes to the path with other
+     * processes during bind and close.
+     *
+     * @param non-empty-string $path
+     * @param positive-int $backlog
+     * @throws ListenFailed if the address cannot be bound
+     */
+    public static function listenUnix(string $path, int $backlog = 511): self
+    {
+        return self::create(
+            stream: Internal\listen('unix://' . $path, ['backlog' => $backlog]),
+            unixPath: $path,
+        );
+    }
+
+    /**
      * @param resource $stream a listening socket, owned from now on
      * @param ?non-empty-string $unixPath the path of a Unix socket, removed by {@see close()}
      */
-    public static function create(mixed $stream, ?string $unixPath = null): self
+    private static function create(mixed $stream, ?string $unixPath = null): self
     {
         // A blocking listener would hang in accept() if another process took the connection between the poll
         // of stream_socket_accept() and its accept: no test can time that.

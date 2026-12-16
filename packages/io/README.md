@@ -144,7 +144,7 @@ interface Writer
 ### Closer
 
 Releases owned resources without draining unread input. Repeated calls have no further effect.
-Use `Thesis\Io\close($stream)` when a reader or writer may implement this interface.
+If a reader or writer may implement `Closer`, check `$stream instanceof Closer` before calling `$stream->close()`.
 
 ```php
 interface Closer

@@ -66,6 +66,9 @@ The README documents the stream and buffer APIs and their design decisions.
 
 ## Decisions
 
+- When a reader or writer may own resources, check `instanceof Closer` at the call site.
+  A public helper would only repeat this check.
+
 - io may wait through thesis/async: stdio and streams of processes need it, and putting them elsewhere
   would split the streams of the ecosystem over packages. Rejected: an io without an event loop for synchronous users
   of `Buffer` (a protobuf codec in FPM); async and time are pure PHP and cost them only files in `vendor/`.
@@ -78,7 +81,7 @@ The README documents the stream and buffer APIs and their design decisions.
   the queue and handover logic in one place.
 - No zlib streams and no in-memory pipe until HTTP needs them (`Content-Encoding`, a request body that the parser
   writes and the handler reads). Nobody else does: WebSocket permessage-deflate is raw deflate per message
-  on `deflate_add()`, MongoDB compresses whole messages, protocol tests use `socketPair()` of thesis/net,
+  on `deflate_add()`, MongoDB compresses whole messages, protocol tests use `Socket::pair()` of thesis/net,
   values between fibers go through `Channel` of thesis/async.
 - stdio is functions with a `static` stream, typed `Reader&Closer` and `Writer&Closer`: its class is internal.
   Open it with `??=` after declaring the static variable. PHPStan 2.4.0 misses throws from a static initializer

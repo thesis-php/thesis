@@ -42,7 +42,7 @@ final class SignalTest
 
     public function leavingTheTrapWakesPendingReceivers(): void
     {
-        $receiver = trapSignals([SIGUSR1, SIGUSR1], static function (SignalTrap $trap) {
+        $receiver = Signals::trap([SIGUSR1, SIGUSR1], static function (Signals $trap) {
             $fiber = new \Fiber(static fn() => thrown($trap->receive(...)));
             $fiber->start();
             Assert::true($fiber->isSuspended());
@@ -62,7 +62,7 @@ final class SignalTest
                 try {
                     checkpoint();
                 } finally {
-                    trapSignals([SIGUSR1], static function () use (&$entered) {
+                    Signals::trap([SIGUSR1], static function () use (&$entered) {
                         $entered = true;
                     });
                 }
@@ -111,7 +111,7 @@ final class SignalTest
         $signals = new \ReflectionProperty(Internal\Loop::class, 'signals')->getValue(Internal\LOOP);
         \assert($signals instanceof Internal\Loop\Signals);
         $subscriptions = new \ReflectionProperty($signals, 'subscriptions');
-        trapSignals([SIGUSR1, SIGUSR1], static function () use ($signals, $subscriptions) {
+        Signals::trap([SIGUSR1, SIGUSR1], static function () use ($signals, $subscriptions) {
             $active = $subscriptions->getValue($signals);
             \assert(\is_array($active));
             Assert::count($active, 1);
@@ -145,7 +145,7 @@ final class SignalTest
 
     public function trapKeepsOnePendingDeliveryPerNumber(): void
     {
-        $trap = trapSignals([SIGUSR1, SIGUSR2], static function (SignalTrap $trap) {
+        $trap = Signals::trap([SIGUSR1, SIGUSR2], static function (Signals $trap) {
             foreach ([SIGUSR2, SIGUSR1, SIGUSR2] as $signal) {
                 posix_kill(posix_getpid(), $signal);
                 checkpoint();

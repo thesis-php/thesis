@@ -44,7 +44,7 @@ function onSignal(int $signal, \Closure $handler): \Closure
  */
 function awaitSignal(int $signal, int ...$signals): int
 {
-    return trapSignals([$signal, ...$signals], static fn(SignalTrap $trap) => $trap->receive());
+    return Signals::trap([$signal, ...$signals], static fn(Signals $trap) => $trap->receive());
 }
 
 /**
@@ -62,22 +62,4 @@ function awaitShutdownSignal(): int
     }
 
     return awaitSignal(SIGINT, SIGTERM);
-}
-
-/**
- * Subscribes before calling $fn and releases every subscription when $fn exits.
- * If $fn throws, the same exception reaches the caller.
- *
- * @api
- * @template T
- * @param non-empty-array<positive-int> $signals
- * @param callable(SignalTrap): T $fn
- * @return T
- * @throws \LogicException without ext-pcntl
- * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
- * @throws Cancelled if the caller is already cancelled outside a shield
- */
-function trapSignals(array $signals, callable $fn): mixed
-{
-    return SignalTrap::trap($signals, $fn);
 }

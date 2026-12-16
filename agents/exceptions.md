@@ -10,7 +10,7 @@
   several failures together. Both sockets and HTTP bodies honor `Reader`, so callers can catch `IoException`
   for either. Expose details needed for recovery as typed fields so callers never need to parse the message.
 - Keep the original exception when it already has the right meaning. Translate at a boundary when the meaning
-  changes, for example a DNS failure during `connect()` becomes `ConnectFailed`. Pass the cause as `previous`
+  changes, for example a DNS failure during `Socket::connect()` becomes `ConnectFailed`. Pass the cause as `previous`
   when possible. Keep internal types out of public contracts.
 - Let callers construct public failures in their tests. Keep construction internal for a runtime signal whose
   identity belongs to the runtime, such as `Cancelled`.

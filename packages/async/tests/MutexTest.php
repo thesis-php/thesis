@@ -14,17 +14,17 @@ final class MutexTest
     public function mutexCanReenterThroughASemaphoreParameter(): void
     {
         $mutex = new Mutex();
-        $enter = static fn(Semaphore $semaphore) => synchronized($semaphore, static fn() => 'nested');
+        $enter = static fn(Semaphore $semaphore) => $semaphore->synchronized(static fn() => 'nested');
 
-        Assert::same(synchronized($mutex, static fn() => $enter($mutex)), 'nested');
+        Assert::same($mutex->synchronized(static fn() => $enter($mutex)), 'nested');
     }
 
     public function keyedMutexCanReenterThroughAKeyedSemaphoreParameter(): void
     {
         $mutex = new KeyedMutex();
-        $enter = static fn(KeyedSemaphore $semaphore) => synchronizedKey($semaphore, 'a', static fn() => 'nested');
+        $enter = static fn(KeyedSemaphore $semaphore) => $semaphore->synchronized('a', static fn() => 'nested');
 
-        Assert::same(synchronizedKey($mutex, 'a', static fn() => $enter($mutex)), 'nested');
+        Assert::same($mutex->synchronized('a', static fn() => $enter($mutex)), 'nested');
     }
 
     public function keyedMutexReportsOnlyTheHeldKey(): void
@@ -32,7 +32,7 @@ final class MutexTest
         $mutex = new KeyedMutex();
 
         Assert::false($mutex->isLocked(1));
-        synchronizedKey($mutex, 1, static function () use ($mutex) {
+        $mutex->synchronized(1, static function () use ($mutex) {
             Assert::true($mutex->isLocked('1'));
             Assert::false($mutex->isLocked('01'));
         });
@@ -43,9 +43,9 @@ final class MutexTest
     {
         $semaphore = new Semaphore(2);
         $other = $semaphore->acquire();
-        $nested = static fn() => synchronized($semaphore, static fn() => 'nested');
+        $nested = static fn() => $semaphore->synchronized(static fn() => 'nested');
 
-        Assert::same(synchronized($semaphore, $nested), 'nested');
+        Assert::same($semaphore->synchronized($nested), 'nested');
         Assert::true($semaphore->acquire()->release());
         $other->release();
     }
@@ -55,10 +55,39 @@ final class MutexTest
         $semaphore = new KeyedSemaphore(1);
         $error = new \RuntimeException();
         $fail = static fn() => throw $error;
-        $nested = static fn() => synchronizedKey($semaphore, '1', $fail);
+        $nested = static fn() => $semaphore->synchronized('1', $fail);
 
-        Assert::same(thrown(static fn() => synchronizedKey($semaphore, 1, $nested)), $error);
+        Assert::same(thrown(static fn() => $semaphore->synchronized(1, $nested)), $error);
         Assert::true($semaphore->acquire(1)->release());
+    }
+
+    public function nestedKeysRestoreTheOuterKeyAfterFailure(): void
+    {
+        $mutex = new KeyedMutex();
+        $mutex->synchronized('outer', static function () use ($mutex) {
+            $error = new \DomainException();
+            $fail = static fn() => throw $error;
+            Assert::same(thrown(static fn() => $mutex->synchronized('inner', $fail)), $error);
+            Assert::false($mutex->isLocked('inner'));
+            $mutex->synchronized('inner', static function () use ($mutex) {
+                Assert::true($mutex->isLocked('inner'));
+                $mutex->synchronized('outer', static fn() => Assert::true($mutex->isLocked('outer')));
+            });
+        });
+        Assert::false($mutex->isLocked('outer'));
+    }
+
+    public function aSuspendedCallbackDoesNotKeepItsFiberAlive(): void
+    {
+        $mutex = new Mutex();
+        $fiber = new \Fiber(static fn() => $mutex->synchronized(static fn() => \Fiber::suspend()));
+        $fiber->start();
+        Assert::true($mutex->isLocked);
+        $ref = \WeakReference::create($fiber);
+        unset($fiber);
+
+        Assert::null($ref->get());
+        Assert::false($mutex->isLocked);
     }
 
     public function lockReturnsItsPermitOnlyOnce(): void
@@ -184,7 +213,7 @@ final class MutexTest
         async(static function (Group $group) use ($mutex, &$log) {
             foreach (['a', 'b'] as $name) {
                 $group->task(static function () use ($mutex, $name, &$log) {
-                    synchronized($mutex, static function () use ($name, &$log) {
+                    $mutex->synchronized(static function () use ($name, &$log) {
                         $log[] = $name . ' in';
                         checkpoint();
                         $log[] = $name . ' out';
@@ -225,8 +254,8 @@ final class MutexTest
             $lock = $mutex->acquire(1);
             $first = $group->task(static fn() => $mutex->acquire('1'));
             checkpoint();
-            $reenter = static fn() => synchronizedKey($mutex, '1', static fn() => true);
-            $next = $group->task(static fn() => synchronizedKey($mutex, 1, $reenter));
+            $reenter = static fn() => $mutex->synchronized('1', static fn() => true);
+            $next = $group->task(static fn() => $mutex->synchronized(1, $reenter));
             checkpoint();
 
             $lock->release();

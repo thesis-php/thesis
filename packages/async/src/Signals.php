@@ -7,18 +7,24 @@ namespace Thesis\Async;
 use function Thesis\Async\Internal\scope;
 
 /**
- * Receives signals caught during {@see trapSignals()}, keeping one pending delivery per signal number.
+ * Receives signals caught during {@see self::trap()}, keeping one pending delivery per signal number.
  *
  * @api
  */
-final class SignalTrap
+final class Signals
 {
     /**
-     * @internal
+     * Subscribes before calling $fn and releases every subscription when $fn exits.
+     * If $fn throws, the same exception reaches the caller.
+     *
      * @template T
      * @param non-empty-array<positive-int> $signals
      * @param callable(self): T $fn
+     * @param-immediately-invoked-callable $fn
      * @return T
+     * @throws \LogicException without ext-pcntl
+     * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
+     * @throws Cancelled if the caller is already cancelled outside a shield
      */
     public static function trap(array $signals, callable $fn): mixed
     {

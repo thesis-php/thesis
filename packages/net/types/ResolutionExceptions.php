@@ -22,7 +22,7 @@ function resolutionExceptions(HostResolver $resolver, DnsResolver $dns): void
     }
 
     try {
-        connect('db.test', 80, resolver: $dns);
+        Socket::connect('db.test', 80, resolver: $dns);
     } catch (ConnectFailed|TlsFailed|Cancelled|TaskCancelled|TimeException) {
     } catch (DnsFailed) { // @phpstan-ignore catch.neverThrown (connect wraps the failure in ConnectFailed.)
     }

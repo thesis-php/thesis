@@ -43,12 +43,12 @@ function permitExceptions(Mutex $mutex, KeyedMutex $keyed): void
     }
 
     try {
-        synchronized($mutex, static fn() => null);
+        $mutex->synchronized(static fn() => null);
     } catch (Cancelled|Deadlock) {
     }
 
     try {
-        synchronizedKey($keyed, 'key', static fn() => null);
+        $keyed->synchronized('key', static fn() => null);
     } catch (Cancelled|Deadlock) {
     }
 }

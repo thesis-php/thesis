@@ -26,7 +26,9 @@ use Thesis\Net\Certificate;
 use Thesis\Net\ClientTls;
 use Thesis\Net\InetAddress;
 use Thesis\Net\ListenFailed;
+use Thesis\Net\Server as SocketListener;
 use Thesis\Net\ServerTls;
+use Thesis\Net\Socket;
 use Thesis\Net\TlsFailed;
 use Thesis\Time\FrozenClock;
 use function Thesis\Async\async;
@@ -35,8 +37,6 @@ use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
-use function Thesis\Net\connect;
-use function Thesis\Net\listen;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -69,7 +69,7 @@ final class ServerTest
                 $server->start($group);
                 $address = $server->address;
                 \assert($address instanceof InetAddress);
-                $socket = connect('127.0.0.1', $address->port);
+                $socket = Socket::connect('127.0.0.1', $address->port);
 
                 try {
                     $body = $coding === 'gzip' ? gzencode('upload') : gzcompress('upload');
@@ -117,7 +117,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $socket = connect('127.0.0.1', $address->port);
+            $socket = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $peer = $socket->localAddress;
@@ -180,7 +180,7 @@ final class ServerTest
                 $server->start($group);
                 $address = $server->address;
                 \assert($address instanceof InetAddress);
-                $client = connect('127.0.0.1', $address->port);
+                $client = Socket::connect('127.0.0.1', $address->port);
                 $client->write($wire);
                 $entered->await();
                 $client->closeWrite();
@@ -211,7 +211,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write(str_repeat("GET / HTTP/1.1\r\nHost: local\r\n\r\n", 2) . "invalid\r\n\r\n");
@@ -256,7 +256,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET /first HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -303,7 +303,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write(
@@ -372,7 +372,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET /missing HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
@@ -416,7 +416,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -448,7 +448,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -489,7 +489,7 @@ final class ServerTest
             $address = $server->address;
             \assert($address instanceof InetAddress);
 
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -552,7 +552,7 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -596,8 +596,8 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $first = connect('127.0.0.1', $address->port);
-            $second = connect('127.0.0.1', $address->port);
+            $first = Socket::connect('127.0.0.1', $address->port);
+            $second = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $first->write("GET /first HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
@@ -648,8 +648,8 @@ final class ServerTest
             $server->start($group);
             $address = $server->address;
             \assert($address instanceof InetAddress);
-            $failed = connect('127.0.0.1', $address->port);
-            $client = connect('127.0.0.1', $address->port);
+            $failed = Socket::connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             $log = tempnam(sys_get_temp_dir(), 'thesis-http-');
             \assert($log !== false);
@@ -726,7 +726,7 @@ final class ServerTest
     public function bindsOnlyOnRunAndCanRetryAfterBindFailure(): void
     {
         async(static function (Group $group) {
-            $occupied = listen('127.0.0.1', 0);
+            $occupied = SocketListener::listen('127.0.0.1', 0);
             $address = $occupied->address;
             \assert($address instanceof InetAddress);
             $path = sys_get_temp_dir() . '/http-' . bin2hex(random_bytes(8));
@@ -806,14 +806,14 @@ final class ServerTest
                 \assert(\count($addresses) === 2);
                 [$plainAddress, $address] = $addresses;
                 \assert($plainAddress instanceof InetAddress);
-                $plain = connect('127.0.0.1', $plainAddress->port);
+                $plain = Socket::connect('127.0.0.1', $plainAddress->port);
                 $plain->write("GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
                 $buffer = new Buffer();
                 $buffer->fillUntil($plain, "\r\n");
                 Assert::same($buffer->readUntil("\r\n"), 'HTTP/1.1 204 No Content');
                 $plain->close();
                 \assert($address instanceof InetAddress);
-                $client = connect(
+                $client = Socket::connect(
                     host: '127.0.0.1',
                     port: $address->port,
                     tls: new ClientTls(
@@ -827,7 +827,7 @@ final class ServerTest
                     $client->write("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
                     Assert::same(['https', 'http/1.1'], $received->await());
 
-                    $unsupported = connect(
+                    $unsupported = Socket::connect(
                         host: '127.0.0.1',
                         port: $address->port,
                         tls: new ClientTls(
@@ -858,7 +858,7 @@ final class ServerTest
                 $overridden->start($group);
                 $address = $overridden->address;
                 \assert($address instanceof InetAddress);
-                $client = connect(
+                $client = Socket::connect(
                     host: '127.0.0.1',
                     port: $address->port,
                     tls: new ClientTls(

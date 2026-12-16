@@ -15,7 +15,7 @@ Read before writing code that depends on the operating system or on the size of 
   on 64-bit `int` adds `php-64bit` to its manifest and drops "64-bit or 32-bit" from its `README.md`,
   if there is one.
 - Windows is not supported, and nothing is guaranteed to work there. The code is written for Unix only:
-  no `PHP_OS_FAMILY` checks, no Windows branches, no Windows paths. `net` keeps Unix sockets, `socketPair()`
+  no `PHP_OS_FAMILY` checks, no Windows branches, no Windows paths. `net` keeps Unix sockets, `Socket::pair()`
   on `STREAM_PF_UNIX` and the DNS configuration from `/etc/resolv.conf`. `process` and `parallel`
   are designed for Unix only.
 - The only `PHP_OS_FAMILY` check: `src/platform.php` of `thesis/async`, which every package with I/O requires,
@@ -37,7 +37,7 @@ Read before writing code that depends on the operating system or on the size of 
   are in the registry. CI runs in Linux containers through `make`, which a Windows runner cannot start.
   Asynchronous PHP rarely runs on Windows in production, and developers there work in WSL2 or Docker.
 - Rejected: supporting the network core (`async` without signals, `io` without stdio, `net` over TCP and TLS):
-  a Windows job outside Docker, DNS from the registry, a Windows branch of `socketPair()` and explicit exceptions
+  a Windows job outside Docker, DNS from the registry, a Windows branch of `Socket::pair()` and explicit exceptions
   in every Unix-only feature, for an audience that barely exists.
 - Rejected: requiring `ext-posix` to fail `composer install` on Windows: Composer cannot declare an operating
   system, the error would name an extension nobody uses, `--ignore-platform-reqs` skips it, and some distributions

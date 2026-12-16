@@ -76,13 +76,13 @@ function certificate(string $name): Certificate
  */
 function tcpPair(string $host = '127.0.0.1'): array
 {
-    $server = listen($host, 0);
+    $server = Server::listen($host, 0);
 
     try {
         return async(static function (Group $group) use ($server) {
             \assert($server->address instanceof InetAddress);
             $accepted = $group->task($server->accept(...));
-            $client = connect($server->address->ip, $server->address->port);
+            $client = Socket::connect($server->address->ip, $server->address->port);
             $accepted = $accepted->await();
             \assert($accepted !== null);
 

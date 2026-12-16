@@ -14,7 +14,7 @@ use function Thesis\Net\Internal\inetAddress;
 use function Thesis\Net\Internal\lastError;
 
 /**
- * A bound UDP socket created by {@see bindUdp()}.
+ * A bound UDP socket created by {@see UdpSocket::bind()}.
  *
  * @api
  */
@@ -23,6 +23,21 @@ final class UdpSocket implements Closer
     // This buffer fits both the IPv4 payload limit (65,507 bytes) and the IPv6 limit (65,527).
     // @infection-ignore DecrementInteger, IncrementInteger
     private const int RECEIVE_BUFFER = 65_535;
+
+    /**
+     * Binds a UDP socket to a local IP address.
+     *
+     * @param non-empty-string $host IPv4 or IPv6, optionally bracketed for IPv6
+     * @param int<0, 65535> $port pass 0 to let the OS choose a port
+     * @throws ListenFailed if the address cannot be bound
+     * @throws \ValueError if $host is not an IP address
+     */
+    public static function bind(string $host, int $port): self
+    {
+        $address = new InetAddress(ip: Internal\ip($host) ?? $host, port: $port);
+
+        return new self(Internal\listen('udp://' . $address, [], STREAM_SERVER_BIND));
+    }
 
     public readonly InetAddress $localAddress;
 
@@ -40,10 +55,9 @@ final class UdpSocket implements Closer
     private bool $isReceiving = false;
 
     /**
-     * @internal
      * @param resource $stream a bound UDP socket
      */
-    public function __construct(mixed $stream)
+    private function __construct(mixed $stream)
     {
         stream_set_blocking($stream, false);
         $name = stream_socket_get_name($stream, false);

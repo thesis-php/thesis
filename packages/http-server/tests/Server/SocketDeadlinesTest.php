@@ -15,6 +15,7 @@ use Thesis\Dispatcher;
 use Thesis\Http\Server\Internal\SocketDeadlines;
 use Thesis\Io\Buffer;
 use Thesis\Io\WriteFailed;
+use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
 use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
@@ -25,7 +26,6 @@ use function Thesis\Async\now;
 use function Thesis\Async\observe;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Http\thrown;
-use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -49,8 +49,8 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$first, $peer] = socketPair();
-            [$second, $other] = socketPair();
+            [$first, $peer] = Socket::pair();
+            [$second, $other] = Socket::pair();
             $pending = $group->task(static fn() => $idle->read($first, 1));
             delay(sec(1));
             $other->closeWrite();
@@ -74,8 +74,8 @@ final class SocketDeadlinesTest
         $run = static function () use (&$timers) {
             async(static function (Group $group) use (&$timers) {
                 $deadlines = new SocketDeadlines($group, sec(3));
-                [$first, $firstPeer] = socketPair();
-                [$second, $secondPeer] = socketPair();
+                [$first, $firstPeer] = Socket::pair();
+                [$second, $secondPeer] = Socket::pair();
 
                 try {
                     $deadlines->write($first, 'x');
@@ -103,7 +103,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             /** @var Deferred<?non-empty-string> */
             $done = new Deferred();
             $reading = new \Fiber(static fn() => $done->complete($idle->read($socket, 1)));
@@ -122,8 +122,8 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$waiting, $other] = socketPair();
-            [$socket, $peer] = socketPair();
+            [$waiting, $other] = Socket::pair();
+            [$socket, $peer] = Socket::pair();
             $first = $group->task(static fn() => $idle->read($waiting, 1));
             delay(sec(1));
             $peer->write('a');
@@ -146,7 +146,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $operations = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $read = $group->task(static fn() => thrown(static fn() => $operations->read($socket, 1)));
             delay(sec(1));
             $socket->close();
@@ -159,7 +159,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $operations = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $payload = str_repeat('0123456789abcdef', 131_072);
             $write = $group->task(static function () use ($operations, $socket, $payload) {
                 $operations->write($socket, $payload);
@@ -185,8 +185,8 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$first, $peer] = socketPair();
-            [$second, $other] = socketPair();
+            [$first, $peer] = Socket::pair();
+            [$second, $other] = Socket::pair();
             $start = now();
             $read = $group->task(static fn() => $idle->read($first, 1));
             delay(sec(1));
@@ -212,7 +212,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $read = $group->task(static fn() => $idle->read($socket, 1));
             delay(sec(1));
             $peer->write('a');
@@ -231,7 +231,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $writes = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $owner = $group->task(static function () use ($socket) {
                 try {
                     $socket->write(str_repeat('x', 8 * 1024 * 1024));
@@ -265,7 +265,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $writes = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $payload = str_repeat('x', 2 * 1024 * 1024);
             $write = $group->task(static fn() => thrown(static fn() => $writes->write($socket, $payload)));
             delay(sec(1));
@@ -281,7 +281,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $idle = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $reading = $group->task(static fn() => $idle->read($socket, 1));
             delay(sec(1));
             $group->cancelChildren();
@@ -300,7 +300,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $writes = new SocketDeadlines($group, sec(3));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             timeoutOr(sec(1), static fn() => $writes->write($socket, str_repeat('x', 8 * 1024 * 1024)));
 
             Assert::true($socket->isClosed);
@@ -312,7 +312,7 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $writes = new SocketDeadlines($group, sec(5));
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $payload = str_repeat('x', 2 * 1024 * 1024);
             $owner = $group->task(static fn() => $socket->write($payload));
             delay(sec(1));
@@ -339,8 +339,8 @@ final class SocketDeadlinesTest
     {
         async(static function (Group $group) {
             $writes = new SocketDeadlines($group, sec(3));
-            [$slow, $peer] = socketPair();
-            [$fast, $receiver] = socketPair();
+            [$slow, $peer] = Socket::pair();
+            [$fast, $receiver] = Socket::pair();
             $start = now();
             $first = $group->task(static function () use ($writes, $slow) {
                 try {

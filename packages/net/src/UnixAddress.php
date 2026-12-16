@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 /**
- * A path of a Unix socket. The client end of a connection and both ends of {@see socketPair()} are unnamed:
+ * A path of a Unix socket. The client end of a connection and both ends of {@see Socket::pair()} are unnamed:
  * their path is empty.
  *
  * @api

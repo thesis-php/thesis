@@ -30,7 +30,7 @@ final class SocketTest
 {
     public function aPendingReadCallbackPreventsAnotherUntilDelivery(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
 
         try {
             $calls = 0;
@@ -64,7 +64,7 @@ final class SocketTest
 
     public function closingAfterShutdownSuppressesTheQueuedCallback(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
 
         try {
             $socket->onReadHangUp(static fn() => Assert::fail('Delivered after close.'));
@@ -81,7 +81,7 @@ final class SocketTest
 
     public function closeFinishesWhenReleasingTheReadCallbackThrows(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $reader = new \Fiber(static fn() => thrown(static fn() => $socket->read(1)));
         $reader->start();
         $failure = new \RuntimeException();
@@ -107,7 +107,7 @@ final class SocketTest
 
     public function aHalfCloseWakesBothTheObserverAndTheWaitingTask(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $observed = false;
         $left->onReadHangUp(static function () use (&$observed) {
             $observed = true;
@@ -156,7 +156,7 @@ final class SocketTest
 
     public function triesAReadWithoutWaitingForData(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         Assert::null($right->tryRead(1));
         $left->write('xy');
@@ -170,7 +170,7 @@ final class SocketTest
 
     public function immediateWritesStopAtThePacingLimitUntilTheNextTick(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
 
         for ($i = 0; $i < 16; ++$i) {
             Assert::same($socket->tryWrite('x'), 1);
@@ -184,7 +184,7 @@ final class SocketTest
 
     public function writeSomeReturnsThePrefixAcceptedByThePlaintextSocket(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $bytes = str_repeat('ab', 4 * 1024 * 1024);
         $written = timeout(sec(1), static fn() => $socket->writeSome($bytes));
         Assert::true($written < \strlen($bytes));
@@ -193,7 +193,7 @@ final class SocketTest
 
     public function readsWhatThePeerWrites(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         $left->write('hello');
 
@@ -225,7 +225,7 @@ final class SocketTest
     #[DataSet([true], 'half-close')]
     public function aPacedWriteKeepsItsPlace(bool $halfClose): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         timeout(sec(1), static function () use ($left, $right, $halfClose) {
             async(static function (Group $group) use ($left, $halfClose) {
                 $group->task(static function () use ($left, $halfClose) {
@@ -253,7 +253,7 @@ final class SocketTest
 
     public function writesOfConcurrentFibersDoNotInterleave(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $a = str_repeat('a', 2_000_000);
         $b = str_repeat('b', 2_000_000);
 
@@ -271,7 +271,7 @@ final class SocketTest
 
     public function readsThatNeverWaitStillLetOtherCallbacksRun(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $left->write(str_repeat('x', 1000));
         $progress = new class {
             public int $reads = 0;
@@ -292,7 +292,7 @@ final class SocketTest
 
     public function returnsNullOnceThePeerHasClosedAndEverythingIsRead(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $left->write('last');
         $left->close();
 
@@ -315,7 +315,7 @@ final class SocketTest
 
     public function abortClosesAUnixSocketNormally(): void
     {
-        [$writer, $reader] = socketPair();
+        [$writer, $reader] = Socket::pair();
         $writer->write('last');
         $writer->abort();
 
@@ -326,7 +326,7 @@ final class SocketTest
 
     public function throwsSocketClosedAfterClose(): void
     {
-        [$left] = socketPair();
+        [$left] = Socket::pair();
         $left->close();
         $left->close();
 
@@ -338,7 +338,7 @@ final class SocketTest
 
     public function rejectsEveryOperationAfterClose(): void
     {
-        [$left] = socketPair();
+        [$left] = Socket::pair();
         $left->close();
 
         $left->write('');
@@ -360,7 +360,7 @@ final class SocketTest
 
     public function closeEndsEveryWaitingWrite(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         $bytes = str_repeat('a', 10_000_000);
 
@@ -382,7 +382,7 @@ final class SocketTest
 
     public function closeEndsAWaitingRead(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         Expect::exception(SocketClosed::class)->withMessage('The socket was closed while reading.');
 
         async(static function (Group $group) use ($left) {
@@ -395,7 +395,7 @@ final class SocketTest
 
     public function rejectsASecondReader(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         async(static function (Group $group) use ($left) {
@@ -409,7 +409,7 @@ final class SocketTest
 
     public function cancelledReadTakesNothing(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         $cancelled = timeoutOr(ms(10), static fn() => $right->read(1), default: 'cancelled');
         $left->write('x');
@@ -420,7 +420,7 @@ final class SocketTest
 
     public function secondReaderIsAnErrorEvenIfBytesHaveArrivedForTheFirst(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         Expect::exception(ConcurrentRead::class)->withMessage('A read is already in progress.');
 
         // without the error, the first reader would wait forever for the bytes the second has taken
@@ -434,7 +434,7 @@ final class SocketTest
 
     public function writesThatNeverWaitStillLetOtherCallbacksRun(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $progress = new class {
             public int $writes = 0;
 
@@ -456,7 +456,7 @@ final class SocketTest
 
     public function readDoesNotAllocateTheWholeMaxUpFront(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $left->write('x');
         memory_reset_peak_usage();
         $before = memory_get_peak_usage();
@@ -468,7 +468,7 @@ final class SocketTest
 
     public function writeDoesNotSlipIntoRoomFreedForAWaitingWrite(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $a = str_repeat('a', 4_000_000);
 
         $received = async(static function (Group $group) use ($left, $right, $a) {
@@ -488,7 +488,7 @@ final class SocketTest
 
     public function writeCancelledAfterSendingAPartClosesTheSocket(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         timeoutOr(ms(10), static fn() => $left->write(str_repeat('x', 10_000_000)));
 
@@ -498,7 +498,7 @@ final class SocketTest
 
     public function writeCancelledBeforeSendingLeavesTheSocketOpen(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
 
         async(static function (Group $group) use ($left, $right) {
             $group->task(static fn() => $left->write(str_repeat('a', 10_000_000)));
@@ -517,7 +517,7 @@ final class SocketTest
 
     public function throwsWriteFailedOnceThePeerIsGone(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $right->close();
         $failure = thrown(static fn() => $left->write('x'));
 
@@ -528,7 +528,7 @@ final class SocketTest
 
     public function closeWriteWaitsForTheWriteInProgress(): void
     {
-        [$left, $right] = socketPair();
+        [$left, $right] = Socket::pair();
         $bytes = str_repeat('a', 4_000_000);
 
         $received = async(static function (Group $group) use ($left, $right, $bytes) {
@@ -564,7 +564,7 @@ final class SocketTest
         Assert::instanceOf($client->remoteAddress, InetAddress::class);
         Assert::same((string) $client->remoteAddress, (string) $server->localAddress);
         Assert::same((string) $client->localAddress, (string) $server->remoteAddress);
-        Assert::same((string) socketPair()[0]->remoteAddress, 'unix:');
+        Assert::same((string) Socket::pair()[0]->remoteAddress, 'unix:');
     }
 
     public function knowsIpv6Addresses(): void

@@ -31,10 +31,10 @@ final class ConnectTest
 
     public function takesIpv6WithBrackets(): void
     {
-        $server = listen('[::1]', 0);
+        $server = Server::listen('[::1]', 0);
         \assert($server->address instanceof InetAddress);
 
-        $socket = connect('[::1]', $server->address->port);
+        $socket = Socket::connect('[::1]', $server->address->port);
 
         Assert::same((string) $socket->remoteAddress, (string) $server->address);
         $server->close();
@@ -49,7 +49,7 @@ final class ConnectTest
         ;
 
         try {
-            connect('127.0.0.1', $port);
+            Socket::connect('127.0.0.1', $port);
         } finally {
             socket_close($reservation);
         }
@@ -66,7 +66,7 @@ final class ConnectTest
         Expect::exception(ConnectFailed::class)->withMessageContaining("Failed to connect to [::1]:{$port}:");
 
         try {
-            connect($host, $port);
+            Socket::connect($host, $port);
         } finally {
             socket_close($reservation);
         }
@@ -82,11 +82,11 @@ final class ConnectTest
         timeout(sec(1), static function (Group $group) use ($ip, $zone) {
             $dns = FakeDns::start($group, ['dual.test' => $zone]);
             $resolver = new DnsResolver([$dns->address], timeout: sec(5), attempts: 1);
-            $server = listen($ip, 0);
+            $server = Server::listen($ip, 0);
 
             try {
                 \assert($server->address instanceof InetAddress);
-                $socket = connect('dual.test', $server->address->port, resolver: $resolver);
+                $socket = Socket::connect('dual.test', $server->address->port, resolver: $resolver);
                 Assert::same((string) $socket->remoteAddress, (string) $server->address);
             } finally {
                 $server->close();
@@ -98,10 +98,14 @@ final class ConnectTest
     {
         // Nothing listens on [::1] at the port the OS has picked for 127.0.0.1. A port found free on [::1]
         // and then taken on 127.0.0.1 may be held there by a TCP connection of another test: "Address in use".
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
-        $socket = connect('dual.test', $server->address->port, resolver: new StaticResolver(['::1', '127.0.0.1']));
+        $socket = Socket::connect(
+            host: 'dual.test',
+            port: $server->address->port,
+            resolver: new StaticResolver(['::1', '127.0.0.1']),
+        );
 
         Assert::same((string) $socket->remoteAddress, (string) $server->address);
         $server->close();
@@ -116,7 +120,7 @@ final class ConnectTest
         );
 
         try {
-            connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
+            Socket::connect('dual.test', $port, resolver: new StaticResolver(['::1', '127.0.0.1']));
         } finally {
             socket_close($reservation);
         }
@@ -125,7 +129,7 @@ final class ConnectTest
     #[VirtualTime]
     public function keepsTheSocketHandedOffAsTheNextAttemptBecomesDue(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
         $port = $server->address->port;
@@ -136,7 +140,7 @@ final class ConnectTest
                 block(ms(251));
             });
 
-            return connect(
+            return Socket::connect(
                 host: 'dual.test',
                 port: $port,
                 resolver: new StaticResolver(['127.0.0.1', '127.0.0.2']),
@@ -152,10 +156,10 @@ final class ConnectTest
         \assert($full->address instanceof InetAddress);
         $port = $full->address->port;
 
-        $server = listen('::1', $port);
+        $server = Server::listen('::1', $port);
         $start = now();
 
-        $socket = timeout(sec(2), static fn() => connect(
+        $socket = timeout(sec(2), static fn() => Socket::connect(
             host: 'dual.test',
             port: $port,
             resolver: new StaticResolver(['127.0.0.1', '::1']),
@@ -177,10 +181,10 @@ final class ConnectTest
         \assert($full->address instanceof InetAddress);
         $port = $full->address->port;
         // nothing listens on [::1] at this port
-        $server = listen('127.0.0.2', $port);
+        $server = Server::listen('127.0.0.2', $port);
         $start = now();
 
-        $socket = timeout(sec(2), static fn() => connect(
+        $socket = timeout(sec(2), static fn() => Socket::connect(
             host: 'triple.test',
             port: $port,
             resolver: new StaticResolver(['127.0.0.1', '::1', '127.0.0.2']),
@@ -198,10 +202,10 @@ final class ConnectTest
     #[DataSet([false])]
     public function turnsNagleOffUnlessAsked(bool $noDelay): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
-        $socket = connect('127.0.0.1', $server->address->port, noDelay: $noDelay);
+        $socket = Socket::connect('127.0.0.1', $server->address->port, noDelay: $noDelay);
 
         Assert::same(noDelay($socket), $noDelay);
         $server->close();
@@ -215,7 +219,7 @@ final class ConnectTest
             ->withPrevious(DnsFailed::class)
         ;
 
-        connect('missing.test', 80, resolver: new StaticResolver([]));
+        Socket::connect('missing.test', 80, resolver: new StaticResolver([]));
     }
 
     public function reportsDnsFailureDuringConnectionEstablishment(): void
@@ -224,7 +228,7 @@ final class ConnectTest
             $dns = FakeDns::start($group, []);
             $resolver = new DnsResolver([$dns->address]);
 
-            return thrown(static fn() => connect('Missing.test', 80, resolver: $resolver));
+            return thrown(static fn() => Socket::connect('Missing.test', 80, resolver: $resolver));
         });
 
         Assert::instanceOf($error, ConnectFailed::class);
@@ -241,7 +245,7 @@ final class ConnectTest
         Expect::exception(TimedOut::class);
 
         try {
-            timeout(ms(50), static fn() => connect('127.0.0.1', $port));
+            timeout(ms(50), static fn() => Socket::connect('127.0.0.1', $port));
         } finally {
             $full->close();
             unset($fillers);
@@ -250,13 +254,13 @@ final class ConnectTest
 
     public function resolvesWithTheSystemResolver(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $address = $server->address;
 
         $accepted = async(static function (Group $group) use ($server, $address) {
             $accepted = $group->task($server->accept(...));
-            connect('localhost', $address->port);
+            Socket::connect('localhost', $address->port);
 
             return $accepted->await();
         });
@@ -272,7 +276,7 @@ final class ConnectTest
      */
     private static function hangingListener(): array
     {
-        $full = listen('127.0.0.1', 0, backlog: 1);
+        $full = Server::listen('127.0.0.1', 0, backlog: 1);
         \assert($full->address instanceof InetAddress);
         $fillers = [];
 

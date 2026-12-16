@@ -32,8 +32,8 @@ final class UdpSocketTest
     #[DataSet(['[::1]'])]
     public function exchangesWholeDatagrams(string $host): void
     {
-        $client = bindUdp($host, 0);
-        $server = bindUdp($host, 0);
+        $client = UdpSocket::bind($host, 0);
+        $server = UdpSocket::bind($host, 0);
 
         timeout(sec(2), static function () use ($client, $server) {
             $payload = str_repeat("\0", 65_507);
@@ -51,16 +51,16 @@ final class UdpSocketTest
 
     public function configuresNonBlockingIo(): void
     {
-        $stream = stream_socket_server('udp://127.0.0.1:0', flags: STREAM_SERVER_BIND);
-        \assert($stream !== false);
-        $socket = new UdpSocket($stream);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
+        $stream = new \ReflectionProperty(UdpSocket::class, 'stream')->getValue($socket);
+        \assert(\is_resource($stream));
         Assert::false(stream_get_meta_data($stream)['blocked']);
         $socket->close();
     }
 
     public function retainedSmallDatagramsReleaseTheirReceiveBuffers(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         $messages = [];
         $start = memory_get_usage();
 
@@ -75,10 +75,11 @@ final class UdpSocketTest
 
     public function reportsARefusedDatagram(): void
     {
-        $target = bindUdp('127.0.0.1', 0);
+        $target = UdpSocket::bind('127.0.0.1', 0);
         $stream = stream_socket_client('udp://' . $target->localAddress);
         \assert($stream !== false);
-        $socket = new UdpSocket($stream);
+        $socket = new \ReflectionClass(UdpSocket::class)->newInstanceWithoutConstructor();
+        new \ReflectionMethod(UdpSocket::class, '__construct')->invoke($socket, $stream);
         $target->close();
         fwrite($stream, 'query');
         @trigger_error('unrelated', E_USER_WARNING);
@@ -89,7 +90,7 @@ final class UdpSocketTest
 
     public function closeInterruptsAPendingSend(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         onTimer(ZERO_DURATION, $socket->close(...));
         Expect::exception(SocketClosed::class);
         $socket->send($socket->localAddress, 'x');
@@ -97,7 +98,7 @@ final class UdpSocketTest
 
     public function cancelledSendLeavesSocketUsable(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         async(static function (Group $group) use ($socket) {
             $send = $group->task(static function () use ($group, $socket) {
                 $group->task($group->cancelChildren(...));
@@ -112,7 +113,7 @@ final class UdpSocketTest
 
     public function cancelledReceiveLeavesSocketUsable(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         Assert::same(timeoutOr(ms(10), $socket->receive(...), default: 'cancelled'), 'cancelled');
         $socket->send($socket->localAddress, 'next');
         Assert::same(timeout(sec(1), $socket->receive(...))->bytes, 'next');
@@ -120,7 +121,7 @@ final class UdpSocketTest
 
     public function closeWakesTheReceiver(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         async(static function (Group $group) use ($socket) {
             $pending = $group->task(static fn() => thrown($socket->receive(...)));
             delay(ms(10));
@@ -137,7 +138,7 @@ final class UdpSocketTest
 
     public function oversizedDatagramFailsAsOneMessage(): void
     {
-        $socket = bindUdp('127.0.0.1', 0);
+        $socket = UdpSocket::bind('127.0.0.1', 0);
         $error = thrown(static fn() => $socket->send($socket->localAddress, str_repeat('x', 65_508)));
         Assert::instanceOf($error, WriteFailed::class);
         $socket->send($socket->localAddress, 'next');

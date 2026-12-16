@@ -9,6 +9,7 @@ use Thesis\Async\Lock;
 use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
+use Thesis\Async\TaskCancelled;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\ExclusiveReader;
@@ -16,6 +17,7 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
 use Thesis\Io\Writer;
+use Time\TimeException;
 use function Thesis\Net\Internal\address;
 use function Thesis\Net\Internal\lastError;
 
@@ -50,6 +52,100 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * few enough that a peer sending without a pause, or reading faster than we write, cannot hold the event loop.
      */
     private const int OPS_PER_TICK = 16;
+
+    /**
+     * Connects over TCP. A host name is resolved by $resolver without blocking the event loop.
+     * If it has several addresses, they are tried as RFC 8305 (Happy Eyeballs) recommends: alternating IPv6 and IPv4,
+     * the next attempt starts once the previous one fails or after 250 ms, and the first to connect wins.
+     *
+     * There is no connect timeout: bound the call with `timeout()`, the TLS handshake included.
+     * Without one, the OS gives up on an unreachable host in a minute or two.
+     *
+     * @param non-empty-string $host a host name or an IP address, IPv6 with or without brackets (a URL has them)
+     * @param int<0, 65535> $port
+     * @param ?ClientTls $tls if set, the handshake is done before returning; $host is the default peer name,
+     *     an internationalized one in its ASCII form
+     * @param bool $noDelay turns Nagle's algorithm off: a protocol batches its writes in a Buffer anyway,
+     *     and Nagle would hold back the last small packet of every request
+     * @param ?HostResolver $resolver {@see DnsResolver::system()} if null
+     * @throws ConnectFailed if the connection cannot be established
+     * @throws TlsFailed if the handshake fails
+     * @throws TimeException if a DNS deadline exceeds the range of the loop clock
+     * @throws TaskCancelled if the group cancels the lookup or connection task
+     * @throws Cancelled if cancellation of the scope interrupts the connection attempt
+     */
+    public static function connect(
+        string $host,
+        int $port,
+        ?ClientTls $tls = null,
+        bool $noDelay = true,
+        ?HostResolver $resolver = null,
+    ): self {
+        $ip = Internal\ip($host);
+
+        try {
+            if ($ip !== null) {
+                $source = [$ip];
+                $peerName = $ip;
+            } else {
+                $resolver ??= DnsResolver::system();
+                $source = $resolver instanceof DnsResolver
+                    ? static fn(callable $onAddresses) => $resolver->resolve($host, $onAddresses)
+                    : $resolver->resolve($host);
+                $peerName = Internal\asciiHost($host) ?? $host;
+            }
+
+            $socket = Internal\Connector::tcp($source, $port, $noDelay, $peerName);
+        } catch (DnsFailed $exception) {
+            throw new ConnectFailed(
+                message: "Failed to connect to {$host}:{$port}: {$exception->getMessage()}",
+                previous: $exception,
+            );
+        }
+
+        if ($tls !== null) {
+            $socket->enableTls($tls);
+        }
+
+        return $socket;
+    }
+
+    /**
+     * Connects to a Unix socket.
+     *
+     * @param non-empty-string $path
+     * @throws ConnectFailed if the connection cannot be established
+     * @throws Cancelled if cancellation interrupts the wait
+     */
+    public static function connectUnix(string $path): self
+    {
+        return Internal\Connector::unix($path);
+    }
+
+    /**
+     * Two connected Unix sockets: what is written to one is read from the other.
+     * For tests of a protocol, and for talking to a child process.
+     *
+     * @return array{self, self}
+     * @throws \RuntimeException if the socket pair cannot be created
+     */
+    public static function pair(): array
+    {
+        error_clear_last();
+        $pair = @stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
+
+        if ($pair === false) {
+            throw new \RuntimeException(lastError('Failed to create a socket pair.'));
+        }
+
+        [$left, $right] = $pair + [null, null];
+        \assert($left !== null && $right !== null);
+
+        return [
+            self::create($left, unix: true),
+            self::create($right, unix: true),
+        ];
+    }
 
     /**
      * @internal
@@ -373,7 +469,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     }
 
     /**
-     * Performs the TLS handshake. Call it right after {@see connect()} or {@see Server::accept()},
+     * Performs the TLS handshake. Call it right after {@see Socket::connect()} or {@see Server::accept()},
      * or once a plaintext protocol has agreed to switch (STARTTLS, the SSLRequest of Postgres).
      * Nothing else may read or write meanwhile.
      *

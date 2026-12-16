@@ -6,17 +6,17 @@ namespace Thesis\Http\Client\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use function Thesis\Net\socketPair;
+use Thesis\Net\Socket;
 
 #[Test]
 final class ConnectionPoolTest
 {
     public function reusesTheNewestSocketOfAnOriginAndEvictsTheOldestOverall(): void
     {
-        [$a, $peerA] = socketPair();
-        [$b, $peerB] = socketPair();
-        [$c, $peerC] = socketPair();
-        [$d, $peerD] = socketPair();
+        [$a, $peerA] = Socket::pair();
+        [$b, $peerB] = Socket::pair();
+        [$c, $peerC] = Socket::pair();
+        [$d, $peerD] = Socket::pair();
         $pool = new ConnectionPool(3);
         $pool->release('one', $a);
         $pool->release('two', $b);
@@ -40,8 +40,8 @@ final class ConnectionPoolTest
 
     public function discardsASocketWithUnsolicitedBytesAndTriesTheNextOne(): void
     {
-        [$first, $firstPeer] = socketPair();
-        [$last, $lastPeer] = socketPair();
+        [$first, $firstPeer] = Socket::pair();
+        [$last, $lastPeer] = Socket::pair();
         $pool = new ConnectionPool(2);
         $pool->release('origin', $first);
         $pool->release('origin', $last);

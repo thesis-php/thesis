@@ -155,8 +155,7 @@
             "packages/async/src/async.php",
             "packages/async/src/combinators.php",
             "packages/async/src/observation.php",
-            "packages/async/src/signals.php",
-            "packages/async/src/sync.php",
+            "packages/async/src/signal.php",
             "packages/async/src/testing.php",
             "packages/async/src/time.php",
             "packages/async-trace/src/api.php",
@@ -171,7 +170,6 @@
             "packages/io/src/Internal/internal.php",
             "packages/io/src/api.php",
             "packages/net/src/Internal/internal.php",
-            "packages/net/src/api.php",
             "packages/time/src/Internal/internal.php",
             "packages/time/src/api.php"
         ]

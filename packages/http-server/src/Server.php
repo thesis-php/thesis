@@ -26,13 +26,12 @@ use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
+use Thesis\Net\Server as SocketListener;
 use Thesis\Time\WallClock;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\now;
 use function Thesis\Async\shield;
-use function Thesis\Net\listen;
-use function Thesis\Net\listenUnix;
 
 /**
  * An HTTP/1 server serving one or more TCP or Unix endpoints.
@@ -208,14 +207,14 @@ final class Server implements Service
     private function bind(TcpEndpoint|UnixEndpoint $endpoint): Listener
     {
         $socketListener = match (true) {
-            $endpoint instanceof TcpEndpoint => listen(
+            $endpoint instanceof TcpEndpoint => SocketListener::listen(
                 host: $endpoint->address->ip,
                 port: $endpoint->address->port,
                 backlog: $endpoint->backlog,
                 reusePort: $endpoint->reusePort,
                 noDelay: $endpoint->noDelay,
             ),
-            $endpoint instanceof UnixEndpoint => listenUnix($endpoint->path, $endpoint->backlog),
+            $endpoint instanceof UnixEndpoint => SocketListener::listenUnix($endpoint->path, $endpoint->backlog),
         };
 
         return new Listener(

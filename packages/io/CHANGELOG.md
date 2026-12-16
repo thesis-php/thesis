@@ -16,4 +16,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stream waits and cancellation use `thesis/async`. Concurrent writes to a `Stream` run in call order.
 - `StringReader` reads bytes from a string in memory and exposes its total size.
 - `Reader::read()` returns `null` at EOF and throws `ConcurrentRead` if a read is already in progress on the same reader.
-- `close()` closes a reader or writer when it implements `Closer`.

@@ -67,8 +67,7 @@
             "src/async.php",
             "src/combinators.php",
             "src/observation.php",
-            "src/signals.php",
-            "src/sync.php",
+            "src/signal.php",
             "src/testing.php",
             "src/time.php"
         ]

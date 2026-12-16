@@ -14,13 +14,12 @@ use Thesis\Async\Task;
 use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Io\IoException;
+use Thesis\Net\Socket;
 use Time\TimeException;
 use function Thesis\Amqp\Internal\address;
 use function Thesis\Async\now;
-use function Thesis\Async\synchronized;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Net\connect;
 use function Thesis\Time\ns;
 use function Thesis\Time\sec;
 
@@ -211,7 +210,7 @@ final class Client implements Service
         }
 
         try {
-            synchronized($this->closeMutex, fn() => $this->connection?->close());
+            $this->closeMutex->synchronized(fn() => $this->connection?->close());
         } finally {
             if (!$this->next->isDone) {
                 $this->next->fail(new ConnectionClosed('The client is closed.', ReplyCode::ReplySuccess));
@@ -328,7 +327,7 @@ final class Client implements Service
             try {
                 return timeout(
                     $this->config->connectTimeout,
-                    fn() => Connection::open(connect($name, $port, $this->config->tls), $this->config),
+                    fn() => Connection::open(Socket::connect($name, $port, $this->config->tls), $this->config),
                 );
             } catch (IoException|AmqpException|TimedOut $exception) {
                 $last = $exception;

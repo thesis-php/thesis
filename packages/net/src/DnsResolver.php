@@ -16,7 +16,6 @@ use Thesis\Net\Internal\Dns\SystemConfig;
 use Time\Duration;
 use function Thesis\Async\all;
 use function Thesis\Async\now;
-use function Thesis\Async\synchronizedKey;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Net\Internal\asciiHost;
 use function Thesis\Net\Internal\lastError;
@@ -105,7 +104,7 @@ final class DnsResolver implements HostResolver
     }
 
     /**
-     * The resolver returns IPv6 addresses first. {@see connect()} alternates address families, starting with IPv6.
+     * The resolver returns IPv6 addresses first. {@see Socket::connect()} alternates families, starting with IPv6.
      * An internationalized name is asked for in its ASCII form (UTS #46), which needs ext-intl.
      *
      * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses receives positive DNS answers
@@ -145,8 +144,7 @@ final class DnsResolver implements HostResolver
             return $addresses;
         }
 
-        return synchronizedKey(
-            semaphore: $this->lookups,
+        return $this->lookups->synchronized(
             key: $cacheKey,
             fn: fn() => $this->cachedAddresses($cacheKey) ?? $this->lookup(
                 host: $host,

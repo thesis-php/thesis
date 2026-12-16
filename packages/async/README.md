@@ -164,13 +164,12 @@ allow several tasks in at once. Both coordinate tasks that share the same instan
 
 ```php
 use Thesis\Async\Mutex;
-use function Thesis\Async\synchronized;
 
 $mutex = new Mutex();
-synchronized($mutex, $update);
+$mutex->synchronized($update);
 ```
 
-For a separate limit per key, use `synchronizedKey()` with a `KeyedMutex` or `KeyedSemaphore`.
+For a separate limit per key, use `$mutex->synchronized($key, $update)` with a `KeyedMutex` or `KeyedSemaphore`.
 `Mutex` extends `Semaphore` with one permit. `KeyedMutex` extends `KeyedSemaphore` with one permit per key.
 You can pass either mutex wherever its parent is accepted. PHPStan rejects other subclasses of both semaphores.
 
@@ -179,7 +178,7 @@ Both return `true` while any fiber holds the lock, including the caller, or whil
 granted the lock but has yet to resume.
 
 Checking the state takes no lock. If your code can suspend before acting on the result,
-use `synchronized()` or `synchronizedKey()`. Nested calls in the same fiber reuse the lock for the same
+use `synchronized()`. Nested calls in the same fiber reuse the lock for the same
 mutex and key, even when `isLocked` is `true`.
 
 When a permit needs to outlive a callback, call `acquire()` to get a `Lock`. It takes a free permit without
@@ -191,6 +190,12 @@ Any fiber can call `$lock->release()` without waiting. It returns `true` on the 
 The lock also returns the permit when its last reference goes away.
 
 To run an initializer once and share the result with all callers, use `Thesis\Async\Once`.
+
+## Signals
+
+Use `Signals::trap([SIGHUP, SIGTERM], $fn)` with ext-pcntl.
+It passes a `Thesis\Async\Signals` object to the callback. Call `$signals->receive()` for the next signal number.
+Each signal number can be pending once. The subscriptions end when the callback returns or throws.
 
 ## Queued callbacks
 

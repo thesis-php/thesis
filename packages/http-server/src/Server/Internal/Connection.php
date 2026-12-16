@@ -16,13 +16,13 @@ use Thesis\Http\Server\Event;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Io\Buffer;
+use Thesis\Io\Closer;
 use Thesis\Io\IoException;
 use Thesis\Io\Reader;
 use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Time\WallClock;
 use function Thesis\Async\queue;
-use function Thesis\Io\close;
 
 /**
  * @internal
@@ -238,7 +238,11 @@ final class Connection
         $this->cancelProbe?->__invoke();
         $this->cancelProbe = null;
         $this->task = null;
-        close($this->input);
+
+        if ($this->input instanceof Closer) {
+            $this->input->close();
+        }
+
         $this->output->close();
     }
 

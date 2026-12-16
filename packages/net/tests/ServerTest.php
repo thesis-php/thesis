@@ -29,7 +29,7 @@ final class ServerTest
 {
     public function listensOnAFreePort(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
 
         Assert::instanceOf($server->address, InetAddress::class);
         Assert::true($server->address->port > 0);
@@ -38,7 +38,7 @@ final class ServerTest
 
     public function closeEndsAWaitingAccept(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
 
         $accepted = async(static function (Group $group) use ($server) {
             $accepted = $group->task($server->accept(...));
@@ -55,7 +55,7 @@ final class ServerTest
 
     public function acceptIsCancellable(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
 
         Assert::same(timeoutOr(ms(10), $server->accept(...), default: 'cancelled'), 'cancelled');
         $server->close();
@@ -63,7 +63,7 @@ final class ServerTest
 
     public function closeWakesWaitersWithoutAccepting(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
 
         async(static function (Group $group) use ($server) {
             $closing = $group->task($server->awaitClose(...));
@@ -82,7 +82,7 @@ final class ServerTest
 
     public function acceptsConnectionsUntilClosed(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $address = $server->address;
 
@@ -97,7 +97,7 @@ final class ServerTest
             $greetings = [];
 
             foreach (['a', 'b', 'c'] as $name) {
-                $client = connect($address->ip, $address->port);
+                $client = Socket::connect($address->ip, $address->port);
                 $client->write($name);
                 $greetings[] = readExactly($client, 7);
             }
@@ -113,7 +113,7 @@ final class ServerTest
     #[VirtualTime]
     public function backsOffAfterCompetingAcceptsWakeForOneConnection(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         $address = 'tcp://' . $server->address;
         timeout(sec(10), static function (Group $group) use ($server, $address) {
             // One connection wakes all accepts. One wins and the others back off.
@@ -146,7 +146,7 @@ final class ServerTest
     #[VirtualTime]
     public function closeAndCancellationReleasePendingAcceptRetries(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         async(static function (Group $group) use ($server) {
             $winner = $group->task($server->accept(...));
             $cancelled = $group->task($server->accept(...));
@@ -184,7 +184,7 @@ final class ServerTest
     #[VirtualTime]
     public function closeAndRetryInTheSameTickWakeAnAcceptOnce(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         async(static function (Group $group) use ($server) {
             $winner = $group->task($server->accept(...));
             $waiting = $group->task($server->accept(...));
@@ -203,7 +203,7 @@ final class ServerTest
     #[VirtualTime]
     public function acceptsAConnectionAsSoonAsItArrives(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         async(static function (Group $group) use ($server) {
             $accepted = $group->task($server->accept(...));
             delay(ms(1));
@@ -221,12 +221,12 @@ final class ServerTest
 
     public function acceptsThatNeverWaitStillLetOtherCallbacksRun(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $clients = [];
 
         for ($i = 0; $i < 100; ++$i) {
-            $clients[] = connect('127.0.0.1', $server->address->port);
+            $clients[] = Socket::connect('127.0.0.1', $server->address->port);
         }
 
         $progress = new class {
@@ -252,12 +252,12 @@ final class ServerTest
 
     public function failsToListenOnABusyPort(): void
     {
-        $server = listen('127.0.0.1', 0);
+        $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         Expect::exception(ListenFailed::class)->withMessageContaining(': ' . socket_strerror(SOCKET_EADDRINUSE));
 
         try {
-            listen('127.0.0.1', $server->address->port);
+            Server::listen('127.0.0.1', $server->address->port);
         } finally {
             $server->close();
         }
@@ -265,10 +265,10 @@ final class ServerTest
 
     public function sharesAPortWithReusePort(): void
     {
-        $first = listen('127.0.0.1', 0, reusePort: true);
+        $first = Server::listen('127.0.0.1', 0, reusePort: true);
         \assert($first->address instanceof InetAddress);
 
-        $second = listen('127.0.0.1', $first->address->port, reusePort: true);
+        $second = Server::listen('127.0.0.1', $first->address->port, reusePort: true);
 
         Assert::same((string) $second->address, (string) $first->address);
         $first->close();
@@ -279,13 +279,13 @@ final class ServerTest
     {
         Expect::exception(\ValueError::class)->withMessage('"localhost" is not an IP address.');
 
-        listen('localhost', 0);
+        Server::listen('localhost', 0);
     }
 
     public function listensOnAUnixSocket(): void
     {
         $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
-        $server = listenUnix($path);
+        $server = Server::listenUnix($path);
 
         $echo = async(static function (Group $group) use ($server, $path) {
             $group->task(static function () use ($server) {
@@ -293,7 +293,7 @@ final class ServerTest
                 \assert($socket !== null);
                 $socket->write($socket->read(10) ?? throw new \LogicException('Missing echo request.'));
             });
-            $client = connectUnix($path);
+            $client = Socket::connectUnix($path);
             $client->write('ping');
 
             return readExactly($client, 4);
@@ -308,13 +308,13 @@ final class ServerTest
     public function closingTheOldListenerPreservesItsReplacement(): void
     {
         $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
-        $old = listenUnix($path);
+        $old = Server::listenUnix($path);
         unlink($path);
-        $replacement = listenUnix($path);
+        $replacement = Server::listenUnix($path);
 
         try {
             $old->close();
-            $client = connectUnix($path);
+            $client = Socket::connectUnix($path);
             $accepted = $replacement->accept();
             $client->write('new');
             \assert($accepted !== null);
@@ -333,7 +333,7 @@ final class ServerTest
         mkdir($dir);
 
         try {
-            $server = listenUnix($name);
+            $server = Server::listenUnix($name);
             file_put_contents($dir . '/' . $name, 'keep');
             chdir($dir);
             $server->close();
@@ -354,6 +354,6 @@ final class ServerTest
             'Failed to connect to unix:/nonexistent/thesis.sock: /nonexistent/thesis.sock: No such file or directory',
         );
 
-        connectUnix('/nonexistent/thesis.sock');
+        Socket::connectUnix('/nonexistent/thesis.sock');
     }
 }

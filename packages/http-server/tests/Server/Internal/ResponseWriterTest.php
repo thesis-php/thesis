@@ -17,9 +17,9 @@ use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Status;
 use Thesis\Io\StringReader;
+use Thesis\Net\Socket;
 use Thesis\Time\FrozenClock;
 use function Thesis\Http\Server\Internal\Http1\requestHead;
-use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -137,7 +137,7 @@ final class ResponseWriterTest
 
     public function writesToASocketWithoutSharedDeadlines(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $writer = new ResponseWriter($socket, sec(1), null, new FrozenClock());
 
         try {

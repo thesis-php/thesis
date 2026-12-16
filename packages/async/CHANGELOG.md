@@ -37,7 +37,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
 - Subscribe to catchable Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,
-  or receive repeated signals inside `trapSignals()`.
+  or receive repeated signals inside `Signals::trap()`.
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.
@@ -54,8 +54,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Wait for stream readiness with `StreamWatcher::awaitReadable()`, `awaitWritable()` and `awaitReadHangUp()`.
   Closing the watcher ends its pending waits. Pass `unbuffered: true` for streams that never buffer input in PHP.
 
-- Guard a critical section in one process with `synchronized()` and a `Semaphore` or `synchronizedKey()` and
-  a `KeyedSemaphore`. Their respective subclasses `Mutex` and `KeyedMutex` provide one permit.
+- Guard a critical section in one process with `Semaphore::synchronized()` or `KeyedSemaphore::synchronized()`.
+  Their subclasses `Mutex` and `KeyedMutex` provide one permit.
 - Check whether a lock is held or reserved for a waiter with `Mutex::$isLocked` or `KeyedMutex::isLocked($key)`.
 - Use `acquire()` to get a `Lock` that any fiber can release without waiting. Dropping the lock releases it too.
 

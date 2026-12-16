@@ -10,7 +10,6 @@ use Thesis\Cache;
 use Thesis\Cache\Local\Internal\Entry;
 use Time\Duration;
 use function Thesis\Async\now;
-use function Thesis\Async\synchronizedKey;
 use function Thesis\Time\toNs;
 
 /**
@@ -104,7 +103,7 @@ final class Local implements Cache, \Countable
             return $entry->value;
         }
 
-        return synchronizedKey($this->mutex, $key, function () use ($key, $compute, $ttl) {
+        return $this->mutex->synchronized($key, function () use ($key, $compute, $ttl) {
             if (($entry = $this->find($key)) !== null) {
                 return $entry->value;
             }
@@ -124,7 +123,7 @@ final class Local implements Cache, \Countable
         if (!$this->mutex->isLocked($key)) {
             $this->store($key, $value, $ttl);
         } else {
-            synchronizedKey($this->mutex, $key, fn() => $this->store($key, $value, $ttl));
+            $this->mutex->synchronized($key, fn() => $this->store($key, $value, $ttl));
         }
     }
 
@@ -181,12 +180,12 @@ final class Local implements Cache, \Countable
         if (!$this->mutex->isLocked($key)) {
             $this->deleteEntry($key);
         } else {
-            synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
+            $this->mutex->synchronized($key, fn() => $this->deleteEntry($key));
         }
     }
 
     /**
-     * @return ?Entry<V> keep the value alive until synchronizedKey() releases the lock
+     * @return ?Entry<V> keep the value alive until synchronized() releases the lock
      */
     private function deleteEntry(string $key): ?Entry
     {

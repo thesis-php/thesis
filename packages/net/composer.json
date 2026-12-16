@@ -64,8 +64,7 @@
             "Thesis\\Net\\": "src/"
         },
         "files": [
-            "src/Internal/internal.php",
-            "src/api.php"
+            "src/Internal/internal.php"
         ]
     },
     "extra": {

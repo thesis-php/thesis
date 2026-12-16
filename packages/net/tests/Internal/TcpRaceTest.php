@@ -7,10 +7,10 @@ namespace Thesis\Net\Internal;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
+use Thesis\Net\Socket;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
-use function Thesis\Net\socketPair;
 use function Thesis\Net\thrown;
 use function Thesis\Time\ms;
 
@@ -23,7 +23,7 @@ final class TcpRaceTest
     public function givesIpv6FiftyMillisecondsWhenIpv4ArrivesFirst(int $delay, string $first, int $elapsed): void
     {
         $started = now();
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $source = static function (callable $publish) use ($delay) {
             $publish(['127.0.0.1']);
             delay(ms($delay));
@@ -45,7 +45,7 @@ final class TcpRaceTest
     public function addsALateFamilyWhileAnEarlierAttemptIsPending(): void
     {
         $started = now();
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $source = static function (callable $publish) {
             $publish(['::1', '::2']);
             delay(ms(100));
@@ -86,7 +86,7 @@ final class TcpRaceTest
 
     public function closesTheWinnerIfResolutionCleanupFails(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $failure = new \RuntimeException('Resolver cleanup failed.');
         $source = static function (callable $publish) use ($failure) {
             $publish(['::1']);

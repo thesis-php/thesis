@@ -218,13 +218,13 @@ later, with norm.
 
 ## What the other packages give and what is missing
 
-There: `connect()` with async DNS and Happy Eyeballs, `connectUnix()` for `.s.PGSQL.5432`,
+There: `Socket::connect()` with async DNS and Happy Eyeballs, `Socket::connectUnix()` for `.s.PGSQL.5432`,
 `Socket::enableTls()` after SSLRequest (its PHPDoc names Postgres), ALPN `postgresql` for the direct TLS of PG 17+.
 CVE-2021-23222 (bytes injected after `S`) is closed by construction: `read(1)` takes one byte, the rest goes
 into the TLS handshake, which fails. `TlsInfo::$peerCertificate` for SCRAM-SHA-256-PLUS (`tls-server-end-point`:
 `openssl_x509_fingerprint()` with the algorithm of the signature from `openssl_x509_parse()`).
 `onCancel()` for CancelRequest, `shield()`, `timeout()`, `Backoff`, `Async\Channel` for `Listener`,
-`Buffer::reserve()`/`patchUint32()` for the length of a message, `listen()` for a fake server.
+`Buffer::reserve()`/`patchUint32()` for the length of a message, `Server::listen()` for a fake server.
 
 Missing:
 

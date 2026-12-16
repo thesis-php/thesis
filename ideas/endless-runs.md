@@ -32,8 +32,8 @@ The sources of the timer:
   but whole seconds only, one alarm per process (it collides with the user's), and the signal breaks a syscall
   that is not restarted: `sleep()` and `usleep()` return early, so the detector changes the code it watches.
 
-Trap: never `Loop::onSignal()` or `SignalTrap` for this. The loop runs their handlers between the fibers,
-and the loop is the thing that is held. The same goes for the dump by SIGQUIT in `trace.md`: through `SignalTrap`
+Trap: never `Loop::onSignal()` or `Signals` for this. The loop runs their handlers between the fibers,
+and the loop is the thing that is held. The same goes for the dump by SIGQUIT in `trace.md`: through `Signals`
 it shows a process stuck in waits (a deadlock), never one whose loop is held.
 
 ## What it costs

@@ -23,7 +23,6 @@ use Thesis\Time\WallClock;
 use Time\Duration;
 use function Thesis\Http\Internal\Http1\encodeChunk;
 use function Thesis\Http\Internal\Http1\encodeLastChunk;
-use function Thesis\Io\close;
 use const Thesis\Http\EMPTY_BODY;
 
 /**
@@ -225,7 +224,9 @@ final class ResponseWriter implements Writer, Closer
 
     public function close(): void
     {
-        close($this->output);
+        if ($this->output instanceof Closer) {
+            $this->output->close();
+        }
     }
 
     private function timestamp(): int

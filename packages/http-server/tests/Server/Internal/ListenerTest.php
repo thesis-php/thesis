@@ -25,6 +25,7 @@ use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
 use Thesis\Net\Server as SocketListener;
 use Thesis\Net\ServerTls;
+use Thesis\Net\Socket;
 use Thesis\Net\TlsFailed;
 use Thesis\TestoPlugin\VirtualTime;
 use Thesis\Time\WallClock;
@@ -38,8 +39,6 @@ use function Thesis\Async\throwIfCancelled;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Http\thrown;
-use function Thesis\Net\connect;
-use function Thesis\Net\listen;
 use function Thesis\Time\sec;
 
 /**
@@ -53,7 +52,7 @@ final class ListenerTest
     public function activeConnectionsShareTheOriginalShutdownDeadline(): void
     {
         timeout(sec(10), static fn() => async(static function (Group $group) {
-            $socketListener = listen('127.0.0.1', 0);
+            $socketListener = SocketListener::listen('127.0.0.1', 0);
             $address = $socketListener->address;
             \assert($address instanceof InetAddress);
             /** @var Deferred<null> */
@@ -74,7 +73,7 @@ final class ListenerTest
                 dispatcher: new Dispatcher([$onFailure]),
             );
             $serving = $group->task($listener->run(...));
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -98,7 +97,7 @@ final class ListenerTest
     public function closesTheSocketWhenRunIsCalledFromACancelledTask(): void
     {
         async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $listener = self::listener($socket, static fn() => new Response());
             $task = $group->task(static function () use ($listener) {
                 try {
@@ -119,7 +118,7 @@ final class ListenerTest
     public function closesTheSocketBeforeNotifyingThatACancelledListenerIsStopping(): void
     {
         async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             /** @var Deferred<null> */
             $started = new Deferred();
             $wasClosedOnStop = null;
@@ -148,7 +147,7 @@ final class ListenerTest
     public function aStartupObserverFailureClosesTransportsBeforeWaitingForConnectionCleanup(): void
     {
         timeout(sec(10), static fn() => async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
             /** @var Deferred<null> */
@@ -188,7 +187,7 @@ final class ListenerTest
                 dispatcher: new Dispatcher([$onStart, $onStopped]),
             );
             $serving = $group->task(static fn() => thrown($listener->run(...)));
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -211,7 +210,7 @@ final class ListenerTest
     public function reportsAnActiveHandlerFailureAfterShutdownStarts(): void
     {
         timeout(sec(10), static fn() => async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
             /** @var Deferred<null> */
@@ -238,7 +237,7 @@ final class ListenerTest
                 dispatcher: new Dispatcher([$onStopping, $onFailure]),
             );
             $serving = $group->task($listener->run(...));
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -257,7 +256,7 @@ final class ListenerTest
     public function skipsReportingAHandshakeInterruptedByShutdown(): void
     {
         timeout(sec(1), static fn() => async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
             /** @var Deferred<null> */
@@ -276,7 +275,7 @@ final class ListenerTest
                 tls: new ServerTls(new Certificate(__DIR__)),
             );
             $serving = $group->task($listener->run(...));
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $accepted->await();
@@ -295,7 +294,7 @@ final class ListenerTest
     public function reportsAHandshakeErrorAfterTheListenerCloses(): void
     {
         timeout(sec(1), static fn() => async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
             /** @var Deferred<\Throwable> */
@@ -315,7 +314,7 @@ final class ListenerTest
                 dispatcher: new Dispatcher([$onAccepted, $onFailure]),
                 tls: new ServerTls(new Certificate(__DIR__)),
             );
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
             $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
             $serving = $group->task($listener->run(...));
 
@@ -340,7 +339,7 @@ final class ListenerTest
 
         try {
             timeout(sec(2), static fn() => async(static function (Group $group) {
-                $socket = listen('127.0.0.1', 0);
+                $socket = SocketListener::listen('127.0.0.1', 0);
                 $address = $socket->address;
                 \assert($address instanceof InetAddress);
                 /** @var Deferred<null> */
@@ -362,7 +361,7 @@ final class ListenerTest
                     dispatcher: new Dispatcher([$onClosed]),
                 );
                 $serving = $group->task($listener->run(...));
-                $client = connect('127.0.0.1', $address->port);
+                $client = Socket::connect('127.0.0.1', $address->port);
 
                 try {
                     $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
@@ -393,7 +392,7 @@ final class ListenerTest
             }
         };
         $run = static fn() => timeout(sec(2), static fn() => async(static function (Group $group) {
-            $socket = listen('127.0.0.1', 0);
+            $socket = SocketListener::listen('127.0.0.1', 0);
             $address = $socket->address;
             \assert($address instanceof InetAddress);
             $listener = self::listener(
@@ -402,7 +401,7 @@ final class ListenerTest
                 config: new Config(0, idleTimeout: sec(0), writeTimeout: sec(0)),
             );
             $serving = $group->task($listener->run(...));
-            $client = connect('127.0.0.1', $address->port);
+            $client = Socket::connect('127.0.0.1', $address->port);
 
             try {
                 $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");

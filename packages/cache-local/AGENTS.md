@@ -36,7 +36,7 @@ The in-process implementation of `Thesis\Cache` owns the async and 64-bit requir
   fiber to finish loading the same key. Otherwise a load could restore a stale value for a whole TTL.
   Cancellation while waiting skips the write. Rejected: shielding writes inside the cache would make an
   unbounded wait uncancellable. The caller can use `shield()`.
-- `Cache\Local` uses one `KeyedMutex`. On every miss, reread the entry inside `synchronizedKey()` before
+- `Cache\Local` uses one `KeyedMutex`. On every miss, reread the entry inside `$this->mutex->synchronized()` before
   computing. Another caller may have filled the key while this one waited.
   `set()` and `delete()` use `isLocked()` to skip the lock on a free key. A key reserved for a waiter
   still counts as locked. Nothing may suspend between the check and completing a direct update.

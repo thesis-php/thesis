@@ -15,10 +15,10 @@ use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StringReader;
+use Thesis\Net\Socket;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Http\thrown;
-use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -44,7 +44,7 @@ final class HeadReaderTest
     public function yieldsOnceForEachKeepAliveHeadFromASocket(): void
     {
         async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $wire = "GET /next HTTP/1.1\r\nHost: example.test\r\n\r\n";
             $buffer = new Buffer();
             $buffer->write($wire);
@@ -65,7 +65,7 @@ final class HeadReaderTest
 
     public function yieldsBeforeStartingASocketReadWithoutADeadlineQueue(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $reader = new HeadReader(new Buffer(), $socket, new Config(0), 'http', null);
         $reading = new \Fiber(static fn() => $reader->read(true));
         $reading->start();

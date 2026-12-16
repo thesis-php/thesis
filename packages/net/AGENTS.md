@@ -64,7 +64,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - `Server::awaitClose()` wakes on close even when nobody is accepting. A server can stop listening while all
   its connection permits are in use.
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
-  `getaddrinfo()`. `connect()` resolves through a `HostResolver`, `listen()` takes IP addresses only.
+  `getaddrinfo()`. `Socket::connect()` resolves through a `HostResolver`, `Server::listen()` takes IP addresses only.
 - A second connection to a peer uses the selected IP and port and keeps the original TLS host name. For Unix,
   prefer an absolute address reported by the kernel. When the bound name is relative, use the original dial
   path, made absolute before the first wait since the working directory can change before the next connection.
@@ -76,6 +76,8 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   PHP streams omit the IPv6 scope ID from a datagram's sender address. UDP supports peers reachable without a zone ID.
 
 ## Decisions
+
+- Use named constructors for sockets and listeners. Separate functions would duplicate the same contracts.
 
 - Allocate the write mutex only on the first write that can suspend or on half-close. A prototype using
   `Mutex::acquire()` instead of a flag and a channel took 1584 ns instead of 1378 ns for a 64-byte Unix
@@ -102,15 +104,15 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 - Serialize DNS cache fills by the normalized cache key and check expiry again after acquiring the lock.
   Each lookup runs in its caller. After cancellation, an error or an uncacheable answer, the next waiter retries.
   Rejected: a shared background query. It would need a separate owner so cancelling one caller could leave it running.
-- Internationalized names go through `Internal\asciiHost()` (UTS #46, ext-intl) in both the resolver and `connect()`:
+- The resolver and `Socket::connect()` use `Internal\asciiHost()` (UTS #46, ext-intl) for internationalized names.
   DNS and certificates know only the ASCII form, so the TLS peer name must be that form too.
-- `connect()` tries IPv6 first and has no connect timeout of its own: Happy Eyeballs makes a dead family cost 250 ms,
-  not a timeout per address, and the caller bounds the whole call with `timeout()`.
+- `Socket::connect()` tries IPv6 first and has no timeout of its own. Happy Eyeballs limits the delay from a dead
+  family to 250 ms instead of a timeout per address. The caller bounds the whole call with `timeout()`.
 - Capture the absolute Unix socket path and its filesystem device and inode at bind time. Before closing the stream,
   compare a fresh `lstat()` to skip a path already replaced. Bind and identity capture are separate operations,
   as are the identity check and unlink. Processes sharing a path must serialize replacement with bind and close.
 - A numeric IPv6 host uses its unbracketed form as the default TLS peer name. Brackets belong to the endpoint syntax.
-- `listen()` leaves `IPV6_V6ONLY` to the OS: `::` is dual-stack on Linux by default, which is what a server wants.
+- `Server::listen()` leaves `IPV6_V6ONLY` to the OS so `::` accepts IPv4 and IPv6 on Linux by default.
   `noDelay` is on by default, and the backlog is 511, as in nginx.
 - `InetAddress::fromString()` requires brackets around IPv6 so the address and port are distinct. The internal parser
   splits PHP stream names at the last colon so it can also read unbracketed IPv6 names returned by PHP.
@@ -121,7 +123,7 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `Internal\Dns\Response` and `DnsResolver::MAX_TTL` are seconds as on the wire, the timeout of
   `Internal\Dns\SystemConfig` is seconds as in resolv.conf. They become a `Duration` where they leave it
   (`sec($ttl)`); every other time inside is int nanoseconds (`Server` backoff, `TcpRace::ATTEMPT_DELAY`).
-- `Socket` is a final class, not an interface: protocol tests use `socketPair()`, decorators wrap `Reader`/`Writer`.
+- `Socket` is a final class, not an interface: protocol tests use `Socket::pair()`, decorators wrap `Reader`/`Writer`.
 - `enableTls()` is explicit and `accept()` does no handshake: a slow client must not stall the accept loop,
   and plaintext-first protocols need the upgrade anyway.
 - TLS context options that are the defaults of PHP are not set: compression is off (`disable_compression`),
@@ -147,14 +149,14 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
 
 - Real sockets over loopback, real time: keep delays at 10–50 ms. `tests/FakeDns.php` is a name server
   (UDP and TCP on one port) answering from `Zone`s, run in daemons of the test's group.
-- A port is taken with `listen(..., 0)` in the protocol and on the address it is used on, never found free
+- A port is taken with `Server::listen(..., 0)` in the protocol and on the address it is used on, never found free
   elsewhere and reused: a port the OS picked for UDP or for another address may be held on this one by a TCP
   connection of another test (the same ephemeral range), and the listen fails with "Address in use" now and then.
   `FakeDns` listens on TCP first and binds UDP to its port, trying another port if a UDP socket holds it.
 - A connection that hangs is a listener with `backlog: 1` and a full accept queue: Linux drops the SYNs.
 - Certificates are generated per process by `certificate()` in `tests/helpers.php`: self-signed CAs valid for
   their name, `localhost` and both loopback IP addresses.
-- Keep both ends of a `socketPair()` or `tcpPair()` in variables: an end that goes out of scope closes,
+- Keep both ends of a `Socket::pair()` or `tcpPair()` in variables: an end that goes out of scope closes,
   and the other sees EOF.
 - ClientTls and ServerTls cannot stop at TLS 1.2, so the tests of TLS 1.2 (ciphers, the cipher order, the minimum
   versions) talk to a peer of plain PHP streams in `TlsTest`, polled with `delay()`: a blocking accept or handshake

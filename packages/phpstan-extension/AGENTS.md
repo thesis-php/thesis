@@ -40,7 +40,8 @@ How to use it is in `README.md`.
 - `map()` gives every key the same `R` of the PHPDoc: `$fn` is one callable, its return type for each item
   is not known. Rejected: inferring `$fn` per item type, PHPStan has no API for it.
 - Nothing for the functions whose generics are already precise: `race()` (the union of the template),
-  `timeout()`, `timeoutOr()`, `async()`, `shield()`, `synchronized()`, `Group::task()`.
+  `timeout()`, `timeoutOr()`, `async()`, `shield()`, `Group::task()`, `Semaphore::synchronized()` and
+  `KeyedSemaphore::synchronized()`.
   Nothing for `some()`: the best honest type is its PHPDoc, a shape or a list would lie about the order.
 - PHPStan infers `mixed` for `Thesis\Time\ZERO_DURATION` declared with `define()`. Resolve the constant name in the
   caller's scope so imports work and an unrelated `ZERO_DURATION` keeps its own type.

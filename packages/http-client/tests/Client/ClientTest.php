@@ -24,13 +24,13 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Certificate;
 use Thesis\Net\ClientTls;
+use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
+use Thesis\Net\Socket;
 use Time\Duration;
 use Uri\Rfc3986\Uri;
 use function Thesis\Async\async;
 use function Thesis\Async\timeout;
-use function Thesis\Net\listen;
-use function Thesis\Net\socketPair;
 use const Thesis\Http\EMPTY_BODY;
 
 #[Test]
@@ -67,8 +67,8 @@ final class ClientTest
 
     public function anUnrequestedProtocolSwitchClosesTheSocketAndReleasesItsSlot(): void
     {
-        [$first, $peer] = socketPair();
-        [$second, $other] = socketPair();
+        [$first, $peer] = Socket::pair();
+        [$second, $other] = Socket::pair();
         $peer->write("HTTP/1.1 101 Switching Protocols\r\n\r\n");
         $other->write("HTTP/1.1 204 No Content\r\n\r\n");
         $sockets = [$first, $second];
@@ -100,7 +100,7 @@ final class ClientTest
     public function followsARelativeRedirectAndReadsCompressedJsonOnOneSlot(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $group->task(static function () use ($peer) {
                 $buffer = new Buffer();
                 $buffer->fillUntil($peer, "\r\n\r\n");
@@ -167,7 +167,7 @@ final class ClientTest
     public function equivalentHostsShareTheConnectorAndRedirectOrigin(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $group->task(static function () use ($peer) {
                 $buffer = new Buffer();
                 $buffer->fillUntil($peer, "\r\n\r\n");
@@ -197,7 +197,7 @@ final class ClientTest
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
             $opened = 0;
             $client = new Client(connector: static function () use ($group, &$opened) {
-                [$socket, $peer] = socketPair();
+                [$socket, $peer] = Socket::pair();
                 $id = ++$opened;
                 $group->daemon(static function () use ($peer, $id) {
                     $buffer = new Buffer();
@@ -345,7 +345,7 @@ final class ClientTest
     public function decodedOverflowReleasesTheSlotAndExplicitEncodingReturnsWireBytes(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $compressed = gzcompress('long');
             \assert($compressed !== false);
             $group->task(static function () use ($peer, $compressed) {
@@ -372,8 +372,8 @@ final class ClientTest
 
     public function deadlinesCancelAQueuedRequestAndAnIncompleteDownload(): void
     {
-        [$first, $peer] = socketPair();
-        [$second, $other] = socketPair();
+        [$first, $peer] = Socket::pair();
+        [$second, $other] = Socket::pair();
         $peer->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nx");
         $other->write("HTTP/1.1 204 No Content\r\n\r\n");
         $sockets = [$first, $second];
@@ -392,8 +392,8 @@ final class ClientTest
 
     public function cancellingAnUploadClosesItsReaderAndReleasesTheSlot(): void
     {
-        [$first, $peer] = socketPair();
-        [$second, $other] = socketPair();
+        [$first, $peer] = Socket::pair();
+        [$second, $other] = Socket::pair();
         $other->write("HTTP/1.1 204 No Content\r\n\r\n");
         $sockets = [$first, $second];
         $client = new Client(config: new Config(maxConnectionsPerOrigin: 1), connector: static function () use (&$sockets) {
@@ -479,7 +479,7 @@ final class ClientTest
     public function derivedClientsShareTheSocketAndKeepTheirMiddlewareOrder(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $group->task(static function () use ($peer) {
                 foreach (['abcCdef', 'abcCde', 'cCde', 'cC'] as $order) {
                     $buffer = new Buffer();
@@ -538,8 +538,8 @@ final class ClientTest
     #[DataSet([false])]
     public function releasingAnUnreadResponseFreesTheOnlySlot(bool $close): void
     {
-        [$first, $peer] = socketPair();
-        [$second, $other] = socketPair();
+        [$first, $peer] = Socket::pair();
+        [$second, $other] = Socket::pair();
         $peer->write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n");
         $other->write("HTTP/1.1 204 No Content\r\n\r\n");
         $sockets = [$first, $second];
@@ -562,7 +562,7 @@ final class ClientTest
     public function reusesTheConnectionAfterEachMessageBoundary(): void
     {
         timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
-            $listener = listen('127.0.0.1', 0);
+            $listener = Server::listen('127.0.0.1', 0);
             $group->task(static function () use ($listener) {
                 $peer = $listener->accept() ?? throw new \LogicException();
 
@@ -622,7 +622,7 @@ final class ClientTest
     public function repeatsAFailedReadAndKeepsEofAfterAConnectionDelimitedBody(): void
     {
         foreach ([true, false] as $truncated) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $framing = $truncated ? "Content-Length: 2\r\n" : '';
             $peer->write("HTTP/1.1 200 OK\r\n{$framing}\r\na");
             $peer->closeWrite();
@@ -646,7 +646,7 @@ final class ClientTest
     public function keepsAnUnreadBodyExclusiveAndReplacesAnIdleConnectionClosedByThePeer(): void
     {
         timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
-            $listener = listen('127.0.0.1', 0);
+            $listener = Server::listen('127.0.0.1', 0);
             $group->task(static function () use ($listener) {
                 $first = $listener->accept() ?? throw new \LogicException();
                 new Buffer()->fillUntil($first, "\r\n\r\n");
@@ -675,7 +675,7 @@ final class ClientTest
 
     public function earlyFinalResponseStopsUpload(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $upload = new Chunks(static function () {
             yield 'first';
             \Thesis\Async\delay(Duration::fromSeconds(30));
@@ -696,7 +696,7 @@ final class ClientTest
     public function finishesAChunkedUploadBeforeReusingTheSocket(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $block = str_repeat('x', 8192);
             $trailer = str_repeat('a', 1024 * 1024) . str_repeat('b', 1024 * 1024);
             $group->task(static function () use ($peer, $block, $trailer) {
@@ -731,7 +731,7 @@ final class ClientTest
     public function earlyFinalResponseDuringAPartialWriteKeepsTheBodyReadable(): void
     {
         timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $head = "HTTP/1.1 413 Content Too Large\r\nContent-Length: 4\r\n\r\n";
             $group->task(static function () use ($peer, $head) {
                 $buffer = new Buffer();
@@ -767,7 +767,7 @@ final class ClientTest
         try {
             self::writeCertificate($file);
             timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) use ($file, $protocols) {
-                $listener = listen('127.0.0.1', 0);
+                $listener = Server::listen('127.0.0.1', 0);
                 $group->task(static function () use ($listener, $file, $protocols) {
                     $socket = $listener->accept() ?? throw new \LogicException();
                     $socket->enableTls(new ServerTls(certificate: new Certificate($file), alpnProtocols: $protocols));

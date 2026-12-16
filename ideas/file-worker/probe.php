@@ -13,7 +13,6 @@ use Thesis\Process;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
-use function Thesis\Async\synchronized;
 use function Thesis\Async\throwIfCancelled;
 use function Thesis\Time\ms;
 
@@ -31,7 +30,7 @@ final readonly class FileWorker
         $command = json_encode([$op, $id, $offset, $length, $pause], JSON_THROW_ON_ERROR) . "\n";
 
         // Once a command is sent, drain its complete reply before giving the socket to another fiber.
-        return synchronized($this->lock, fn() => shield(function () use ($command) {
+        return $this->lock->synchronized(fn() => shield(function () use ($command) {
             $this->socket->write($command);
             $header = $this->receive(5);
             $length = unpack('Nlength', substr($header, 1))['length'];

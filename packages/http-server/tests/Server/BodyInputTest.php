@@ -21,6 +21,7 @@ use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StringReader;
+use Thesis\Net\Socket;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\block;
@@ -28,7 +29,6 @@ use function Thesis\Async\now;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
 use function Thesis\Http\thrown;
-use function Thesis\Net\socketPair;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -94,7 +94,7 @@ final class BodyInputTest
 
     public function zeroIdleTimeoutUsesTheCancellableRead(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $peer->write('x');
         $input = new BodyInput(new Buffer(), $socket, sec(0), 1);
         $done = new Deferred();
@@ -115,7 +115,7 @@ final class BodyInputTest
 
     public function allowsTwoImmediateSocketReadsPerTick(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $peer->write('abc');
         $input = new BodyInput(new Buffer(), $socket, sec(1), 10);
         $bytes = '';
@@ -137,7 +137,7 @@ final class BodyInputTest
 
     public function cancelledProbeLeavesReadyBytesForAShieldedRead(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $input = new BodyInput(new Buffer(), $socket, sec(1), 1);
         $peer->write('x');
         $peer->closeWrite();

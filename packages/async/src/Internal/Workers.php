@@ -7,7 +7,6 @@ namespace Thesis\Async\Internal;
 use Thesis\Async\Group;
 use Thesis\Async\Mutex;
 use function Thesis\Async\async;
-use function Thesis\Async\synchronized;
 use function Thesis\Async\throwIfCancelled;
 
 /**
@@ -113,7 +112,7 @@ final class Workers
             return $this->pull();
         }
 
-        return synchronized($this->mutex, $this->pull(...));
+        return $this->mutex->synchronized($this->pull(...));
     }
 
     /**

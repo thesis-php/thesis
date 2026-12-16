@@ -9,7 +9,7 @@ use Thesis\Async\TaskCancelled;
 use Time\TimeException;
 
 /**
- * Turns a host name into IP addresses for {@see connect()}. An implementation must not block the event loop:
+ * Turns a host name into IP addresses for {@see Socket::connect()}. An implementation must not block the event loop:
  * `gethostbyname()` and `dns_get_record()` do.
  *
  * @api

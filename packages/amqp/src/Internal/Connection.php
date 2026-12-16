@@ -25,7 +25,6 @@ use Thesis\Io\IoException;
 use Thesis\Net\Socket;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
-use function Thesis\Async\synchronized;
 use function Thesis\Time\ms;
 
 /**
@@ -229,7 +228,7 @@ final class Connection
      */
     private function write(string $bytes): void
     {
-        synchronized($this->writeMutex, fn() => $this->writeBytes($bytes));
+        $this->writeMutex->synchronized(fn() => $this->writeBytes($bytes));
     }
 
     private function writeBytes(string $bytes): void
@@ -285,7 +284,7 @@ final class Connection
      */
     public function tryPublish(string $bytes, callable $ensureOpen): bool
     {
-        return synchronized($this->writeMutex, function () use ($bytes, $ensureOpen) {
+        return $this->writeMutex->synchronized(function () use ($bytes, $ensureOpen) {
             $ensureOpen();
 
             if ($this->blocked) {

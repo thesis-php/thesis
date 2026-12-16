@@ -7,7 +7,6 @@ namespace Thesis\Amqp;
 use Thesis\Net\InetAddress;
 use Thesis\Net\Server;
 use Time\Duration;
-use function Thesis\Net\listen;
 use const Thesis\Time\ZERO_DURATION;
 
 /**
@@ -17,7 +16,7 @@ final readonly class FakeServer
 {
     public static function listen(): self
     {
-        return new self(listen('127.0.0.1', 0));
+        return new self(Server::listen('127.0.0.1', 0));
     }
 
     private function __construct(

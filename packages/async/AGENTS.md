@@ -28,6 +28,7 @@
 - Each loop watcher returns a string ID unique across runs and registration types. Cancelling a stale ID is harmless.
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
 - Reject SIGKILL and SIGSTOP explicitly. The PHP 8.6.0 Linux build can report a successful subscription to either.
+- Keep signal functions in `signal.php`. On case-insensitive filesystems `signals.php` collides with `Signals.php`.
 - A signal trap keeps one pending delivery per number. A waiting receiver takes the signal directly.
   The trap releases its subscriptions when its callback exits.
 - Application signal handlers that call async must use onSignal(). Calling async
@@ -41,7 +42,7 @@
 
 - `Thesis\Async` contains the public functions split by topic, the event types
   in `Event`, `Group`, `Awaitable`, `Task`, `Service`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`,
-  `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue`, `SignalTrap` and `StreamWatcher`.
+  `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue`, `Signals` and `StreamWatcher`.
   It also provides `Mutex`, `Semaphore`, `KeyedMutex`, `KeyedSemaphore`, `Lock`, `Once` and `OnceCancelled`.
   The shared runtime lives in `Thesis\Async\Internal`. Keep channel-specific types under `Thesis\Async\Channel`.
   The public types are `Channel\SendResult` and `Channel\Closed`. Only the channel uses `Channel\Internal\Wait`.
@@ -234,16 +235,19 @@
 
 - `Mutex` extends `Semaphore` and `KeyedMutex` extends `KeyedSemaphore`. Each supplies one permit to the parent
   constructor. This lets every semaphore caller accept a mutex without a union type or a separate wrapper.
-  Keep `acquire()` final and use `@phpstan-sealed` to restrict each parent to its mutex in static analysis.
+  Keep `acquire()` and `synchronized()` final. Restrict each parent to its mutex with `@phpstan-sealed`.
 
 - `queue()` schedules a callback in the next ready batch. As with `onTimer()`, it can outlive its group.
   The owner cancels it when closing a resource it uses. A deferred check for buffered input needs no stream
   registration. A zero-delay timer would run during timer processing and change the order of callbacks.
   Clear the callback before invoking it so keeping the cancellation closure cannot retain its captures.
 
-- Store the keys held by synchronizedKey() in a PHP array. FiberLocal::with() restores the outer keys when the
-  callback returns or throws. Each nested acquisition of a different key copies the array. At 256 nested string
-  keys this used 2.77 MB of peak heap compared with 561 KB for a shared ArrayObject on PHP 8.6 aarch64.
+- Each semaphore owns its reentrancy state. Create the `FiberLocal` on the first `synchronized()` call so
+  callers that only use `acquire()` need no fiber map. Only nested calls in the same fiber reuse a permit.
+- Store the keys held by `KeyedSemaphore::synchronized()` in a PHP array. `FiberLocal::with()` restores the outer
+  keys when the callback returns or throws. Each nested acquisition of a different key copies the array.
+  At 256 nested string keys this used 2.77 MB of peak heap compared with 561 KB for a shared ArrayObject
+  on PHP 8.6 aarch64.
 
 - Compute Suspension::$id when a waiter table needs it. On PHP 8.6.0 aarch64, storing it in the constructor
   used 16 extra bytes per live suspension. In eight paired runs it saved about 1% on an already readable

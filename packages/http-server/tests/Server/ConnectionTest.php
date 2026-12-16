@@ -31,6 +31,7 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Io\StringReader;
 use Thesis\Io\Writer;
+use Thesis\Net\Socket;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -39,7 +40,6 @@ use function Thesis\Async\timeout;
 use function Thesis\Http\serverContext;
 use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
-use function Thesis\Net\socketPair;
 use function Thesis\Time\sec;
 
 #[Test]
@@ -47,7 +47,7 @@ final class ConnectionTest
 {
     public function closingAConnectionReleasesBothStreamsAndPreventsAnotherRead(): void
     {
-        [$input, $output] = socketPair();
+        [$input, $output] = Socket::pair();
         $connection = new Connection($input, $output, new Config('/test.sock'));
         Assert::true($connection->canAcceptNextRequest);
         $connection->close();
@@ -95,7 +95,7 @@ final class ConnectionTest
 
     public function stopsAnIdleConnectionAfterAHandlerFails(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $connection = new Connection($socket, new RecordingWriter(), new Config(0));
         $peer->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $expected = new \RuntimeException('Handler failed.');
@@ -109,7 +109,7 @@ final class ConnectionTest
 
     public function aStandaloneConnectionLeavesTheReadCallbackToItsCaller(): void
     {
-        [$socket, $peer] = socketPair();
+        [$socket, $peer] = Socket::pair();
         $output = new RecordingWriter();
         $connection = new Connection($socket, $output, new Config(0));
         $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
@@ -130,7 +130,7 @@ final class ConnectionTest
     public function probesForBufferedInputWithoutWaitingForPeerShutdown(): void
     {
         async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $output = new RecordingWriter();
             $connection = new Connection($socket, $output, new Config(0));
             $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
@@ -158,7 +158,7 @@ final class ConnectionTest
     {
         async(static function (Group $group) {
             $serving = $group->task(static function () use (&$serving) {
-                [$socket, $peer] = socketPair();
+                [$socket, $peer] = Socket::pair();
                 $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
                 $connection = new Connection($socket, new RecordingWriter(), new Config(0));
                 $connection->task = $serving;
@@ -179,7 +179,7 @@ final class ConnectionTest
     public function ignoresALocalCloseDuringADisconnectProbe(): void
     {
         async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $output = new RecordingWriter();
             $connection = new Connection($socket, $output, new Config(0));
             $peer->write("GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n");
@@ -202,7 +202,7 @@ final class ConnectionTest
     public function leavesAnInProgressReadWithTheRequestBody(): void
     {
         timeout(sec(5), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $output = new RecordingWriter();
             $connection = new Connection($socket, $output, new Config(0));
             /** @var Deferred<null> */
@@ -228,7 +228,7 @@ final class ConnectionTest
     public function preservesAPipelinedHeadFoundByTheDisconnectProbe(): void
     {
         timeout(sec(5), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $output = new RecordingWriter();
             /** @var Deferred<null> */
             $entered = new Deferred();
@@ -272,7 +272,7 @@ final class ConnectionTest
     public function keepsReadingBufferedRequestsAfterThePeerClosesItsWriteSide(): void
     {
         async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $output = new RecordingWriter();
             $connection = new Connection($socket, $output, new Config(0));
             $peer->write("GET /first HTTP/1.1\r\nHost: local\r\n\r\n"
@@ -301,7 +301,7 @@ final class ConnectionTest
     public function keepsWatchingTheSameSocketAcrossKeepAliveRequests(): void
     {
         timeout(sec(5), static fn() => async(static function (Group $group) {
-            [$socket, $peer] = socketPair();
+            [$socket, $peer] = Socket::pair();
             $connection = new Connection($socket, $socket, new Config(0));
             $handler = static function (Request $request) {
                 checkpoint();

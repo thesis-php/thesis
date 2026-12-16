@@ -32,7 +32,7 @@ final class DnsResolverTest
             Assert::instanceOf(thrown(static fn() => $resolver->resolve('db.test')), TaskCancelled::class);
 
             queue($group->cancelChildren(...));
-            $error = thrown(static fn() => connect('db.test', 80, resolver: $resolver));
+            $error = thrown(static fn() => Socket::connect('db.test', 80, resolver: $resolver));
             Assert::instanceOf($error, TaskCancelled::class);
         });
     }
@@ -44,7 +44,8 @@ final class DnsResolverTest
             timeout: Duration::fromSeconds(9_223_372_035, 999_999_999),
         );
         Assert::instanceOf(thrown(static fn() => $resolver->resolve('db.test')), TimeException::class);
-        Assert::instanceOf(thrown(static fn() => connect('db.test', 80, resolver: $resolver)), TimeException::class);
+        $error = thrown(static fn() => Socket::connect('db.test', 80, resolver: $resolver));
+        Assert::instanceOf($error, TimeException::class);
     }
 
     public function resolvesBothFamiliesIpv6First(): void

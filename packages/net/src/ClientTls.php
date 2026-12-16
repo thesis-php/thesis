@@ -13,7 +13,7 @@ final readonly class ClientTls
 {
     /**
      * @param ?non-empty-string $peerName the name the server certificate must be issued for, also sent as SNI.
-     *     The host passed to {@see connect()} by default
+     *     The host passed to {@see Socket::connect()} by default
      * @param bool $verifyPeer whether the certificate must be signed by a trusted CA. Without it TLS does not protect
      *     from an active attacker: prefer $caFile with a private CA, even in development
      * @param bool $verifyPeerName whether the certificate must be issued for $peerName

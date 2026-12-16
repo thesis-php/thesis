@@ -269,7 +269,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   response in the kernel send queue, even after idle close. When measuring memory, check the server's
   cgroup socket charge alongside PHP heap. Once all writes complete, no write deadline remains.
   See [slow readers and TCP send queues](performance.md#slow-readers-and-tcp-send-queues).
-- Rejected: exposing `TCP_NOTSENT_LOWAT` on `TcpEndpoint` and `Net\listen()` for the Arena workload.
+- Rejected: exposing `TCP_NOTSENT_LOWAT` on `TcpEndpoint` and `Net\Server::listen()` for the Arena workload.
   The Linux network namespace setting gave the same reduction in queued bytes. Revisit the API if
   listeners sharing a namespace need different thresholds.
 - For a positive body idle timeout, probe the socket before starting a timed read. Check cancellation before

@@ -178,8 +178,8 @@ should allow deadlock detection when only diagnostic timers remain. Both modes f
 Use `awaitShutdownSignal()` to wait for SIGINT or SIGTERM, or `awaitSignal(SIGUSR1, SIGUSR2)` to choose the signals.
 Both return the number received and release their subscriptions before returning.
 
-Use `trapSignals([SIGHUP, SIGTERM], $fn)` to keep catching signals while the callback works.
-The callback takes a `SignalTrap`. Call `$trap->receive()` for each delivery.
+Use `Signals::trap([SIGHUP, SIGTERM], $fn)` to keep catching signals while the callback works.
+The callback receives a `Signals` object. Call `$signals->receive()` for each delivery.
 Each distinct signal stays pending once, in arrival order. Leaving the callback releases the subscriptions,
 including on cancellation or failure.
 
@@ -263,9 +263,9 @@ or later caller runs the callback again. Use this option when interrupted work i
 
 ### Mutexes and semaphores
 
-Use `synchronized($mutex, $callback)` with a `Mutex` for exclusive access, or a
+Use `$mutex->synchronized($callback)` with a `Mutex` for exclusive access, or a
 `Semaphore($permits)` to allow several callers. For a limit per key use
-`synchronizedKey($semaphore, $key, $callback)` with a `KeyedMutex` or `KeyedSemaphore`.
+`$semaphore->synchronized($key, $callback)` with a `KeyedMutex` or `KeyedSemaphore`.
 The only subclasses PHPStan allows are `Mutex` for `Semaphore` and `KeyedMutex` for `KeyedSemaphore`.
 Each mutex sets the permit count to one.
 Nested calls on the same fiber can enter the same critical section. Children wait their turn.

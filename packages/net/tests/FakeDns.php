@@ -73,7 +73,7 @@ final class FakeDns
     private static function bind(): array
     {
         for ($attempt = 1;; ++$attempt) {
-            $tcp = listen('127.0.0.1', 0);
+            $tcp = Server::listen('127.0.0.1', 0);
             \assert($tcp->address instanceof InetAddress);
             $port = $tcp->address->port;
             \assert($port > 0);

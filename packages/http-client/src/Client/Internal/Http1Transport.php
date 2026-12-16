@@ -23,7 +23,6 @@ use Thesis\Net\Socket;
 use function Thesis\Async\async;
 use function Thesis\Http\Internal\Http1\encodeChunk;
 use function Thesis\Http\Internal\Http1\encodeLastChunk;
-use function Thesis\Net\connect;
 
 /**
  * @internal
@@ -48,7 +47,7 @@ final readonly class Http1Transport
         private Config $config,
         ?callable $connector,
     ) {
-        $this->connect = $connector === null ? connect(...) : $connector(...);
+        $this->connect = $connector === null ? Socket::connect(...) : $connector(...);
         $this->slots = new KeyedSemaphore($config->maxConnectionsPerOrigin);
         $this->pool = new ConnectionPool($config->maxIdleConnections);
     }
