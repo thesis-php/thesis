@@ -25,16 +25,6 @@ interface Cache
     public function get(string $key, mixed $default = null): mixed;
 
     /**
-     * Atomically removes and returns the value of $key, including null.
-     * Returns $default if the entry is missing or expired. Only one caller can take a given entry.
-     *
-     * @template D
-     * @param D $default
-     * @return V|D
-     */
-    public function take(string $key, mixed $default = null): mixed;
-
-    /**
      * Returns a cached value, including null, without changing its expiry.
      * On a miss, calls $compute with the original key, stores the result with $ttl and returns it.
      * A TTL callback runs once per successful computation, before storage. A hit skips both callbacks.

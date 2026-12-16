@@ -30,13 +30,6 @@ final class RecordingCache implements Cache
         return $this->hit ?? $default;
     }
 
-    public function take(string $key, mixed $default = null): mixed
-    {
-        $this->calls[] = ['take', $key, $default];
-
-        return $this->hit ?? $default;
-    }
-
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         $this->calls[] = ['getOrCompute', $key, $ttl];

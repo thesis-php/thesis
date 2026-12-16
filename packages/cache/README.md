@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-A cache contract for async PHP with on-demand loading and atomic take().
+A cache contract for async PHP with on-demand loading and configurable TTLs.
 <!-- #endregion description -->
 
 <!-- #region badges -->
@@ -52,7 +52,7 @@ It includes this package and protects against cache stampedes.
 
 Keys can be any string. A call to `set()` replaces the value and its expiry. Omit the TTL for no expiry.
 A zero or negative TTL deletes the key. Use `get()` to read a value without changing its expiry.
-Use `delete()` to invalidate it or `take()` to read and remove it in one atomic operation.
+Use `delete()` to invalidate it.
 
 ```php
 $missing = new \stdClass();
@@ -64,19 +64,8 @@ if ($user === $missing) {
 }
 ```
 
-Both `get()` and `take()` return the default for a missing or expired key. A stored `null` is a hit.
+`get()` returns the default for a missing or expired key. A stored `null` is a hit.
 Pass a distinct object as the default to distinguish it from a miss.
-
-## Taking a value
-
-Use `take()` when only one caller should receive a stored value. Two concurrent calls to `take()` cannot
-both return the same entry. With separate calls to `get()` and `delete()`, both callers could read it first.
-
-```php
-$messages->set('notice:42', 'Saved');
-$messages->take('notice:42'); // 'Saved'
-$messages->take('notice:42', default: ''); // ''
-```
 
 ## Loading values
 
@@ -134,8 +123,7 @@ Use values that survive a PHP serialization round trip. On a miss, `getOrCompute
 value to the TTL callback and returns that value. A hit restores the stored value, including `false`
 and `null`. The store still coordinates concurrent loads.
 
-A warning from `unserialize()` raises `UnexpectedValueException`. If restoring a value fails during
-`take()`, the store has already removed the entry.
+A warning from `unserialize()` raises `UnexpectedValueException`.
 
 ### Using another format
 

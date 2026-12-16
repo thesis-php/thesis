@@ -34,7 +34,6 @@ final class SerializedTest
 
         $store->hit = 'yes';
         Assert::true($cache->get('a'));
-        Assert::true($cache->take('a'));
         Assert::true($cache->getOrCompute('b', static fn() => false));
     }
 }

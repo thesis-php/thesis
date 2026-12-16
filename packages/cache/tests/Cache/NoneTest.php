@@ -23,16 +23,6 @@ final class NoneTest
         Assert::same($cache->get('b', 'default'), 'default');
     }
 
-    public function takeAlwaysReturnsTheDefault(): void
-    {
-        $cache = new None();
-        $cache->set('a', 'value');
-        $missing = new \stdClass();
-
-        Assert::same($cache->take('a', $missing), $missing);
-        Assert::null($cache->take('a'));
-    }
-
     public function computesEveryTimeWithTheOriginalKey(): void
     {
         $cache = new None();

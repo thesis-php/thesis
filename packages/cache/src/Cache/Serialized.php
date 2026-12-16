@@ -9,7 +9,6 @@ use Time\Duration;
 
 /**
  * Stores values in a string cache using the format defined by the subclass.
- * If deserialization fails in take(), the store has already removed the entry.
  *
  * @api
  * @template V = mixed
@@ -27,13 +26,6 @@ abstract readonly class Serialized implements Cache
     final public function get(string $key, mixed $default = null): mixed
     {
         $bytes = $this->cache->get($key);
-
-        return $bytes === null ? $default : $this->deserialize($bytes);
-    }
-
-    final public function take(string $key, mixed $default = null): mixed
-    {
-        $bytes = $this->cache->take($key);
 
         return $bytes === null ? $default : $this->deserialize($bytes);
     }

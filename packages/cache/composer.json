@@ -1,6 +1,6 @@
 {
     "name": "thesis/cache",
-    "description": "A cache contract for async PHP with on-demand loading and atomic take().",
+    "description": "A cache contract for async PHP with on-demand loading and configurable TTLs.",
     "keywords": [
         "php",
         "cache",

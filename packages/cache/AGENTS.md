@@ -7,9 +7,7 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 - A TTL is `?Time\Duration`: null keeps the entry, zero or negative deletes it (as in PSR-16).
   `getOrCompute()` accepts a TTL callback. Run it once per successful computation, even in `Cache\None`.
   A hit skips both callbacks.
-- Use the default of `get()` and `take()` to distinguish a miss from a stored null. A cached null is a hit.
-- Each store implements `take()` atomically. Decorators must delegate it in one call. A separate `get()` and
-  `delete()` can return the same entry twice or delete a newer write.
+- Use the default of `get()` to distinguish a miss from a stored null. A cached null is a hit.
 
 ## Decisions
 
@@ -24,6 +22,8 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
   Rejected: a default in the constructor of the cache. The default belongs to the call site, and one cache
   is shared by callers that need different ones.
 - No `has()`: it races with other fibers, `get()` with a default answers the same question atomically.
+- Keep atomic read-and-remove out of the contract. No caller needs it, and every store would have to
+  guarantee that two callers cannot receive the same entry.
 - Keep `getOrCompute()` on `Cache` so callers can add a prefix or disable caching without changing interfaces.
   Each store documents which callers share a load and how writes interact with a pending load.
 - Rejected: a generic loading decorator. `Cache\Local` already coordinates its callers, and a local mutex
@@ -40,7 +40,6 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
 - `Cache\Serialized` keeps cache operations final so each format shares the same TTL and loading logic.
   Subclasses implement `serialize()` and `deserialize()`. Keep the computed value local to each call so
   the TTL callback and the caller get the original object. A computed null also skips decoding.
-  Decode only after the atomic `take()`. Restoring an entry on failure could overwrite a newer write.
 - Use `Cache\PhpSerialized` only with trusted stores. Catch `E_WARNING` around `unserialize()` because
   false is a valid value and PHP can return a value despite trailing bytes. A local handler keeps
   the cache contract free of runtime dependencies. Hooks must run synchronously because the temporary

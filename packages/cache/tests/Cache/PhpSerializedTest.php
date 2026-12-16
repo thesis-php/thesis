@@ -20,23 +20,17 @@ final class PhpSerializedTest
         $cache->set('a', 42, $ttl);
         $cache->delete('b');
         Assert::same($cache->get('c', 'missing'), 'missing');
-        Assert::same($cache->take('d', 'absent'), 'absent');
 
         $store->hit = serialize(42);
-        Assert::same($cache->get('e'), 42);
-        Assert::same($cache->take('f'), 42);
+        Assert::same($cache->get('d'), 42);
         $store->hit = serialize(null);
-        Assert::null($cache->get('g', 'missing'));
-        Assert::null($cache->take('h', 'missing'));
+        Assert::null($cache->get('e', 'missing'));
         Assert::same($store->calls, [
             ['set', 'a', serialize(42), $ttl],
             ['delete', 'b'],
             ['get', 'c', null],
-            ['take', 'd', null],
+            ['get', 'd', null],
             ['get', 'e', null],
-            ['take', 'f', null],
-            ['get', 'g', null],
-            ['take', 'h', null],
         ]);
     }
 
@@ -115,19 +109,19 @@ final class PhpSerializedTest
         Assert::null($store->encoded);
     }
 
-    public function aDecodeFailureAfterTakeDoesNotRetry(): void
+    public function aDecodeFailurePreservesTheWarningAndRestoresTheHandler(): void
     {
         $store = new RecordingCache();
         $store->hit = 'broken';
         $cache = new PhpSerialized($store);
 
         $previous = get_error_handler();
-        $error = thrown(static fn() => $cache->take('a'));
+        $error = thrown(static fn() => $cache->get('a'));
         Assert::same(get_error_handler(), $previous);
         Assert::instanceOf($error, \UnexpectedValueException::class);
         $warning = $error->getPrevious();
         Assert::instanceOf($warning, \ErrorException::class);
         Assert::same($warning->getSeverity(), E_WARNING);
-        Assert::same($store->calls, [['take', 'a', null]]);
+        Assert::same($store->calls, [['get', 'a', null]]);
     }
 }

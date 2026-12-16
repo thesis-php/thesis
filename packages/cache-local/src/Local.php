@@ -166,32 +166,17 @@ final class Local implements Cache, \Countable
         }
     }
 
-    public function take(string $key, mixed $default = null): mixed
-    {
-        $entry = $this->extract($key);
-
-        return $entry === null || $entry->hasExpired() ? $default : $entry->value;
-    }
-
     public function delete(string $key): void
     {
-        $this->extract($key);
-    }
-
-    /**
-     * @return ?Entry<V>
-     */
-    private function extract(string $key): ?Entry
-    {
-        if ($this->mutex->isLocked($key)) {
-            return synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
+        if (!$this->mutex->isLocked($key)) {
+            $this->deleteEntry($key);
+        } else {
+            synchronizedKey($this->mutex, $key, fn() => $this->deleteEntry($key));
         }
-
-        return $this->deleteEntry($key);
     }
 
     /**
-     * @return ?Entry<V>
+     * @return ?Entry<V> keep the value alive until synchronizedKey() releases the lock
      */
     private function deleteEntry(string $key): ?Entry
     {

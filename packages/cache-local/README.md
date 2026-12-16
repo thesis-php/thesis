@@ -60,13 +60,13 @@ $cache = new Cache\Local(capacity: 1000);
 $cache->set('locale:42', 'fr', ttl: minutes(5));
 
 $cache->get('locale:42', default: 'en'); // 'fr'
-$cache->take('locale:42'); // 'fr'
+$cache->delete('locale:42');
 $cache->get('locale:42', default: 'en'); // 'en'
 ```
 
 A write replaces both the value and its expiry. Omit the TTL to keep the value until replacement, deletion or eviction.
 A zero or negative TTL deletes the entry. A hit on `get()` or `getOrCompute()` marks the entry as recently used
-and keeps its original expiry. [`take()`](https://thesis-php.dev/cache/#taking-a-value) reads and removes it atomically.
+and keeps its original expiry.
 
 `Cache\Local` accepts any string as a key and keeps objects by reference. Expiry follows the async clock, including
 virtual time in tests. Expired entries are removed on access and swept on writes or when you call `count($cache)`.
@@ -92,8 +92,7 @@ the cache after its caller's deadline.
 
 After changing the source data, call `delete()` on the same `Cache\Local` used for reads.
 If another task is still loading the old value, deletion waits for it to finish and then removes it.
-`set()` and `take()` also wait for the load. If two tasks wait to take the same entry, the first gets the
-stored value and the second gets its default unless another write intervenes.
+`set()` also waits for the load.
 
 Cancellation while waiting for the key skips the write.
 Use `shield()` when a successful save must invalidate the cached value

@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'A cache contract for async PHP with on-demand loading and atomic take().',
+    description: 'A cache contract for async PHP with on-demand loading and configurable TTLs.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'cache', 'cache-interface', 'serialization'],

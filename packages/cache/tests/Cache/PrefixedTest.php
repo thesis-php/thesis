@@ -20,16 +20,13 @@ final class PrefixedTest
         $cache->set('1', 'user', $ttl);
         $value = $cache->get('2', 'missing');
         $cache->delete('3');
-        $taken = $cache->take('4', 'absent');
 
         Assert::same($cache->prefix, 'users:');
         Assert::same($value, 'missing');
-        Assert::same($taken, 'absent');
         Assert::same($store->calls, [
             ['set', 'users:1', 'user', $ttl],
             ['get', 'users:2', 'missing'],
             ['delete', 'users:3'],
-            ['take', 'users:4', 'absent'],
         ]);
     }
 
