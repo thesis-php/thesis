@@ -14,7 +14,8 @@ description: Synchronizes a worktree branch with local main when the user asks t
    the commit being replayed and the changes on main. Resolve it yourself when you can preserve
    both changes' intent. Stage the resolved paths and continue the rebase. If the intent is unclear
    or the two changes require incompatible behavior, leave the rebase paused and ask a focused
-   question naming the file and the decision. Verify each resolution with the relevant checks.
+   question naming the file and the decision. Check only the conflict resolutions, using `P=<name>`
+   for package checks. If the sync is conflict-free, skip builds and tests and verify it with Git alone.
 4. In the main worktree run `git merge --ff-only <branch>`. If another worktree advanced main
    in the meantime, rebase onto its new tip and retry. If main keeps moving, report the contention.
 5. Compare both branch commit IDs. Report the shared commit and, for each conflict, the file,

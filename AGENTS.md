@@ -89,14 +89,18 @@ Read each applicable topic in `agents/` before starting the work it covers:
 ## Commands
 
 Use the runtime, tools and commands chosen by the project. Use installed skills for details of those tools.
-Everything runs in Docker through `make`. `P=<name>` narrows a command to one package. Use it while you work,
-the whole monorepo is for the final check.
+Everything runs in Docker through `make`.
 
+- Run only the checks relevant to your changes, including at the end of a task. Use `P=<name>` for each
+  package you changed. For prose alone, review the diff. A clean rebase or fast-forward needs only Git
+  verification. After a conflict, check only what you resolved.
+- Leave full monorepo runs to CI or the user's pre-push run. Run the full `make check` locally only on explicit request.
 - `make test P=async`, `make phpstan P=async`, `make fixer P=async`, `make rector P=async`
 - `make sync` after changing a manifest or `monorepo.php`
 - `make test` starts the services of `compose.yaml` (RabbitMQ) first (`make up`), `make down` stops them.
   An integration test fails without its service, it is never skipped: a skip hides a broken environment
-- `make check` runs the style, Rector, PHPStan, dependency and test checks. CI also checks generated files,
+- `make check P=async` runs style, Rector, PHPStan and tests for one package. It also runs `deps-analyze`
+  across the monorepo because it is fast. CI also checks generated files,
   compatibility, coverage and benchmarks. When asked to commit, include generated changes with their sources.
   The monorepo runs on PHP 8.6. A package that supports older PHP is also tested alone on each supported minor below 8.6
   (`PHP_VERSION=8.2 make test-alone P=time`).
