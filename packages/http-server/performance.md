@@ -6,15 +6,12 @@ comparisons, run `git show 55febc3e:packages/http-server/performance.md` from th
 
 ## What to measure next
 
-1. **CPU per request on changing inputs.** [ServerConnectionBench](benchmarks/ServerConnectionBench.php)
-   repeats one GET or one single-chunk POST. After the first request both reuse the parsed head.
-   Keep these controls and add a run that changes the path, query, incoming request ID and forwarded IP
-   on the same socket. Include fixed-length and chunked JSON, repeated fields and a large Cookie.
-   Count full parses. Compare [CPU per reply](#building-headers-when-requests-vary) at a fixed rate and saturation.
-2. **Socket CPU and scheduling.** Repeat the [read and write profile](#socket-reads-and-writes)
-   after the epoll and Async changes. Hold the rate per worker fixed and compare 16 and 1024 connections.
-   Count empty reads, poll registrations and time from readiness to task resumption. Separate kernel CPU,
-   time runnable and [client schedule lag](#worker-placement-in-latency-1m) before changing a checkpoint.
+1. **Full request parsing.** [ServerConnectionBench](benchmarks/ServerConnectionBench.php) reuses the
+   parsed head after the first request. Add [changing requests](#building-headers-when-requests-vary)
+   alongside it. Measure field parsing and `Headers` construction separately. Preserve both sets of checks.
+2. **Delays during warm-up.** With [1024 active sockets](#socket-reads-and-writes), vary the number
+   of requests per socket before timing. Correlate slow replies with poll batch size, queue length and
+   time to resume on the same request. Check [client schedule lag](#worker-placement-in-latency-1m) too.
 3. **Memory under load.** Measure [automatic GC](#cycle-collection-on-idle-http-connections) with
    many idle sockets and real handler allocations. For [slow downloads](#slow-readers-and-tcp-send-queues),
    compare total container memory, completed transfers and throughput with realistic round-trip times.
@@ -23,8 +20,8 @@ comparisons, run `git show 55febc3e:packages/http-server/performance.md` from th
 
 - Use `make bench P=http-server` for Tally instruction counts. In-memory exchanges omit the listener,
   socket waits and disconnect watcher. A change to the non-socket writer can dominate that benchmark.
-- For TCP, alternate base and candidate in both orders on the same host. Warm each worker, swap ports
-  and keep the client on separate CPUs. Record the revision, PHP build, JIT status, GC, CPU limits,
+- For TCP, alternate base and candidate in both orders on the same host. Warm all workers and sockets,
+  swap ports and keep the client on separate CPUs. Record the revision, PHP build, JIT status, GC, CPU limits,
   handler, framing, `TCP_NODELAY` and logging. A split write without `TCP_NODELAY` once added 40 ms.
 - Check status, length and payload. Report errors, reconnects, offered and completed rates, CPU per
   checked reply and p99. Compare changes within pairs. A median of ratios can differ from the ratio
@@ -60,23 +57,32 @@ still waiting for accept after five seconds on one Xeon core. Allow time for the
 
 ### Building headers when requests vary
 
-At `98c9a537`, `Headers` started appending each validated and trimmed value directly.
-Removing the temporary list and second loop saved 17% CPU for six fields. Against `8f6b4fa5`,
-12 alternating pairs saved 5.8% in `RequestHead::parse()` for a proxied GET and 4.5% for a JSON
-POST. A 3 KiB Cookie cut the GET gain to 1.5% (7/12 wins). Host alone leaves no fields to construct.
+At `98c9a537`, `Headers` started appending each validated and trimmed value directly. Removing
+the temporary list and second loop saved 17% CPU for six fields. In 12 pairs `RequestHead::parse()`
+saved 5.8% for a proxied GET and 4.5% for a JSON POST. A 3 KiB Cookie cut the GET gain to 1.5%
+(7/12 wins). Host alone leaves no fields to construct.
 
-A pinned PHP 8.6 worker with tracing JIT on Docker arm64 served routed GETs and POSTs over loopback.
-The client on a separate vCPU varied path, query, request ID, forwarded IP and JSON size, sent
-a 3 KiB Cookie every eighth request and checked status, JSON and echoed ID. Warm workers took
-turns in two series with reversed startup order.
+On Linux x86_64 we compared `faed180d` against `8f6b4fa5`. Only `Headers` changed in the code under test.
+The table shows median paired changes in server CPU per checked reply and how often CPU fell.
+One PHP 8.6 ZTS worker with tracing JIT and the loopback client ran on separate CPUs.
+Each sample used a fresh worker, 550 ms of warm-up and 1.2–1.54 s of measurement.
+Both mixes varied path, query, request ID, forwarded IP and JSON size, with a 3 KiB Cookie every
+eighth request. The second also used single-chunk POSTs and two `X-Tag` fields per request.
 
-| Load | Pairs saving CPU | Median paired change | Total server CPU / replies, before → after |
-| --- | ---: | ---: | ---: |
-| 64 connections at saturation, 360 ms samples | 45/64 | −3.7% | 34.29 → 33.29 µs |
-| 16 connections, 5120 requests scheduled at 10k/s | 31/48 | −3.4% | 56.43 → 55.31 µs |
+| Routed mix | 64 sockets at saturation | 16 sockets at 10k/s |
+| --- | ---: | ---: |
+| GET and fixed-length POST | −2.84% (8/8) | −1.56% (7/8) |
+| GET and both POST formats, repeated fields | −0.72% (8/8) | −0.10% (5/8) |
 
-This small handler saved about 1 µs per response. Expect a smaller fraction for CPU-heavy handlers.
-The samples were short, p99 varied widely and the traffic was synthetic.
+With 1024 sockets the second mix showed no consistent saving (+0.24% at saturation, +1.10% at 10k/s).
+After 2 s of warm-up the same mix saved 0.68% at saturation with 64 sockets (7/8) and under 0.02%
+at 10k/s with 1024 (4/8). Earlier short arm64 runs of the first mix saved 3.7% and 3.4%.
+
+In a control without Cookies we varied only one ignored `X-Tag` between two equal-length values
+on each socket. At saturation with 64 sockets, full parses rose from zero to 99.9% after warm-up.
+CPU rose in all six pairs at each load, from 22.66 to 35.81 µs/reply at saturation and from 45.20
+to 60.61 µs at 10k/s with 16 sockets. The [prototype](#changing-the-request-line-on-a-keep-alive-connection)
+that reused fields across paths would also miss on a changed field.
 
 ### Changing the request line on a keep-alive connection
 
@@ -136,16 +142,28 @@ Keep the wire checks and the ordinary `Headers` validation. Earlier shortcuts fa
 
 ### Socket reads and writes
 
-At `76461b5` on Linux x86_64, one pinned worker served 256 busy clients. Of about 2000 CPU
-samples per workload, `fwrite()` was the leaf in 44% of GET and 40% of chunked POST samples.
-`fread()` accounted for 5% and 4%, routing including the handler for 12% and 16%. Collecting a
-one-byte chunked body took 5.4%, including 1.8% in size parsing. PHP frames include kernel work.
-Trying `stream_socket_sendto()` first helped GET but raised mixed CPU by 3.25% and p99 in both pairs.
+At `faed180d` on Linux x86_64, `Socket::send()` appeared in 39% of CPU samples for a repeated GET
+with 256 busy sockets. For the [changing mix](#building-headers-when-requests-vary) with 64 busy
+sockets, 25% of samples included `RequestHead::parse()`, 20% `Socket::send()` and 5% `Socket::readAvailable()`.
+Each profile had 2048 samples including kernel work. An earlier `stream_socket_sendto()` trial
+helped GET but raised mixed CPU by 3.25% and p99 in both pairs.
 
-Paced traffic spends more time waiting. On M1 Pro at 75k GET/s two workers made about one epoll
-add/remove pair per reply. The saturated mix needed under 0.01. At 80k GET/s a separate probe
-saw 5.92 ms p99 from readiness to resume. TCP p99 was 9.51 ms on a different sample.
-Do not subtract these percentiles or treat the old counts as current.
+At 10k/s the changing mix averaged one empty read and one poll add/remove pair per reply with
+both 16 and 1024 sockets. At saturation with 64 sockets it averaged 0.002 of each.
+The same sequence of requests at 10k/s gave these medians over three runs after 1.536 s of
+warm-up on all sockets. Each run lasted 4.608 s. The client sent every 100 µs or added a
+random offset of 0–90 µs to each scheduled time. Latency starts at actual send.
+
+| Open / active sockets | CPU per reply, regular / random | p99, regular / random |
+| --- | ---: | ---: |
+| 16 / 16 | 66.4 / 64.9 µs | 61 / 89 µs |
+| 1024 / 16 | 71.3 / 67.5 µs | 63 / 96 µs |
+| 1024 / 1024 | 70.2 / 68.9 µs | 67 / 107 µs |
+
+Check successive windows before changing scheduling. With only 550 ms of warm-up and all 1024
+sockets active, median p99 over three runs fell from 1512 to 75, 72 and 67 µs across four
+1.536 s windows on the same connections. No GC ran. A separate probe saw long waits from
+readiness to task resumption in the first window. It did not establish the cause.
 
 - `72bc0e46` switched unbuffered epoll waits to edge notifications. At 15,625 GET/s on one
   x86_64 worker CPU fell from 53.65 to 35.79 µs/reply with 1024 connections and from 28.46
