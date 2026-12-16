@@ -26,6 +26,8 @@
 ## Decisions
 
 - The entry point is `Thesis\Process`. The exit status and exception belong to `Thesis\Process\`.
+- Return `Exited|Signaled` so PHPStan knows which integer is available after an `instanceof` check.
+  With two nullable properties, checking one for null tells PHPStan nothing about the other.
 
 - Rejected: a SIGCHLD trap per child. Exiting one worker in a pool of eight resumed all eight watcher fibers.
   One trap per group still woke unrelated pools.

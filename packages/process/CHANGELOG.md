@@ -10,4 +10,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Start a Unix worker with `Thesis\Process::start()` in a `Thesis\Async\Group` with inherited stdio and extra descriptors for IPC.
-- Send a signal with `Process::signal()` and get the exit code or terminating signal with `Process::awaitExit()`.
+- Send a signal with `Process::signal()`. `Process::awaitExit()` returns `Exited` with the exit code
+  or `Signaled` with the terminating signal.

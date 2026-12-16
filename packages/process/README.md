@@ -37,6 +37,8 @@ Use an extra descriptor for the worker protocol so that logs can still go to std
 use Thesis\Async\Group;
 use Thesis\Io\Stream;
 use Thesis\Process;
+use Thesis\Process\Exited;
+use Thesis\Process\Signaled;
 use function Thesis\Async\async;
 
 $status = async(static function (Group $group) {
@@ -59,6 +61,11 @@ $status = async(static function (Group $group) {
 
     return $worker->awaitExit();
 });
+
+echo match (true) {
+    $status instanceof Exited => "Worker exited with code {$status->code}.\n",
+    $status instanceof Signaled => "Signal {$status->signal} terminated the worker.\n",
+};
 ```
 
 The parent uses `thesis/io` for its non-blocking connection. In `worker.php`:
@@ -79,7 +86,9 @@ streams. Other open descriptors above 2 are redirected to `/dev/null` so a sibli
 Launch needs a readable `/dev/fd` or `/proc/self/fd` and a spare descriptor for each mapping until spawn completes.
 
 Use `$worker->pid` for logging and `$worker->signal(SIGTERM)` to request shutdown.
-`awaitExit()` returns the same exit status to every waiter. A normal exit sets `$status->code`,
-including zero. A signal sets `$status->signal`. Cancelling a wait leaves the child running
-under its group. For a graceful pool shutdown, send the workers their shutdown message and
-wait for them before leaving the group.
+`awaitExit()` returns the same object to every waiter. A normal exit returns `Exited`, even when the
+exit code is nonzero. A signal that terminates the worker returns `Signaled`. For example, `exit(143)`
+produces `new Exited(143)`, while termination by `SIGTERM` produces `new Signaled(SIGTERM)`.
+
+Cancelling a wait leaves the child running under its group. For a graceful pool shutdown,
+send the workers their shutdown message and wait for them before leaving the group.

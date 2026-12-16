@@ -10,6 +10,7 @@ use Thesis\Async\Group;
 use Thesis\Async\Mutex;
 use Thesis\Io\Stream;
 use Thesis\Process;
+use Thesis\Process\Exited;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\shield;
@@ -156,7 +157,8 @@ try {
         } finally {
             $socket->close();
         }
-        check($process->awaitExit()->code === 0, 'Worker failed to exit cleanly');
+        $status = $process->awaitExit();
+        check($status instanceof Exited && $status->code === 0, 'Worker failed to exit cleanly');
     });
 } finally {
     if (file_exists($path . '.next')) {

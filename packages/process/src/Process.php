@@ -8,9 +8,10 @@ use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
-use Thesis\Process\ExitStatus;
+use Thesis\Process\Exited;
 use Thesis\Process\Internal\Descriptors;
 use Thesis\Process\ProcessException;
+use Thesis\Process\Signaled;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\onSignal;
 use function Thesis\Async\shield;
@@ -138,7 +139,7 @@ final class Process
     private mixed $handle;
 
     /**
-     * @var Deferred<ExitStatus|ProcessException>
+     * @var Deferred<Exited|Signaled|ProcessException>
      */
     private readonly Deferred $exit;
 
@@ -161,7 +162,7 @@ final class Process
      * @throws ProcessException if another wait consumed the exit status
      * @throws Cancelled if the caller is cancelled, even when the child has exited
      */
-    public function awaitExit(): ExitStatus
+    public function awaitExit(): Exited|Signaled
     {
         $status = $this->exit->await();
 
@@ -243,7 +244,7 @@ final class Process
         }
 
         $this->exit->complete($status['signaled']
-            ? new ExitStatus(code: null, signal: $status['termsig'])
-            : new ExitStatus(code: $status['exitcode'], signal: null));
+            ? new Signaled($status['termsig'])
+            : new Exited($status['exitcode']));
     }
 }

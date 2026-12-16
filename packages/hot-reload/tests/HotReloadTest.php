@@ -10,6 +10,7 @@ use Thesis\Async\Group;
 use Thesis\Io\Buffer;
 use Thesis\Io\Stream;
 use Thesis\Process;
+use Thesis\Process\Exited;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\timeout;
@@ -128,7 +129,7 @@ final class HotReloadTest
                 $supervisor->signal(SIGINT);
                 $stream->write('!');
                 Assert::string(timeout(sec(5), $readLine))->matchesRegex('/^Process \d+ exited with code 0\.$/');
-                Assert::same(timeout(sec(5), $supervisor->awaitExit(...))->code, 0);
+                Assert::equals(timeout(sec(5), $supervisor->awaitExit(...)), new Exited(0));
             },
         );
     }
@@ -326,7 +327,7 @@ final class HotReloadTest
                 Assert::same(timeout(sec(5), $readLine), "Supervisor {$supervisor->pid} is listening for SIGHUP.");
                 $test($readLine, $supervisor, $stream);
                 $supervisor->signal(SIGTERM);
-                Assert::same(timeout(sec(5), $supervisor->awaitExit(...))->code, 0);
+                Assert::equals(timeout(sec(5), $supervisor->awaitExit(...)), new Exited(0));
             } finally {
                 $stream->close();
             }

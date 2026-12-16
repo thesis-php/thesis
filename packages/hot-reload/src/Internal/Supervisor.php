@@ -8,7 +8,9 @@ use Thesis\Async\Channel;
 use Thesis\Async\Group;
 use Thesis\Io\Writer;
 use Thesis\Process;
+use Thesis\Process\Exited;
 use Thesis\Process\ProcessException;
+use Thesis\Process\Signaled;
 use function Thesis\Async\shield;
 use function Thesis\Async\timeoutOr;
 use function Thesis\Time\sec;
@@ -78,7 +80,10 @@ final class Supervisor
                 // Reporting the exit independently lets the same signal receiver survive every worker.
                 $group->task(function () use ($worker) {
                     $status = $worker->awaitExit();
-                    $result = $status->signal === null ? "code {$status->code}" : "signal {$status->signal}";
+                    $result = match (true) {
+                        $status instanceof Exited => "code {$status->code}",
+                        $status instanceof Signaled => "signal {$status->signal}",
+                    };
                     $this->log->write("Process {$worker->pid} exited with {$result}.\n");
                 });
             }
