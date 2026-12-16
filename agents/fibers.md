@@ -10,19 +10,17 @@ The model of tasks, scopes and cancellation is in `packages/async/README.md`.
   itself, a cycle, and a fiber suspended there outlives its last reference, with all it holds, until the cycle
   collector runs. Get the key again every time it is needed, in `finally` too. To test this, start a fiber
   that suspends inside the call, drop it and assert that its `\WeakReference` is null.
-- A fiber runs many tasks one after another (the pool of `Internal\Loop`): per-fiber state is gone when the code
-  that has set it ends, restored in `finally` as `Scope::run()` and `Context` do, never left for the end of the fiber.
-  `bindingInTaskDoesNotLeakIntoNextTaskInSameFiber` checks it for scoped values.
+- A worker fiber runs many tasks in succession. Restore the previous state in `finally` when the binding
+  ends, as `FiberLocal::with()` and `ScopedValue::with()` do. Waiting for the fiber to end can leak state
+  into the next task. See `previousValueIsRestoredWhenFnFails` and `restoresBindingAfterFailure`.
 - Since php/php-src#24134 (PHP 8.6 from RC4, the branches of 8.4 and 8.5 after 8.4.16 and 8.5.12), the cycle
-  collector does not free an object that holds a suspended fiber of a closure bound to it (php/php-src#25540).
-  Our code avoids the shape, but a task of the user may have it (`$this->wait->park()` in a method), and its wait
-  holds the event loop: `virtualTime()` releases the loop it drops (`Internal\Loop::release()`), so its descriptors
-  close even then (`loopLeftWithFiberOfBoundClosureReleasesWhatItHolds`). Delete the release and this rule once
-  a release of PHP has the fix: 8.6.0 does not.
-- A fiber suspended with a value (`\Fiber::suspend($object)`) keeps it where the cycle collector does not look
-  (PHP 8.6.0): a cycle through the fiber and that object is never freed, even after the caller has dropped
-  the value. Suspend without one: `Internal\ContinuationImpl::park()` leaves itself in `Internal\Loop::$parked`
-  instead, and `loopGoesAwayWithFiberLeftSuspended` checks it. Worth a report upstream.
+  collector can leave an object alive if it holds a suspended fiber whose closure is bound to that object
+  ([php/php-src#25540](https://github.com/php/php-src/issues/25540)). Avoid this cycle in worker closures.
+  User code can still create it, so release resources explicitly when their owner finishes.
+- On PHP 8.6.0, passing an object that references the current fiber to `\Fiber::suspend()` can keep the
+  cycle alive even after the caller discards the value. This also happens with a static closure
+  ([php/php-src#26320](https://github.com/php/php-src/issues/26320)). Suspend without a value as
+  `Internal\Suspension::suspend()` does. The suspension or `Internal\Loop::$parked` holds the waiting fiber.
 - Tests with randomized scheduling cannot rely on the order of work ready in the same tick.
   Compare sets (sort before comparing) or move the events to different times. A failure prints the seed
   for replay with `THESIS_SEED`. When a test needs FIFO, put `#[RandomizeSchedule]` only on methods

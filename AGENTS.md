@@ -31,6 +31,10 @@ From `thesis/async` 1.0 onward, breaking its API requires a major release.
 
 ## Where knowledge lives
 
+- When an external change would let us simplify a workaround, propose an issue in `thesis-php/thesis`
+  with the `upstream` label. Link the external issue or PR if available, say what to verify and what to change.
+  Keep the reason for the workaround next to the relevant rules. Check for duplicates before filing.
+  Run [check-upstream](skills/check-upstream/SKILL.md) only when asked to check outstanding issues.
 - When work completes part of a plan in `ideas/`, remove that part in the same change. Record decisions and
   their reasons in the relevant package or tool `AGENTS.md` or shared topic. Delete an empty draft and update
   links to it.
