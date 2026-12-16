@@ -21,7 +21,9 @@ use function Thesis\Async\now;
 final class SocketDeadlines
 {
     /**
-     * @var array<int, array{Duration, Socket}> keyed by operation, as writes on the same socket may overlap
+     * Writes on the same socket can overlap. Each has its own deadline.
+     *
+     * @var array<int, array{Duration, Socket, bool}> start, socket and whether the operation is a write
      */
     private array $waiting = [];
 
@@ -54,7 +56,7 @@ final class SocketDeadlines
             checkpoint();
         }
 
-        $key = $this->start($socket, now());
+        $key = $this->start($socket, now(), write: false);
 
         try {
             if ($contended) {
@@ -88,7 +90,7 @@ final class SocketDeadlines
         $key = null;
 
         try {
-            $key = $this->start($socket, $start);
+            $key = $this->start($socket, $start, write: true);
             $socket->write(substr($bytes, $sent));
         } catch (SocketClosed $error) {
             if (\array_key_exists($key, $this->waiting)) {
@@ -109,7 +111,7 @@ final class SocketDeadlines
         }
     }
 
-    private function start(Socket $socket, Duration $start): int
+    private function start(Socket $socket, Duration $start, bool $write): int
     {
         if (!$this->running) {
             $group = $this->group->get();
@@ -118,7 +120,7 @@ final class SocketDeadlines
             $this->running = true;
         }
 
-        $this->waiting[] = [$start, $socket];
+        $this->waiting[] = [$start, $socket, $write];
 
         return array_key_last($this->waiting);
     }
@@ -127,11 +129,12 @@ final class SocketDeadlines
     {
         try {
             while (($first = array_first($this->waiting)) !== null) {
-                $elapsed = now()->sub($first[0]);
+                [$start, $socket, $write] = $first;
+                $elapsed = now()->sub($start);
 
                 if ($elapsed < $this->timeout) {
                     // The oldest operation may finish while we sleep. Look up the oldest remaining operation on wake.
-                    unset($first);
+                    unset($first, $socket);
                     delay($this->timeout->sub($elapsed));
 
                     continue;
@@ -140,7 +143,12 @@ final class SocketDeadlines
                 /** @var int the queue still holds $first */
                 $key = array_key_first($this->waiting);
                 unset($this->waiting[$key]);
-                $first[1]->close();
+
+                if ($write) {
+                    $socket->abort();
+                } else {
+                    $socket->close();
+                }
             }
         } finally {
             $this->running = false;

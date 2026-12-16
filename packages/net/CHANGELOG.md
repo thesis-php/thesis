@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `Socket::abort()` closes a socket and requests a TCP reset to discard queued output when available.
+
 - `Socket::connectPeer()` opens another connection to the selected TCP or Unix peer without a DNS lookup.
 
 - `bindUdp()` opens a UDP socket to send and receive whole datagrams with IPv4 or IPv6 peers.

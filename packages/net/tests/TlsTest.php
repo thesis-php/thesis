@@ -310,6 +310,28 @@ final class TlsTest
         });
     }
 
+    public function abortResetsTheTransportDuringABlockedTlsWrite(): void
+    {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
+            [$client, $server] = tcpPair();
+            // TLS can report EOF for a truncated record. Check the TCP error below TLS.
+            $raw = rawSocket($client);
+            $handshake = $group->task(static fn() => $client->enableTls(self::trusting('server.test')));
+            $server->enableTls(self::server('server.test'));
+            $handshake->await();
+
+            $bytes = str_repeat('x', 16 * 1024 * 1024);
+            $write = $group->task(static fn() => thrown(static fn() => $server->write($bytes)));
+            delay(ms(20));
+            Assert::false($write->isDone);
+            $server->abort();
+
+            Assert::instanceOf($write->await(), SocketClosed::class);
+            Assert::same(socket_get_option($raw, SOL_SOCKET, SO_ERROR), SOCKET_ECONNRESET);
+            $client->close();
+        }));
+    }
+
     public function cancellingAFullWriteWithAPendingTlsRecordClosesTheSocket(): void
     {
         [$client, $server] = self::handshake(self::server('server.test'), self::trusting('server.test'));

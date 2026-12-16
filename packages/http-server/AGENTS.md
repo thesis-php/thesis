@@ -259,10 +259,19 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - The listener tracks socket operations with the same positive timeout in start order. A keep-alive read and
   a response write can share a timer when their timeouts match. Different durations need separate queues.
   Key each entry by operation: a second write can wait for the same socket while the first still owns it.
-  Expiry closes the socket. An expired idle read ends silently and an expired write throws `WriteFailed`.
+  Keep the operation kind in the queue. An expired idle read closes normally so the last response can
+  finish reaching the client. An expired write aborts the socket and throws `WriteFailed`.
   Timestamp a write before its immediate attempt. Queue only a write with bytes left, and close the socket
   if cancellation interrupts the rest after a partial write.
-  With a zero socket timeout, try the operation immediately. Expire it if it needs to wait.
+  With a zero socket timeout, try the operation immediately. Expire it if it needs to wait. Use `writeSome()`
+  for this probe because cancelling a partial `write()` closes the socket before the server can abort it.
+- A completed write means the transport took the bytes. A slow reader can leave the whole remaining
+  response in the kernel send queue, even after idle close. When measuring memory, check the server's
+  cgroup socket charge alongside PHP heap. Once all writes complete, no write deadline remains.
+  See [slow readers and TCP send queues](performance.md#slow-readers-and-tcp-send-queues).
+- Rejected: exposing `TCP_NOTSENT_LOWAT` on `TcpEndpoint` and `Net\listen()` for the Arena workload.
+  The Linux network namespace setting gave the same reduction in queued bytes. Revisit the API if
+  listeners sharing a namespace need different thresholds.
 - For a positive body idle timeout, probe the socket before starting a timed read. Check cancellation before
   consuming bytes. Limit immediate probes to two per connection per tick to keep short requests responsive.
 - Give other tasks a turn before reading each request head. For a keep-alive socket with an empty buffer and a shared

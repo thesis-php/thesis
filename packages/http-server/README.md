@@ -641,6 +641,23 @@ It starts with one second of allowance. Each received byte restores its share of
 up to one second in total. Handler pauses use no allowance. Exhausting it produces 408.
 Once response headers have been sent, a read failure closes the connection.
 
+#### Slow readers
+
+If a response write exceeds `writeTimeout`, the server closes the connection. On TCP, including HTTPS,
+it uses [ext-sockets](https://www.php.net/book.sockets) when available to request a reset and discard queued
+output. The client can still receive part of the response. An idle timeout after a completed write closes normally.
+
+When a client reads slowly, the kernel can accept the entire response before the client receives it.
+Once all writes have completed, `writeTimeout` no longer applies. If container memory grows while PHP memory
+stays flat, check `sock` in the server's [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)
+`memory.stat` for the size of the network buffers.
+
+If those buffers account for the growth, try `--sysctl net.ipv4.tcp_notsent_lowat=16384` with
+[`docker run`](https://docs.docker.com/reference/cli/docker/container/run/#sysctl) in an isolated network namespace.
+This [Linux setting](https://docs.kernel.org/networking/ip-sysctl.html) affects all TCP sockets in that namespace
+that use the default threshold. Writes can wait sooner and keep response data in PHP longer.
+The queue can exceed 16 KiB. Compare total memory and throughput under your usual network conditions.
+
 ### TLS and request expectations
 
 Pass a `Thesis\Net\ServerTls` configuration through the `tls` argument of `Config` to enable HTTPS.

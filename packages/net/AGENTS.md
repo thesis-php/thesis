@@ -81,8 +81,11 @@ and `Closer` interfaces. DNS messages use `Buffer` for encoding and decoding.
   `Mutex::acquire()` instead of a flag and a channel took 1584 ns instead of 1378 ns for a 64-byte Unix
   socket write and peer read with one writer, and 2702 ns instead of 2932 ns with two writers
   (nine runs on PHP 8.6.0 aarch64 without OPcache). The mutex owns the queue and cancellation during handover.
-- PHP streams, not ext-sockets: TLS exists only for streams. ext-sockets is optional, only to read `SO_ERROR`
-  of a failed connect (`Connector::socketError()`); a plain read reset has no message since PHP raises none.
+- Keep streams for TLS. Use optional ext-sockets to read `SO_ERROR` after a failed connect and set
+  `SO_LINGER` on TCP abort. A plain read reset has no message since PHP raises none.
+- Only `Socket::abort()` asks TCP to discard queued output. A normal close lets the kernel finish sending.
+  PHP cannot import an active TLS stream into ext-sockets. Disable crypto only at the point of abort,
+  with no further I/O or suspension before close. PHP 8.6 can return false even when the import then succeeds.
 - A DNS stub resolver of our own instead of `gethostbyname()`/`dns_get_record()` (they block the event loop).
   It lives here, not in a `dns` package: it needs sockets, and sockets need it. A UDP socket per query (random port).
   Owner names of answers are not checked (CNAME chains are trusted to the recursive server), so compression pointers

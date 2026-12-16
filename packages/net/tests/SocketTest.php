@@ -302,22 +302,26 @@ final class SocketTest
 
     public function throwsReadFailedOnReset(): void
     {
-        $server = listen('127.0.0.1', 0);
-        \assert($server->address instanceof InetAddress);
-        $client = stream_socket_client('tcp://' . $server->address);
-        \assert($client !== false);
-        $accepted = $server->accept();
-        \assert($accepted !== null);
-        $socket = socket_import_stream($client);
-        \assert($socket !== false);
-        // linger 0: close() sends RST instead of FIN
-        socket_set_option($socket, SOL_SOCKET, SO_LINGER, ['l_onoff' => 1, 'l_linger' => 0]);
-        socket_close($socket);
+        [$client, $accepted] = tcpPair();
+        $client->abort();
+        $client->abort();
+        Assert::true($client->isClosed);
         delay(ms(10));
         Expect::exception(ReadFailed::class)->withMessage('The connection is broken: reset by the peer or timed out.');
         @trigger_error('unrelated', E_USER_WARNING);
 
         $accepted->read(100);
+    }
+
+    public function abortClosesAUnixSocketNormally(): void
+    {
+        [$writer, $reader] = socketPair();
+        $writer->write('last');
+        $writer->abort();
+
+        Assert::true($writer->isClosed);
+        Assert::same($reader->read(4), 'last');
+        Assert::null($reader->read(1));
     }
 
     public function throwsSocketClosedAfterClose(): void

@@ -32,6 +32,8 @@ Install `thesis/http-server` to use the server.
 
 ### Fixed
 
+- When a response write times out, the server tries to discard queued TCP output if ext-sockets is available.
+
 - Return 400 as soon as a chunk size or trailer line ends with a bare LF.
 
 - Add Date to final HTTP/1 responses, distinguish malformed request framing from unsupported transfer codings,

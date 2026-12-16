@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Http\Server;
 
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Deferred;
@@ -19,6 +20,7 @@ use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
+use Thesis\Io\ReadFailed;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\Certificate;
 use Thesis\Net\ClientTls;
@@ -31,6 +33,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
+use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
 use function Thesis\Net\connect;
 use function Thesis\Net\listen;
@@ -390,9 +393,11 @@ final class ServerTest
         }));
     }
 
-    public function aClientThatStopsReadingExpiresAtTheWriteDeadline(): void
+    #[DataSet([20], 'queued deadline')]
+    #[DataSet([0], 'first wait')]
+    public function aClientThatStopsReadingExpiresAtTheWriteDeadline(int $milliseconds): void
     {
-        timeout(sec(2), static fn() => async(static function (Group $group) {
+        timeout(sec(2), static fn() => async(static function (Group $group) use ($milliseconds) {
             /** @var Deferred<\Throwable> */
             $failure = new Deferred();
             /** @var Deferred<Event\RequestEnded> */
@@ -404,7 +409,7 @@ final class ServerTest
                 $failure->complete($event->error);
             };
             $server = new Server(
-                config: new Config(0, idleTimeout: sec(5), writeTimeout: ms(20)),
+                config: new Config(0, idleTimeout: sec(5), writeTimeout: ms($milliseconds)),
                 handler: static fn() => new Response(body: str_repeat('x', 16 * 1024 * 1024)),
                 dispatcher: new Dispatcher([$observe, $onFinish]),
             );
@@ -422,6 +427,38 @@ final class ServerTest
                 Assert::same($finished->response?->status, Status::OK);
                 Assert::false($finished->isResponseWritten);
                 Assert::same('The response write did not complete in time.', $error->getMessage());
+
+                // Bytes already in the client's receive buffer arrive before the reset.
+                $reset = thrown(static fn() => new Buffer()->fill($client, 16 * 1024 * 1024));
+                Assert::instanceOf($reset, ReadFailed::class);
+            } finally {
+                $client->close();
+                $server->stop();
+            }
+        }));
+    }
+
+    public function idleExpiryAfterACompleteResponsePreservesEof(): void
+    {
+        timeout(sec(2), static fn() => async(static function (Group $group) {
+            $server = new Server(
+                config: new Config(0, idleTimeout: ms(20), writeTimeout: ms(20)),
+                handler: static fn() => new Response(body: 'done'),
+            );
+            $server->start($group);
+            $address = $server->address;
+            \assert($address instanceof InetAddress);
+            $client = connect('127.0.0.1', $address->port);
+
+            try {
+                $client->write("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+                $bytes = '';
+
+                while (($chunk = $client->read(1024)) !== null) {
+                    $bytes .= $chunk;
+                }
+
+                Assert::string($bytes)->endsWith("\r\n\r\ndone");
             } finally {
                 $client->close();
                 $server->stop();

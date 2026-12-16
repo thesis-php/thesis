@@ -99,7 +99,13 @@ Use these methods when you need to manage partial reads or writes.
 | `tryWrite($bytes)` | Returns the byte count immediately. Returns zero when busy or when TLS is in use. |
 
 On plaintext sockets, `closeWrite()` tells the peer you have finished sending and lets you read its reply.
-Use `close()` to release the local socket. Pending reads and writes then throw `SocketClosed`.
+Use `close()` to release the local socket and let TCP finish sending queued bytes.
+
+If a transfer fails and you want to discard queued output, call `abort()` while the socket is still open.
+On TCP, including TLS connections, it uses [ext-sockets](https://www.php.net/book.sockets) to request a reset.
+The peer can still read bytes it already received. Unix sockets and TCP sockets where a reset is unavailable
+close normally. Both `close()` and `abort()` interrupt pending reads and writes with `SocketClosed`.
+Calling either method again has no effect.
 
 To monitor a peer between messages, `awaitReadHangUp()` waits for possible shutdown and returns false on local close.
 Use `onReadHangUp($callback)` for a one-shot notification. Each socket allows one pending callback.

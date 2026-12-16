@@ -199,7 +199,15 @@ final class ResponseWriter implements Writer, Closer
         $written = ioTimeoutOr(
             limit: $this->timeout,
             body: function () use ($bytes) {
-                $this->output->write($bytes);
+                if ($this->output instanceof Socket) {
+                    // A cancelled write() can close the socket before we can discard queued output.
+                    do {
+                        $sent = $this->output->writeSome($bytes);
+                        $bytes = substr($bytes, $sent);
+                    } while ($bytes !== '');
+                } else {
+                    $this->output->write($bytes);
+                }
 
                 return true;
             },
@@ -207,6 +215,10 @@ final class ResponseWriter implements Writer, Closer
         );
 
         if (!$written) {
+            if ($this->output instanceof Socket) {
+                $this->output->abort();
+            }
+
             throw new WriteFailed('The response write did not complete in time.');
         }
     }

@@ -46,6 +46,7 @@ return new Manifest(
     ],
     requireDev: [
         new Dependency('ext-openssl'),
+        new Dependency('ext-sockets', purpose: 'Checks TCP resets after response write timeouts.'),
         new Dependency('ext-zlib', purpose: 'Encodes or decodes compressed HTTP bodies.'),
         new Dependency(
             name: 'amphp/http-server',

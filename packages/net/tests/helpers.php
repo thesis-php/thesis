@@ -98,12 +98,17 @@ function tcpPair(string $host = '127.0.0.1'): array
  */
 function noDelay(Socket $socket): bool
 {
+    return socket_get_option(rawSocket($socket), SOL_TCP, TCP_NODELAY) !== 0;
+}
+
+function rawSocket(Socket $socket): \Socket
+{
     $stream = \Closure::bind(static fn() => $socket->stream, null, Socket::class)();
     \assert(\is_resource($stream));
     $raw = socket_import_stream($stream);
     \assert($raw !== false);
 
-    return socket_get_option($raw, SOL_TCP, TCP_NODELAY) !== 0;
+    return $raw;
 }
 
 /**

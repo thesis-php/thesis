@@ -439,6 +439,38 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     }
 
     /**
+     * Closes the socket and asks TCP to discard queued output, including on TLS connections.
+     * The peer can still read bytes it has already received. Unix sockets and TCP sockets where
+     * a reset is unavailable close normally.
+     *
+     * Like {@see close()}, this has no effect on a socket that is already closed.
+     */
+    public function abort(): void
+    {
+        $stream = $this->stream;
+
+        try {
+            if ($stream === null || !$this->localAddress instanceof InetAddress
+                || !\function_exists('socket_import_stream') || !\function_exists('socket_set_option')) {
+                return;
+            }
+
+            if ($this->tls !== null) {
+                // PHP cannot import an active TLS stream. Never use the plaintext stream for I/O.
+                @stream_socket_enable_crypto($stream, enable: false);
+            }
+
+            $socket = @socket_import_stream($stream);
+
+            if ($socket !== false) {
+                @socket_set_option($socket, SOL_SOCKET, SO_LINGER, ['l_onoff' => 1, 'l_linger' => 0]);
+            }
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
      * Closes the socket immediately.
      */
     public function close(): void

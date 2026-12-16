@@ -569,6 +569,123 @@ Rejected: 32 and 64 KiB file reads. They reached 11,938 and 12,354 TLS replies/s
 8.46 ms with 64 KiB reads, against 6.24 ms with 16 KiB reads. An initial 64 KiB trial ended with
 an unexplained client EOF. All 24 samples in the subsequent four-way TLS comparison completed.
 
+#### Slow readers and TCP send queues
+
+The [Arena slow-read run](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7773297263)
+hit the 4 GiB container limit. On the Thesis bench host, a smaller run isolated the extra memory
+by letting the same clients finish reading while keeping their connections open.
+
+Build the [Arena entry at 910b368c](https://github.com/vudaltsov/HttpArena/tree/910b368c34e7ece4c56a8d59c1714dd13ee98392/frameworks/thesis-http-server)
+with its locked dependencies (`thesis/http-server` at `5ce2d565`).
+The test used Linux 7.0 x86_64 and PHP 8.6.0 NTS with tracing JIT, two workers on CPUs 0 and 1,
+Docker `--network none --memory=4g --memory-swap=4g --cpus=2`, and the entry's `bash start.sh`.
+Base image `php:8.6-nts-trixie@sha256:1b2162e5db69b83db6a8a13a2bc84dc5b84d1ddb7fd597b593cb4c1cbcff47f5`.
+The only server instrumentation was a dispatcher counting successful writes and closed connections
+and a task sampling memory in each worker. Run the client in a separate cgroup sharing the server's
+loopback interface. This keeps the client's receive buffers out of the server's memory figures.
+
+Each fresh connection fetched the same 300 KiB `/static/vendor.js` over HTTP/1.1.
+At 64, 128, 256 and 512 clients waiting to read, the server's cgroup v2 `memory.stat` reported
+11.5, 23, 46 and 92 MiB in `sock`. Each connection accounted for 184 KiB of socket memory.
+At 512 clients, read one byte per second for three seconds, sample, then drain and verify each body
+by SHA-256. The fast control read each response immediately. Each row below is a snapshot in MiB.
+The PHP column sums `memory_get_usage()` over both workers. The cgroup total includes socket
+memory and PHP allocations. The TCP column counts queued bytes from `/proc/net/tcp`.
+
+| 512 connections | PHP heap | TCP send queues | cgroup sock | cgroup memory.current | Writes complete |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast readers | 17.45 | 0 | 0 | 54.5 | 512 |
+| Slow readers | 17.45 | 90 | 92 | 147.5 | 512 |
+| Same slow readers after draining | 17.45 | 0 | 0 | 55.3 | 512 |
+| Slow, 100 ms write timeout | 17.40 | 90 | 92 | 145.7 | 512 |
+| Slow, `tcp_wmem` maximum 32 KiB | 25.65 | 25.25 | 26 | 87.7 | 0 |
+| Slow, `tcp_notsent_lowat` 16 KiB | 25.60 | 26.75 | 28 | 88.3 | 0 |
+
+Linux accepted the entire response in 16 KiB writes. By the time the client read three bytes,
+about 120 KiB per connection had reached the client's receive queue and 180 KiB remained on the server.
+In a separate 35-second run, all 512 connections reached `ConnectionClosed` after the 30-second idle
+timeout. All 512 sockets were still in FIN_WAIT1 with 92 MiB charged to the server. Draining released it.
+
+The last two rows changed only the isolated network namespace, one setting at a time
+(`net.ipv4.tcp_wmem=4096 16384 32768` or `net.ipv4.tcp_notsent_lowat=16384`).
+Both made writes wait and cost about 16 KiB more PHP heap per client. All 512 responses completed
+when the clients resumed reading in each run. These controls isolate the cost of queued output.
+They do not establish a production limit, the effect on throughput or a passing Arena verdict.
+
+#### TCP_NOTSENT_LOWAT on the listener
+
+The same Arena entry and PHP base image ran with ext-sockets in all variants. The probe changed
+only the installed copy of `thesis/net` at `52b5441d`. In `Server::create()` it imported each TCP
+listener after `stream_set_blocking()` and set [TCP_NOTSENT_LOWAT](https://docs.kernel.org/networking/ip-sysctl.html)
+once. The control skipped both steps. The network namespace kept its default of 4294967295.
+Separate IPv4 and IPv6 checks read back the configured value on accepted sockets on both Linux hosts.
+On PHP 8.6.0 the [option switch](https://github.com/php/php-src/blob/php-8.6.0/ext/sockets/sockets.c#L2190-L2316)
+treated option 25 as `SO_BINDTODEVICE` even at `SOL_TCP`. Passing the threshold as an integer to
+`socket_set_option()` raised a `TypeError`. The probe passed `pack('L', $bytes)` to supply the native unsigned value.
+
+In the two-worker slow reader test above, these are the server's MiB after three seconds at 512 clients.
+The threshold controls when TCP stops accepting writes. Queued bytes can exceed it.
+
+| Listener threshold | PHP heap | TCP send queues | cgroup sock | cgroup memory.current | cgroup memory.peak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Default | 17.38 | 90 | 92 | 146.0 | 152.3 |
+| 4 KiB | 25.57 | 26.75 | 28 | 88.5 | 96.8 |
+| 16 KiB | 25.57 | 26.75 | 28 | 88.6 | 96.6 |
+| 64 KiB | 24.10 | 32 | 34 | 93.2 | 100.7 |
+
+Each nonzero setting left all 512 writes waiting. All responses passed the size and SHA-256 checks
+when the clients resumed reading. A separate Docker run on Linux 7.0 aarch64 kept the 16 KiB case
+waiting past the 30-second write timeout. At 35 seconds all 512 writes had failed, all sockets were
+in FIN_WAIT1 and the socket charge was still 28 MiB. Each client received 177,664 of 307,200 body
+bytes before EOF. The socket charge dropped to zero after draining.
+
+For throughput on the x86_64 host, run one worker on CPU 0 without the observer. Use a fresh
+container per setting per round. Run `wrk -t4 -c32 -d4s --latency` on CPUs 3, 4, 6 and 7 after
+a one-second warm-up of each URL. The file was the same 300 KiB asset. The short GET was
+`/baseline11?a=1&b=1` over HTTP. The four orders in KiB were 0/16/64, 64/16/0, 16/0/64 and
+64/0/16, with 0 for the control. The table gives medians. Each RPS change compares runs within
+the same round. CPU comes from the server cgroup's `usage_usec` per completed response.
+
+| GET | KiB | RPS | Paired RPS change | CPU (µs) | p99 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| HTTP file | 0 | 2615 | | 382.68 | 13.225 |
+| HTTP file | 16 | 2624 | +0.35% | 381.34 | 13.050 |
+| HTTP file | 64 | 2606 | −0.39% | 384.06 | 13.315 |
+| HTTPS file | 0 | 1624 | | 616.61 | 20.320 |
+| HTTPS file | 16 | 1640 | +0.56% | 610.17 | 19.985 |
+| HTTPS file | 64 | 1643 | +1.35% | 609.37 | 20.390 |
+| Short | 0 | 65,078 | | 15.37 | 0.5055 |
+| Short | 16 | 65,210 | +0.22% | 15.34 | 0.5025 |
+| Short | 64 | 65,190 | +0.17% | 15.35 | 0.5025 |
+
+Across 3,413,825 timed requests wrk reported no socket errors or non-2xx/3xx responses.
+At 16 KiB the server used 39% less memory with slow readers. With fast readers every profile
+had runs on both sides of the control, ranging from −1.93% to +1.39% across all pairs at 16 KiB.
+This makes 16 KiB worth testing on a real network. Loopback leaves the effect of RTT and the
+full Arena connection count open.
+
+At 16 KiB, setting `net.ipv4.tcp_notsent_lowat` in the container's network namespace and setting
+`TCP_NOTSENT_LOWAT` on each listener both left 26.75 MiB queued and 28 MiB charged to sockets.
+The namespace setting reproduced the result without changing the server or requiring ext-sockets.
+The throughput comparison above tested only the listener setting.
+
+#### Aborting a timed-out write
+
+On PHP 8.6.0 and Linux 7.0.14 aarch64 in Docker, write 16 MiB through `SocketDeadlines` to a loopback
+peer that stops reading. Give the write 250 ms. Sample the server's send queue in `/proc/net/tcp` after
+50 ms and again 50 ms after `WriteFailed`, before the peer reads or closes. For the control, disable
+`socket_import_stream` to exercise the ordinary close on the same PHP build.
+
+| Transport | Close on expiry | Before (bytes) | After (bytes) | Server socket after expiry |
+| --- | --- | ---: | ---: | --- |
+| TCP | Ordinary | 2,506,240 | 2,506,241 | FIN_WAIT1 |
+| TCP | Reset | 2,506,240 | 0 | Gone |
+| TLS over TCP | Ordinary | 4,166,144 | 4,158,977 | FIN_WAIT1 |
+| TLS over TCP | Reset | 4,166,144 | 0 | Gone |
+
+The reset releases the queue of a failed write. The 300 KiB slow-reader case above completed every
+write with the default Linux settings, so it never reached this path.
+
 ### HTTP Arena H1 Baseline
 
 - Rejected: the raw string writer at `b2e389c` avoided allocating a reader for short
