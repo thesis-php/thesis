@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
-use Thesis\Http\Server\Config\AcceptorEndpoint;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Net\InetAddress;
@@ -22,10 +21,10 @@ final readonly class Config
     /**
      * The first configured endpoint.
      */
-    public TcpEndpoint|UnixEndpoint|AcceptorEndpoint $endpoint;
+    public TcpEndpoint|UnixEndpoint $endpoint;
 
     /**
-     * @var non-empty-list<TcpEndpoint|UnixEndpoint|AcceptorEndpoint>
+     * @var non-empty-list<TcpEndpoint|UnixEndpoint>
      */
     public array $endpoints;
 
@@ -42,9 +41,9 @@ final readonly class Config
     public Duration $shutdownTimeout;
 
     /**
-     * @param null|int<0, 65535>|non-empty-string|InetAddress|TcpEndpoint|UnixEndpoint|AcceptorEndpoint $endpoint
-     *     an IPv4 loopback port (zero lets the OS choose), an absolute Unix socket path, a TCP address in IP:port
-     *     or [IPv6]:port form, or a configured endpoint
+     * @param null|int<0, 65535>|non-empty-string|InetAddress|TcpEndpoint|UnixEndpoint $endpoint an IPv4 loopback port
+     *     (zero lets the OS choose), an absolute Unix socket path, a TCP address in IP:port or [IPv6]:port form,
+     *     or a configured endpoint
      * @param ?ServerTls $tls the TLS settings, or null to serve plaintext
      * @param positive-int $maxConnections connections served at the same time
      * @param positive-int|null $maxRequestsPerConnection requests allowed on one connection, or null for no limit
@@ -56,7 +55,7 @@ final readonly class Config
      * @param ?Duration $writeTimeout time to complete each write, defaults to 30 seconds
      * @param ?Duration $tlsHandshakeTimeout time to complete a TLS handshake, defaults to 10 seconds
      * @param ?Duration $shutdownTimeout time for active exchanges to finish after shutdown, defaults to 5 seconds
-     * @param list<TcpEndpoint|UnixEndpoint|AcceptorEndpoint> $endpoints endpoints in bind order instead of $endpoint
+     * @param list<TcpEndpoint|UnixEndpoint> $endpoints listening endpoints in bind order, used instead of $endpoint
      * @param non-negative-int $maxCodingLayers
      * @param positive-int|null $minBodyBytesPerSecond minimum transport rate during reads, or null to disable
      * @throws \ValueError if neither or both endpoint options are supplied
@@ -64,7 +63,7 @@ final readonly class Config
      * @throws \ValueError if an endpoint string is neither an absolute Unix path nor a valid TCP address
      */
     public function __construct(
-        null|int|string|InetAddress|TcpEndpoint|UnixEndpoint|AcceptorEndpoint $endpoint = null,
+        null|int|string|InetAddress|TcpEndpoint|UnixEndpoint $endpoint = null,
         public ?ServerTls $tls = null,
         public int $maxConnections = 1024,
         public ?int $maxRequestsPerConnection = null,
@@ -95,9 +94,7 @@ final readonly class Config
                     ? new UnixEndpoint($endpoint)
                     : new TcpEndpoint(InetAddress::fromString($endpoint)),
                 $endpoint instanceof InetAddress => new TcpEndpoint($endpoint),
-                $endpoint instanceof TcpEndpoint,
-                $endpoint instanceof UnixEndpoint,
-                $endpoint instanceof AcceptorEndpoint => $endpoint,
+                $endpoint instanceof TcpEndpoint, $endpoint instanceof UnixEndpoint => $endpoint,
             }];
         }
         $this->endpoints = $endpoints;

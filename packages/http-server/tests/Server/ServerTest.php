@@ -12,7 +12,6 @@ use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Server;
-use Thesis\Http\Server\Config\AcceptorEndpoint;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\TrustedProxy;
 use Thesis\Http\Server\Config\UnixEndpoint;
@@ -21,7 +20,6 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\WriteFailed;
-use Thesis\Net\Acceptor;
 use Thesis\Net\Certificate;
 use Thesis\Net\ClientTls;
 use Thesis\Net\InetAddress;
@@ -33,7 +31,6 @@ use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Async\timeout;
 use function Thesis\Async\timeoutOr;
-use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
 use function Thesis\Net\connect;
 use function Thesis\Net\listen;
@@ -665,110 +662,6 @@ final class ServerTest
         });
     }
 
-    public function rejectsConcurrentStartupWhileTheAcceptorFactoryWaits(): void
-    {
-        timeout(sec(2), static fn() => async(static function (Group $group) {
-            /** @var Deferred<null> */
-            $entered = new Deferred();
-            /** @var Deferred<null> */
-            $release = new Deferred();
-            $endpoint = new AcceptorEndpoint(static function () use ($entered, $release) {
-                $entered->complete(null);
-                $release->await();
-
-                return listen('127.0.0.1', 0);
-            });
-            $server = new Server(new Config($endpoint), static fn() => new Response());
-            Assert::false($entered->isDone);
-
-            $starting = $group->task(static fn() => $server->start($group));
-            $entered->await();
-            $error = thrown(static fn() => $server->start($group));
-            Assert::instanceOf($error, \LogicException::class);
-            Assert::same($error->getMessage(), 'The server has already started.');
-            Assert::instanceOf(thrown($server->stop(...)), \LogicException::class);
-
-            $release->complete(null);
-            $starting->await();
-            Assert::instanceOf($server->address, InetAddress::class);
-            $server->stop();
-        }));
-    }
-
-    public function releasesEarlierAcceptorsAndCanRetryAfterAFactoryFailure(): void
-    {
-        async(static function (Group $group) {
-            /** @var list<Acceptor> */
-            $opened = [];
-            $first = new AcceptorEndpoint(static function () use (&$opened) {
-                return $opened[] = listen('127.0.0.1', 0);
-            });
-            $failure = new \RuntimeException('Worker unavailable.');
-            $second = new AcceptorEndpoint(static function () use (&$opened, $failure) {
-                if (\count($opened) === 1) {
-                    throw $failure;
-                }
-
-                return listen('127.0.0.1', 0);
-            });
-            $server = new Server(new Config(endpoints: [$first, $second]), static fn() => new Response());
-
-            Assert::same(thrown(static fn() => $server->start($group)), $failure);
-            \assert(isset($opened[0]));
-            Assert::true($opened[0]->isClosed);
-            Assert::same($server->addresses, []);
-
-            $server->start($group);
-            \assert(isset($opened[1]));
-            Assert::same($server->address, $opened[1]->address);
-            Assert::count($server->addresses, 2);
-            $server->stop();
-            Assert::true($opened[1]->isClosed);
-        });
-    }
-
-    public function appliesProxyTrustAndCapacityToASuppliedAcceptor(): void
-    {
-        timeout(sec(2), static fn() => async(static function (Group $group) {
-            $acceptor = listen('127.0.0.1', 0);
-            $endpoint = new AcceptorEndpoint(
-                factory: static fn() => $acceptor,
-                maxConnections: 1,
-                trustedProxy: TrustedProxy::xForwardedFrom('127.0.0.1'),
-            );
-            $server = new Server(
-                config: new Config($endpoint, maxConnections: 2),
-                handler: static fn(Request $request) => new Response(body: $request->clientIp ?? ''),
-            );
-            $server->start($group);
-            $address = $acceptor->address;
-            \assert($address instanceof InetAddress);
-            $first = connect('127.0.0.1', $address->port);
-            $second = connect('127.0.0.1', $address->port);
-
-            try {
-                $wire = "GET / HTTP/1.1\r\nHost: local\r\n"
-                    . "X-Forwarded-For: 192.0.2.1\r\nX-Forwarded-Proto: http\r\n\r\n";
-                $first->write($wire);
-                $buffer = new Buffer();
-                $buffer->fillUntil($first, '192.0.2.1');
-                $second->write($wire);
-                Assert::same(timeoutOr(ms(10), static fn() => $second->read(1), 'waiting'), 'waiting');
-
-                $first->close();
-                $buffer = new Buffer();
-                $buffer->fillUntil($second, '192.0.2.1');
-                $server->stop();
-                Assert::true($acceptor->isClosed);
-                Assert::null($second->read(1));
-            } finally {
-                $first->close();
-                $second->close();
-                $server->stop();
-            }
-        }));
-    }
-
     public function endingGroupImmediatelyClosesTheServer(): void
     {
         $server = new Server(new Config(new InetAddress('127.0.0.1', 0)), static fn() => new Response());
@@ -921,36 +814,27 @@ final class ServerTest
                 $overridden = new Server(
                     config: new Config(
                         tls: new ServerTls(certificate: $certificate, alpnProtocols: ['h2']),
-                        endpoints: [
-                            new TcpEndpoint(new InetAddress('127.0.0.1', 0), tls: $tls),
-                            new AcceptorEndpoint(static fn() => listen('127.0.0.1', 0), tls: $tls),
-                        ],
+                        endpoints: [new TcpEndpoint(new InetAddress('127.0.0.1', 0), tls: $tls)],
                     ),
                     handler: static fn() => new Response(Status::NO_CONTENT),
                 );
                 $overridden->start($group);
-                Assert::count($overridden->addresses, 2);
+                $address = $overridden->address;
+                \assert($address instanceof InetAddress);
+                $client = connect(
+                    host: '127.0.0.1',
+                    port: $address->port,
+                    tls: new ClientTls(
+                        peerName: 'localhost',
+                        caFile: $certificate->certFile,
+                        alpnProtocols: ['http/1.1', 'h2'],
+                    ),
+                );
 
                 try {
-                    foreach ($overridden->addresses as $address) {
-                        \assert($address instanceof InetAddress);
-                        $client = connect(
-                            host: '127.0.0.1',
-                            port: $address->port,
-                            tls: new ClientTls(
-                                peerName: 'localhost',
-                                caFile: $certificate->certFile,
-                                alpnProtocols: ['http/1.1', 'h2'],
-                            ),
-                        );
-
-                        try {
-                            Assert::same($client->tls?->alpnProtocol, 'http/1.1');
-                        } finally {
-                            $client->close();
-                        }
-                    }
+                    Assert::same($client->tls?->alpnProtocol, 'http/1.1');
                 } finally {
+                    $client->close();
                     $overridden->stop();
                 }
             }));

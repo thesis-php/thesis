@@ -57,7 +57,7 @@
     },
     "suggest": {
         "ext-intl": "To resolve internationalized host names (Пример.test)",
-        "ext-sockets": "To pass TCP sockets between processes with SocketChannel and report connection errors"
+        "ext-sockets": "To report why a connection failed (refused, unreachable) instead of a generic message"
     },
     "autoload": {
         "psr-4": {

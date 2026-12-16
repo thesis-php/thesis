@@ -31,7 +31,6 @@ final class ServerTest
     {
         $server = listen('127.0.0.1', 0);
 
-        Assert::instanceOf($server, Acceptor::class);
         Assert::instanceOf($server->address, InetAddress::class);
         Assert::true($server->address->port > 0);
         $server->close();
@@ -250,7 +249,7 @@ final class ServerTest
     {
         $server = listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
-        Expect::exception(ListenFailed::class)->withMessageContaining('Address in use');
+        Expect::exception(ListenFailed::class)->withMessageContaining(': ' . socket_strerror(SOCKET_EADDRINUSE));
 
         try {
             listen('127.0.0.1', $server->address->port);

@@ -145,7 +145,7 @@ is piped through daemons of the pool.
 
 - **Threads of ext-parallel** (optional in the roadmap): a ZTS build, a resource cannot be passed to a thread
   (the hub would come back), amphp learns that a thread ended by polling every 250 ms. Decided by a benchmark.
-- **Fork**: copies the state of the event loop, incompatible with ev and uv. Maybe for pre-fork in `cluster`.
+- **Fork**: copies the state of the event loop, incompatible with ev and uv.
 - **Cross-process primitives** of `amphp/sync` (`PosixSemaphore`, `SharedMemoryParcel`): on request.
 
 ## Dependencies and order

@@ -15,7 +15,7 @@ final readonly class HttpPackagistTest
 {
     public static function readsVendorPackageNames(): void
     {
-        $names = ['thesis/async', 'thesis/cluster'];
+        $names = ['thesis/async', 'thesis/net'];
 
         Assert::same(HttpPackagist::packageNames(['packageNames' => $names]), $names);
     }

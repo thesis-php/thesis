@@ -117,7 +117,6 @@ the whole monorepo is for the final check.
 - `async-trace`: Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. Requires: async, dispatcher, exceptionally, formatter, source-location, time.
 - `cache`: A cache contract for async PHP with on-demand loading and configurable TTLs.
 - `cache-local`: An in-memory LRU cache that protects against cache stampedes within a process. Requires: async, cache, time.
-- `cluster`: TCP load balancing with round robin, least connections or port sharing. Requires: async, exceptionally, io, net, process.
 - `demo`: A small HTTP server with console logging that shows how concurrent requests overlap. Requires: async, dispatcher, exceptionally, http-server, io, logger, net, time.
 - `dispatcher`: A straightforward event dispatcher for PHP. Requires: formatter.
 - `exceptionally`: Turns PHP errors into exceptions.

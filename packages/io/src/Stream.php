@@ -49,10 +49,9 @@ final class Stream extends ExclusiveReader implements Writer, Closer
 
     /**
      * @param resource $stream
-     * @param bool $unbuffered true if reads never leave bytes in the PHP stream buffer
      * @throws \TypeError if $stream is not an open stream resource
      */
-    public function __construct(mixed $stream, bool $unbuffered = false)
+    public function __construct(mixed $stream)
     {
         if (!\is_resource($stream) || get_resource_type($stream) !== 'stream') {
             throw new \TypeError(\sprintf(
@@ -63,11 +62,12 @@ final class Stream extends ExclusiveReader implements Writer, Closer
 
         // Streams without a file descriptor (php://memory) cannot be non-blocking, and they never have to wait.
         @stream_set_blocking($stream, false);
-        // Some wrappers ignore this request, so only the caller can guarantee unbuffered reads.
+        // A read goes straight to the descriptor:
+        // no bytes are left in a PHP buffer where the event loop does not see them.
         @stream_set_read_buffer($stream, 0);
 
         $this->stream = $stream;
-        $this->watcher = new StreamWatcher($stream, unbuffered: $unbuffered);
+        $this->watcher = new StreamWatcher($stream);
         $this->pacer = new Pacer(perTick: 16);
     }
 

@@ -15,7 +15,6 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
 use Thesis\Io\Writer;
-use Thesis\Net\Internal\CloseNotification;
 use function Thesis\Net\Internal\address;
 use function Thesis\Net\Internal\lastError;
 
@@ -55,9 +54,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * @internal
      * @param resource $stream a connected socket, owned from now on
      * @param ?non-empty-string $host the host it was connected to, the default peer name of {@see ClientTls}
-     * @param (\Closure(): void)|null $onClose
      */
-    public static function create(mixed $stream, bool $unix, ?string $host = null, ?\Closure $onClose = null): self
+    public static function create(mixed $stream, bool $unix, ?string $host = null): self
     {
         stream_set_blocking($stream, false);
         // A read goes straight to the socket: no bytes are left in a PHP buffer where the event loop does not see them,
@@ -71,7 +69,6 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             localAddress: address(stream_socket_get_name($stream, false), $unix),
             remoteAddress: address(stream_socket_get_name($stream, true), $unix),
             host: $host,
-            closeNotification: $onClose === null ? null : new CloseNotification($onClose),
         );
     }
 
@@ -110,27 +107,9 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         public readonly Address $localAddress,
         public readonly Address $remoteAddress,
         private readonly ?string $host,
-        private ?CloseNotification $closeNotification,
     ) {
         $this->stream = $stream;
         $this->pacer = new Pacer(self::OPS_PER_TICK);
-    }
-
-    /**
-     * @internal
-     * @return resource the TCP stream to pass to another process with {@see SocketChannel::send()}
-     * @throws SocketClosed if the socket is closed
-     * @throws \LogicException if the socket uses TLS or is a Unix socket
-     */
-    public function streamForTransfer(): mixed
-    {
-        $stream = $this->stream ?? throw new SocketClosed('The socket is closed.');
-
-        if ($this->tlsStarted || !$this->localAddress instanceof InetAddress) {
-            throw new \LogicException('Only plaintext TCP sockets can be passed between processes.');
-        }
-
-        return $stream;
     }
 
     /**
@@ -441,7 +420,6 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             $this->watcher->close();
         } finally {
             @fclose($stream);
-            unset($this->closeNotification);
         }
     }
 

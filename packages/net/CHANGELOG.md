@@ -9,10 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `Acceptor` lets a server accept connections from different sources. `SocketChannel` passes TCP sockets
-  between processes over a Unix socket with ext-sockets. Its optional `onClose` callback runs once per
-  received socket when the receiver closes or releases it.
-
 - `bindUdp()` opens a UDP socket to send and receive whole datagrams with IPv4 or IPv6 peers.
 
 - `Socket::writeSome()` reports partial progress on plaintext and TLS connections. Cancelling it during a pending TLS record

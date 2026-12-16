@@ -144,7 +144,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
 - A timeout on the whole request head includes every fragment. The body idle timeout starts anew on each
   transport read, including reads of chunk framing. A keep-alive wait expires silently before the next request.
 - Each accepted socket occupies one slot until it closes. Shutdown must wake the supervisor even when
-  the accept loop is waiting for a slot. That is why it waits on `Net\Acceptor::awaitClose()`.
+  the accept loop is waiting for a slot. That is why it waits on `Net\Server::awaitClose()`.
 
 - The Router constructor calls a private register() once per route.
   Registration parses the pattern once and indexes the route by each method. All requests share them.
@@ -194,16 +194,10 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   but the prototype skipped idle deadlines and two of its three paced runs overran the client
   schedule. See [idle connection GC measurements](performance.md#cycle-collection-on-idle-http-connections).
 
-- The [Arena prototype](performance.md#round-robin-on-http-arena) assigns new plaintext sockets
-  round robin and keeps `SO_REUSEPORT` for TLS. Compare runs in the same profile order and check
-  the time to reach a million connections. It doubled with the single acceptor even though p99
-  fell in both profiles. On two pinned workers a separate acceptor reduced
-  scheduled p99 at the higher rate but raised CPU per reply and median p99.9. With no connection
-  turnover, round robin and least connections made the same assignments. See
-  [the keep-alive measurements](performance.md#how-much-does-the-keep-alive-connection-split-matter)
-  and [the four-way comparison](performance.md#dispatching-new-connections-on-the-linux-host).
-  On [six server cores](performance.md#six-server-cores-and-two-zrk-cores), round robin reached
-  a 30% p99 reduction against pinned workers in two of four high-rate runs and no low-rate runs.
+- Use `SO_REUSEPORT` for workers that listen on the same TCP port. A separate process
+  distributing connections doubled the time to reach a million connections on Arena.
+  Check per-worker load as well as connection counts. See
+  [the keep-alive measurements](performance.md#how-much-does-the-keep-alive-connection-split-matter).
 
 - For Arena latency runs record worker CPU masks, time waiting to run and `gc_status()` alongside p99.
   zrk includes time spent behind each connection's send schedule. On two dedicated cores the workers
@@ -224,11 +218,8 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   without opening sockets and the application sees a bind failure at startup.
 - An integer endpoint in `Config` is a TCP port on `127.0.0.1`. Strings starting with `/` are absolute Unix paths.
   Other strings must be numeric TCP addresses with a port and brackets around IPv6. A relative path needs `UnixEndpoint`.
-- TCP and Unix endpoints own their backlog. TCP owns `reusePort` and `noDelay`. TLS and connection limits
-  use endpoint overrides over config defaults. Each listener counts connections separately.
+- Both endpoint types own their backlog. TCP owns `reusePort` and `noDelay`. TLS and connection limits use endpoint overrides over config defaults. Each listener counts connections separately.
   All listeners share one shutdown deadline. Close them all before joining the serving task.
-- An `AcceptorEndpoint` factory can suspend before the first listener exists. Guard startup before calling it.
-  Each attempt opens a fresh acceptor. The ordinary listener owns it, including cleanup after a later bind fails.
 - Like the AMQP client, the server starts a daemon in the group passed to `start()`. It returns once the daemon
   has started every listener. The owner calls `stop()` from outside request handlers because it waits for every active exchange.
 - Use `queue()` for the first disconnect check. TLS may already have buffered bytes without a new kernel event.

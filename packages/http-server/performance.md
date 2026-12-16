@@ -1294,24 +1294,6 @@ used a median 96% of a vCPU. In one run it reached 99.6% and served 23,478 of
 27,344 offered GET/s. The combined rate fell to 27,384 replies/s with p99 of 1.73 s.
 That run is included in the table as an overload case. All 7,444,513 replies were 2xx.
 
-On a single port, compare Linux's normal split with a prototype that accepted TCP
-connections in a separate process and handed each socket to the next worker over a
-Unix datagram socket (`SCM_RIGHTS`). HTTP traffic went directly to the worker.
-Use one zrk thread, 32 connections and 31,250 GET/s. Warm fresh processes for two
-seconds and measure for eight. Run four pairs in BAAB BAAB order with the prototype
-as B. Count calls in the GET handler and include the acceptor in server CPU time.
-
-| Assignment | Connections per worker | Median replies/s | CPU µs/reply | Scheduled p99 |
-| --- | ---: | ---: | ---: | ---: |
-| SO_REUSEPORT | 10–22 | 31,239 | 36.22 | 30.58 ms |
-| Round robin | 16 | 31,237 | 37.39 | 36.06 ms |
-
-All 1,999,545 replies were 2xx. Round robin improved p99 in one pair, when Linux
-assigned 10 and 22 connections. Even with 16 connections and 15,620 GET/s each,
-one pair of workers used 69% and 52% of their vCPUs. The local tests show that a
-busy worker can fall behind. They do not establish what caused the tail on the
-official host.
-
 #### Worker placement in latency-1m
 
 The [unpinned run in PR 1976](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7721222521)
@@ -1379,7 +1361,7 @@ up from 2387 µs. At that rate pinning also raised median CPU per reply and p99.
 Worker placement can reduce scheduling delay. It cannot guarantee a 30% gain or establish
 which workers fell behind on Arena, where we have no per-worker measurements.
 
-In B's Bash launcher, read the allowed CPU IDs once with
+In the entry’s Bash launcher, read the allowed CPU IDs once with
 [`pcntl_getcpuaffinity()`](https://www.php.net/pcntl_getcpuaffinity).
 Arena uses a non-contiguous set (`0-31,64-95`). Use the original command if the number of workers
 differs from the number of CPUs. Keep the original signal traps and PID tracking.
@@ -1418,161 +1400,6 @@ Another prototype waited for plaintext read readiness in place of the keep-alive
 It reduced p99 from 251 to 119 µs at 39,063 GET/s on 40 connections in one pair. At 54,688
 GET/s on 56 connections it delivered 52,968 replies/s against 54,653 and p99 rose from
 6.8 to 153 ms. Keep the optimistic read after the checkpoint.
-
-#### Dispatching new connections on the Linux host
-
-At monorepo revision `3c3d3888`, run the Arena handler above with the local package sources
-and the same autoloader for every mode. Use the same PHP image, JIT, GC, zrk and CPU sets as
-in the worker placement test. Load both pcntl and sockets in all four modes.
-
-- A and B use `SO_REUSEPORT`. A lets both workers use CPUs 6 and 7. B pins one worker to each CPU.
-- C and D pin the workers as in B. A PHP acceptor shares CPUs 6 and 7 with them.
-  C assigns new connections in turn. D chooses the worker with the fewest open connections
-  and rotates on ties. Count a socket from handoff until the worker reports its close.
-
-The acceptor sends each TCP socket once over a Unix stream with `SCM_RIGHTS` and closes its copy.
-The worker uses the regular connection task and reports one byte on close in both C and D.
-The acceptor never handles HTTP bytes. The prototype changes the plaintext listener in a copy
-of the server. It leaves the TLS listener idle in all four modes.
-
-Run four rounds in the orders ABDC, BCAD, CDBA and DACB at both rates. Reverse the order of the
-rates after each round. Each trial warms fresh workers for two seconds, then runs a new zrk
-process for 20 seconds. Count additional worker descriptors after 800 ms and check that all
-close by the end. Include the acceptor in CPU per reply. Check `gc_enabled()` and `gc_status()`
-at shutdown, including warm-up.
-
-All 29,995,542 measured replies were 2xx. GC was enabled and ran zero times. These are medians
-of four runs per row. Wait is total time runnable but waiting for CPU over the 20 seconds.
-
-| GET/s offered | Mode | Replies/s | CPU µs/reply | Wait (ms) | p99 (µs) | p99.9 (µs) |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 31,250 | A · shared CPUs | 31,248 | 34.16 | 552.42 | 164.5 | 317 |
-| 31,250 | B · pinned | 31,248 | 33.51 | 3.99 | 92 | 106.5 |
-| 31,250 | C · round robin | 31,248 | 34.53 | 5.93 | 88 | 105 |
-| 31,250 | D · least connections | 31,248 | 34.61 | 9.36 | 87 | 105.5 |
-| 62,500 | A · shared CPUs | 62,485 | 27.28 | 1958.31 | 2096 | 3472 |
-| 62,500 | B · pinned | 62,487 | 28.24 | 6.12 | 235 | 936.5 |
-| 62,500 | C · round robin | 62,486 | 29.44 | 10.05 | 147 | 6068 |
-| 62,500 | D · least connections | 62,484 | 29.38 | 11.94 | 136.5 | 3317 |
-
-D reduced p99 by at least 30% against A in all eight rounds. To isolate the effect of the
-acceptor, compare with B in the same round. At 31,250 GET/s the median paired reductions
-were 5.6% for C and 8.1% for D. Neither reached 30% in any round. At 62,500 GET/s the
-reductions were 37.1% and 44.9%. Both reached 30% in three of four rounds. Both used more
-CPU per reply and had higher median p99.9 at the higher rate. Individual p99.9 values
-varied widely, from 310 to 9780 µs for B alone.
-
-C and D always split the sockets 16/16 or 32/32. The acceptor delivered exactly the warm-up
-and measurement connection counts. Without turnover, both policies make the same assignments.
-The median paired difference in p99 between C and D was under 3% at either rate.
-To exercise close notifications, open 32 clients in order, close every second client, wait
-for the closes, then open 16 replacements. By construction the disconnects all hit one worker
-in C and D. In both trials C ended at 24/8 and D returned to 16/16. A GET on each new socket
-and a POST on each final socket returned the expected bodies. No live connection moved.
-
-With 64 clients posting `3` at 62,500 requests/s, a single eight-second control after two seconds
-of warm-up gave p99 of 975, 208, 160 and 276 µs in A, B, C and D respectively. All four delivered
-62,427–62,462 replies/s. CPU per reply was 27.23, 29.83, 31.28 and 30.09 µs.
-
-At 1024 connections and 1,000,000 GET/s, the prototype waited for a new readiness event before
-each handoff. C had 48 timeouts and D had 67. On a second attempt, first try a nonblocking
-receive and allow up to 16 handoffs per tick, as in the normal TCP accept loop. Both completed
-without timeouts and split the clients 512/512. A, B, C and D delivered 113,160, 112,344,
-111,479 and 111,716 replies/s respectively. All four overloaded the two cores, with scheduled
-p99 of 17.51–17.56 seconds. Each worker ran GC once. The total collector time across workers
-was 1.78–1.90 ms per run. A single ten-second follow-up with the new receive loop gave C and D
-p99 of 83 and 103 µs at 31,250 GET/s and 155 and 241 µs at 62,500 GET/s. Keep these runs
-separate from the four rounds above.
-
-#### Six server cores and two zrk cores
-
-Repeat the four modes on the same Ryzen 7 3700X and PHP image at `3c3d3888`. Use the nonblocking
-receiver with a budget of 16 handoffs per tick in C and D. Run four workers on CPUs 0,1,2,5
-in the isolated `lab.slice` and two on 6,7 in the default partition. The containers share
-an isolated network namespace, a PID namespace and the directory for Unix sockets.
-The acceptor shares 6,7 with the last two workers. Pin the two zrk threads to 3,4.
-Start each worker on its own core. In A, expand its CPU mask to its pool before it starts
-listening. A worker cannot migrate between the two pools. B, C and D keep one CPU per worker.
-
-Keep the same four orders, two-second warm-up and 20-second measurements. Scale the number of
-connections to 96 and 192 so the mean rate per worker stays the same as in the two-core test.
-All 89,942,410 measured responses were 2xx. GC was enabled and ran zero times, including warm-up.
-These are medians across four runs per mode.
-
-| GET/s offered | Mode | Replies/s | CPU µs/reply | Mean (µs) | p99 (µs) | p99.9 (µs) |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 93,750 | A · shared pools | 93,706 | 33.08 | 73.95 | 164.5 | 286.5 |
-| 93,750 | B · pinned | 93,709 | 32.64 | 76.50 | 175.5 | 360 |
-| 93,750 | C · round robin | 93,711 | 34.89 | 68.65 | 163.5 | 230.5 |
-| 93,750 | D · least connections | 93,709 | 34.67 | 73.55 | 198.5 | 492 |
-| 187,500 | A · shared pools | 187,359 | 27.54 | 637.10 | 8257 | 17518 |
-| 187,500 | B · pinned | 187,349 | 27.46 | 700.70 | 8840 | 15942 |
-| 187,500 | C · round robin | 187,329 | 28.85 | 338.15 | 6548 | 12824 |
-| 187,500 | D · least connections | 187,344 | 29.34 | 427.15 | 8227 | 14808 |
-
-At the higher rate B reduced total runnable wait from 2542 to 40 ms against A. Median p99 still
-rose. C reduced p99 by 0.9%, 8.8%, 74.2% and 51.8% against A in the four rounds. The median
-paired reduction was 30.3%, but only two rounds reached 30%. Against B, C also reached 30%
-in two rounds. At the lower rate no mode reached a 30% reduction against A in any round.
-
-At 192 connections the workers in B held 16–45 sockets each. C and D always assigned 32 each.
-The busiest worker used a median 97.6% of a core in B and 91.4% in C. The two zrk threads
-used 1.73–1.79 cores across the four mode medians. Both the generator and the workers have
-less headroom here than at 96 connections. Equal socket counts do not eliminate schedule lag.
-The difference between C and D during steady load cannot be attributed to different assignments.
-With 96 clients, closing every second connection and opening 48 replacements left three workers
-with 8 and three with 24 sockets in C. D restored 16 each in both trials.
-
-With the original two-core loads on six cores, single 20-second runs of A, B, C and D gave
-p99 of 78, 70, 78 and 74 µs at 31,250 GET/s and 119, 93, 100 and 111 µs at 62,500 GET/s.
-The first part of this control overlapped a copy of previous results. At 187,500 POST/s with
-192 clients, a single eight-second run per mode gave p99 of 10.32, 12.50, 6.85 and 19.21 ms.
-
-At 1,000,000 GET/s with 1024 clients and no warm-up, zrk reported two 4xx responses on the
-first attempt with C. Its error rate rounded to zero. Check the absolute counters and the actual
-number of handoffs. In a fresh run of all four modes, the two generator cores were fully busy
-and the server used 5.89–5.98 of its six cores. Throughput was 270,227–272,817 replies/s.
-The counts of 4xx responses in A, B, C and D were 32, 35, 133 and 1. The socket snapshots
-covered only 700–1015 connections. Exclude these overload runs from latency comparisons.
-With the same 1024 clients and 93,750 GET/s in a ten-second control, all four modes accounted
-for every socket and all 3,733,355 replies were 2xx. The cause of the 4xx responses under
-overload remains unknown.
-
-#### Round robin on HTTP Arena
-
-The [Arena entry at bc12059f5](https://github.com/vudaltsov/HttpArena/tree/bc12059f538286bdb729abf79e0eb583e2189f97/frameworks/thesis-http-server)
-uses C for plaintext HTTP and keeps `SO_REUSEPORT` for TLS. A PHP process accepts connections
-on port 8080 and sends each new socket to the next pinned worker with `SCM_RIGHTS`. Each worker
-receives up to 16 sockets per tick and runs the package's internal `Connection::run()` on each.
-There are no close notifications. The Composer package versions, router and GC setting match B.
-
-On the Linux benchmark host, four workers on CPUs 3,4,6,7 each held 15,625 of 62,500 connections
-in this image. A second GET on every connection succeeded after five seconds idle. This checks
-the handoff and keep-alive at Arena's target connection count per worker.
-
-The Arena logs record three 20-second `latency-1m` runs per job. Each uses zrk 2.3.0 with
-1024 connections and a target of 1,000,000 GET/s. All times below are in milliseconds.
-
-| Job with GC enabled | p99, run 1 | p99, run 2 | p99, run 3 | Range of maximum schedule lag |
-| --- | ---: | ---: | ---: | ---: |
-| [A · shared CPUs](https://github.com/http-arena/HttpArena/actions/runs/49446537934/job/152209057263) | 1904.128 | 1325.568 | 1337.856 | 2931–4806 |
-| [B · pinned](https://github.com/http-arena/HttpArena/actions/runs/49501632206/job/152393293513) | 3755.008 | 1652.224 | 2558.976 | 2459–5127 |
-| [C · round robin](https://github.com/http-arena/HttpArena/actions/runs/49515805050/job/152442035220) | 1.075 | 0.734 | 0.665 | 57–74 |
-
-Even the slowest p99 in C beat the fastest in A and B by over 99.9%. The median request (p50)
-was 351–410 µs across all nine runs. The drop in schedule lag is consistent with avoiding
-overloaded workers. Arena does not report individual worker loads or GC pauses. A and B ran
-`latency-1m` after `connections-1m`. C ran it first. The three repeats in one job do not control
-for test order or differences between sessions.
-
-The [published result for C](https://github.com/http-arena/HttpArena/pull/1976#issuecomment-7731514656)
-was 997,650 replies/s with p99.9 of 12.492 ms. CPU per reply rose from 61.77 to 63.82 µs
-against B. In `connections-1m`, C held all 1,000,000 connections at 249,956 replies/s.
-CPU per reply fell from 109.61 to 100.83 µs. The three windows at one million connections
-gave p99 of 287, 286 and 287 µs in C, against 206,500, 302 and 302 µs in B. The published
-p99 misses the cost of opening connections. From the start of the first measurement window
-to the start of the first million-connection window, the ramp took 302 seconds in C and
-152 seconds in B. These times include the measurement windows at intermediate steps.
 
 ### Cycle collection on idle HTTP connections
 

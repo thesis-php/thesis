@@ -148,54 +148,12 @@ A supervisor can wait for the listener with `$server->awaitClose()`. To share a 
 pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose a free port;
 read it from `$server->address`.
 
-Type a parameter as `Thesis\Net\Acceptor` when the same loop should accept sockets from a listener
-or from a process that distributes connections. Both expose `address` and `isClosed` and support
-`accept()`, `close()` and `awaitClose()`. A failed handoff can raise `Thesis\Io\IoException` during `accept()`.
-
 Use `listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
 The listener remembers the absolute path, so changing the working directory does not redirect cleanup.
 On close it checks the socket file’s identity and skips a file already replaced. Processes sharing a path must
 coordinate replacement with bind and close. Recording the identity after binding and checking it before removal
 each take separate filesystem operations.
 For a protocol test, `[$client, $server] = socketPair()` gives you two connected sockets in the same process.
-
-## Passing TCP sockets
-
-`SocketChannel` requires ext-sockets. Give each process one end of a private Unix stream socket pair.
-The channel takes ownership of that stream. Keep the stream dedicated to socket transfers.
-
-The process accepting connections sends each new TCP socket before it reads, writes or starts TLS.
-Close the sender's copy even if the transfer fails.
-
-```php
-use Thesis\Net\SocketChannel;
-
-$channel = new SocketChannel($stream);
-
-try {
-    while (null !== $client = $server->accept()) {
-        try {
-            $channel->send($client);
-        } finally {
-            $client->close();
-        }
-    }
-} finally {
-    $channel->close();
-}
-```
-
-In the worker, wrap the other end in a `SocketChannel`. Each `receive()` returns a new `Socket`
-that talks directly to the client. Start TLS there if needed. Closing the channel leaves received
-sockets open. A pending or later `receive()` returns `null` on local close or at the end of the stream.
-Cancelling a wait sends or receives nothing. A transfer failure raises `Thesis\Io\WriteFailed` or
-`Thesis\Io\ReadFailed`. Sending over a closed channel raises `SocketClosed`.
-
-To track open connections, pass `onClose` to the receiving channel. For example,
-`new SocketChannel($stream, onClose: $counter->decrement(...))` calls `decrement()` once per received
-socket when the worker calls `close()` or releases its last reference to the socket. The callback
-still runs if the channel closes first. Neither EOF nor `closeWrite()` triggers it.
-The callback takes no arguments and must neither suspend nor throw.
 
 ## TLS
 
