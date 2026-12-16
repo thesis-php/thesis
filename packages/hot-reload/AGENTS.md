@@ -22,6 +22,8 @@
 
 - Exercise the supervisor in the test process with real child workers so Infection can mutate it.
   The CLI tests run separately to check terminal and signal handling.
+- Test workers block the expected signal before announcing readiness and wait with `pcntl_sigtimedwait()`.
+  If the signal arrives just before `sleep()`, PHP can defer the handler until after the supervisor kills the worker.
 
 ## Decisions
 

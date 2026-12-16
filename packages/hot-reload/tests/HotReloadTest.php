@@ -56,18 +56,19 @@ final class HotReloadTest
             PHP_LAUNCHER;
         $worker = <<<'PHP_WORKER'
             $terminal = fopen('/dev/tty', 'r+');
-            pcntl_async_signals(true);
-            pcntl_signal(SIGINT, static function () use ($terminal) {
-                pcntl_signal(SIGINT, SIG_DFL);
-                fwrite($terminal, "stopping\n");
-                if (trim(fgets($terminal)) === 'finish') {
-                    fwrite($terminal, "finished\n");
-                    exit(0);
-                }
-                exit(1);
-            });
+            pcntl_sigprocmask(SIG_BLOCK, [SIGINT]);
             fwrite($terminal, "ready\n");
-            sleep(15);
+            if (pcntl_sigtimedwait([SIGINT], $info, 15) !== SIGINT) {
+                exit(1);
+            }
+            // A second interrupt during cleanup must still terminate the worker.
+            pcntl_signal(SIGINT, SIG_DFL);
+            pcntl_sigprocmask(SIG_UNBLOCK, [SIGINT]);
+            fwrite($terminal, "stopping\n");
+            if (trim(fgets($terminal)) !== 'finish') {
+                exit(1);
+            }
+            fwrite($terminal, "finished\n");
             PHP_WORKER;
 
         $binary = \dirname(__DIR__) . '/bin/hot-reload';
@@ -110,13 +111,13 @@ final class HotReloadTest
     public function keepsHandlingSignalsUntilTheWorkerExits(): void
     {
         $script = <<<'PHP_WORKER'
-            pcntl_async_signals(true);
-            pcntl_signal(SIGTERM, static function () {
-                echo "stopping\n";
-                exit(fgetc(STDIN) === '!' ? 0 : 1);
-            });
+            pcntl_sigprocmask(SIG_BLOCK, [SIGTERM]);
             echo "ready\n";
-            sleep(15);
+            if (pcntl_sigtimedwait([SIGTERM], $info, 15) !== SIGTERM) {
+                exit(1);
+            }
+            echo "stopping\n";
+            exit(fgetc(STDIN) === '!' ? 0 : 1);
             PHP_WORKER;
 
         self::withSupervisor(
@@ -222,16 +223,15 @@ final class HotReloadTest
             }
             $file = $argv[1];
             $version = file_get_contents($file);
-            pcntl_async_signals(true);
-            pcntl_signal(SIGTERM, static function () use ($file, $version) {
-                echo "stopping {$version}\n";
-                if ($version === 'initial' && fgetc(STDIN) === '!') {
-                    file_put_contents($file, 'latest');
-                }
-                exit(0);
-            });
+            pcntl_sigprocmask(SIG_BLOCK, [SIGTERM]);
             echo "started {$version}\n";
-            sleep(15);
+            if (pcntl_sigtimedwait([SIGTERM], $info, 15) !== SIGTERM) {
+                exit(1);
+            }
+            echo "stopping {$version}\n";
+            if ($version === 'initial' && fgetc(STDIN) === '!') {
+                file_put_contents($file, 'latest');
+            }
             PHP_WORKER;
 
         try {
