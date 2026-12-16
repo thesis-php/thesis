@@ -112,11 +112,25 @@ In tests you can construct them without cancelling a task, for example `new Time
 
 Calls such as `async()`, `timeout()` and `allSettled()` also run in child tasks. A group can cancel a call
 with `cancelChildren()` and its caller can catch `TaskCancelled`. A shielded caller can also get
-`TaskCancelled` because `shield()` defers cancellation at the caller's waits while its children still
+`TaskCancelled` because `shield($body)` defers cancellation at the caller's waits while its children still
 receive cancellation. Cancelling the whole `allSettled()` call leaves no array of outcomes to return.
 
 An exception thrown directly into a suspended fiber interrupts its wait. This can happen at any suspension.
 The exceptions documented on individual operations cover normal use through the task API.
+
+### Cancellation during cleanup
+
+Use `shield($body)` to let the current task wait after cancellation. Cancellation still reaches its children.
+To give cleanup its own deadline, use `shield($body, timeout: sec(1))`. This works even if the caller has
+already been cancelled. The caller waits for cleanup and keeps its original cancellation.
+
+A timed shield runs a separate task on the caller's fiber. From the main program it starts a worker,
+so it inherits `ScopedValue` bindings but has its own `FiberLocal` values. Neither cancelling the parent
+nor calling its `cancelChildren()` stops this task. Its own deadline cancels it and its descendants.
+Like `timeout()`, it waits for them to finish before throwing `TimedOut`. Code that never yields can
+run past the deadline. If the deadline exceeds the range of the loop clock, `TimeException` is thrown
+before cleanup starts. At top level, an error from a queued loop callback can also reach the caller.
+If cleanup keeps waiting after expiry and no work can wake it, the top-level caller gets `Deadlock`.
 
 ## Channels
 

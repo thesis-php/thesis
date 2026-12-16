@@ -9,6 +9,7 @@ use Thesis\Async\Event\CancelCause;
 use Thesis\Async\Group;
 use Thesis\Async\Task as TaskI;
 use Thesis\Async\TaskCancelled;
+use Thesis\Async\TimedOut;
 use Time\Duration;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -150,11 +151,28 @@ final class Task implements TaskI, Group
     ) {
         $this->body = $body;
         $this->parent = $parent === null ? null : \WeakReference::create($parent);
-        $this->deadline = $parent?->deadline;
+        $this->deadline = $kind === TaskKind::ShieldedCall ? null : $parent?->deadline;
         $parent?->addChild($this);
         inheritScopedValues($this);
-        LOOP->queue($this);
+
+        if ($kind !== TaskKind::ShieldedCall) {
+            LOOP->queue($this);
+        }
         Tracer::$active?->taskCreated($this, $parent, $kind === TaskKind::Daemon, $label, $limit);
+    }
+
+    /**
+     * @return T
+     */
+    public function awaitShield(?self $owner, Duration $limit): mixed
+    {
+        $expiry = $this->joinCall($owner, $limit);
+
+        if ($expiry !== null && $this->error === null) {
+            throw new TimedOut($limit, $expiry);
+        }
+
+        return $this->outcome();
     }
 
     public function task(callable $body, ?string $label = null): self
@@ -173,13 +191,13 @@ final class Task implements TaskI, Group
             throw new \LogicException('The group has finished.');
         }
 
-        if ($this->cancellation !== null) {
+        if ($this->cancellation !== null && $child->kind !== TaskKind::ShieldedCall) {
             self::current()?->throwIfCancelled();
 
             throw new TaskCancelled($this->cancellation);
         }
 
-        if ($this->isFailing || $this->isClosing) {
+        if (($this->isFailing && $child->kind !== TaskKind::ShieldedCall) || $this->isClosing) {
             throw new \LogicException('Cannot start a child while the group is shutting down.');
         }
 
@@ -261,7 +279,7 @@ final class Task implements TaskI, Group
 
         $this->isFailing = true;
 
-        if ($this->kind === TaskKind::Call) {
+        if ($this->kind === TaskKind::Call || $this->kind === TaskKind::ShieldedCall) {
             // A call unwinds its own group and throws to its caller.
             $this->children?->requestCancellation(CancelCause::Parent, $this);
         } else {
@@ -298,12 +316,31 @@ final class Task implements TaskI, Group
                 });
             }
 
-            // Cancellation reaches the call through its owner. Wait for cleanup before checking the caller.
-            $this->join(LOOP);
-            $caller?->throwIfCancelledUnlessShielded();
+            if ($this->kind === TaskKind::ShieldedCall) {
+                \assert($caller !== null);
+                Tracer::$active?->taskSuspended($this);
+
+                try {
+                    $this->run();
+                } finally {
+                    self::$tasks[fiberKey()] = $caller;
+                    Tracer::$active?->taskResumed();
+                }
+
+                if (!$this->isDone) {
+                    $this->join(LOOP);
+                }
+            } else {
+                // Cancellation reaches an ordinary call through its owner.
+                $this->join(LOOP);
+                $caller?->throwIfCancelledUnlessShielded();
+            }
         } catch (\Throwable $interruption) {
             if ($caller !== null) {
                 // The caller can no longer receive this call's error. Cleanup can outlive a second interruption.
+                if ($this->kind === TaskKind::ShieldedCall && $this->body !== null) {
+                    LOOP->queue($this);
+                }
                 $this->kind = TaskKind::Child;
 
                 if ($this->isFailing) {
@@ -464,7 +501,15 @@ final class Task implements TaskI, Group
             return null;
         }
 
-        $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
+        if ($this->kind === TaskKind::ShieldedCall) {
+            if ($cause === CancelCause::Parent || $cause === CancelCause::CancelChildren) {
+                return null;
+            }
+
+            $cancellation = $this->cancellation = new Cancelled();
+        } else {
+            $cancellation = $this->cancellation = $this->parent?->get()->cancellation ?? new Cancelled();
+        }
         Tracer::$active?->taskCancellationRequested($this, $cause, $by);
         $this->suspension?->wake();
         $this->children?->requestCancellation(CancelCause::Parent, $this);

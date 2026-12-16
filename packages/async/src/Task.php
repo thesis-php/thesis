@@ -22,7 +22,8 @@ interface Task extends Awaitable
     public bool $isDone { get; }
 
     /**
-     * Requests cancellation of this task and its descendants. The owner and siblings can continue.
+     * Requests cancellation of this task and its descendants, except inside a timed shield.
+     * The owner and siblings can continue.
      */
     public function cancel(): void;
 

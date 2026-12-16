@@ -65,7 +65,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Read additional unhandled task failures with `suppressed()`.
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
   `TaskCancelled` requires the original `Cancelled` as its cause.
-- Protect waits during asynchronous cleanup with `shield()`.
+- Protect waits during asynchronous cleanup with `shield()`. Pass `timeout:` to give cleanup its own deadline.
 - A failing child or daemon cancels its parent and siblings even when the parent is awaiting it.
   Catch failures around `async()`, `timeout()` or `timeoutOr()` to keep the calling group running.
 - Start owned background tasks with `Group::daemon()`.

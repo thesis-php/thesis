@@ -30,16 +30,35 @@ function async(callable $body, ?string $label = null): mixed
 
 /**
  * Defers cancellation of the current task at waits inside $body.
- * If $body throws, the same exception reaches the caller.
+ * Failures from $body reach the caller unchanged, except that expiry of this shield becomes TimedOut.
+ * With a timeout the body has its own deadline and runs on the caller's fiber.
+ * From {main} a timed call starts a worker, as timeout() does.
  *
  * @api
  * @template T
  * @param callable(): T $body
  * @return T
+ * @throws TimedOut if the local deadline cancels the body
+ * @throws TimeException if the deadline exceeds the range of the loop clock before the body starts
+ * @throws Deadlock if nothing can finish cleanup after the deadline at top level
+ * @throws \Throwable if a loop callback throws while a timed shield drives the loop at top level
  */
-function shield(callable $body): mixed
+function shield(callable $body, ?Duration $timeout = null): mixed
 {
     $task = Internal\Task::current();
+
+    if ($timeout !== null) {
+        $call = new Internal\Task(
+            body: static fn() => $body(),
+            parent: $task,
+            kind: $task === null ? Internal\TaskKind::Call : Internal\TaskKind::ShieldedCall,
+            limit: $timeout,
+        );
+        // Release temporary callables inside the protected body, including destructors that wait.
+        unset($body);
+
+        return $call->awaitShield($task, $timeout);
+    }
 
     if ($task === null) {
         return $body();
@@ -125,7 +144,7 @@ function timeout(Duration $limit, callable $body, ?string $label = null): mixed
 
 /**
  * Returns the time left until the current task's nearest deadline, or zero after expiry.
- * Returns null outside a deadline or while the current task is shielded.
+ * Returns null outside a deadline or inside a shield without a timeout.
  *
  * @api
  */

@@ -41,7 +41,7 @@ interface Group
     public function daemon(callable $body, ?string $label = null): Task;
 
     /**
-     * Requests cancellation of all current child tasks and daemons.
+     * Requests cancellation of current child tasks and daemons. A timed shield keeps running.
      * The owner can continue and start new children. Failures during cleanup still fail the group.
      */
     public function cancelChildren(): void;

@@ -53,7 +53,7 @@ final class Children
         unset($this->tasks[$id], $this->daemons[$id]);
 
         if ($child->error !== null) {
-            if ($child->kind === TaskKind::Call) {
+            if ($child->kind === TaskKind::Call || $child->kind === TaskKind::ShieldedCall) {
                 // The owner can have only one pending call. Other children may fail before it resumes.
                 $this->failures['call'] = $child->error;
             } else {

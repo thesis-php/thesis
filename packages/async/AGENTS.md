@@ -139,10 +139,10 @@
 - Cancellation follows the ownership tree. An interrupted wait checks cancellation before delivering its result.
   Each independent cancellation creates its own `Cancelled`. Descendants inherit it so a task can
   recognize its own cancellation by object identity when its body throws.
-  A cancelled group rejects new children before registering or scheduling them.
+  A cancelled group rejects new children before registering or scheduling them, except for a timed shield.
   Cancellation alone adds no child failure. Awaiting a cancelled task throws `TaskCancelled` with the
   original `Cancelled` as its cause, even if the body returns. Cleanup errors take precedence and fail the group.
-- Children inherit the nearest deadline from their owner. A shield hides it only from the shielded task.
+- Children inherit the nearest deadline from their owner. A timed shield starts with its own deadline.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
 - Keep the constructor of `Cancelled` internal. Its identity belongs to the cancelled tree. Callers can create
@@ -151,7 +151,11 @@
 - Register a call's suspension with the child only. Owner cancellation already reaches the child through the task tree.
   Waking the caller on cancellation could let it leave before cleanup finishes.
 - Cancel once and join cleanup. If either step throws, propagate the exception even if descendants are still running.
-- A shield protects only the current task's waits. Cancellation still reaches children and rejects new children.
+- Plain `shield()` hides the deadline and protects only the current task's waits. Cancellation still reaches
+  children. `race()` and `some()` rely on this to stop losing inputs.
+- A timed shield ignores parent cancellation and the parent's `cancelChildren()`. Run it on the caller's fiber
+  and restore the caller in finally. From {main} it needs a worker. Release the caller's reference to the
+  callback before entering the shield so a temporary callable's destructor can wait under the same deadline.
 - Check cancellation before and after each cancellable wait, even when the awaited task is already complete.
   After checking caller cancellation, return a completed task's successful result directly.
   On PHP 8.6 aarch64 this cut the time to start and await 1024 short tasks by 6.3% across eight paired runs.
