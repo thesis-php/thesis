@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
@@ -92,6 +93,8 @@ final class Server
      *
      * No TLS handshake happens here, so that a slow client does not hold up the others:
      * call {@see Socket::enableTls()} in the task of the connection.
+     *
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function accept(): ?Socket
     {
@@ -145,6 +148,8 @@ final class Server
 
     /**
      * Waits for {@see close()} without accepting a connection. Returns immediately if already closed.
+     *
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function awaitClose(): void
     {

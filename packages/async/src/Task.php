@@ -32,6 +32,7 @@ interface Task extends Awaitable
      *
      * @throws \Throwable if the task body or a child failed
      * @throws TaskCancelled if the awaited task was cancelled
+     * @throws Cancelled if the caller is cancelled outside a shield, even when the result is ready
      */
     public function await(): mixed;
 }

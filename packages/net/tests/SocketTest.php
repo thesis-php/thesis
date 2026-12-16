@@ -273,9 +273,11 @@ final class SocketTest
     {
         [$left, $right] = socketPair();
         $left->write(str_repeat('x', 1000));
-        $progress = new \stdClass();
-        $progress->reads = 0;
-        $progress->readsWhenTicked = null;
+        $progress = new class {
+            public int $reads = 0;
+
+            public ?int $readsWhenTicked = null;
+        };
         // A callback of the loop: it runs if the loop has ticked.
         onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->readsWhenTicked = $progress->reads;
@@ -429,9 +431,11 @@ final class SocketTest
     public function writesThatNeverWaitStillLetOtherCallbacksRun(): void
     {
         [$left, $right] = socketPair();
-        $progress = new \stdClass();
-        $progress->writes = 0;
-        $progress->writesWhenTicked = null;
+        $progress = new class {
+            public int $writes = 0;
+
+            public ?int $writesWhenTicked = null;
+        };
         // A callback of the loop: it runs if the loop has ticked.
         onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->writesWhenTicked = $progress->writes;

@@ -20,6 +20,7 @@ final readonly class PhpSerialized extends Serialized
 
     /**
      * @throws \UnexpectedValueException if unserialize() issues a warning
+     * @throws \Throwable if an object hook throws
      */
     protected function deserialize(string $bytes): mixed
     {

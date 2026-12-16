@@ -8,6 +8,8 @@ use Psr\Clock\ClockInterface;
 use Psr\Log\AbstractLogger;
 use Psr\Log\InvalidArgumentException;
 use Psr\Log\LogLevel;
+use Thesis\Async\Cancelled;
+use Thesis\Io\IoException;
 use Thesis\Io\Writer;
 use Thesis\Logger\Handler;
 use Thesis\Logger\Internal\RecordFactory;
@@ -40,6 +42,9 @@ final class Logger extends AbstractLogger
 
     private readonly int $minPriority;
 
+    /**
+     * @throws InvalidArgumentException if $minLevel is unknown
+     */
     public function __construct(
         Writer|Handler $output,
         string $minLevel = LogLevel::INFO,
@@ -50,6 +55,9 @@ final class Logger extends AbstractLogger
     }
 
     /**
+     * Output can fail with {@see IoException} or be interrupted by {@see Cancelled}.
+     * Exceptions from the clock, message, formatter and handler propagate unchanged.
+     *
      * @param array<array-key, mixed> $context
      * @throws InvalidArgumentException if the level is unknown
      */

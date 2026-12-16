@@ -11,12 +11,9 @@ use Time\Duration;
  */
 final class TimedOut extends \RuntimeException
 {
-    /**
-     * @internal
-     */
     public function __construct(
         public readonly Duration $timeout,
-        Cancelled $cancellation,
+        ?Cancelled $cancellation = null,
     ) {
         parent::__construct(previous: $cancellation);
     }

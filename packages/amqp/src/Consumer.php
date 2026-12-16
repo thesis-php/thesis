@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Amqp;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\Channel as AsyncChannel;
 use Time\Duration;
 use function Thesis\Async\timeoutOr;
@@ -16,6 +17,7 @@ use function Thesis\Async\timeoutOr;
  * The iteration ends once the consumer is cancelled ({@see cancel()}, {@see Channel::close()},
  * {@see Client::stop()}) and the deliveries that arrived before are taken. It throws {@see ConsumerCancelled}
  * if the server has cancelled the consumer, {@see ChannelClosed} or {@see ConnectionClosed} if the channel is gone.
+ * Cancellation while waiting for the next delivery interrupts iteration with {@see Cancelled}.
  *
  * @api
  * @implements \IteratorAggregate<int, Delivery>
@@ -36,6 +38,8 @@ final readonly class Consumer implements \IteratorAggregate
     /**
      * Stops the deliveries: once the server has confirmed it, the iteration ends after what has arrived.
      * Idempotent.
+     *
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function cancel(): void
     {
@@ -57,6 +61,7 @@ final readonly class Consumer implements \IteratorAggregate
      *
      * A batch is acknowledged with `multiple`, which covers every consumer of the channel: give the consumer
      * a channel of its own, and a prefetch of at least $count ({@see Channel::qos()}), or no batch fills up.
+     * An out-of-range timeout raises \Time\TimeException during iteration.
      *
      * @param positive-int $count
      * @return \Generator<int, Batch>

@@ -36,7 +36,7 @@ abstract class ExclusiveReader implements Reader
      * @return ?non-empty-string null at EOF
      * @throws ConcurrentRead if an underlying reader already has a read in progress
      * @throws ReadFailed on a read failure
-     * @throws IoException if the reader is closed before or during the read
+     * @throws IoException on other I/O failures, including a local close before or during the read
      * @throws \Error if the event loop cancels the read
      */
     abstract protected function doRead(int $max): ?string;

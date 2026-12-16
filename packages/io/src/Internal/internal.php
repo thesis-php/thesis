@@ -26,6 +26,7 @@ function lastError(string $default): string
  *
  * @internal
  * @param 'php://stdin'|'php://stdout'|'php://stderr' $path
+ * @throws \RuntimeException if the descriptor cannot be opened
  */
 function stdio(string $path, string $mode): SharedStream
 {

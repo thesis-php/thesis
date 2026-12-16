@@ -15,7 +15,10 @@ interface Service
      * Starts background work in the service group. Release partial resources if startup fails.
      * On successful return, callers can use the service immediately.
      *
-     * @throws \LogicException if startup is in progress or has already succeeded
+     * @throws \LogicException if startup is in progress, the service has started or the group has shut down
+     * @throws TaskCancelled if the service group or a task needed for startup was cancelled
+     * @throws Cancelled if the calling task was cancelled
+     * @throws \Throwable if the service fails during startup, for example while binding a listener
      */
     public function start(Group $group): void;
 
@@ -23,7 +26,9 @@ interface Service
      * Requests shutdown and waits for all background work owned by the service to finish.
      * Call from outside that work while its group can still run. May be called repeatedly.
      *
-     * @throws \Throwable if shutdown fails or the background task being joined failed or was cancelled
+     * @throws \Throwable if shutdown or a background task fails
+     * @throws TaskCancelled if the background task being joined was cancelled
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function stop(): void;
 }

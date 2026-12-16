@@ -169,6 +169,8 @@ if it throws. Calls on the same channel run one transaction at a time. Other cal
 acknowledgements and transaction control wait for the callback and its commit or rollback. Tasks started by the
 callback inherit its transaction: join them inside the callback to include their work. Nesting `transactional()`
 on the same channel throws `LogicException`.
+If the callback throws, the caller receives the same exception even if rollback fails because the channel
+has closed. Catch `AmqpException` for broker or connection failures during the transaction.
 
 Concurrent calls to `confirmSelect()` or `txSelect()` for the same mode share one broker acknowledgement.
 Once the broker accepts a mode, a caller asking for the other gets a local `LogicException`. The channel stays open.
@@ -178,6 +180,11 @@ Once the broker accepts a mode, a caller asking for the other gets a local `Logi
 Every error of the broker or of the connection is an `AmqpException`. `ChannelClosed` and `ConnectionClosed`
 carry the `ReplyCode` of the broker: a failed method (a missing queue, a wrong argument) closes its channel,
 open a new one.
+
+If `start()` throws `Cancelled`, a caller waiting for the first connection in `channel()` receives
+`ConnectionFailed` with the original cancellation as its cause. Other startup failures reach the waiter
+unchanged. Examples include `ValueError` for an oversized virtual host name and `TaskCancelled` if the
+handshake task is cancelled while `start()` waits inside `shield()`.
 
 A lost connection takes its channels with it: they throw `ConnectionClosed`, and so do their consumers
 and the publishes waiting for a confirm. The client connects again in the background with a backoff

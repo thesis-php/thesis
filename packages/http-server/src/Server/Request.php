@@ -81,6 +81,7 @@ final class Request
      * @param HeadersInput $headers
      * @param non-empty-string|RequestIdGenerator $id a ready ID or the generator called on first read
      * @throws InvalidUriException if the URI string is invalid
+     * @throws \ValueError if a header name or value is invalid
      */
     public function __construct(
         public readonly string $method,

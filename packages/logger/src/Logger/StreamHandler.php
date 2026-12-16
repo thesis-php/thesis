@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Logger;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\FiberLocal;
+use Thesis\Io\IoException;
 use Thesis\Io\Writer;
 use Thesis\Logger\Formatter\Json;
 
@@ -27,6 +29,11 @@ final readonly class StreamHandler implements Handler
         $this->writing = new FiberLocal(false);
     }
 
+    /**
+     * @throws IoException if writing the record fails
+     * @throws Cancelled if cancellation interrupts the write
+     * @throws \Throwable if the formatter throws
+     */
     public function handle(\Closure $capture): void
     {
         if ($this->writing->get()) {

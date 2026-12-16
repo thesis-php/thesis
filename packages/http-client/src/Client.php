@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http;
 
+use Thesis\Async\Cancelled;
 use Thesis\Http\Client\Config;
 use Thesis\Http\Client\Internal\DecodeResponse;
 use Thesis\Http\Client\Internal\Http1Transport;
@@ -11,6 +12,7 @@ use Thesis\Http\Client\Middleware;
 use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Request;
 use Thesis\Http\Client\Response;
+use Thesis\Io\IoException;
 use Thesis\Net\ClientTls;
 use Thesis\Net\Socket;
 
@@ -51,8 +53,13 @@ final readonly class Client
 
     /**
      * Returns when the final headers arrive. The caller owns the response body.
+     * If sending fails, the peer may already have received some or all of the request.
      *
-     * @throws \Throwable if middleware or the exchange fails
+     * @throws IoException if connecting, uploading the request or reading the response headers fails
+     * @throws \ValueError if the request cannot be sent over HTTP/1
+     * @throws \LogicException if a single-use body was already claimed or closed
+     * @throws Cancelled if cancellation interrupts the exchange
+     * @throws \Throwable if middleware, a custom connector or the request body factory throws
      */
     public function send(Request $request): Response
     {

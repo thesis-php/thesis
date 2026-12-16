@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Amqp;
 
+use Thesis\Async\Cancelled;
+
 /**
  * {@see Consumer::batches()} groups deliveries into batches. Each batch settles all deliveries at once
  * with `multiple` on its last delivery.
@@ -25,7 +27,8 @@ final class Batch implements \IteratorAggregate, \Countable
     ) {}
 
     /**
-     * @throws AmqpException
+     * @throws AmqpException if the channel or connection closes
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function ack(): void
     {
@@ -33,7 +36,8 @@ final class Batch implements \IteratorAggregate, \Countable
     }
 
     /**
-     * @throws AmqpException
+     * @throws AmqpException if the channel or connection closes
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function nack(bool $requeue = true): void
     {

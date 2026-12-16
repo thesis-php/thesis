@@ -29,6 +29,9 @@ final readonly class Console implements Formatter
         private bool $removeUsedContextFields = true,
     ) {}
 
+    /**
+     * @throws \JsonException if the remaining context cannot be encoded
+     */
     public function format(Record $record): string
     {
         $level = strtoupper($record->level);

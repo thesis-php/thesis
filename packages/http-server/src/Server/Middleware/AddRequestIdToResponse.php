@@ -30,6 +30,10 @@ final readonly class AddRequestIdToResponse implements Middleware
         }
     }
 
+    /**
+     * @throws \ValueError if the request ID cannot be sent unchanged in a header
+     * @throws \Throwable if generating the ID or calling the downstream pipeline fails
+     */
     public function handle(Request $request, Context $context, Pipeline $pipeline): Response
     {
         $response = $pipeline->proceed();

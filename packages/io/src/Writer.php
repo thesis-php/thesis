@@ -22,7 +22,7 @@ interface Writer
      * A suspended write propagates cancellation from the implementation's event loop.
      *
      * @throws WriteFailed on a write error such as a broken pipe
-     * @throws IoException if the writer was closed before a non-empty write or while the write was waiting.
+     * @throws IoException on other I/O failures, including a local close before or during a non-empty write.
      *         {@see Stream} throws {@see StreamClosed}. A thesis/net socket throws `SocketClosed`.
      * @throws \Error if the implementation's event loop cancels the write
      */

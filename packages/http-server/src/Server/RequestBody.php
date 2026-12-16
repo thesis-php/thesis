@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
+use Thesis\Async\Cancelled;
 use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
@@ -47,9 +48,13 @@ final class RequestBody implements \IteratorAggregate
     }
 
     /**
+     * A failed or cancelled read closes the body and keeps it claimed.
+     *
      * @param non-negative-int $limit maximum decoded bytes to collect
      * @throws \OverflowException if the payload exceeds the collection limit
      * @throws \LogicException if the body was already claimed
+     * @throws IoException if reading or decoding the body fails
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function readBytes(int $limit = DEFAULT_BUFFER_LIMIT): string
     {
@@ -71,6 +76,7 @@ final class RequestBody implements \IteratorAggregate
      *
      * @throws IoException if reading the body fails
      * @throws \LogicException if the body was already claimed
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function drain(): void
     {
@@ -93,6 +99,7 @@ final class RequestBody implements \IteratorAggregate
 
     /**
      * Claims the body immediately. Iteration reads decoded bytes on demand.
+     * During iteration a read can throw IoException or propagate Cancelled.
      *
      * @param positive-int $chunkSize maximum decoded bytes per chunk
      * @return \Traversable<int, non-empty-string>
@@ -121,6 +128,8 @@ final class RequestBody implements \IteratorAggregate
      * @throws \LogicException if the body has already been taken
      * @throws \OverflowException if the payload exceeds the limit
      * @throws \JsonException if decoding fails
+     * @throws IoException if reading or decoding the body fails
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function readJson(
         bool $associative = true,
@@ -146,6 +155,8 @@ final class RequestBody implements \IteratorAggregate
      * @throws \LogicException if the body has already been taken
      * @throws \OverflowException if the payload exceeds the byte limit or PHP's input limits
      * @throws \RuntimeException if PHP locks display_errors on and cannot report nesting overflow
+     * @throws IoException if reading or decoding the body fails
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function readUrlEncodedForm(int $limit = DEFAULT_BUFFER_LIMIT): array
     {
@@ -182,6 +193,7 @@ final class RequestBody implements \IteratorAggregate
     /**
      * Takes the body immediately. Iteration streams each part and skips its unread bytes before advancing.
      * Malformed input raises InvalidMultipartForm while opening the form, reading a part or advancing.
+     * During iteration a read can throw IoException or propagate Cancelled.
      *
      * @param positive-int $maxParts
      * @param positive-int $maxHeaderBytes maximum bytes in each part's header section

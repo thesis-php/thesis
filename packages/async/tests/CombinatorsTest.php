@@ -14,6 +14,16 @@ use function Thesis\Time\sec;
 #[Test]
 final class CombinatorsTest
 {
+    public function cancellingTheWholeAllSettledCallLeavesTheCallerActive(): void
+    {
+        async(static function (Group $group) {
+            queue($group->cancelChildren(...));
+            $error = thrown(static fn() => allSettled([static fn() => 1]));
+            Assert::instanceOf($error, TaskCancelled::class);
+            throwIfCancelled();
+        });
+    }
+
     public function combinatorsTreatAnotherTasksCancellationAsAnInputFailure(): void
     {
         $error = thrown(static fn() => timeout(\Thesis\Time\ZERO_DURATION, static fn() => null))->getPrevious();

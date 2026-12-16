@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Thesis\Net;
 
 use Thesis\Async\Cancelled;
+use Thesis\Async\TaskCancelled;
 use Thesis\Net\Internal\Connector;
+use Time\TimeException;
 use function Thesis\Net\Internal\lastError;
 
 /**
@@ -24,8 +26,10 @@ use function Thesis\Net\Internal\lastError;
  * @param bool $noDelay turns Nagle's algorithm off: a protocol batches its writes in a Buffer anyway,
  *     and Nagle would hold back the last small packet of every request
  * @param ?HostResolver $resolver {@see DnsResolver::system()} if null
- * @throws ConnectFailed
- * @throws TlsFailed
+ * @throws ConnectFailed if the connection cannot be established
+ * @throws TlsFailed if the handshake fails
+ * @throws TimeException if a DNS deadline exceeds the range of the loop clock
+ * @throws TaskCancelled if the group cancels the lookup or connection task
  * @throws Cancelled if cancellation of the scope interrupts the connection attempt
  */
 function connect(
@@ -70,7 +74,8 @@ function connect(
  *
  * @api
  * @param non-empty-string $path
- * @throws ConnectFailed
+ * @throws ConnectFailed if the connection cannot be established
+ * @throws Cancelled if cancellation interrupts the wait
  */
 function connectUnix(string $path): Socket
 {
@@ -87,7 +92,7 @@ function connectUnix(string $path): Socket
  * @param int<0, 65535> $port Pass 0 to let the OS pick a free port. See {@see Server::$address}.
  * @param positive-int $backlog connections the OS keeps until they are accepted, capped by the OS (somaxconn)
  * @param bool $reusePort lets several processes listen on the same port, the OS spreads the connections (SO_REUSEPORT)
- * @throws ListenFailed
+ * @throws ListenFailed if the address cannot be bound
  * @throws \ValueError if $host is not an IP address
  */
 function listen(
@@ -117,7 +122,7 @@ function listen(
  * @api
  * @param non-empty-string $path
  * @param positive-int $backlog
- * @throws ListenFailed
+ * @throws ListenFailed if the address cannot be bound
  */
 function listenUnix(string $path, int $backlog = 511): Server
 {
@@ -133,6 +138,7 @@ function listenUnix(string $path, int $backlog = 511): Server
  *
  * @api
  * @return array{Socket, Socket}
+ * @throws \RuntimeException if the socket pair cannot be created
  */
 function socketPair(): array
 {
@@ -158,7 +164,7 @@ function socketPair(): array
  * @api
  * @param non-empty-string $host IPv4 or IPv6, optionally bracketed for IPv6
  * @param int<0, 65535> $port pass 0 to let the OS choose a port
- * @throws ListenFailed
+ * @throws ListenFailed if the address cannot be bound
  * @throws \ValueError if $host is not an IP address
  */
 function bindUdp(string $host, int $port): UdpSocket

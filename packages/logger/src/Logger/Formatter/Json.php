@@ -20,6 +20,9 @@ use Thesis\Logger\Record;
  */
 final class Json implements Formatter
 {
+    /**
+     * @throws \JsonException if the record cannot be encoded
+     */
     public function format(Record $record): string
     {
         return json_encode([

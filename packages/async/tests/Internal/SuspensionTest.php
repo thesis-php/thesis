@@ -372,11 +372,8 @@ final class SuspensionTest
             });
             unset($fiber);
 
-            try {
-                delay(sec(5));
-            } catch (\DomainException) {
-                Assert::same($active->getValue($owner), null);
-            }
+            Assert::instanceOf(\Thesis\Async\Tests\thrown(static fn() => delay(sec(5))), \DomainException::class);
+            Assert::same($active->getValue($owner), null);
         });
     }
 

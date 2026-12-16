@@ -24,13 +24,14 @@ function close(Reader|Writer|Closer $stream): void
  * without making the descriptor non-blocking: it is shared with the shell and other processes.
  *
  * @api
+ * @throws \RuntimeException if the standard stream cannot be opened
  */
 function stdin(): Reader&Closer
 {
-    /** @var SharedStream $stream */
-    static $stream = stdio('php://stdin', 'r');
+    /** @var ?SharedStream $stream */
+    static $stream = null;
 
-    return $stream;
+    return $stream ??= stdio('php://stdin', 'r');
 }
 
 /**
@@ -40,24 +41,26 @@ function stdin(): Reader&Closer
  * after the bytes already sent.
  *
  * @api
+ * @throws \RuntimeException if the standard stream cannot be opened
  */
 function stdout(): Writer&Closer
 {
-    /** @var SharedStream $stream */
-    static $stream = stdio('php://stdout', 'w');
+    /** @var ?SharedStream $stream */
+    static $stream = null;
 
-    return $stream;
+    return $stream ??= stdio('php://stdout', 'w');
 }
 
 /**
  * Standard error follows the same rules as {@see stdout()}.
  *
  * @api
+ * @throws \RuntimeException if the standard stream cannot be opened
  */
 function stderr(): Writer&Closer
 {
-    /** @var SharedStream $stream */
-    static $stream = stdio('php://stderr', 'w');
+    /** @var ?SharedStream $stream */
+    static $stream = null;
 
-    return $stream;
+    return $stream ??= stdio('php://stderr', 'w');
 }

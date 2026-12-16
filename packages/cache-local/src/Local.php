@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Cache;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\KeyedMutex;
 use Thesis\Cache;
 use Thesis\Cache\Local\Internal\Entry;
@@ -94,6 +95,9 @@ final class Local implements Cache, \Countable
         return null;
     }
 
+    /**
+     * @throws Cancelled if cancellation interrupts the wait for another load of this key
+     */
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed
     {
         if (($entry = $this->find($key)) !== null) {
@@ -112,6 +116,9 @@ final class Local implements Cache, \Countable
         });
     }
 
+    /**
+     * @throws Cancelled if cancellation interrupts the wait for this key, before changing it
+     */
     public function set(string $key, mixed $value, ?Duration $ttl = null): void
     {
         if (!$this->mutex->isLocked($key)) {
@@ -166,6 +173,9 @@ final class Local implements Cache, \Countable
         }
     }
 
+    /**
+     * @throws Cancelled if cancellation interrupts the wait for this key, before changing it
+     */
     public function delete(string $key): void
     {
         if (!$this->mutex->isLocked($key)) {

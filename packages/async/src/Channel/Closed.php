@@ -17,9 +17,6 @@ use Thesis\Async\Channel;
  */
 final class Closed extends \RuntimeException
 {
-    /**
-     * @internal
-     */
     public function __construct(?\Throwable $reason = null)
     {
         parent::__construct('The channel is closed.', previous: $reason);

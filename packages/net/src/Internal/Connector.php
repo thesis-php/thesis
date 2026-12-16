@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Net\Internal;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\StreamWatcher;
+use Thesis\Async\TaskCancelled;
 use Thesis\Net\ConnectFailed;
 use Thesis\Net\Socket;
+use Time\TimeException;
 
 /**
  * @internal
@@ -18,7 +21,10 @@ final readonly class Connector
      * @param non-empty-list<non-empty-string>|AddressLookup $source
      * @param int<0, 65535> $port
      * @param non-empty-string $host what the caller asked for, for the messages and the TLS peer name
-     * @throws ConnectFailed
+     * @throws ConnectFailed if no address accepts the connection
+     * @throws TimeException if a DNS deadline exceeds the range of the loop clock
+     * @throws TaskCancelled if the group cancels the connection task
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public static function tcp(array|\Closure $source, int $port, bool $noDelay, string $host): Socket
     {
@@ -45,6 +51,7 @@ final readonly class Connector
     /**
      * @param non-empty-string $path
      * @throws ConnectFailed
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public static function unix(string $path): Socket
     {

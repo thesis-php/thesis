@@ -326,11 +326,8 @@ final class InterruptedWaitTest
     public function interruptedCheckpointCannotResumeTheNextWait(): void
     {
         $fiber = new \Fiber(static function () {
-            try {
-                checkpoint();
-            } catch (\DomainException) {
-                \Fiber::suspend();
-            }
+            Assert::instanceOf(thrown(static fn() => checkpoint()), \DomainException::class);
+            \Fiber::suspend();
         });
         $fiber->start();
         $fiber->throw(new \DomainException());
@@ -341,11 +338,8 @@ final class InterruptedWaitTest
     public function interruptedTimerCannotWakeTheNextWait(): void
     {
         $fiber = new \Fiber(static function () {
-            try {
-                delay(ZERO_DURATION);
-            } catch (\DomainException) {
-                \Fiber::suspend();
-            }
+            Assert::instanceOf(thrown(static fn() => delay(ZERO_DURATION)), \DomainException::class);
+            \Fiber::suspend();
         });
         $fiber->start();
         $fiber->throw(new \DomainException());

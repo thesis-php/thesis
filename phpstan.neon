@@ -4,6 +4,9 @@ includes:
 
 parameters:
     level: max
+    exceptions:
+        check:
+            throwTypeCovariance: true
     dynamicConstantNames:
         Thesis\Async\Internal\LOOP: Thesis\Async\Internal\Loop
     paths:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
@@ -59,6 +60,7 @@ final class UdpSocket implements Closer
      * @throws ConcurrentRead if another receive is in progress
      * @throws ReadFailed if the socket fails to receive the datagram
      * @throws SocketClosed if the socket closes before or during the wait
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function receive(): Datagram
     {
@@ -95,6 +97,7 @@ final class UdpSocket implements Closer
      * Sends the bytes as a single datagram. A cancelled send leaves the socket open and sends nothing.
      * @throws WriteFailed if the socket cannot send the datagram
      * @throws SocketClosed if the socket closes before or during the wait
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function send(InetAddress $destination, string $bytes): void
     {

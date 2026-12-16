@@ -19,6 +19,7 @@ and [thesis/net](https://github.com/thesis-php/net): the API of 1.x is gone, see
 
 ### Fixed
 
+- PHPStan accepts a catch for an exception thrown by the callback passed to `Channel::transactional()`.
 - Concurrent calls to `confirmSelect()` and `txSelect()` send one mode selection. A conflicting call throws
   `LogicException` locally and the channel stays open.
 - `publish()` and `publishBatch()` honour resource alarms, channel closure and concurrent confirm selection.

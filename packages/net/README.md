@@ -262,6 +262,10 @@ name again will deadlock.
   TCP connection errors show IPv6 endpoints with brackets, for example `[::1]:5432`.
   Installing ext-sockets adds the OS reason to TCP connection errors. A direct DNS lookup throws `DnsFailed`;
   `connect()` wraps it in `ConnectFailed`.
+- Both `resolve()` and `connect()` can throw `Time\TimeException` if the DNS deadline exceeds the clock's range.
+  A cancelled lookup or connection task can report `Thesis\Async\TaskCancelled`. This can happen inside
+  `shield()` because the shield protects the caller's wait and cancellation still reaches its children.
+  A caller that observes its own cancellation gets `Thesis\Async\Cancelled`.
 - A failed handshake throws `TlsFailed`. A failed or cancelled handshake closes the socket.
 - On a UDP socket, a failed `receive()` throws `Thesis\Io\ReadFailed` and a failed `send()` throws `Thesis\Io\WriteFailed`.
 - A failed read throws `Thesis\Io\ReadFailed`. A plaintext TCP reset may carry no OS error message.

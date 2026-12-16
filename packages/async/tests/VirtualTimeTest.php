@@ -22,13 +22,7 @@ final class VirtualTimeTest
     public function interruptingADelayReleasesItsFiberBeforeTheDeadline(): void
     {
         $fiber = new \Fiber(static function () {
-            try {
-                delay(sec(60));
-            } catch (\DomainException) {
-                return;
-            }
-
-            Assert::fail('The timer expired before the interruption.');
+            Assert::instanceOf(thrown(static fn() => delay(sec(60))), \DomainException::class);
         });
         $fiber->start();
         $reference = \WeakReference::create($fiber);

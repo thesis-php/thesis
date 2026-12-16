@@ -23,6 +23,7 @@ function startTracing(?string $path = null, ?bool $history = null, ?string $moun
 
 /**
  * Records task events while $fn runs.
+ * If $fn throws, the exception reaches the caller after recording stops.
  *
  * @api
  * @template T

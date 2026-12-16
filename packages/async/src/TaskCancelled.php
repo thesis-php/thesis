@@ -9,10 +9,7 @@ namespace Thesis\Async;
  */
 final class TaskCancelled extends \RuntimeException
 {
-    /**
-     * @internal
-     */
-    public function __construct(Cancelled $cancellation)
+    public function __construct(?Cancelled $cancellation = null)
     {
         parent::__construct(previous: $cancellation);
     }

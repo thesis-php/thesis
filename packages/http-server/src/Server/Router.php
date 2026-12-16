@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
+use Thesis\Async\Cancelled;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Router\Internal\RouteNode;
 use Thesis\Http\Server\Router\Internal\RouteSegment;
@@ -12,6 +13,7 @@ use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\Router\RouteFailure;
 use Thesis\Http\Server\Router\RouteMatch;
 use Thesis\Http\Status;
+use Thesis\Io\IoException;
 use function Thesis\Http\Internal\isToken;
 use function Thesis\Http\Server\Internal\decodeRequestPath;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
@@ -149,6 +151,11 @@ final class Router
         return $this->root->find(explode('/', $path), 1, [], $request->method) ?? RouteFailure::NotFound;
     }
 
+    /**
+     * @throws IoException if draining the request body fails
+     * @throws Cancelled if cancellation interrupts dispatch
+     * @throws \Throwable if a route handler, error handler or event listener throws
+     */
     public function __invoke(Request $request, Context $context): Response
     {
         $match = $this->match($request);

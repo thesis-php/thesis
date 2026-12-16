@@ -34,6 +34,7 @@ final readonly class Request
      * @param HeadersInput $headers
      * @param string|BodyReader|(\Closure(): BodyReader) $body bytes, a single-use reader or a factory of fresh readers
      * @throws InvalidUriException if the URI string is invalid
+     * @throws \ValueError if a header name or value is invalid
      */
     public function __construct(
         public string $method,
@@ -50,6 +51,7 @@ final readonly class Request
     /**
      * @param non-empty-string $name
      * @param string|list<string> $values
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withHeader(string $name, string|array $values): self
     {
@@ -58,12 +60,16 @@ final readonly class Request
 
     /**
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withHeaders(array|Headers $headers): self
     {
         return clone($this, ['headers' => Headers::normalize($headers)]);
     }
 
+    /**
+     * @throws InvalidUriException if the URI string is invalid
+     */
     public function withUri(string|Uri $uri): self
     {
         return clone($this, ['uri' => \is_string($uri) ? new Uri($uri) : $uri]);

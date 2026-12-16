@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Client;
 
+use Thesis\Async\Cancelled;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
 use Thesis\Io\ConcurrentRead;
+use Thesis\Io\IoException;
 use function Thesis\Http\Internal\collectBody;
 use const Thesis\Http\DEFAULT_BUFFER_LIMIT;
 use const Thesis\Http\EMPTY_BODY;
@@ -25,6 +27,7 @@ final readonly class Response
     /**
      * @param StatusCode $status
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public function __construct(
         public int $status,
@@ -35,10 +38,14 @@ final readonly class Response
     }
 
     /**
-     * Collects the remaining decoded bytes. A failed collection closes the body.
+     * Collects the remaining decoded bytes. A read failure, cancellation or overflow closes the body.
+     * An overlapping read leaves the pending read and the body open.
      *
      * @param non-negative-int $limit
      * @throws \OverflowException if the remaining payload exceeds the limit
+     * @throws IoException if reading or decoding the response body fails
+     * @throws ConcurrentRead if a read is already in progress
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function readBytes(int $limit = DEFAULT_BUFFER_LIMIT): string
     {
@@ -54,10 +61,15 @@ final readonly class Response
     }
 
     /**
+     * Reads the remaining bytes with readBytes() before decoding JSON.
+     *
      * @param int<1, 2147483647> $depth
      * @param non-negative-int $limit
      * @throws \JsonException if decoding fails
      * @throws \OverflowException if the remaining payload exceeds the limit
+     * @throws IoException if reading or decoding the response body fails
+     * @throws ConcurrentRead if a read is already in progress
+     * @throws Cancelled if cancellation interrupts the read
      */
     public function readJson(
         bool $associative = true,

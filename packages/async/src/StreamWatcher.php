@@ -39,6 +39,8 @@ final class StreamWatcher
 
     /**
      * Waits for read readiness, including EOF. Returns false if the watcher closes.
+     *
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function awaitReadable(): bool
     {
@@ -47,6 +49,8 @@ final class StreamWatcher
 
     /**
      * Waits for write readiness. Returns false if the watcher closes.
+     *
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function awaitWritable(): bool
     {
@@ -56,6 +60,8 @@ final class StreamWatcher
     /**
      * Waits for peer write shutdown on epoll or readability on other backends.
      * Returns false if the watcher closes.
+     *
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function awaitReadHangUp(): bool
     {

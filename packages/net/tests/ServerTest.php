@@ -229,9 +229,14 @@ final class ServerTest
             $clients[] = connect('127.0.0.1', $server->address->port);
         }
 
-        $progress = new \stdClass();
-        $progress->accepted = [];
-        $progress->acceptedWhenTicked = null;
+        $progress = new class {
+            /**
+             * @var list<?Socket>
+             */
+            public array $accepted = [];
+
+            public ?int $acceptedWhenTicked = null;
+        };
         // A callback of the loop: it runs if the loop has ticked.
         onTimer(ZERO_DURATION, static function () use ($progress) {
             $progress->acceptedWhenTicked = \count($progress->accepted);

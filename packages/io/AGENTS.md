@@ -81,6 +81,8 @@ The README documents the stream and buffer APIs and their design decisions.
   on `deflate_add()`, MongoDB compresses whole messages, protocol tests use `socketPair()` of thesis/net,
   values between fibers go through `Channel` of thesis/async.
 - stdio is functions with a `static` stream, typed `Reader&Closer` and `Writer&Closer`: its class is internal.
+  Open it with `??=` after declaring the static variable. PHPStan 2.4.0 misses throws from a static initializer
+  and reports the public `@throws` for a failed open as unused.
   Rejected: constants (`const STDOUT = new Stream(...)`):
   a constant initializer cannot call `fopen()` for a duplicate, it runs when its file loads (for every process
   that loads it), and constants are not autoloaded.

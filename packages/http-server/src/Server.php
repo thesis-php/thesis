@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Thesis\Http;
 
 use Psr\Clock\ClockInterface;
+use Thesis\Async\Cancelled;
 use Thesis\Async\Group;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
+use Thesis\Async\TaskCancelled;
 use Thesis\Dispatcher;
 use Thesis\Http\ContentCoding\Deflate;
 use Thesis\Http\ContentCoding\Gzip;
@@ -121,8 +123,13 @@ final class Server implements Service
     /**
      * Starts serving in the supplied group and returns once its daemon owns shutdown.
      * Call stop() to let active exchanges finish within the configured deadline.
+     * A failed start releases all bound listeners before rethrowing the failure.
      *
      * @throws ListenFailed if the endpoint cannot be bound
+     * @throws \LogicException if already starting, already started or the group has shut down
+     * @throws TaskCancelled if the server task or its group was cancelled during startup
+     * @throws Cancelled if the calling task was cancelled during startup
+     * @throws \Throwable if the serving task fails before all listeners are ready
      */
     public function start(Group $group): void
     {
@@ -170,7 +177,9 @@ final class Server implements Service
      * Returns immediately before startup.
      * Call from outside all server-owned tasks, including request handlers and server event subscribers.
      *
-     * @throws \Throwable if the serving task fails or was cancelled
+     * @throws Cancelled if cancellation interrupts the wait
+     * @throws TaskCancelled if the serving task was cancelled
+     * @throws \Throwable if the serving task fails
      */
     public function stop(): void
     {

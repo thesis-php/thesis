@@ -9,6 +9,7 @@ use Thesis\Dispatcher;
 /**
  * Observes tasks across the loop until the callback returns.
  * Listeners must not throw, suspend or change the task tree.
+ * If $fn throws, the exception reaches the caller after the observer detaches.
  *
  * @api
  * @template T

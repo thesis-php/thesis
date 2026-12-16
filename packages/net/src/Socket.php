@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Net;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\Lock;
 use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
@@ -136,6 +137,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     /**
      * Waits for a possible peer shutdown without consuming bytes. A local close returns false.
      * TLS and backends without a distinct shutdown event wake on readability. Confirm with tryRead().
+     *
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function awaitReadHangUp(): bool
     {
@@ -193,6 +196,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      *
      * @throws SocketClosed if the socket is closed before or during a non-empty write
      * @throws WriteFailed on a transport error or after an interrupted partial TLS write
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function write(string $bytes): void
     {
@@ -210,6 +214,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * @return positive-int
      * @throws SocketClosed if the socket is closed before or during the write
      * @throws WriteFailed on a transport error or after an interrupted partial TLS write
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function writeSome(string $bytes): int
     {
@@ -222,8 +227,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * can keep ownership of the pending OpenSSL record until the retry.
      *
      * @return non-negative-int
-     * @throws SocketClosed
-     * @throws WriteFailed
+     * @throws SocketClosed if the socket is closed
+     * @throws WriteFailed on a transport error
      */
     public function tryWrite(string $bytes): int
     {
@@ -324,8 +329,9 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * and this socket can still read what the peer sends.
      * PHP cannot send a TLS close_notify without turning off TLS.
      *
-     * @throws SocketClosed
+     * @throws SocketClosed if the socket is closed
      * @throws \LogicException if TLS is enabled on the socket
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function closeWrite(): void
     {
@@ -346,9 +352,10 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      * Bound it with `timeout()`: a peer that never answers holds it forever. A handshake that fails or is cancelled
      * closes the socket, since it cannot go on half-way.
      *
-     * @throws TlsFailed
-     * @throws SocketClosed
+     * @throws TlsFailed if the handshake fails
+     * @throws SocketClosed if the socket is closed
      * @throws \LogicException if TLS is already enabled or being enabled, or another fiber reads or writes
+     * @throws Cancelled if the handshake is cancelled, which closes the socket
      */
     public function enableTls(ClientTls|ServerTls $tls): void
     {

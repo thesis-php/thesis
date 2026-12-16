@@ -63,6 +63,7 @@ Read each applicable topic in `agents/` before starting the work it covers:
 - `php-api.md`: declaring or changing a symbol in `src/`, a signature, namespace, PHPDoc contract or duration.
 - `tests.md`: writing or changing a test, mutation testing (`make infect`).
 - `errors.md`: calling a PHP function that fails with a warning (files, streams, sockets, processes).
+- `exceptions.md`: throwing, translating or catching exceptions, cancellation and public failure contracts.
 - `fibers.md`: per-fiber state, callback order, ownership across waits and the cost of cycle collection
   in task trees, event loops and connection pools.
 - `manifests.md`: a manifest, a dependency, a new package or file of functions or constants, the public API of a package

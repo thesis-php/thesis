@@ -6,11 +6,14 @@ namespace Thesis\Async;
 
 /**
  * Holds a permit until $fn returns or throws. Nested calls in the same fiber reuse the permit.
+ * If $fn throws, the same exception reaches the caller.
  *
  * @api
  * @template T
  * @param callable(): T $fn
  * @return T
+ * @throws Cancelled if cancellation interrupts the wait for a permit
+ * @throws Deadlock if a top-level wait has no work left that can release a permit
  */
 function synchronized(Semaphore $semaphore, callable $fn): mixed
 {
@@ -34,11 +37,14 @@ function synchronized(Semaphore $semaphore, callable $fn): mixed
 
 /**
  * Like {@see synchronized()}, with reentrancy scoped to the semaphore and key.
+ * If $fn throws, the same exception reaches the caller.
  *
  * @api
  * @template T
  * @param callable(): T $fn
  * @return T
+ * @throws Cancelled if cancellation interrupts the wait for a permit
+ * @throws Deadlock if a top-level wait has no work left that can release a permit for this key
  */
 function synchronizedKey(KeyedSemaphore $semaphore, int|string $key, callable $fn): mixed
 {

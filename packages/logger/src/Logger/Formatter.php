@@ -13,8 +13,7 @@ interface Formatter
 {
     /**
      * Returns the formatted record. StreamHandler appends a newline before writing.
-     *
-     * @throws \Throwable if the formatter cannot format the record
+     * A formatting failure reaches the caller before the handler writes any bytes for this record.
      */
     public function format(Record $record): string;
 }

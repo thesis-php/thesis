@@ -11,8 +11,10 @@ use Thesis\Async\Group;
 use Thesis\Async\Mutex;
 use Thesis\Async\Service;
 use Thesis\Async\Task;
+use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Io\IoException;
+use Time\TimeException;
 use function Thesis\Amqp\Internal\address;
 use function Thesis\Async\now;
 use function Thesis\Async\synchronized;
@@ -92,7 +94,12 @@ final class Client implements Service
      * and returns: the client is ready. The reader, the heartbeats and the reconnects run as daemons of $group,
      * so the client works until {@see stop()} or the end of the group.
      *
-     * @throws ConnectionFailed
+     * @throws ConnectionFailed if no host completes the connection and handshake
+     * @throws \ValueError if a handshake field cannot be encoded
+     * @throws TimeException if the connection deadline is out of range
+     * @throws \LogicException if already starting, already started or the group has shut down
+     * @throws TaskCancelled if the connection attempt or service group was cancelled during startup
+     * @throws Cancelled if the calling task was cancelled during startup
      */
     public function start(Group $group): void
     {
@@ -153,10 +160,16 @@ final class Client implements Service
 
     /**
      * Opens a channel. While the client reconnects, waits for the connection: bound it with `timeout()`.
+     * If start() throws Cancelled, the waiter gets ConnectionFailed with that cancellation as its cause.
+     * Other startup failures, including TaskCancelled, reach the waiter unchanged.
      *
      * @throws ConnectionClosed if the client is closed, or the connection is lost and reconnects are off
-     * @throws AmqpException
-     * @throws \LogicException if {@see start()} has not been called
+     * @throws \LogicException if start() has not been called or the service group shuts down during startup
+     * @throws AmqpException if connecting or opening the channel fails
+     * @throws \ValueError if a handshake field cannot be encoded during startup
+     * @throws TimeException if the connection deadline is out of range during startup
+     * @throws TaskCancelled if the connection attempt or service group was cancelled during startup
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function channel(): Channel
     {
@@ -179,6 +192,10 @@ final class Client implements Service
      * Closes gracefully: cancels the consumers (their iterations end), waits for the confirms of the publishes
      * in flight, closes the connection with the server. Bound it with `timeout()` and `shield()`.
      * Waits for the reader and reconnect loop to finish.
+     *
+     * @throws Cancelled if cancellation interrupts the wait
+     * @throws TaskCancelled if the supervisor was cancelled
+     * @throws \Throwable if the supervisor fails
      */
     public function stop(): void
     {
@@ -204,10 +221,6 @@ final class Client implements Service
         $supervisor->await()?->await();
     }
 
-    /**
-     * @throws ConnectionClosed
-     * @throws \LogicException
-     */
     private function awaitConnection(): Connection
     {
         if ($this->supervisor === null) {

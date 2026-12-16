@@ -11,6 +11,9 @@
 
 ## Decisions
 
+- PSR-3 declares only `InvalidArgumentException` on `log()`. PHPStan checks overrides against that list.
+  Document output failures and cancellation in prose on `log()` and name them in `StreamHandler::handle()`.
+  Preserve the original failure for the caller.
 - Keep built-in output direct while the policy for diagnosing lost buffered records is undecided.
   The original queue and writer are in `8d2d397:packages/logger/src/Logger.php`.
   The local stash `Direct logger output and optional buffered handler` contains the previous implementation at

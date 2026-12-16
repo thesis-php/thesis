@@ -26,7 +26,7 @@ interface Reader
      * @return ?non-empty-string null when the stream has ended
      * @throws ConcurrentRead if a read is already in progress on this reader
      * @throws ReadFailed on a read error such as a connection reset
-     * @throws IoException if close() was called on this reader before the read or while the read was waiting.
+     * @throws IoException on other I/O failures, including a local close before or during the read.
      *         {@see Stream} throws {@see StreamClosed}. A thesis/net socket throws `SocketClosed`.
      * @throws \Error if the implementation's event loop cancels the read
      */

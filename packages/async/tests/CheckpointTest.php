@@ -16,6 +16,16 @@ use const Thesis\Time\ZERO_DURATION;
 #[Test]
 final class CheckpointTest
 {
+    public function topLevelWaitsPropagateTheQueuedCallbackFailure(): void
+    {
+        $failure = new \DomainException();
+        queue(static fn() => throw $failure);
+        Assert::same(Tests\thrown(checkpoint(...)), $failure);
+
+        queue(static fn() => throw $failure);
+        Assert::same(Tests\thrown(static fn() => delay(ZERO_DURATION)), $failure);
+    }
+
     public function aThrowingTimerStillFlushesTheStreamWokenByThatTick(): void
     {
         [$stream, $peer] = socketPair();

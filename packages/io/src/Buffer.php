@@ -76,7 +76,7 @@ final class Buffer implements \Countable
      *
      * @param non-negative-int $length
      * @return ($length is positive-int ? non-empty-string : string)
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if the requested bytes are unavailable
      */
     public function read(int $length): string
     {
@@ -93,7 +93,7 @@ final class Buffer implements \Countable
 
     /**
      * @param non-negative-int $length
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if the requested bytes are unavailable
      */
     public function skip(int $length): void
     {
@@ -122,7 +122,7 @@ final class Buffer implements \Countable
      *
      * @param non-negative-int $length
      * @param non-negative-int $offset
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if the requested bytes are unavailable
      */
     public function peek(int $length, int $offset = 0): string
     {
@@ -138,7 +138,7 @@ final class Buffer implements \Countable
      * e.g. to decode a length-delimited nested message in isolation.
      *
      * @param non-negative-int $length
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if the requested bytes are unavailable
      */
     public function slice(int $length): self
     {
@@ -184,7 +184,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readInt8(): int
     {
@@ -198,7 +198,7 @@ final class Buffer implements \Countable
 
     /**
      * @return int<0, 255>
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readUint8(): int
     {
@@ -210,7 +210,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readInt16(): int
     {
@@ -227,7 +227,7 @@ final class Buffer implements \Countable
 
     /**
      * @return int<0, 65535>
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readUint16(): int
     {
@@ -242,7 +242,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readInt32(): int
     {
@@ -263,7 +263,7 @@ final class Buffer implements \Countable
 
     /**
      * @return int<0, 4294967295>
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readUint32(): int
     {
@@ -282,7 +282,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readInt64(): int
     {
@@ -301,8 +301,8 @@ final class Buffer implements \Countable
 
     /**
      * @return non-negative-int
-     * @throws UnexpectedEof
      * @throws \OverflowException if the value exceeds PHP_INT_MAX
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readUint64(): int
     {
@@ -325,7 +325,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readFloat(): float
     {
@@ -344,7 +344,7 @@ final class Buffer implements \Countable
     }
 
     /**
-     * @throws UnexpectedEof
+     * @throws UnexpectedEof if too few bytes remain for the value
      */
     public function readDouble(): float
     {
@@ -366,8 +366,8 @@ final class Buffer implements \Countable
      * Reads an unsigned LEB128 varint (protobuf varint, Kafka unsigned varint) of up to 10 bytes.
      * Values above PHP_INT_MAX are returned as their 64-bit two's complement pattern (negative int).
      *
-     * @throws UnexpectedEof
      * @throws \OverflowException if the varint does not fit into 64 bits
+     * @throws UnexpectedEof if the varint is incomplete
      */
     public function readUvarint(): int
     {
@@ -406,8 +406,8 @@ final class Buffer implements \Countable
     /**
      * Reads a zigzag-encoded signed varint (protobuf sint32/sint64, Kafka varint/varlong).
      *
-     * @throws UnexpectedEof
      * @throws \OverflowException if the varint does not fit into 64 bits
+     * @throws UnexpectedEof if the varint is incomplete
      */
     public function readVarint(): int
     {
@@ -665,9 +665,10 @@ final class Buffer implements \Countable
      * Reads from $reader until at least $length unread bytes are buffered. If a read throws, the bytes read
      * before stay buffered: nothing is lost, as a read that throws has taken nothing.
      *
-     * @throws UnexpectedEof
      * @throws IoException if $reader->read() fails, for example with {@see ReadFailed} or {@see StreamClosed}
      * @throws ConcurrentRead if $reader rejects an overlapping read
+     * @throws \Error if the reader's event loop cancels the read
+     * @throws UnexpectedEof if the reader ends before $length bytes are buffered
      */
     public function fill(Reader $reader, int $length): void
     {
@@ -696,10 +697,11 @@ final class Buffer implements \Countable
      *
      * @param non-empty-string $delimiter
      * @param positive-int $maxLength max number of unread bytes to buffer while searching
-     * @throws UnexpectedEof
      * @throws IoException if $reader->read() fails, for example with {@see ReadFailed} or {@see StreamClosed}
      * @throws ConcurrentRead if $reader rejects an overlapping read
      * @throws \OverflowException if the delimiter is not found within $maxLength bytes
+     * @throws \Error if the reader's event loop cancels the read
+     * @throws UnexpectedEof if the reader ends before the delimiter
      */
     public function fillUntil(Reader $reader, string $delimiter, int $maxLength = 64 * 1024): void
     {
@@ -756,6 +758,7 @@ final class Buffer implements \Countable
      *
      * @throws IoException if $writer->write() fails
      * @throws \LogicException if another fiber is flushing this buffer
+     * @throws \Error if the writer's event loop cancels the write
      */
     public function flush(Writer $writer): void
     {

@@ -145,6 +145,9 @@
 - Children inherit the nearest deadline from their owner. A shield hides it only from the shielded task.
 - A deadline owns a task subtree and joins its cleanup before reporting expiry or caller cancellation.
   Only expiry of its own deadline selects the default in `timeoutOr()`. A nested `TimedOut` propagates.
+- Keep the constructor of `Cancelled` internal. Its identity belongs to the cancelled tree. Callers can create
+  `TaskCancelled`, `OnceCancelled` and `TimedOut` without a cause for tests. The runtime always supplies the original
+  cancellation so cleanup can distinguish it from an unrelated failure.
 - Register a call's suspension with the child only. Owner cancellation already reaches the child through the task tree.
   Waking the caller on cancellation could let it leave before cleanup finishes.
 - Cancel once and join cleanup. If either step throws, propagate the exception even if descendants are still running.

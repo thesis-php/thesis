@@ -29,6 +29,9 @@ class KeyedSemaphore
 
     /**
      * Follows {@see Semaphore::acquire()} for this key, including its cancellation rules.
+     *
+     * @throws Cancelled if the calling task was cancelled while waiting
+     * @throws Deadlock if a top-level wait has no work left that can release a permit for this key
      */
     final public function acquire(int|string $key): Lock
     {

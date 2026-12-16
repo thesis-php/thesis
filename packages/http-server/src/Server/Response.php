@@ -48,6 +48,7 @@ final readonly class Response
     /**
      * @param StatusCode $status
      * @throws \JsonException if the value cannot be encoded
+     * @throws \Throwable if a custom JSON serializer throws
      */
     public static function json(mixed $value, int $status = Status::OK): self
     {
@@ -58,7 +59,10 @@ final readonly class Response
     }
 
     /**
+     * A factory runs now and propagates its exception. The first body read starts iteration.
+     *
      * @param ChunkGenerator|iterable<string>|\Closure(): ChunkGenerator $chunks
+     * @param-immediately-invoked-callable $chunks
      */
     public static function eventStream(\Generator|iterable|\Closure $chunks): self
     {
@@ -73,6 +77,8 @@ final readonly class Response
 
     /**
      * 301: The resource has moved permanently. A client may follow a POST with a GET.
+     *
+     * @throws \ValueError if $location contains a forbidden header character
      */
     public static function movedPermanently(string $location): self
     {
@@ -81,6 +87,8 @@ final readonly class Response
 
     /**
      * 302: The resource is temporarily available elsewhere. A client may follow a POST with a GET.
+     *
+     * @throws \ValueError if $location contains a forbidden header character
      */
     public static function found(string $location): self
     {
@@ -89,6 +97,8 @@ final readonly class Response
 
     /**
      * 303: Directs the client to retrieve another resource, for example to GET the result of a POST.
+     *
+     * @throws \ValueError if $location contains a forbidden header character
      */
     public static function seeOther(string $location): self
     {
@@ -98,6 +108,8 @@ final readonly class Response
     /**
      * 307: The resource is temporarily available elsewhere.
      * The client keeps the method and body when following the redirect.
+     *
+     * @throws \ValueError if $location contains a forbidden header character
      */
     public static function temporaryRedirect(string $location): self
     {
@@ -106,6 +118,8 @@ final readonly class Response
 
     /**
      * 308: The resource has moved permanently. A client following the redirect preserves the method and body.
+     *
+     * @throws \ValueError if $location contains a forbidden header character
      */
     public static function permanentRedirect(string $location): self
     {
@@ -119,6 +133,7 @@ final readonly class Response
     /**
      * @param StatusCode $status
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public function __construct(
         public int $status = Status::OK,
@@ -139,6 +154,7 @@ final readonly class Response
 
     /**
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withHeaders(array|Headers $headers): self
     {
@@ -149,6 +165,7 @@ final readonly class Response
      * Appends the supplied lines after any existing lines of each field.
      *
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withAddedHeaders(array|Headers $headers): self
     {
@@ -158,6 +175,7 @@ final readonly class Response
     /**
      * @param non-empty-string $name
      * @param string|list<string> $values
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withHeader(string $name, string|array $values): self
     {
@@ -167,6 +185,7 @@ final readonly class Response
     /**
      * @param non-empty-string $name
      * @param string|list<string> $values
+     * @throws \ValueError if a header name or value is invalid
      */
     public function withAddedHeader(string $name, string|array $values): self
     {

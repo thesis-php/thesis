@@ -44,10 +44,12 @@ final readonly class ScopedValue
 
     /**
      * Binds $value until $fn returns or throws.
+     * If $fn throws, the binding is restored before the exception reaches the caller.
      *
      * @template R
      * @param T $value
      * @param callable(): R $fn
+     * @param-immediately-invoked-callable $fn
      * @return R
      */
     public function with(mixed $value, callable $fn): mixed

@@ -26,6 +26,9 @@ class Semaphore
 
     /**
      * Takes a free permit without checking cancellation. A cancelled wait consumes no permit.
+     *
+     * @throws Cancelled if the calling task was cancelled while waiting
+     * @throws Deadlock if a top-level wait has no work left that can release a permit
      */
     final public function acquire(): Lock
     {

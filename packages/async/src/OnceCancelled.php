@@ -11,10 +11,7 @@ namespace Thesis\Async;
  */
 final class OnceCancelled extends \RuntimeException
 {
-    /**
-     * @internal
-     */
-    public function __construct(Cancelled $previous)
+    public function __construct(?Cancelled $previous = null)
     {
         parent::__construct('The Once callback was cancelled.', previous: $previous);
     }

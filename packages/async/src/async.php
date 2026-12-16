@@ -6,6 +6,7 @@ namespace Thesis\Async;
 
 use Thesis\Async\Internal\Suspension;
 use Time\Duration;
+use Time\TimeException;
 use const Thesis\Async\Internal\LOOP;
 use const Thesis\Async\Internal\SUPPRESSED;
 
@@ -19,6 +20,8 @@ use const Thesis\Async\Internal\SUPPRESSED;
  * @param ?non-empty-string $label
  * @return T
  * @throws \Throwable if the body or a child task fails
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
  */
 function async(callable $body, ?string $label = null): mixed
 {
@@ -27,12 +30,12 @@ function async(callable $body, ?string $label = null): mixed
 
 /**
  * Defers cancellation of the current task at waits inside $body.
+ * If $body throws, the same exception reaches the caller.
  *
  * @api
  * @template T
  * @param callable(): T $body
  * @return T
- * @throws \Throwable if $body throws
  */
 function shield(callable $body): mixed
 {
@@ -62,6 +65,7 @@ function throwIfCancelled(): void
  *
  * @api
  * @param callable(): void $callback must not suspend
+ * @param-later-invoked-callable $callback
  * @return \Closure(): void cancels the callback if it has not started
  */
 function queue(callable $callback): \Closure
@@ -74,7 +78,7 @@ function queue(callable $callback): \Closure
  *
  * @api
  * @throws Cancelled if the calling task was cancelled outside a shield
- * @throws \Throwable if an exception is thrown into the yielding fiber
+ * @throws \Throwable if a loop callback throws during the tick at top level
  */
 function checkpoint(): void
 {
@@ -105,7 +109,9 @@ function checkpoint(): void
  * @return T
  * @throws TimedOut if the deadline cancels the task
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if the body or a child fails, or the waiting fiber is interrupted
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable if the body or a child fails
+ * @throws TimeException if the deadline exceeds the range of the loop clock
  */
 function timeout(Duration $limit, callable $body, ?string $label = null): mixed
 {
@@ -139,7 +145,9 @@ function remaining(): ?Duration
  * @param ?non-empty-string $label
  * @return T|D
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if the body or a child fails, or the waiting fiber is interrupted
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable if the body or a child fails
+ * @throws TimeException if the deadline exceeds the range of the loop clock
  */
 function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?string $label = null): mixed
 {

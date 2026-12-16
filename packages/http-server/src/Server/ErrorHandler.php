@@ -11,6 +11,7 @@ interface ErrorHandler
 {
     /**
      * Returns a response with the supplied status.
+     * If building the response fails, the caller receives the handler's exception.
      *
      * @param int<400, 599> $status
      */

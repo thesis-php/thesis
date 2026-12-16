@@ -9,6 +9,7 @@ use Time\Duration;
 
 /**
  * Stores values in a string cache using the format defined by the subclass.
+ * Reads can propagate decoding errors. A write that fails to encode a value leaves the store unchanged.
  *
  * @api
  * @template V = mixed

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Testo\Assert;
+use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Amqp\Internal\Frames;
@@ -15,14 +16,18 @@ use Thesis\Amqp\Internal\Protocol\ConfirmSelectOk;
 use Thesis\Amqp\Internal\Protocol\ConnectionClose;
 use Thesis\Amqp\Internal\Protocol\ConnectionCloseOk;
 use Thesis\Amqp\Internal\Protocol\ConnectionStart;
+use Thesis\Amqp\Internal\Protocol\ConnectionTune;
+use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
+use Thesis\Async\TaskCancelled;
 use Thesis\Io\IoException;
 use Thesis\TestoPlugin\RandomizeSchedule;
 use Thesis\TestoPlugin\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -317,6 +322,50 @@ final class ClientTest
             Assert::instanceOf($startup->await(), ConnectionFailed::class);
             Assert::instanceOf($waiting->await(), ConnectionFailed::class);
         }));
+    }
+
+    public function waitingChannelReceivesTheSameHandshakeEncodingFailure(): void
+    {
+        timeout(sec(3), static function (Group $group) {
+            $server = FakeServer::listen();
+            $client = new Client(new Config(hosts: $server->config()->hosts, vhost: str_repeat('v', 256)));
+            $startup = $group->task(static fn() => thrown(static fn() => $client->start($group)));
+            $peer = $server->accept();
+            $peer->start();
+            $waiting = $group->task(static fn() => thrown($client->channel(...)));
+            checkpoint();
+            Assert::false($waiting->isDone);
+            $peer->send(0, new ConnectionTune(2047, 131_072, 0));
+
+            $failure = $startup->await();
+            Assert::instanceOf($failure, \ValueError::class);
+            Assert::same($waiting->await(), $failure);
+        });
+    }
+
+    /**
+     * @param class-string<ConnectionFailed|TaskCancelled> $expected
+     */
+    #[DataSet([false, ConnectionFailed::class])]
+    #[DataSet([true, TaskCancelled::class])]
+    public function waitingChannelSeesHowStartupWasCancelled(bool $shielded, string $expected): void
+    {
+        timeout(sec(3), static function (Group $group) use ($shielded, $expected) {
+            $server = FakeServer::listen();
+            $client = new Client($server->config());
+            $start = static fn() => $client->start($group);
+            $startup = $group->task(static fn() => thrown($shielded ? static fn() => shield($start) : $start));
+            $peer = $server->accept();
+            $waiting = $group->task(static fn() => thrown($client->channel(...)));
+            checkpoint();
+            Assert::false($waiting->isDone);
+            $startup->cancel();
+
+            $failure = $waiting->await();
+            Assert::instanceOf($failure, $expected);
+            Assert::instanceOf($failure->getPrevious(), Cancelled::class);
+            $peer->socket->close();
+        });
     }
 
     public function channelWaitDuringReconnectEndsWithTheOwnerGroup(): void

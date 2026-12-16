@@ -25,6 +25,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
   Each task event carries `$taskId`. `TaskCreated::$isDaemon` identifies tasks started with `Group::daemon()`.
 
 - Read the nearest deadline with `remaining()` and the expired limit with `TimedOut::$timeout`.
+- Construct `TimedOut`, `TaskCancelled` and `OnceCancelled` in tests without a live cancellation.
+  `Channel\Closed` and `Deadlock` also have public constructors.
 
 - Cancel a group’s current children and daemons with `Group::cancelChildren()` and continue using the group.
   Awaiting a cancelled task throws `TaskCancelled`. A cleanup error still fails the group.

@@ -43,7 +43,11 @@ final class Chunks extends ExclusiveReader implements BodyReader
     private bool $advance = false;
 
     /**
+     * A factory runs now and propagates its exception. Iteration starts on the first read.
+     * If iteration fails, the reader closes and throws ReadFailed with the cause. Cancellation propagates.
+     *
      * @param ChunkGenerator|iterable<string>|\Closure(): ChunkGenerator $chunks
+     * @param-immediately-invoked-callable $chunks
      */
     public function __construct(\Generator|iterable|\Closure $chunks)
     {

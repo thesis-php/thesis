@@ -7,7 +7,8 @@ namespace Thesis;
 use Time\Duration;
 
 /**
- * Stores expiring values under arbitrary string keys. Each backend reports its own storage errors.
+ * Stores expiring values under arbitrary string keys. Each backend defines its storage errors.
+ * A store or decorator can throw on access, including when encoding or decoding an entry.
  * A cancelled write may already have reached a remote store.
  *
  * @api
@@ -28,15 +29,16 @@ interface Cache
      * Returns a cached value, including null, without changing its expiry.
      * On a miss, calls $compute with the original key, stores the result with $ttl and returns it.
      * A TTL callback runs once per successful computation, before storage. A hit skips both callbacks.
-     * If either callback throws, the cache does not store the result.
+     * If either callback throws, the same exception reaches the caller and the cache does not store the result.
      * Each implementation defines which callers share a load and how writes interact with a pending load.
      * If the key stays missing, a waiting caller may run its own callback.
      *
      * @param callable(string): V $compute receives the key passed to getOrCompute()
      * @param Duration|(callable(V): ?Duration)|null $ttl a duration or a callback that receives the computed value.
      *     Null keeps the value until deletion or eviction. Zero or a negative duration skips storage.
+     * @param-immediately-invoked-callable $compute
+     * @param-immediately-invoked-callable $ttl
      * @return V
-     * @throws \Throwable if either callback or the store fails
      */
     public function getOrCompute(string $key, callable $compute, null|Duration|callable $ttl = null): mixed;
 

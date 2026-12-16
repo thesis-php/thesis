@@ -110,6 +110,7 @@ final class DnsResolver implements HostResolver
      *
      * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses receives positive DNS answers
      *     as each family arrives. Local and cached addresses are returned directly. A callback failure propagates.
+     * @param-immediately-invoked-callable $onAddresses
      */
     public function resolve(string $host, ?callable $onAddresses = null): array
     {

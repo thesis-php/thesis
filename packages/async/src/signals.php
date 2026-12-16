@@ -14,6 +14,7 @@ use const Thesis\Async\Internal\LOOP;
  * @api
  * @param positive-int $signal
  * @param \Closure(int): void $handler
+ * @param-later-invoked-callable $handler
  * @return \Closure(): void
  * @throws \LogicException without ext-pcntl
  * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
@@ -38,6 +39,8 @@ function onSignal(int $signal, \Closure $handler): \Closure
  * @param positive-int $signal
  * @param positive-int ...$signals
  * @throws \LogicException without ext-pcntl
+ * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
+ * @throws Cancelled if the calling task was cancelled while waiting
  */
 function awaitSignal(int $signal, int ...$signals): int
 {
@@ -49,6 +52,8 @@ function awaitSignal(int $signal, int ...$signals): int
  *
  * @api
  * @throws \LogicException without ext-pcntl
+ * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
+ * @throws Cancelled if the calling task was cancelled while waiting
  */
 function awaitShutdownSignal(): int
 {
@@ -61,6 +66,7 @@ function awaitShutdownSignal(): int
 
 /**
  * Subscribes before calling $fn and releases every subscription when $fn exits.
+ * If $fn throws, the same exception reaches the caller.
  *
  * @api
  * @template T
@@ -68,7 +74,8 @@ function awaitShutdownSignal(): int
  * @param callable(SignalTrap): T $fn
  * @return T
  * @throws \LogicException without ext-pcntl
- * @throws \Throwable if $fn throws
+ * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
+ * @throws Cancelled if the caller is already cancelled outside a shield
  */
 function trapSignals(array $signals, callable $fn): mixed
 {

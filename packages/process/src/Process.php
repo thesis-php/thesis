@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis;
 
+use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
@@ -37,6 +38,8 @@ final class Process
      * @throws \LogicException if the group has closed
      * @throws ProcessException if the operating system cannot start the child
      * @throws TaskCancelled if the group is being cancelled or the daemon is cancelled before launch
+     * @throws Cancelled if the calling task was cancelled during startup
+     * @throws \RuntimeException if the daemon cannot subscribe to child exits
      */
     public static function start(
         Group $group,
@@ -156,6 +159,7 @@ final class Process
      * Cancelling a wait leaves the child running and other waiters attached.
      *
      * @throws ProcessException if another wait consumed the exit status
+     * @throws Cancelled if the caller is cancelled, even when the child has exited
      */
     public function awaitExit(): ExitStatus
     {

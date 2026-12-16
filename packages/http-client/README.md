@@ -68,6 +68,10 @@ Final headers complete `send()`, including HTTP error statuses. The caller owns 
 Read through the message boundary to allow reuse. Closing an unfinished body releases the pool slot
 and closes the socket. Reads may fail after `send()` returns. Chunked trailers are available at EOF.
 
+Catch `Thesis\Io\IoException` around both `send()` and the body read to handle transport failures.
+If sending fails or is cancelled, the server may already have received the request.
+Middleware, a custom connector and a request body factory can propagate their own exceptions.
+
 ## Configuration
 
 Pass TLS and pool or response limits in a `Client\Config`. Each new client creates its own pool, even with a shared
@@ -87,6 +91,9 @@ $client = new Client(config: $config, middleware: [$auth]);
 Use `associative: false` for objects. Invalid JSON throws `JsonException`.
 Both helpers limit collection to 8 MiB by default and throw `OverflowException` on excess.
 Read `$response->body` incrementally for larger downloads.
+
+Both helpers close the body if collection fails, exceeds the limit or is cancelled. An overlapping read
+throws `Thesis\Io\ConcurrentRead` and leaves the pending read alone. JSON decoding starts after collection.
 
 With ext-zlib the client advertises gzip and deflate. A matching response is decoded as it is read.
 The returned headers describe the decoded body. Trailers are available at EOF.

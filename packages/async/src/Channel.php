@@ -146,6 +146,7 @@ final class Channel implements \IteratorAggregate, \Countable
      * @return T
      * @throws Channel\Closed if the channel was closed without a reason and no values remain
      * @throws \Throwable if the channel closed with an exception and no values remain. Throws the same exception.
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function receive(): mixed
     {
@@ -219,6 +220,7 @@ final class Channel implements \IteratorAggregate, \Countable
     /**
      * Yields values until the channel is closed and the buffer is empty.
      * Once the buffer is empty, iteration rethrows the exception passed to {@see close()}, if any.
+     * Cancellation while waiting interrupts iteration without taking a value.
      *
      * @return \Generator<int, T, void, void>
      */

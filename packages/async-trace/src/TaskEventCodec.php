@@ -24,6 +24,7 @@ final readonly class TaskEventCodec
      * Pass the first event's loop time as $firstEventAt when encoding live events.
      *
      * @throws \ValueError if the elapsed time is negative
+     * @throws TimeException if the elapsed time exceeds the duration range
      */
     public static function encode(Header|Event\TaskEvent $event, Duration $firstEventAt = ZERO_DURATION): string
     {

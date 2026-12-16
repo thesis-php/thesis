@@ -193,11 +193,8 @@ final class ObserveTest
                 });
                 unset($fiber);
 
-                try {
-                    checkpoint();
-                } catch (\DomainException) {
-                    $events[] = 'caught';
-                }
+                Assert::instanceOf(Tests\thrown(checkpoint(...)), \DomainException::class);
+                $events[] = 'caught';
             });
         });
 

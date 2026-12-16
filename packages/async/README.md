@@ -95,6 +95,29 @@ use function Thesis\Async\async;
 and daemons. The owner can continue and start more work. Awaiting a cancelled task throws `TaskCancelled`.
 If cleanup fails, the error takes precedence and fails the group.
 
+### Cancellation and timeouts
+
+`Cancelled` means the current task has observed cancellation. It extends `Error`, so a
+`catch (\Exception)` for operation failures lets it through. Use `finally` for cleanup. If you catch
+`Throwable` to recover from a failed operation, let cancellation propagate.
+
+- `timeout()` throws `TimedOut` when its deadline cancels the work. The exception carries the requested
+  `$timeout`. A failure during cleanup takes precedence.
+- `Task::await()` throws `TaskCancelled` for a cancelled task. Outside `shield()`, cancellation of the waiting
+  caller takes precedence over an available result.
+- `Once::await()` can throw `OnceCancelled` when cancellation interrupted initialization in another caller.
+
+The runtime keeps the original `Cancelled` as the previous exception on these three outcomes.
+In tests you can construct them without cancelling a task, for example `new TimedOut(sec(5))`.
+
+Calls such as `async()`, `timeout()` and `allSettled()` also run in child tasks. A group can cancel a call
+with `cancelChildren()` and its caller can catch `TaskCancelled`. A shielded caller can also get
+`TaskCancelled` because `shield()` defers cancellation at the caller's waits while its children still
+receive cancellation. Cancelling the whole `allSettled()` call leaves no array of outcomes to return.
+
+An exception thrown directly into a suspended fiber interrupts its wait. This can happen at any suspension.
+The exceptions documented on individual operations cover normal use through the task API.
+
 ## Channels
 
 Share a `Channel` between tasks to pass values in FIFO order. `send()` waits for room and `receive()` waits for
@@ -147,6 +170,8 @@ mutex and key, even when `isLocked` is `true`.
 
 When a permit needs to outlive a callback, call `acquire()` to get a `Lock`. It takes a free permit without
 checking cancellation. If cancellation interrupts the wait, the caller takes no permit.
+At top level a wait throws `Deadlock` if the loop runs out of work. For example, acquiring a mutex
+again while holding its only permit can leave the loop with no way to release it.
 
 Any fiber can call `$lock->release()` without waiting. It returns `true` on the first call and `false` on later calls.
 The lock also returns the permit when its last reference goes away.
@@ -166,6 +191,9 @@ $cancel = queue($callback);
 
 Call `$cancel()` to prevent the callback from starting. Repeated calls and calls after delivery are harmless.
 The callback can outlive the task or group that queued it. If it uses a resource, cancel it when closing the resource.
+
+At top level a wait drives the loop. If a queued callback throws, the exception reaches the call running
+the loop, for example `checkpoint()` or `delay()`. The call to `queue()` has already returned.
 
 ## Timer callbacks
 

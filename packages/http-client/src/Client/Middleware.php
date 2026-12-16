@@ -12,7 +12,7 @@ use Thesis\Http\Client\Middleware\Pipeline;
 interface Middleware
 {
     /**
-     * @throws \Throwable
+     * The caller receives failures from this middleware and the downstream pipeline.
      */
     public function handle(Request $request, Pipeline $pipeline): Response;
 }

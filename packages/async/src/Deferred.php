@@ -64,6 +64,7 @@ final class Deferred implements Awaitable
 
     /**
      * @throws \Throwable the error supplied to fail()
+     * @throws Cancelled if the caller is cancelled outside a shield, even when the result is ready
      */
     public function await(): mixed
     {

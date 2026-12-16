@@ -11,9 +11,12 @@ use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use Thesis\TestoPlugin\VirtualTime;
+use Time\Duration;
+use Time\TimeException;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
+use function Thesis\Async\queue;
 use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -21,6 +24,29 @@ use function Thesis\Time\sec;
 #[Test]
 final class DnsResolverTest
 {
+    public function cancellingTheLookupTaskLeavesTheCallerActive(): void
+    {
+        async(static function (Group $group) {
+            $resolver = new DnsResolver([new InetAddress('127.0.0.1', 53)]);
+            queue($group->cancelChildren(...));
+            Assert::instanceOf(thrown(static fn() => $resolver->resolve('db.test')), TaskCancelled::class);
+
+            queue($group->cancelChildren(...));
+            $error = thrown(static fn() => connect('db.test', 80, resolver: $resolver));
+            Assert::instanceOf($error, TaskCancelled::class);
+        });
+    }
+
+    public function lookupAndConnectPropagateDeadlineOverflow(): void
+    {
+        $resolver = new DnsResolver(
+            nameservers: [new InetAddress('127.0.0.1', 53)],
+            timeout: Duration::fromSeconds(9_223_372_035, 999_999_999),
+        );
+        Assert::instanceOf(thrown(static fn() => $resolver->resolve('db.test')), TimeException::class);
+        Assert::instanceOf(thrown(static fn() => connect('db.test', 80, resolver: $resolver)), TimeException::class);
+    }
+
     public function resolvesBothFamiliesIpv6First(): void
     {
         $zone = new Zone(a: ['10.0.0.1', '10.0.0.2'], aaaa: ['fd00::1']);

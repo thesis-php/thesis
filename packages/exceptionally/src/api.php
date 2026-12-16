@@ -7,7 +7,7 @@ namespace Thesis;
 use Thesis\Exceptionally\Internal\ErrorHandler;
 
 /**
- * Calls the function and throws its errors at the levels as \ErrorException, and its false too.
+ * Calls $fn and propagates any exception it throws.
  * Selected levels are thrown even under suppression. Errors at other levels go to the previous handler.
  * The callable must stay in the current fiber and restore any error handlers it installs.
  *
@@ -15,7 +15,7 @@ use Thesis\Exceptionally\Internal\ErrorHandler;
  * @template T
  * @param callable(): T $fn
  * @return (T is false ? never : T)
- * @throws \ErrorException
+ * @throws \ErrorException if $fn triggers a selected error or returns false
  */
 function exceptionally(callable $fn, int $levels = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED): mixed
 {
@@ -23,7 +23,7 @@ function exceptionally(callable $fn, int $levels = E_ALL & ~E_DEPRECATED & ~E_US
 }
 
 /**
- * Calls the function and throws its errors at the levels as \ErrorException, and its false too.
+ * Calls $fn and propagates any exception it throws.
  * Suppressed errors and errors at other levels go to the previous handler.
  * The callable must stay in the current fiber and restore any error handlers it installs.
  *
@@ -31,7 +31,7 @@ function exceptionally(callable $fn, int $levels = E_ALL & ~E_DEPRECATED & ~E_US
  * @template T
  * @param callable(): T $fn
  * @return (T is false ? never : T)
- * @throws \ErrorException
+ * @throws \ErrorException if $fn triggers a reported error at a selected level or returns false
  */
 function exceptionallyIfReported(callable $fn, int $levels = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED): mixed
 {

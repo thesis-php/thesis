@@ -7,6 +7,7 @@ namespace Thesis\Amqp;
 use Thesis\Amqp\Internal\Protocol\BasicAck;
 use Thesis\Amqp\Internal\Protocol\BasicNack;
 use Thesis\Amqp\Internal\Protocol\BasicReject;
+use Thesis\Async\Cancelled;
 
 /**
  * A message from a consumer or from {@see Channel::get()}.
@@ -43,6 +44,7 @@ final class Delivery
     /**
      * @param bool $multiple every delivery of the channel up to this one, of any consumer of the channel
      * @throws AmqpException if the channel is closed: the server has requeued the message then
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function ack(bool $multiple = false): void
     {
@@ -53,6 +55,7 @@ final class Delivery
      * @param bool $multiple every delivery of the channel up to this one, of any consumer of the channel
      * @param bool $requeue false to drop the message or to dead-letter it
      * @throws AmqpException if the channel is closed: the server has requeued the message then
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function nack(bool $multiple = false, bool $requeue = true): void
     {
@@ -62,6 +65,7 @@ final class Delivery
     /**
      * @param bool $requeue false to drop the message or to dead-letter it
      * @throws AmqpException if the channel is closed: the server has requeued the message then
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function reject(bool $requeue = true): void
     {
@@ -72,8 +76,10 @@ final class Delivery
      * Publishes $message to the `replyTo` of this one through the default exchange, with its `correlationId`:
      * the answer of an RPC server. Does not settle the delivery.
      *
-     * @throws AmqpException
      * @throws \LogicException if this message has no `replyTo`
+     * @throws AmqpException if publishing the reply fails
+     * @throws \ValueError if a field cannot be encoded in AMQP
+     * @throws Cancelled if cancellation interrupts the wait
      */
     public function reply(Message $message): void
     {

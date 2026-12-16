@@ -62,6 +62,7 @@ final class SignalTrap
      * Returns the oldest pending signal or waits for the next delivery.
      *
      * @throws \LogicException if the trap has been released and drained
+     * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function receive(): int
     {

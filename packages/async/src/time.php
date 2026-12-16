@@ -16,6 +16,7 @@ use const Thesis\Async\Internal\LOOP;
  *
  * @api
  * @param callable(): void $callback
+ * @param-later-invoked-callable $callback
  * @return \Closure(): void
  * @throws TimeException if the deadline exceeds the range of the loop clock
  */
@@ -31,7 +32,8 @@ function onTimer(Duration $delay, callable $callback, bool $referenced = true): 
 /**
  * @api
  * @throws Cancelled if the calling task was cancelled
- * @throws \Throwable if an exception is thrown into the waiting fiber
+ * @throws TimeException if the deadline exceeds the range of the loop clock
+ * @throws \Throwable if a loop callback throws while the top-level caller drives the loop
  */
 function delay(Duration $duration): void
 {

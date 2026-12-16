@@ -25,7 +25,9 @@ final class Pacer
     ) {}
 
     /**
-     * Checks cancellation only when yielding, before the caller starts its operation.
+     * Yields before the operation when the budget is spent. The fast path skips cancellation checks.
+     *
+     * @throws Cancelled if cancellation interrupts the yield
      */
     public function pace(): void
     {

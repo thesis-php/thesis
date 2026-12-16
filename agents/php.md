@@ -87,24 +87,8 @@ For declarations in `src/`, signatures, namespaces, PHPDoc contracts and duratio
 
 ### Exceptions
 
-- Prefer return values for expected outcomes, especially in a hot path. Creating an exception in PHP captures
-  a stack trace, and that cost grows with call depth. For example, reaching the end of a stream is normal
-  when reading until EOF. Reaching it before a promised number of bytes has arrived is a failure.
-- Put `@throws` on the declaration that owns the contract. Name the failure a caller can handle and the
-  condition or call that raises it (`if close() was called on this reader`, `if $reader->read() fails`).
-  For an error passed through from a callback, say whose error the caller gets.
-- An override only lets exceptions escape that its contract allows for that call. Translate a failure to an
-  allowed exception if it has the same meaning. If callers through the interface need to handle a new failure,
-  change the shared contract and check its callers.
-- `Thesis\Async\Cancelled` is an `\Error` that signals cancellation of the current scope. A call that waits,
-  yields to the loop or runs a callback can propagate it. Omit `@throws Cancelled` for ordinary propagation.
-  Use the tag for an explicit cancellation check that belongs to the method's contract, or when PHPStan
-  would reject a valid catch of `Cancelled` based on the other `@throws` types.
-- Describe operation-specific cancellation guarantees in prose. Say whether a fast path checks cancellation
-  and whether a cancelled operation can have committed work. Exceptions such as `TimedOut`, `TaskCancelled`
-  and `OnceCancelled` name distinct outcomes that belong in `@throws`.
-- For a method that yields, describe failures during iteration in prose. Calling the method only creates the
-  generator. Iteration runs the body.
+Read [exceptions.md](exceptions.md) for failure contracts, cancellation, callbacks and PHPStan checks.
+For PHP functions that warn on failure, read [errors.md](errors.md).
 
 For class design, member order, constructors, cloning and shared or memoized state, read [php-objects.md](php-objects.md).
 

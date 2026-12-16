@@ -25,6 +25,7 @@ final class Headers implements \IteratorAggregate
     /**
      * @internal
      * @param HeadersInput $headers
+     * @throws \ValueError if a header name or value is invalid
      */
     public static function normalize(array|self $headers): self
     {

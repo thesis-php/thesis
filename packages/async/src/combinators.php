@@ -13,6 +13,9 @@ namespace Thesis\Async;
  * @template T
  * @param array<K, callable(Group): T> $tasks
  * @return array<K, T>
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable if an input task or its child fails
  */
 function all(array $tasks): array
 {
@@ -31,12 +34,16 @@ function all(array $tasks): array
 
 /**
  * Returns one outcome per task, preserving the input keys and order.
+ * Cancelling the entire call leaves no array of outcomes to return.
  *
  * @api
  * @template K of array-key
  * @template T
  * @param array<K, callable(Group): T> $tasks
  * @return array<K, Settled<T>>
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws Deadlock if the loop runs out of work before the top-level call finishes
  */
 function allSettled(array $tasks): array
 {
@@ -79,6 +86,9 @@ function allSettled(array $tasks): array
  * @param array<K, callable(Group): T> $tasks
  * @return non-empty-array<K, T>
  * @throws \ValueError if there are fewer than $count tasks: the failure would be known before anything runs
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable the first failure if fewer than $count tasks can succeed
  */
 function some(int $count, array $tasks): array
 {
@@ -93,6 +103,9 @@ function some(int $count, array $tasks): array
  * @template T
  * @param non-empty-array<callable(Group): T> $tasks
  * @return T
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable the first failure if every task fails
  */
 function race(array $tasks): mixed
 {
@@ -115,6 +128,9 @@ function race(array $tasks): mixed
  * @param iterable<mixed, T> $items
  * @param positive-int $concurrency
  * @param callable(T): mixed $fn
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable if iteration, $fn or a child task fails
  */
 function each(iterable $items, int $concurrency, callable $fn): void
 {
@@ -132,6 +148,9 @@ function each(iterable $items, int $concurrency, callable $fn): void
  * @param positive-int $concurrency
  * @param callable(T): R $fn
  * @return array<K, R>
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws \Throwable if iteration, $fn or a child task fails
  */
 function map(iterable $items, int $concurrency, callable $fn): array
 {

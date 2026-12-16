@@ -35,6 +35,7 @@ final class Dispatcher
      *                                                                                 of iteration, the keys
      *                                                                                 are ignored
      * @throws \ValueError if a listener cannot take an event or is a generator
+     * @throws \Throwable if a subscriber or the listener iterable fails during registration
      */
     public function __construct(iterable $listeners = [])
     {
@@ -42,8 +43,8 @@ final class Dispatcher
     }
 
     /**
-     * If a listener suspends the fiber, this call suspends with it. This call propagates the listener's exception,
-     * the listeners after it are not called. An event dispatched by a listener goes to its listeners at once,
+     * A listener can suspend this call. The first exception propagates unchanged and skips the remaining
+     * listeners. An event dispatched by a listener goes to its listeners at once,
      * before the next listener of $event is called.
      */
     public function dispatch(object $event): void

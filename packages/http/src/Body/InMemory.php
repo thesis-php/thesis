@@ -32,6 +32,7 @@ final class InMemory implements BodyReader
 
     /**
      * @param HeadersInput $trailers
+     * @throws \ValueError if a trailer name or value is invalid
      */
     public function __construct(
         private readonly string $bytes,
