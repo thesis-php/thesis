@@ -37,7 +37,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
 - Subscribe to catchable Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,
-  or receive repeated signals inside `Signals::trap()`.
+  or receive repeated signals inside `trapSignals()`.
 
 - Inherit callback bindings in newly created tasks and daemons with `ScopedValue`.
 - Bind values to the calling fiber with `FiberLocal`.

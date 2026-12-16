@@ -178,8 +178,8 @@ should allow deadlock detection when only diagnostic timers remain. Both modes f
 Use `awaitShutdownSignal()` to wait for SIGINT or SIGTERM, or `awaitSignal(SIGUSR1, SIGUSR2)` to choose the signals.
 Both return the number received and release their subscriptions before returning.
 
-Use `Signals::trap([SIGHUP, SIGTERM], $fn)` to keep catching signals while the callback works.
-The callback receives a `Signals` object. Call `$signals->receive()` for each delivery.
+Use `trapSignals([SIGHUP, SIGTERM], $fn)` to keep catching signals while the callback works.
+The callback receives an iterable. Each step of `foreach ($signals as $signal)` waits for the next signal number.
 Each distinct signal stays pending once, in arrival order. Leaving the callback releases the subscriptions,
 including on cancellation or failure.
 

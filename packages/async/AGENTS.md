@@ -28,9 +28,9 @@
 - Each loop watcher returns a string ID unique across runs and registration types. Cancelling a stale ID is harmless.
   Stream waits share a native watcher and detach their IDs on readiness. Each signal subscription has its own ID.
 - Reject SIGKILL and SIGSTOP explicitly. The PHP 8.6.0 Linux build can report a successful subscription to either.
-- Keep signal functions in `signal.php`. On case-insensitive filesystems `signals.php` collides with `Signals.php`.
-- A signal trap keeps one pending delivery per number. A waiting receiver takes the signal directly.
-  The trap releases its subscriptions when its callback exits.
+- `trapSignals()` subscribes before the callback starts and unsubscribes when it exits. A task can start
+  reading later or stop before other tasks finish. Each `foreach` consumes from the same pending signals.
+  A waiting receiver takes the signal directly. Keep one pending delivery per number in arrival order.
 - Application signal handlers that call async must use onSignal(). Calling async
   directly from a pcntl_signal() handler is unsupported. The native handler records the signal and wakes the loop.
   The loop dispatches onSignal() callbacks between tasks. Coalesce repeated subscriptions to the same closure and signal.
@@ -42,7 +42,7 @@
 
 - `Thesis\Async` contains the public functions split by topic, the event types
   in `Event`, `Group`, `Awaitable`, `Task`, `Service`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`,
-  `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue`, `Signals` and `StreamWatcher`.
+  `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`.
   It also provides `Mutex`, `Semaphore`, `KeyedMutex`, `KeyedSemaphore`, `Lock`, `Once` and `OnceCancelled`.
   The shared runtime lives in `Thesis\Async\Internal`. Keep channel-specific types under `Thesis\Async\Channel`.
   The public types are `Channel\SendResult` and `Channel\Closed`. Only the channel uses `Channel\Internal\Wait`.

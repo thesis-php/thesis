@@ -5,12 +5,12 @@ declare(strict_types=1);
 
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
-use Thesis\Async\Signals;
 use Thesis\HotReload\Internal\FileWatcher;
 use Thesis\HotReload\Internal\NullWatcher;
 use Thesis\HotReload\Internal\Supervisor;
 use Time\TimeException;
 use function Thesis\Async\async;
+use function Thesis\Async\trapSignals;
 use function Thesis\Io\stderr;
 use function Thesis\Time\ms;
 use function Thesis\Time\parseDuration;
@@ -78,19 +78,24 @@ if ($debounce->negative) {
 $reload = new Channel(capacity: 1);
 $watcher = $paths === [] ? new NullWatcher() : new FileWatcher($paths, $debounce, $reload);
 $supervisor = new Supervisor($command, $reload, $watcher, stderr());
-Signals::trap([SIGHUP, SIGINT, SIGTERM, SIGQUIT], static function (Signals $signals) use ($supervisor) {
+trapSignals([SIGHUP, SIGINT, SIGTERM, SIGQUIT], static function (iterable $signals) use ($supervisor) {
     async(static function (Group $group) use ($signals, $supervisor) {
         $group->daemon(static function () use ($signals, $supervisor) {
-            while (($signal = $signals->receive()) === SIGHUP) {
-                $supervisor->reload();
-            }
+            foreach ($signals as $signal) {
+                if ($signal === SIGHUP) {
+                    $supervisor->reload();
+                    continue;
+                }
 
-            // The terminal already signalled the worker, even when stdio is redirected.
-            if ($signal !== SIGTERM && ($terminal = @fopen('/dev/tty', 'r')) !== false) {
-                fclose($terminal);
-                $signal = null;
+                // The terminal already signalled the worker, even when stdio is redirected.
+                if ($signal !== SIGTERM && ($terminal = @fopen('/dev/tty', 'r')) !== false) {
+                    fclose($terminal);
+                    $signal = null;
+                }
+                $supervisor->stop($signal);
+
+                return;
             }
-            $supervisor->stop($signal);
         });
 
         $supervisor->run($group);

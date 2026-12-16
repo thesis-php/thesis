@@ -193,9 +193,26 @@ To run an initializer once and share the result with all callers, use `Thesis\As
 
 ## Signals
 
-Use `Signals::trap([SIGHUP, SIGTERM], $fn)` with ext-pcntl.
-It passes a `Thesis\Async\Signals` object to the callback. Call `$signals->receive()` for the next signal number.
-Each signal number can be pending once. The subscriptions end when the callback returns or throws.
+With ext-pcntl, use `trapSignals()` to keep catching signals while you handle earlier ones.
+The callback receives an iterable. Each step waits for the next signal number.
+
+```php
+use function Thesis\Async\trapSignals;
+
+trapSignals([SIGHUP, SIGTERM], static function (iterable $signals) {
+    foreach ($signals as $signal) {
+        if ($signal === SIGTERM) {
+            return;
+        }
+
+        reloadConfiguration();
+    }
+});
+```
+
+Subscriptions start before the callback runs and end when it returns or throws.
+After a `break`, another `foreach` picks up the next unread signal.
+Each number can be pending once. Pending signals arrive in the order first received.
 
 ## Queued callbacks
 

@@ -33,6 +33,26 @@ function onSignal(int $signal, \Closure $handler): \Closure
 }
 
 /**
+ * Subscribes before calling $fn and releases every subscription when $fn returns or throws.
+ * Iteration waits for the next signal number and can throw Cancelled while waiting.
+ * Each number can be pending once. Breaking out of foreach leaves the subscriptions active.
+ * If $fn throws, the same exception reaches the caller.
+ *
+ * @api
+ * @template T
+ * @param non-empty-array<positive-int> $signals
+ * @param callable(iterable<int>): T $fn
+ * @return T
+ * @throws \LogicException without ext-pcntl
+ * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
+ * @throws Cancelled if the caller is already cancelled outside a shield
+ */
+function trapSignals(array $signals, callable $fn): mixed
+{
+    return Internal\SignalTrap::run($signals, $fn);
+}
+
+/**
  * Waits for the first of the requested signals and returns its number.
  *
  * @api
@@ -44,7 +64,10 @@ function onSignal(int $signal, \Closure $handler): \Closure
  */
 function awaitSignal(int $signal, int ...$signals): int
 {
-    return Signals::trap([$signal, ...$signals], static fn(Signals $trap) => $trap->receive());
+    return Internal\SignalTrap::run(
+        signals: [$signal, ...$signals],
+        fn: static fn(Internal\SignalTrap $trap) => $trap->receive(),
+    );
 }
 
 /**
@@ -61,5 +84,8 @@ function awaitShutdownSignal(): int
         throw new \LogicException('Signals need ext-pcntl.');
     }
 
-    return awaitSignal(SIGINT, SIGTERM);
+    return Internal\SignalTrap::run(
+        signals: [SIGINT, SIGTERM],
+        fn: static fn(Internal\SignalTrap $trap) => $trap->receive(),
+    );
 }

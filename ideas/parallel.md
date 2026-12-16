@@ -112,7 +112,7 @@ In amphp `Execution::await($cancellation)` stops waiting while the task goes on.
 ## The life of a child
 
 - EOF on the socket ends the child: if the parent dies, so do its children, no orphans.
-- The child traps SIGINT and SIGTERM through `Signals::trap()`: Ctrl+C goes to the whole process group,
+- The child traps SIGINT and SIGTERM through `trapSignals()`: Ctrl+C goes to the whole process group,
   and stopping is the parent's job.
 - A fatal error or `exit()` in the child: the parent sees EOF without a result, the caller gets `WorkerCrashed`
   with the exit code, the worker is replaced. A failure of the call itself does not kill the worker.

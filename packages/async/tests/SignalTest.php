@@ -42,8 +42,8 @@ final class SignalTest
 
     public function leavingTheTrapWakesPendingReceivers(): void
     {
-        $receiver = Signals::trap([SIGUSR1, SIGUSR1], static function (Signals $trap) {
-            $fiber = new \Fiber(static fn() => thrown($trap->receive(...)));
+        $receiver = trapSignals([SIGUSR1, SIGUSR1], static function (iterable $signals) {
+            $fiber = new \Fiber(static fn() => iterator_to_array($signals));
             $fiber->start();
             Assert::true($fiber->isSuspended());
 
@@ -51,7 +51,7 @@ final class SignalTest
         });
 
         checkpoint();
-        Assert::instanceOf($receiver->getReturn(), \LogicException::class);
+        Assert::same($receiver->getReturn(), []);
     }
 
     public function aCancelledCallerCannotEnterATrap(): void
@@ -62,7 +62,7 @@ final class SignalTest
                 try {
                     checkpoint();
                 } finally {
-                    Signals::trap([SIGUSR1], static function () use (&$entered) {
+                    trapSignals([SIGUSR1], static function () use (&$entered) {
                         $entered = true;
                     });
                 }
@@ -111,7 +111,7 @@ final class SignalTest
         $signals = new \ReflectionProperty(Internal\Loop::class, 'signals')->getValue(Internal\LOOP);
         \assert($signals instanceof Internal\Loop\Signals);
         $subscriptions = new \ReflectionProperty($signals, 'subscriptions');
-        Signals::trap([SIGUSR1, SIGUSR1], static function () use ($signals, $subscriptions) {
+        trapSignals([SIGUSR1, SIGUSR1], static function () use ($signals, $subscriptions) {
             $active = $subscriptions->getValue($signals);
             \assert(\is_array($active));
             Assert::count($active, 1);
@@ -145,18 +145,44 @@ final class SignalTest
 
     public function trapKeepsOnePendingDeliveryPerNumber(): void
     {
-        $trap = Signals::trap([SIGUSR1, SIGUSR2], static function (Signals $trap) {
+        $signals = trapSignals([SIGUSR1, SIGUSR2], static function (iterable $signals) {
             foreach ([SIGUSR2, SIGUSR1, SIGUSR2] as $signal) {
                 posix_kill(posix_getpid(), $signal);
                 checkpoint();
             }
 
-            return $trap;
+            return $signals;
         });
 
-        Assert::same($trap->receive(), SIGUSR2);
-        Assert::same($trap->receive(), SIGUSR1);
-        Assert::instanceOf(thrown($trap->receive(...)), \LogicException::class);
+        Assert::same(iterator_to_array($signals), [SIGUSR2, SIGUSR1]);
+    }
+
+    public function breakingIterationKeepsTheSubscriptionUntilTheCallbackThrows(): void
+    {
+        $previous = pcntl_signal_get_handler(SIGUSR1);
+        $error = new \RuntimeException();
+        $fn = static function (iterable $signals) use ($error, $previous) {
+            posix_kill(posix_getpid(), SIGUSR1);
+            checkpoint();
+
+            foreach ($signals as $signal) {
+                Assert::same($signal, SIGUSR1);
+                break;
+            }
+
+            Assert::false(pcntl_signal_get_handler(SIGUSR1) === $previous);
+            posix_kill(posix_getpid(), SIGUSR2);
+
+            foreach ($signals as $signal) {
+                Assert::same($signal, SIGUSR2);
+
+                throw $error;
+            }
+        };
+
+        $caught = thrown(static fn() => trapSignals([SIGUSR1, SIGUSR2], $fn));
+        Assert::same($caught, $error);
+        Assert::same(pcntl_signal_get_handler(SIGUSR1), $previous);
     }
 
     public function aThrowingDestructorCannotInterruptSignalRestoration(): void

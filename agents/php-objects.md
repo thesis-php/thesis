@@ -53,8 +53,7 @@
   object. A semaphore grants a permit through `$semaphore->acquire()`, and a server accepts a socket through
   `$server->accept()`. The return type alone does not tell you where the operation belongs.
 - Use a static method when the operation belongs to the type itself. `Gzip::isSupported()` reports whether
-  the codec is available. `Signals::trap()` creates the receiver and manages its subscriptions while the
-  callback runs, even though it returns the callback's result.
+  the codec is available.
 - Use a function when no single type owns the operation. Examples include working with the current task
   (`delay()`), coordinating several tasks (`race()`), accessing a process stream (`stdout()`) and extending
   a type outside Thesis (`ms()` returns a PHP `Time\Duration`). Use a namespace to group related functions.

@@ -2,21 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Async;
+namespace Thesis\Async\Internal;
 
-use function Thesis\Async\Internal\scope;
+use Thesis\Async\Cancelled;
+use Thesis\Async\Channel;
+use function Thesis\Async\onSignal;
 
 /**
- * Receives signals caught during {@see self::trap()}, keeping one pending delivery per signal number.
- *
- * @api
+ * @internal
+ * @implements \IteratorAggregate<int, int>
  */
-final class Signals
+final class SignalTrap implements \IteratorAggregate
 {
     /**
-     * Subscribes before calling $fn and releases every subscription when $fn exits.
-     * If $fn throws, the same exception reaches the caller.
-     *
      * @template T
      * @param non-empty-array<positive-int> $signals
      * @param callable(self): T $fn
@@ -26,7 +24,7 @@ final class Signals
      * @throws \RuntimeException if the signal cannot be caught or the loop cannot open its signal pipe
      * @throws Cancelled if the caller is already cancelled outside a shield
      */
-    public static function trap(array $signals, callable $fn): mixed
+    public static function run(array $signals, callable $fn): mixed
     {
         scope();
         $trap = new self();
@@ -65,9 +63,23 @@ final class Signals
     }
 
     /**
-     * Returns the oldest pending signal or waits for the next delivery.
-     *
-     * @throws \LogicException if the trap has been released and drained
+     * @return \Generator<int, int>
+     */
+    public function getIterator(): \Generator
+    {
+        while (true) {
+            try {
+                $signal = $this->receive();
+            } catch (Channel\Closed) {
+                return;
+            }
+
+            yield $signal;
+        }
+    }
+
+    /**
+     * @throws Channel\Closed if the trap has been released and drained
      * @throws Cancelled if the calling task was cancelled while waiting
      */
     public function receive(): int
@@ -78,11 +90,7 @@ final class Signals
             return $signal;
         }
 
-        try {
-            return $this->receivers->receive();
-        } catch (Channel\Closed) {
-            throw new \LogicException('The signal trap has been released.');
-        }
+        return $this->receivers->receive();
     }
 
     private function deliver(int $signal): void
