@@ -16,7 +16,7 @@ final class DeadlockTest
     public function aSiblingDirectoryWithTheSourcePrefixIsACaller(): void
     {
         $source = \dirname(__DIR__) . '/src';
-        $locate = new \ReflectionMethod(Deadlock::class, 'waitLocation');
+        $locate = new \ReflectionMethod(Internal\Loop::class, 'waitLocation');
         $frames = [
             ['file' => $source . '/async.php', 'line' => 10],
             ['file' => $source . '-extension/app.php', 'line' => 20],
@@ -63,10 +63,7 @@ final class DeadlockTest
     public function theRunningTaskIsNotListedAsSuspended(): void
     {
         async(static function () {
-            $line = __LINE__ + 1;
-            $error = Deadlock::inLoop();
-            $expected = "The loop has no work that can complete the wait.\n" . __FILE__ . ':' . $line;
-            Assert::same($error->getMessage(), $expected);
+            Assert::same(iterator_to_array(Internal\Task::suspendedFibers()), []);
         });
     }
 

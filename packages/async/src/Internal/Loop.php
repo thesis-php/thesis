@@ -311,7 +311,7 @@ final class Loop
         if (!$wait) {
             $this->pollEvents(ZERO_DURATION);
         } elseif (!$this->timers->hasReferenced && !$this->hasPollWatchers) {
-            throw Deadlock::inLoop();
+            throw self::deadlock();
         } elseif (($deadline = $this->timers->nextDeadline()) !== null) {
             if ($this->clock->isVirtual) {
                 if (!$this->pollEvents(ZERO_DURATION)) {
@@ -373,6 +373,33 @@ final class Loop
         }
 
         return $this->signals->dispatch($signalReady) || $eventReady;
+    }
+
+    private static function deadlock(): Deadlock
+    {
+        $places = [self::waitLocation(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS))];
+
+        foreach (Task::suspendedFibers() as $fiber) {
+            /** @var list<array{file?: string, line?: int}> */
+            $trace = new \ReflectionFiber($fiber)->getTrace(DEBUG_BACKTRACE_IGNORE_ARGS);
+            $places[] = self::waitLocation($trace);
+        }
+
+        return new Deadlock(implode("\n", ['The loop has no work that can complete the wait.', ...$places]));
+    }
+
+    /**
+     * @param array<array{file?: string, line?: int}> $trace
+     */
+    private static function waitLocation(array $trace): string
+    {
+        foreach ($trace as $frame) {
+            if (isset($frame['file'], $frame['line']) && !str_starts_with($frame['file'], \dirname(__DIR__) . '/')) {
+                return $frame['file'] . ':' . $frame['line'];
+            }
+        }
+
+        return 'Unknown suspension location';
     }
 
     private function __clone() {}
