@@ -245,13 +245,13 @@ final readonly class GeneratorTest
 
     public static function keepsTheWordsOfANestedComponentTogether(): void
     {
-        $fixture = new Fixture()->package('cache-shared-memory', 'rootEntry: true, nestedNamespace: true');
+        $fixture = new Fixture()->package('cache-in-memory', 'rootEntry: true, nestedNamespace: true');
         $monorepo = $fixture->load();
-        $package = $monorepo->package('thesis/cache-shared-memory');
-        Assert::same($package?->packageNamespace, 'Thesis\Cache\SharedMemory\\');
+        $package = $monorepo->package('thesis/cache-in-memory');
+        Assert::same($package?->packageNamespace, 'Thesis\Cache\InMemory\\');
 
         $files = Generator::generate($monorepo);
-        $composer = Json::decode($files['packages/cache-shared-memory/composer.json'] ?? '', 'cache-shared-memory');
+        $composer = Json::decode($files['packages/cache-in-memory/composer.json'] ?? '', 'cache-in-memory');
         Assert::same($composer['autoload'] ?? null, ['psr-4' => ['Thesis\Cache\\' => 'src/']]);
     }
 

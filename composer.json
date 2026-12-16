@@ -56,9 +56,7 @@
         "ext-filter": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
-        "ext-shmop": "*",
         "ext-sockets": "*",
-        "ext-sysvsem": "*",
         "ext-uri": "*",
         "composer-runtime-api": "^2.2",
         "internal/container": "^1.1",
@@ -106,7 +104,6 @@
         "thesis/async-trace": "0.1.x-dev",
         "thesis/cache": "0.1.x-dev",
         "thesis/cache-local": "0.1.x-dev",
-        "thesis/cache-shared-memory": "0.1.x-dev",
         "thesis/cluster": "0.1.x-dev",
         "thesis/demo": "0.1.x-dev",
         "thesis/dispatcher": "0.4.x-dev",
@@ -139,10 +136,7 @@
             "Thesis\\Amqp\\": "packages/amqp/src/",
             "Thesis\\Async\\": "packages/async/src/",
             "Thesis\\Async\\Trace\\": "packages/async-trace/src/",
-            "Thesis\\Cache\\": [
-                "packages/cache-local/src/",
-                "packages/cache-shared-memory/src/"
-            ],
+            "Thesis\\Cache\\": "packages/cache-local/src/",
             "Thesis\\Formatter\\": "packages/formatter/src/",
             "Thesis\\HotReload\\": "packages/hot-reload/src/",
             "Thesis\\Http\\": [
@@ -198,10 +192,7 @@
             "Thesis\\Async\\": "packages/async/tests/",
             "Thesis\\Async\\Benchmarks\\": "packages/async/benchmarks/",
             "Thesis\\Async\\Trace\\": "packages/async-trace/tests/",
-            "Thesis\\Cache\\": [
-                "packages/cache-local/tests/",
-                "packages/cache-shared-memory/tests/"
-            ],
+            "Thesis\\Cache\\": "packages/cache-local/tests/",
             "Thesis\\Formatter\\": "packages/formatter/tests/",
             "Thesis\\HotReload\\": "packages/hot-reload/tests/",
             "Thesis\\Http\\": [

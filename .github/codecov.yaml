@@ -43,12 +43,6 @@ component_management:
         - packages/cache-local/src/**
       flag_regexes:
         - '^cache-local$'
-    - component_id: cache-shared-memory
-      name: thesis/cache-shared-memory
-      paths:
-        - packages/cache-shared-memory/src/**
-      flag_regexes:
-        - '^cache-shared-memory$'
     - component_id: cluster
       name: thesis/cluster
       paths:

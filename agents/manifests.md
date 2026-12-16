@@ -56,7 +56,7 @@ or changing the public API of a package that others use. How the generator works
   (`benchmarks.md`). Without `tests/` (`phpstan-extension`, checked by `make phpstan`) the package gets
   no Testo suite and no `autoload-dev`.
 - `nestedNamespace: true` splits the package name at the first hyphen. Later words form one component name,
-  so `cache-shared-memory` maps to `Thesis\Cache\SharedMemory\` and shares the `Thesis\Cache\` prefix with other stores.
+  so a package named `cache-in-memory` would map to `Thesis\Cache\InMemory\`.
 - `rootEntry: true` maps `src/` and `tests/` to the parent of the package namespace.
   For example, `http-client` with `nestedNamespace: true` maps `src/Client.php` to `Thesis\Http\Client`. The root `composer.json`
   lists both directories under that prefix. See [php-api.md](php-api.md) for which symbols belong there.

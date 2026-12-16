@@ -12,7 +12,6 @@ body:
         - thesis/async-trace
         - thesis/cache
         - thesis/cache-local
-        - thesis/cache-shared-memory
         - thesis/cluster
         - thesis/demo
         - thesis/dispatcher

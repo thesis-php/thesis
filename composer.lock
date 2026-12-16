@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a20815eb0cc3b670ea303970bf3c967a",
+    "content-hash": "b6d7c591b6c54ad85fdf157f504fe0fb",
     "packages": [
         {
             "name": "internal/container",
@@ -8272,9 +8272,7 @@
         "ext-filter": "*",
         "ext-openssl": "*",
         "ext-pcntl": "*",
-        "ext-shmop": "*",
         "ext-sockets": "*",
-        "ext-sysvsem": "*",
         "ext-uri": "*",
         "composer-runtime-api": "^2.2"
     },
