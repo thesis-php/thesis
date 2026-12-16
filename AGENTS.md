@@ -8,7 +8,12 @@ implementations and have no dependencies on those packages. Thesis runs on Unix.
 Write packages, tools and project scripts in PHP. Use JavaScript only for frontend code and its
 build and development tools. Do not introduce Python code or require Python to run project commands.
 
-Until `thesis/async` 1.0, feel free to break compatibility in any package. Update callers directly, without shims.
+Until `thesis/async` 1.0, we can break compatibility in any package to improve the overall design.
+Update callers directly, without shims.
+
+Prefer solutions that preserve the public API. Unless the user explicitly requested the specific API change,
+explain the trade-off and get approval first. This includes `@internal` members of public types and unreleased packages.
+
 An unreleased package keeps its version. A breaking change to a released 0.x package goes in the next minor.
 From `thesis/async` 1.0 onward, breaking its API requires a major release.
 
