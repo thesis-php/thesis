@@ -49,6 +49,9 @@ The client and server depend on the shared headers, cookies, body readers and HT
 - `Headers` stores string values. Typed field descriptors can wait until callers need shared parsing and formatting.
 - Keep `Headers::from()` public because both the client and server use it. Reuse an existing `Headers`
   object so message copies preserve the same immutable collection.
+- In the `Headers` constructor, check and trim each value as it goes into the final list.
+  Building a temporary list with `self::values()` meant copying every value a second time.
+  Appending directly saved 17% of construction CPU for six fields and kept repeated lines in order.
 - A repeated single string field can reuse its checked lines. Remember one exact input name and value
   up to 1 KiB together. Save the two strings by value because a caller's input array can contain references.
 - `Headers` stores names in lowercase (HTTP/2 requires it). The HTTP/1.1 codec writes them as `Content-Type`

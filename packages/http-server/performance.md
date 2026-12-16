@@ -354,6 +354,29 @@ The prototype broke even at roughly 5–10% matches on these synthetic inputs. R
 production traffic shows frequent changes to the request line with identical fields on the same
 connection and parsing accounts for a substantial share of server CPU.
 
+### Building headers when requests vary
+
+Against `8f6b4fa5`, appending each checked value directly in `Headers` saved a temporary list
+and a second loop per field. All name and value checks still run. Over 12 alternating pairs,
+the median paired change in CPU per `RequestHead::parse()` was −5.8% for a proxied GET and
+−4.5% for a JSON POST. With a 3 KiB Cookie the GET saving was 1.5% and held in only seven pairs.
+A GET with only Host skips the constructor because the server removes Host from the fields.
+
+On Docker arm64 with PHP 8.6 tracing JIT, a pinned worker served a routed mix of GET and POST
+over loopback TCP. The client ran on a separate vCPU. It varied the path, query, request ID,
+forwarded IP and JSON body size, sent a 3 KiB Cookie every eighth request and checked the status,
+JSON and request ID of every reply. Warm workers took turns serving each sample. Both series
+ran twice with the worker startup order reversed.
+
+| Load | Pairs with lower CPU | Median paired CPU change | Total server CPU / replies, before → after |
+| --- | ---: | ---: | ---: |
+| 64 connections at saturation, 360 ms per sample | 45/64 | −3.7% | 34.29 → 33.29 µs |
+| 16 connections, 5,120 requests scheduled at 10,000/s | 31/48 | −3.4% | 56.43 → 55.31 µs |
+
+The handler did little beyond routing and JSON. Expect a smaller percentage on CPU-heavy handlers.
+The p99 varied too much to infer a latency gain. Replacing `strspn()` in `isToken()` with PCRE
+on top of this change cost 2.3% more CPU per reply at saturation in 32 pairs.
+
 ### Async queue, cancellation and timer checks
 
 The routed baseline handler ran on one pinned PHP 8.6 worker with tracing JIT. A client on a separate
@@ -369,6 +392,10 @@ after one second of warm-up.
   skipped the heap compaction check. Across four alternating pairs the median change was −3.56%
   on the mix and +4.93% on paced GETs. The latter ranged from −4.9% to +15.9%.
   Keep the simpler loop until the saving holds at a fixed rate too.
+- Looking up the task before the fiber in `checkpoint()` and checking for `Suspension` before
+  `Task` in the ready queue saved 3.5% per checkpoint with 128 runnable tasks. On the varying
+  GET/POST mix above, adding both changes to the simpler `Headers` constructor raised median
+  paired CPU per reply by 0.2% at saturation. Only 15 of 32 pairs improved. Keep the current order.
 
 ### CPU profiles of short GET and chunked POST
 

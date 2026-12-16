@@ -73,8 +73,8 @@ final class Headers implements \IteratorAggregate
         foreach ($fields as $name => $values) {
             $name = self::name((string) $name);
 
-            foreach (self::values($name, $values) as $value) {
-                $lines[$name][] = $value;
+            foreach (\is_array($values) ? $values : [$values] as $value) {
+                $lines[$name][] = self::value($name, $value);
             }
         }
 
