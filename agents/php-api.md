@@ -63,3 +63,21 @@
   later but not narrowed. Inside, time is `int` nanoseconds: exact like `Duration` (`ns()`/`toNs()` convert
   without a loss) and as cheap as a float, while a `Duration` object costs an allocation per operation.
   Convert at the boundary to what the underlying API takes (float seconds: `$ns / 1e9`).
+
+## Public members of `@api` types
+
+- By default, every public method, property and constant on an `@api` type is part of the supported API.
+  `@internal` excludes a member from that contract, but PHP still lets anyone use it.
+- Start with what application code needs to do. Expose that operation and keep the implementation private.
+  For example, `Socket::fromTcpStream()` and `Socket::fromUnixStream()` share a private `create()`.
+- If only the package needs the member, keep it private or move the work to the type that owns the state.
+  Test the result through the public API. For example, the event loop builds the deadlock report.
+  Trigger a deadlock and check the report in the exception.
+- Decide separately who creates an object and what callers can do with it. When another class in the
+  package needs extra operations on the object after construction, expose the caller's operations through
+  an `@api` interface and keep the rest on the `Internal` implementation. For example, callers can await
+  or cancel a `Task`. The loop also needs to run it.
+- Keep a public `@internal` member only when another type in the package needs access and hiding it would
+  add an otherwise unnecessary abstraction or a measured cost. For example, only a permit pool creates
+  a `Lock`. An interface just to hide its constructor would duplicate the rest of the class's public API.
+  Record the reason for the exception in the package's `AGENTS.md`.

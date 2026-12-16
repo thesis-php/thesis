@@ -64,8 +64,9 @@
   Use a static named constructor when its name adds information, such as the source of the data, the resource it opens,
   or the mode it selects. For example, `Socket::connect()` opens a TCP connection and `Socket::pair()` creates
   two connected Unix sockets. A class can offer both `new` and named constructors for distinct operations.
-  Make `__construct` private when callers should always use a named constructor. For internal classes and
-  `@internal` constructors, choose the form that suits their callers.
+  Make `__construct` private when callers should always use a named constructor. When only the package
+  creates an `@api` object, follow the [rules for public members](php-api.md#public-members-of-api-types).
+  For internal classes and `@internal` constructors, choose the form that suits their callers.
 - Promote a constructor parameter stored directly as a property only when the parameter and the property have the
   same type, including PHPDoc types. When the types differ, declare the property separately and assign it in
   `__construct`. For example, `Stream` takes a `resource` but stores a `?resource` so it can clear it on close.
