@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: mutations-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -81,6 +82,11 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Collect coverage for mutation testing
         id: baseline
         run: >-

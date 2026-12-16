@@ -1,6 +1,8 @@
 SHELL := /bin/sh
 
 DOCKER_COMPOSE ?= docker compose
+# A changed Dockerfile has no tag yet. Compose builds it from the checkout on a miss.
+export THESIS_PHP_PREFIX := ghcr.io/thesis-php/php:$(shell git hash-object docker/php/Dockerfile)-
 export DOCKER_USER ?= $(shell id -u):$(shell id -g)
 RUN ?= $(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm php)
 COMPOSER ?= $(RUN) composer
@@ -11,9 +13,17 @@ PATHS = $(if $(P),packages/$(P))
 
 # Container
 
+pull: ## Refresh the published PHP image for this Dockerfile [PHP_VERSION=]
+	$(DOCKER_COMPOSE) pull --policy always php
+.PHONY: pull
+
+build: ## Rebuild the local PHP image [PHP_VERSION=]
+	$(DOCKER_COMPOSE) build php
+.PHONY: build
+
 t: terminal
-terminal: var ## (t) Open a shell in the PHP container
-	$(RUN) /bin/sh
+terminal: var ## (t) Open Bash in the PHP container
+	$(RUN) /bin/bash
 .PHONY: t terminal
 
 up: ## Start services
@@ -97,8 +107,7 @@ test: var vendor up ## Run tests [P=]
 # (A package that runs on an older PHP than the monorepo is copied to var/alone/<name>, installed there
 # with the newest dependencies its composer.json allows and tested on PHP_VERSION. Composer resolves
 # monorepo dependencies from the checkout through a path repository.
-# ARCH=386 runs the tests on 32-bit PHP of IMAGE, the official image by default: ours has no i386 build,
-# Composer installs in it all the same)
+# ARCH=386 runs only the tests on 32-bit PHP. Composer still installs on the native architecture)
 ARCH ?=
 IMAGE ?= php:$(or $(PHP_VERSION),8.6)-cli
 test-alone: var ## Run the tests of a package installed alone P= [PHP_VERSION=] [ARCH=386] [IMAGE=]

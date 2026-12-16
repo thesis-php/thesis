@@ -1,6 +1,13 @@
 services:
   php:
-    image: ghcr.io/phpyh/php:${PHP_VERSION:-8.6}
+    image: ${THESIS_PHP_PREFIX:-ghcr.io/thesis-php/php:}${PHP_VERSION:-dev}
+    pull_policy: missing
+    build:
+      context: ./docker/php
+      # test-alone sets PHP_VERSION. Keep the monorepo on NTS as 8.6-cli is ZTS.
+      target: ${PHP_VERSION:+base}
+      args:
+        PHP_TAG: ${PHP_VERSION:-8.6-nts}${PHP_VERSION:+-cli}
     user: ${DOCKER_USER:-}
     working_dir: /workspace
     environment:

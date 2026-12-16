@@ -1,5 +1,7 @@
-FROM ghcr.io/phpyh/php:8.6 AS dependencies
-USER root
+FROM php:8.6-cli AS source
+
+FROM source AS dependencies
+COPY --from=composer/composer:2-bin /composer /usr/local/bin/composer
 WORKDIR /app
 COPY --from=checkout /packages /sources/packages
 COPY --from=checkout /vendor/psr/clock /sources/vendor/psr/clock
@@ -21,8 +23,6 @@ RUN php -r '$manifest = json_decode(file_get_contents("composer.json"), true); \
     file_put_contents("composer.json", json_encode($manifest));' \
     && COMPOSER_DISABLE_NETWORK=1 composer install --no-dev --no-interaction \
     && php -d auto_prepend_file=/app/vendor/autoload.php probe.php
-
-FROM php:8.6-cli AS source
 
 FROM --platform=linux/amd64 emscripten/emsdk:4.0.10 AS compiler
 WORKDIR /build

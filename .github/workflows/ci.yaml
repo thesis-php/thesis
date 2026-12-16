@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   changes:
@@ -57,6 +58,12 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - &ghcr
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       # Generated files and the lock are checked by regenerating them: sync is the only source of truth.
       - name: Regenerate project files
         run: make sync
@@ -78,6 +85,7 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - *ghcr
       - name: Run the full test suite
         run: make test
 
@@ -131,6 +139,7 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - *ghcr
       - name: Install and test the package in isolation
         run: make test-alone P=${{ matrix.package }}
 
@@ -153,6 +162,7 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - *ghcr
       - name: Measure test coverage
         run: make coverage P=${{ matrix.package }}
       - name: Upload coverage to Codecov
@@ -177,6 +187,7 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v6
+      - *ghcr
       - name: Run Tally benchmarks
         run: make bench
       - name: Add benchmark results to the run summary
@@ -201,6 +212,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - *ghcr
       # The app creates thesis-php/<name>, bypasses the rulesets that make it read-only
       # and adds the webhook of Packagist.
       - name: Create a repository management token
@@ -240,8 +252,6 @@ jobs:
     needs: [changes, check, test, test-alone]
     if: github.event_name == 'push' && !github.event.deleted && needs.changes.outputs.changelog == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       # The whole history: the release splits the commit and compares it with the tags of the split repositories.
       - name: Check out the repository
@@ -249,6 +259,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - *ghcr
       # The app pushes the tags and makes the releases in the split repositories, bypassing their rulesets,
       # and repeats the releases in the monorepo. Workflows: GitHub refuses a tag of the monorepo at a commit
       # whose workflows differ from those of main to a token that may not write them (agents/releases.md).

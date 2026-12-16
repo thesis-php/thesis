@@ -46,6 +46,15 @@ The [experimental WebAssembly build](packages/wasm/) runs Thesis tasks in the br
 ## Development
 
 Run the development commands in Docker through Make. `make help` lists the targets.
+Locally and in CI, Make selects a tag of `ghcr.io/thesis-php/php` by the contents of
+`docker/php/Dockerfile`. Compose uses the local image if present, otherwise it tries
+to pull that tag and builds from the checkout if the pull fails.
+
+The PHP images workflow publishes amd64 and arm64 images when the Dockerfile changes
+on `main`, every Monday and on manual runs. Run `make pull` to pick up a weekly refresh
+or `make build` to rebuild locally. Both accept a PHP version for isolated tests,
+for example `PHP_VERSION=8.2 make pull`. Running Compose directly uses the moving
+`dev` or PHP minor version tag.
 
 ```shell
 make i                 # install dependencies

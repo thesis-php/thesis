@@ -19,14 +19,16 @@ Create a fresh directory per run. Transfer only the inputs you need, including u
 For example, from the repository root with a standalone script at var/probe.php, run
 
 ```sh
-image=ghcr.io/phpyh/php@sha256:1630fa874017132eee88bb3d5c3443b36d88e1b808245bd1670d9736eda0248c
 run=$(ssh -F tools/bench/ssh_config bench 'mktemp -d /var/tmp/thesis-bench.XXXXXXXX') &&
-rsync -a -e 'ssh -F tools/bench/ssh_config' var/probe.php "bench:$run/" &&
-ssh -F tools/bench/ssh_config bench "flock -w 600 /run/lock/thesis-bench.lock \
-  docker run --rm --network none -v '$run:/work:ro' -w /work '$image' php probe.php"
+rsync -a -e 'ssh -F tools/bench/ssh_config' docker/php var/probe.php "bench:$run/" &&
+ssh -F tools/bench/ssh_config bench "cd '$run' && flock -w 600 /run/lock/thesis-bench.lock sh -e" <<'SH'
+image=$(docker build -q php)
+echo "$image"
+docker run --rm --network none -v "$PWD:/work:ro" -w /work "$image" php probe.php
+SH
 ```
 
-Use the image required by the experiment. Pull it before measurements. Record the image digest,
+Use the image required by the experiment. Build or pull it before measurements. Record the image ID or digest,
 commit, local changes and command with the results. For writable output, mount a separate
 directory under `$run` at /results. Copy it back with
 `rsync -a -e 'ssh -F tools/bench/ssh_config' "bench:$run/results/" "var/${run##*/}/"`.
