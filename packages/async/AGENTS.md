@@ -228,6 +228,12 @@
 
 ## Decisions
 
+- Rejected: accepting `Awaitable` alongside `callable` in `timeout()`, `timeoutOr()`, `shield()`, `all()`,
+  `allSettled()`, `race()` and `some()`. Pass `$task->await(...)` to make the scope of cancellation explicit.
+  A timeout or a lost race cancels the wait. The task stays under its group's control. A shield protects
+  only the wait. Accepting both types would also require callers and PHPStan to know which method wins
+  when an object implements both `await()` and `__invoke()`.
+
 - Keep synchronization in `Thesis\Async`. The workers in `each()` and `map()` use a mutex to advance a shared iterator,
   and the semaphore waits through the runtime's internal suspension. One package keeps the suspension API private.
   Use concrete classes for in-process synchronization. A distributed lock has different ownership and failure
