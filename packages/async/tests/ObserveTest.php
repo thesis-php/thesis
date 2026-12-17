@@ -7,6 +7,7 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Dispatcher;
+use function Thesis\Time\sec;
 
 #[Test]
 final class ObserveTest
@@ -61,6 +62,25 @@ final class ObserveTest
             Event\TaskEnded::class,
             Event\ObserverDetached::class,
         ]);
+    }
+
+    public function timedShieldSuspendsAndResumesItsCallerOnTheSameFiber(): void
+    {
+        $events = [];
+        $dispatcher = new Dispatcher([
+            static function (Event\TaskSuspended $event) use (&$events) {
+                $events[] = ['suspended', $event->taskId, $event->target];
+            },
+            static function (Event\TaskResumed $event) use (&$events) {
+                $events[] = ['resumed', $event->taskId];
+            },
+        ]);
+        $cleanup = static function () use (&$events) {
+            $events[] = ['cleanup'];
+        };
+        observe($dispatcher, static fn() => async(static fn() => shield($cleanup, timeout: sec(1))));
+
+        Assert::same($events, [['suspended', 1, 2], ['cleanup'], ['resumed', 1]]);
     }
 
     public function taskLabelsPreserveZeroAndOmitTheEmptyKey(): void

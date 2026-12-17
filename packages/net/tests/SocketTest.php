@@ -316,7 +316,9 @@ final class SocketTest
 
     public function returnsNullOnceThePeerHasClosedAndEverythingIsRead(): void
     {
+        @trigger_error('unrelated', E_USER_WARNING);
         [$left, $right] = Socket::pair();
+        Assert::null(error_get_last());
         $left->write('last');
         $left->close();
 

@@ -254,7 +254,9 @@ final class ServerTest
     {
         $server = Server::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
-        Expect::exception(ListenFailed::class)->withMessageContaining(': ' . socket_strerror(SOCKET_EADDRINUSE));
+        Expect::exception(ListenFailed::class)->withMessage(
+            "Failed to listen on tcp://{$server->address}: " . socket_strerror(SOCKET_EADDRINUSE),
+        );
 
         try {
             Server::listen('127.0.0.1', $server->address->port);
@@ -280,6 +282,25 @@ final class ServerTest
         Expect::exception(\ValueError::class)->withMessage('"localhost" is not an IP address.');
 
         Server::listen('localhost', 0);
+    }
+
+    public function unixListenerHonorsTheBacklog(): void
+    {
+        $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
+        $server = Server::listenUnix($path, backlog: 1);
+
+        try {
+            // Linux queues backlog + 1 connections. A non-blocking Unix connect then fails with EAGAIN.
+            $first = Socket::connectUnix($path);
+            $second = Socket::connectUnix($path);
+            $third = socket_create(AF_UNIX, SOCK_STREAM, 0);
+            \assert($third !== false);
+            Assert::true(socket_set_nonblock($third));
+            Assert::false(@socket_connect($third, $path));
+            Assert::same(socket_last_error($third), SOCKET_EAGAIN);
+        } finally {
+            $server->close();
+        }
     }
 
     public function listensOnAUnixSocket(): void

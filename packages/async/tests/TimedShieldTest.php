@@ -70,8 +70,10 @@ final class TimedShieldTest
         $body = static fn() => Assert::fail('The body ran without a deadline.');
         $run = static fn() => shield($body, timeout: $limit);
         Assert::instanceOf(thrown($run), TimeException::class);
-        async(static function () use ($run) {
+        async(static function () use ($run, $limit, $body) {
             Assert::instanceOf(thrown($run), TimeException::class);
+            // An ordinary call is already queued when arming the deadline fails.
+            Assert::instanceOf(thrown(static fn() => timeout($limit, $body)), TimeException::class);
             checkpoint();
         });
     }
@@ -118,6 +120,25 @@ final class TimedShieldTest
             Assert::same(Internal\Task::current(), $owner);
             Assert::null(remaining());
         });
+    }
+
+    public function forceClosingTheWorkerRestoresTheCallerBeforeItsFinallyRuns(): void
+    {
+        $current = null;
+        $caller = new Internal\Task(static function () use (&$current) {
+            try {
+                shield(static fn() => \Fiber::suspend(), timeout: sec(1));
+            } finally {
+                $current = Internal\Task::current();
+            }
+        }, kind: Internal\TaskKind::ShieldedCall);
+        // Drive an unqueued caller so we can drop the worker inside the nested shield.
+        $worker = new \Fiber($caller->run(...));
+        $worker->start();
+        Assert::true($worker->isSuspended());
+        unset($worker);
+
+        Assert::same($current, $caller);
     }
 
     public function aTemporaryCallableCanWaitInItsDestructorAfterParentCancellation(): void

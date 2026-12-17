@@ -132,14 +132,14 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     public static function pair(): array
     {
         error_clear_last();
+        /** @var array{resource, resource}|false */
         $pair = @stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
 
         if ($pair === false) {
             throw new \RuntimeException(lastError('Failed to create a socket pair.'));
         }
 
-        [$left, $right] = $pair + [null, null];
-        \assert($left !== null && $right !== null);
+        [$left, $right] = $pair;
 
         return [self::fromUnixStream($left), self::fromUnixStream($right)];
     }
@@ -565,8 +565,15 @@ final class Socket extends ExclusiveReader implements Writer, Closer
         $stream = $this->stream;
 
         try {
-            if ($stream === null || !$this->localAddress instanceof InetAddress
-                || !\function_exists('socket_import_stream') || !\function_exists('socket_set_option')) {
+            if ($stream === null || !$this->localAddress instanceof InetAddress) {
+                return;
+            }
+
+            if (!\function_exists('socket_import_stream')) {
+                return;
+            }
+
+            if (!\function_exists('socket_set_option')) {
                 return;
             }
 
@@ -578,7 +585,11 @@ final class Socket extends ExclusiveReader implements Writer, Closer
             $socket = @socket_import_stream($stream);
 
             if ($socket !== false) {
-                @socket_set_option($socket, SOL_SOCKET, SO_LINGER, ['l_onoff' => 1, 'l_linger' => 0]);
+                // Any nonzero l_onoff enables SO_LINGER.
+                @socket_set_option($socket, SOL_SOCKET, SO_LINGER, [
+                    'l_onoff' => /* @infection-ignore IncrementInteger */ 1,
+                    'l_linger' => 0,
+                ]);
             }
         } finally {
             $this->close();
