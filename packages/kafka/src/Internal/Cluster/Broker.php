@@ -1,0 +1,151 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Thesis\Kafka\Internal\Cluster;
+
+use Thesis\Async\Cancelled;
+use Thesis\Async\Group;
+use Thesis\Async\Once;
+use Thesis\Async\OnceCancelled;
+use Thesis\Async\TimedOut;
+use Thesis\Kafka\Config;
+use Thesis\Kafka\Config\Endpoint;
+use Thesis\Kafka\Exception;
+use Thesis\Kafka\Exception\ConnectionClosed;
+use Thesis\Kafka\Exception\ConnectionFailed;
+use Thesis\Kafka\Internal\Connection;
+use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\RequestLimit;
+use Thesis\Kafka\Protocol\Generated;
+use function Thesis\Async\timeout;
+
+/**
+ * The connections to one broker, one per {@see Connection\Kind}: a long Fetch or a slow admin request
+ * does not hold the answers to other requests back.
+ *
+ * @internal
+ */
+final class Broker
+{
+    public bool $isAlive {
+        get => $this->alive !== [];
+    }
+
+    /**
+     * @var array<value-of<Connection\Kind>, Connection>
+     */
+    private array $alive = [];
+
+    /**
+     * The connects in progress. The first caller connects, the others wait for it.
+     *
+     * @var array<value-of<Connection\Kind>, Once<Connection>>
+     */
+    private array $opening = [];
+
+    /**
+     * Grows with every {@see close()}: a connect that ends after it closes its connection.
+     */
+    private int $generation = 0;
+
+    /**
+     * @param Group $group the group of the client, it runs the readers of the connections
+     */
+    public function __construct(
+        public readonly NodeId $nodeId,
+        public readonly Endpoint $endpoint,
+        private readonly Group $group,
+        private readonly Config $config,
+        private readonly ContextLogger $logger,
+    ) {}
+
+    /**
+     * @template T of Generated\Response
+     * @param Generated\Request<T> $request
+     * @return ($reply is Connection\Reply::Expected ? T : null)
+     * @throws Exception
+     */
+    public function request(
+        Generated\Request $request,
+        Connection\Reply $reply = Connection\Reply::Expected,
+        ?RequestLimit $limit = null,
+    ): mixed {
+        return $this->connection(Connection\Kind::for($request))->call(new Connection\Call($request), $reply, $limit);
+    }
+
+    public function close(): void
+    {
+        ++$this->generation;
+        $connections = $this->alive;
+        $this->alive = [];
+
+        foreach ($connections as $connection) {
+            $connection->close();
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function connection(Connection\Kind $kind): Connection
+    {
+        $connection = $this->alive[$kind->value] ?? null;
+
+        if ($connection !== null) {
+            return $connection;
+        }
+
+        // The first caller connects in its own task. When it is cancelled, another waiting caller connects.
+        $opening = $this->opening[$kind->value] ??= new Once(fn() => $this->open($kind), retryOnCancel: true);
+
+        try {
+            return $opening->await();
+        } catch (OnceCancelled $cancelled) {
+            throw new ConnectionFailed($this->endpoint, $cancelled);
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function open(Connection\Kind $kind): Connection
+    {
+        $generation = $this->generation;
+
+        try {
+            // The time limit covers the TCP connection, TLS, ApiVersions and SASL.
+            $connection = timeout(
+                $this->config->connectTimeout->add($this->config->requestTimeout),
+                fn() => Connection::open($this->group, $this->config, $this->endpoint, $this->logger),
+            );
+        } catch (Cancelled $cancelled) {
+            // The Once stays: the next caller connects with it.
+            throw $cancelled;
+        } catch (\Throwable $exception) {
+            // A failed Once keeps its failure, so the next request needs a new one.
+            unset($this->opening[$kind->value]);
+
+            throw $exception instanceof TimedOut ? new ConnectionFailed($this->endpoint, $exception) : $exception;
+        }
+
+        unset($this->opening[$kind->value]);
+
+        if ($generation !== $this->generation) {
+            $connection->close();
+
+            throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
+        }
+
+        $this->alive[$kind->value] = $connection;
+
+        // The next request opens a new connection.
+        $connection->onClose(function () use ($kind, $connection) {
+            if (($this->alive[$kind->value] ?? null) === $connection) {
+                unset($this->alive[$kind->value]);
+            }
+        });
+
+        return $connection;
+    }
+}

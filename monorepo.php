@@ -22,6 +22,7 @@ return new Config(
         'monorepo',
         'amqp',
         'rabbitmq',
+        'kafka',
         'sockets',
         'dns',
         'http-server',
@@ -63,6 +64,7 @@ return new Config(
     autoloadDev: [
         'Thesis\Async\Benchmarks\\' => 'packages/async/benchmarks/',
         'Thesis\Http\Benchmarks\\' => 'packages/http-server/benchmarks/',
+        'Thesis\Kafka\Generator\\' => 'packages/kafka/codegen/',
         'Thesis\Monorepo\\' => 'tools/monorepo/src/',
         'Thesis\Monorepo\Tests\\' => 'tools/monorepo/tests/',
         'Thesis\PhpCsFixer\\' => 'tools/php-cs-fixer/src/',

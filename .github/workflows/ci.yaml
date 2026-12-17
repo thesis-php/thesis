@@ -161,6 +161,7 @@ jobs:
         package:
           - amqp
           - async-trace
+          - kafka
           - process
     steps:
       - name: Check out the repository

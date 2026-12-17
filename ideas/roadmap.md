@@ -22,6 +22,7 @@
   writer failures to the reader and wake blocked writers when the reader closes.
 - **Storage.** Add Redis with RESP3, pub/sub, a cache, distributed locks and rate limiting.
   Add `mysql` before extracting a shared SQL API. Compare the HTTP and Postgres pools before sharing one.
+- **Kafka.** Track [fixes, features and release plans](kafka.md) after the [move to the task tree](../agents/imports.md).
 - **Protocol clients.** Document common patterns for framing, reconnects, DSNs, errors and test services.
   Explore `nats`, `rabbitmq-stream`, `memcached`, `nsq` (TCP before lookupd), `cassandra` and `mongodb`.
 - **Scheduling.** Split `cron` into a standalone parser and an async scheduler.
@@ -31,7 +32,7 @@
 
 ## Outside the current plan
 
-Defer Kafka, gRPC, message-bus, dic, norm, modules and their dependents, including `etcd`, `ydb`,
+Defer gRPC, message-bus, dic, norm, modules and their dependents, including `etcd`, `ydb`,
 `opentelemetry-grpc-transport`, `schema-registry` and the protobuf family. Revisit `message`,
 `transaction` and `serde` with message-bus and norm.
 

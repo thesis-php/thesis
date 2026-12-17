@@ -79,6 +79,7 @@ Read each applicable topic in `agents/` before starting the work it covers:
   that others use, a feature added to or removed from a package (its `description` and `keywords` follow).
 - `services.md`: a background service, its startup and shutdown, and clients with reader loops or reconnects.
 - `repositories.md`: the split, the repositories of the packages and their settings on GitHub.
+- `imports.md`: moving a package of an older repository into the monorepo.
 - `versions.md`: the version of a package (`version:` of a manifest), a constraint on a monorepo package.
 - `changelogs.md`: a change to public API or user-visible behaviour (check `[Unreleased]`), or any changelog edit.
 - `releases.md`: the release, the tags and the GitHub Releases of the split repositories.
@@ -107,7 +108,7 @@ Everything runs in Docker through `make`.
 - Leave full monorepo runs to CI or the user's pre-push run. Run the full `make check` locally only on explicit request.
 - `make test P=async`, `make phpstan P=async`, `make fixer P=async`, `make rector P=async`
 - `make sync` after changing a manifest or `monorepo.php`
-- `make test` starts the services of `compose.yaml` (RabbitMQ) first (`make up`), `make down` stops them.
+- `make test` starts the services of `compose.yaml` (RabbitMQ, Kafka) first (`make up`), `make down` stops them.
   An integration test fails without its service, it is never skipped: a skip hides a broken environment
 - `make check P=async` runs style, Rector, PHPStan and tests for one package. It also runs `deps-analyze`
   across the monorepo because it is fast. CI also checks generated files,
@@ -146,6 +147,7 @@ Everything runs in Docker through `make`.
 - `http-client`: Async HTTP/1.1 client with connection pooling and streamed bodies. Requires: async, http, io, net.
 - `http-server`: Async HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, http, net, suppressed, time, io.
 - `io`: Binary buffers and non-blocking streams for PHP. Requires: async, time.
+- `kafka`: Kafka client in pure PHP: batching producer, group and direct consumers, SASL and TLS. Requires: async, exceptionally, io, net, time.
 - `logger`: Non-blocking PSR-3 logging with JSON and console output. Requires: async, io, suppressed, time.
 - `net`: Non-blocking TCP, UDP and Unix sockets for PHP. Requires: async, io, time.
 - `phpstan`: Helps PHPStan infer more precise types for Thesis code.

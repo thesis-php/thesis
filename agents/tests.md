@@ -58,7 +58,7 @@ Read [fibers.md](fibers.md) if callback order matters.
   Survivors appear in the log and fail the workflow. GitHub Actions sends notifications.
   CI and releases run independently.
 - Run `make coverage P=<name>` per package. All suites together exhaust 2 GB in Xdebug. Individual runs
-  took at most a minute. Only AMQP starts RabbitMQ so broker failures stay local to that suite.
+  took at most a minute. Only integration suites start services so broker failures stay local to those suites.
   For required MSI, Testo also writes coverage XML and JUnit. After it passes, Infection reuses both
   with `--skip-initial-tests`. The [CI coverage job](../.github/workflows/ci.yaml) covers the rest.
 - Both jobs run on `ubuntu-24.04-arm`, where coverage was tested. On x86_64, Xdebug 3.6.0alpha1 with
