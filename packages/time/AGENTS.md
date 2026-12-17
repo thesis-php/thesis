@@ -17,7 +17,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   `make test-alone P=time` on 8.2 to 8.5 catches it.
 - 8.2.2, not 8.2: the manifest names the bug. CI runs only the latest patch of each minor, so a bound
   on a patch is checked by hand on its image (`php:8.2.0-cli-alpine`).
-- No `round()` of a float, which is wrong before 8.4: `Internal\roundHalfAwayFromZero()` is exact,
+- No `round()` of a float, which is wrong before 8.4: `Internal\FloatConversion::roundHalfAwayFromZero()` is exact,
   its docblock says why, `DurationFactoriesTest` pins it.
 - `\RoundingMode` comes from `symfony/polyfill-php84` below 8.4. It is only the enum: the test that compares
   our rounding with `round()` is skipped there.
@@ -41,9 +41,9 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   only in `MAX_SECONDS`, the messages and `exceedsUint64()`, the rest is one path for both.
 - No arithmetic in int nanoseconds, which hold 2.1 seconds on 32-bit: compute in seconds and nanoseconds.
   A product wider than int (`multiplyBy()`, `divideBy()`) is done by doubling and binary division.
-  Integer conversions round by the remainder (`Internal\rounded()`), never through a float.
+  Integer conversions round by the remainder (`Internal\Rounding::roundQuotient()`), never through a float.
 - An int that overflows becomes a float, and that float is the check: an `int|float` parameter (the constructor
-  of the polyfill, `fromParts()`, `rounded()`) rejects it or compares it with the range. Never a local
+  of the polyfill, `fromParts()`, `Rounding::roundQuotient()`) rejects it or compares it with the range. Never a local
   variable: PHPStan types `int * int` as `int` and reports `is_float()` as always false. The price: PHPStan
   checks nothing of the `non-negative-int` of such a parameter, any int passes as its float
   (`new self(-1, 0, false)` is not reported), so the code that can go below zero asserts it itself
@@ -86,7 +86,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   after `sub()`, `negate()` or `durationBetween()`, and `shiftTime($now, sec(-30))` beats `sec(30)->negate()`.
   A caller that needs a positive duration (a timeout) checks it with `$duration > ZERO_DURATION`.
 - They throw `Time\TimeException` out of range, as the class does, so a caller handles one kind,
-  and `\ValueError` only for NAN and INF given. `Internal\fromFloat()` tells the two apart,
+  and `\ValueError` only for NAN and INF given. `Internal\FloatConversion::fromFloat()` tells the two apart,
   its docblock says how (`multiply()` passes the factor).
 - `Thesis\Time\ZERO_DURATION` gives callers a zero duration, including as a parameter default. Define it in
   `src/api.php` after requiring the polyfill loader. Use `isZero()` to check a value:
@@ -150,7 +150,7 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   throws `Time\TimeException`, where Go returns its longest duration.
 - Two functions, not one that takes `Duration|\DateTimeImmutable`: a union can be added later, not taken back,
   and the time has rules of its own (a unit of whole microseconds, the sign is the side of 1970).
-- Both take the remainder by doubling the unit (`Internal\roundingStep()`), one path for 64-bit and 32-bit,
+- Both take the remainder by doubling the unit (`Internal\Rounding::step()`), one path for 64-bit and 32-bit,
   durations and timestamps: int nanoseconds hold 2.1 seconds on 32-bit and a timestamp only until 2262 on 64-bit,
   and the quotient does not fit either. It costs 5 to 15 µs a call (up to 63 doublings). Not tried:
   a division of int nanoseconds first, where both fit. It needs a benchmark, and leaves the doubling
@@ -166,11 +166,11 @@ and PSR-20 clocks on both 64-bit and 32-bit PHP. Read the
   which reads what `formatDuration()` writes and the strings of Go services and Kubernetes. Hence `0` alone,
   units in any order and twice, `.5s`, and no spaces, no days (`1d`), no `sec` or `min`. A string
   that is not a duration throws `Time\TimeException`, as `fromIso8601DurationString()` does.
-- A number of `parseDuration()` is a float converted by `fromFloat()`, so `parseDuration('1.5h')` is `hours(1.5)`,
-  on 64-bit and 32-bit alike. Whatever `formatDuration()` writes comes back exactly: its hours and minutes
-  are whole, its seconds are below 60. Rejected: arithmetic in decimal digits (the digits times 6 or 36,
-  then the point moved), which was exact for a number of any length: 35 lines for numbers of more than
-  15 significant digits that nobody writes.
+- `parseDuration()` converts each number with `FloatConversion::fromFloat()`, so `parseDuration('1.5h')`
+  is `hours(1.5)` on both 64-bit and 32-bit PHP. Whatever `formatDuration()` writes comes back exactly.
+  Its hours and minutes are whole and its seconds are below 60. Rejected: arithmetic in decimal digits
+  (the digits times 6 or 36, then the point moved). It was exact for any length but took 35 lines
+  for numbers of more than 15 significant digits that nobody writes.
 - What "as Go" means is checked by runs of Go 1.26. `formatDuration()` writes
   the string of `Duration.String()`, and `roundDurationTo()` with `HalfAwayFromZero` and `TowardsZero` returns
   what `Duration.Round()` and `Duration.Truncate()` do (20_000 random durations each). `parseDuration()` accepts

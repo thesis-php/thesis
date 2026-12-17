@@ -153,12 +153,24 @@ final class Task implements TaskI, Group
         $this->parent = $parent === null ? null : \WeakReference::create($parent);
         $this->deadline = $kind === TaskKind::ShieldedCall ? null : $parent?->deadline;
         $parent?->addChild($this);
-        inheritScopedValues($this);
+
+        if (\count(SCOPED_VALUES) !== 0) {
+            $this->inheritScopedValues();
+        }
 
         if ($kind !== TaskKind::ShieldedCall) {
             LOOP->queue($this);
         }
         Tracer::$active?->taskCreated($this, $parent, $kind === TaskKind::Daemon, $label, $limit);
+    }
+
+    private function inheritScopedValues(): void
+    {
+        $bindings = SCOPED_VALUES[scopedValueKey()] ?? null;
+
+        if ($bindings !== null) {
+            SCOPED_VALUES->offsetSet($this, $bindings);
+        }
     }
 
     /**

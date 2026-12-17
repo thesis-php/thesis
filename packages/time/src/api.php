@@ -4,19 +4,16 @@ declare(strict_types=1);
 
 namespace Thesis\Time;
 
+use Thesis\Time\Internal\FloatConversion;
+use Thesis\Time\Internal\Rounding;
 use Time\Duration;
 use Time\TimeException;
 use function Thesis\Time\Internal\decimal;
-use function Thesis\Time\Internal\fromFloat;
 use function Thesis\Time\Internal\fromFractions;
 use function Thesis\Time\Internal\fromMultiples;
 use function Thesis\Time\Internal\fromParts;
 use function Thesis\Time\Internal\outOfRange;
-use function Thesis\Time\Internal\rounded;
-use function Thesis\Time\Internal\roundingStep;
 use function Thesis\Time\Internal\timestamp;
-use function Thesis\Time\Internal\toFloatFractions;
-use function Thesis\Time\Internal\toFloatMultiples;
 use function Thesis\Time\Internal\toFractions;
 use function Thesis\Time\Internal\toMultiples;
 use function Thesis\Time\Internal\whole;
@@ -171,7 +168,7 @@ function duration(
  */
 function toNs(Duration $duration): int
 {
-    return rounded(
+    return Rounding::roundQuotient(
         quotient: $duration->seconds * NANOSECONDS_PER_SECOND + $duration->nanoseconds,
         half: null,
         negative: $duration->negative,
@@ -255,7 +252,7 @@ function toHours(Duration $duration, \RoundingMode $rounding): int
  */
 function toNsFloat(Duration $duration): float
 {
-    return toFloatFractions($duration, NANOSECONDS_PER_SECOND);
+    return FloatConversion::toFractions($duration, NANOSECONDS_PER_SECOND);
 }
 
 /**
@@ -265,7 +262,7 @@ function toNsFloat(Duration $duration): float
  */
 function toUsFloat(Duration $duration): float
 {
-    return toFloatFractions($duration, MICROSECONDS_PER_SECOND);
+    return FloatConversion::toFractions($duration, MICROSECONDS_PER_SECOND);
 }
 
 /**
@@ -275,7 +272,7 @@ function toUsFloat(Duration $duration): float
  */
 function toMsFloat(Duration $duration): float
 {
-    return toFloatFractions($duration, MILLISECONDS_PER_SECOND);
+    return FloatConversion::toFractions($duration, MILLISECONDS_PER_SECOND);
 }
 
 /**
@@ -285,7 +282,7 @@ function toMsFloat(Duration $duration): float
  */
 function toSecFloat(Duration $duration): float
 {
-    return toFloatMultiples($duration, 1);
+    return FloatConversion::toMultiples($duration, 1);
 }
 
 /**
@@ -295,7 +292,7 @@ function toSecFloat(Duration $duration): float
  */
 function toMinutesFloat(Duration $duration): float
 {
-    return toFloatMultiples($duration, SECONDS_PER_MINUTE);
+    return FloatConversion::toMultiples($duration, SECONDS_PER_MINUTE);
 }
 
 /**
@@ -305,7 +302,7 @@ function toMinutesFloat(Duration $duration): float
  */
 function toHoursFloat(Duration $duration): float
 {
-    return toFloatMultiples($duration, SECONDS_PER_HOUR);
+    return FloatConversion::toMultiples($duration, SECONDS_PER_HOUR);
 }
 
 /**
@@ -329,12 +326,12 @@ function multiply(Duration $duration, int|float $factor): Duration
 {
     // PHP_INT_MIN goes with the floats: multiplyBy() takes a magnitude, and it has none in int.
     if (\is_float($factor) || $factor === PHP_INT_MIN) {
-        // An int on 64-bit PHP, which fromFloat() casts to float. On 32-bit PHP a float already, of the same value:
-        // the product of the seconds is exact (a multiple of 2^9 below 2^61), so only the sum is rounded.
+        // On 64-bit PHP fromFloat() converts this int to float. On 32-bit PHP it is already the same float.
+        // The product of the seconds is exact (a multiple of 2^9 below 2^61), so only the sum is rounded.
         $nanoseconds = $duration->seconds * NANOSECONDS_PER_SECOND + $duration->nanoseconds;
 
-        // The factor is the value and the nanoseconds are its unit, see fromFloat().
-        return fromFloat($factor, $duration->negative ? -$nanoseconds : $nanoseconds);
+        // The factor is the value and the nanoseconds are its unit, see FloatConversion::fromFloat().
+        return FloatConversion::fromFloat($factor, $duration->negative ? -$nanoseconds : $nanoseconds);
     }
 
     return $factor >= 0 ? $duration->multiplyBy($factor) : $duration->multiplyBy(-$factor)->negate();
@@ -365,7 +362,7 @@ function ratio(Duration $dividend, Duration $divisor): float
  */
 function roundDurationTo(Duration $duration, Duration $unit, \RoundingMode $rounding): Duration
 {
-    $step = roundingStep($duration->seconds, $duration->nanoseconds, $duration->negative, $unit, $rounding);
+    $step = Rounding::step($duration->seconds, $duration->nanoseconds, $duration->negative, $unit, $rounding);
     $magnitude = $duration->absolute()->add($step);
 
     return $duration->negative ? $magnitude->negate() : $magnitude;
@@ -445,12 +442,12 @@ function parseDuration(string $string): Duration
         [$numberWithUnit, $number, $unit] = $match;
         $value = (float) $number;
 
-        // More than 308 digits. fromFloat() takes INF for a wrong argument, not for a duration out of the range.
+        // More than 308 digits can overflow to INF, which fromFloat() treats as an invalid argument.
         if (is_infinite($value)) {
             throw outOfRange();
         }
 
-        $duration = $duration->add(fromFloat($value, match ($unit) {
+        $duration = $duration->add(FloatConversion::fromFloat($value, match ($unit) {
             'ns' => 1,
             'us', "\u{B5}s", "\u{3BC}s" => NANOSECONDS_PER_MICROSECOND,
             'ms' => NANOSECONDS_PER_MILLISECOND,
@@ -557,7 +554,7 @@ function roundTimeTo(\DateTimeImmutable $time, Duration $unit, \RoundingMode $ro
         $seconds = -$seconds;
     }
 
-    $step = roundingStep($seconds, $microseconds * NANOSECONDS_PER_MICROSECOND, $negative, $unit, $rounding);
+    $step = Rounding::step($seconds, $microseconds * NANOSECONDS_PER_MICROSECOND, $negative, $unit, $rounding);
 
     return shiftTime($time, $negative ? $step->negate() : $step);
 }

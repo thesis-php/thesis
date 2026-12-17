@@ -19,22 +19,3 @@ function lastError(string $default): string
 
     return $message === '' ? $default : $message;
 }
-
-/**
- * A {@see SharedStream} over a duplicate of a standard descriptor: close() closes the duplicate,
- * the original stays for `echo` and the STDOUT constant.
- *
- * @internal
- * @param 'php://stdin'|'php://stdout'|'php://stderr' $path
- * @throws \RuntimeException if the descriptor cannot be opened
- */
-function stdio(string $path, string $mode): SharedStream
-{
-    $resource = fopen($path, $mode);
-
-    if ($resource === false) {
-        throw new \RuntimeException(\sprintf('Failed to open %s.', $path));
-    }
-
-    return new SharedStream($resource);
-}

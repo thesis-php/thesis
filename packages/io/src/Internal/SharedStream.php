@@ -38,6 +38,24 @@ final class SharedStream extends ExclusiveReader implements Writer, Closer
      */
     private const int MAX_READ = 1024 * 1024;
 
+    /**
+     * Opens a duplicate of a standard descriptor. Closing it leaves the original open.
+     *
+     * @param 'php://stdin'|'php://stdout'|'php://stderr' $path
+     * @throws \RuntimeException if the descriptor cannot be opened
+     */
+    public static function open(string $path, string $mode): self
+    {
+        error_clear_last();
+        $resource = @fopen($path, $mode);
+
+        if ($resource === false) {
+            throw new \RuntimeException(\sprintf('Failed to open %s: %s', $path, lastError('unknown error')));
+        }
+
+        return new self($resource);
+    }
+
     public bool $isClosed {
         get => $this->stream === null;
     }

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Thesis\Io;
 
 use Thesis\Io\Internal\SharedStream;
-use function Thesis\Io\Internal\stdio;
 
 /**
  * The standard input of the process, the same object on every call. A read waits through the event loop
@@ -19,7 +18,7 @@ function stdin(): Reader&Closer
     /** @var ?SharedStream $stream */
     static $stream = null;
 
-    return $stream ??= stdio('php://stdin', 'r');
+    return $stream ??= SharedStream::open('php://stdin', 'r');
 }
 
 /**
@@ -36,7 +35,7 @@ function stdout(): Writer&Closer
     /** @var ?SharedStream $stream */
     static $stream = null;
 
-    return $stream ??= stdio('php://stdout', 'w');
+    return $stream ??= SharedStream::open('php://stdout', 'w');
 }
 
 /**
@@ -50,5 +49,5 @@ function stderr(): Writer&Closer
     /** @var ?SharedStream $stream */
     static $stream = null;
 
-    return $stream ??= stdio('php://stderr', 'w');
+    return $stream ??= SharedStream::open('php://stderr', 'w');
 }

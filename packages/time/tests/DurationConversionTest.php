@@ -44,6 +44,11 @@ final class DurationConversionTest
         yield 'negative toUsFloat' => [static fn() => toUsFloat(sec(-1)->sub(ns(1))), '-1000000.001'];
         yield 'toMsFloat' => [static fn() => toMsFloat(us(1500)), '1.5'];
         yield 'negative toMsFloat' => [static fn() => toMsFloat(ns(-1)), '-1.0E-6'];
+        // At 2^53 + 1 ns, converting the total to a float first loses the last nanosecond.
+        yield 'toMsFloat just above 2^53 ns' => [
+            static fn() => toMsFloat(Duration::fromSeconds(9_007_199, 254_740_993)),
+            '9007199254.740993',
+        ];
         yield 'toSecFloat' => [static fn() => toSecFloat(ms(1500)), '1.5'];
         yield 'negative toSecFloat' => [static fn() => toSecFloat(ns(-1)), '-1.0E-9'];
         yield 'toSecFloat rounds once' => [static fn() => toSecFloat(sec(1.118)), '1.118'];
@@ -59,6 +64,11 @@ final class DurationConversionTest
         yield 'toHoursFloat' => [static fn() => toHoursFloat(minutes(90)), '1.5'];
         yield 'negative toHoursFloat' => [static fn() => toHoursFloat(minutes(-90)), '-1.5'];
         yield 'toHoursFloat rounds once' => [static fn() => toHoursFloat(hours(0.021)), '0.021'];
+        // Splitting off whole hours here rounds twice and gives 1250.9998964921738.
+        yield 'toHoursFloat just above 2^52 ns' => [
+            static fn() => toHoursFloat(Duration::fromSeconds(4_503_599, 627_371_826)),
+            '1250.999896492174',
+        ];
         yield 'toHoursFloat above 2^53 ns' => [static fn() => toHoursFloat(minutes(200_000.5)), '3333.3416666666667'];
 
         yield from \PHP_INT_SIZE === 4 ? self::callsOf32Bits() : self::callsOf64Bits();

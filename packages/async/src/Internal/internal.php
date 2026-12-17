@@ -52,23 +52,6 @@ function scopedValueKey(): Task|\Fiber
 
 /**
  * @internal
- * @param Task<*> $target
- */
-function inheritScopedValues(Task $target): void
-{
-    if (\count(SCOPED_VALUES) === 0) {
-        return;
-    }
-
-    $bindings = SCOPED_VALUES[scopedValueKey()] ?? null;
-
-    if ($bindings !== null) {
-        SCOPED_VALUES->offsetSet($target, $bindings);
-    }
-}
-
-/**
- * @internal
  * @throws Cancelled if the current task is cancelled outside a shield
  */
 function scope(): Task|Loop

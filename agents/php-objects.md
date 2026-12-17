@@ -62,6 +62,10 @@
 - Use a function when no single type owns the operation. Examples include working with the current task
   (`delay()`), coordinating several tasks (`race()`), accessing a process stream (`stdout()`) and extending
   a type outside Thesis (`ms()` returns a PHP `Time\Duration`). Use a namespace to group related functions.
+- If only one class uses a helper, make it a private method of that class. Use an internal function for a helper
+  shared by several classes or used by API functions. If related internal operations need helpers of their
+  own, group them in a class with `private static` helpers, as in `Amqp\Internal\Protocol\Fields`.
+  PHP has no private functions.
 - Choose how callers create an `@api` object by what the call tells them. Use public `__construct` when the class
   name and arguments make the operation clear. `new Dispatcher($listeners)` checks and prepares its listeners.
   `new Stream($resource)` takes ownership of an open resource and sets it up for non-blocking use.

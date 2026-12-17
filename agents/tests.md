@@ -42,8 +42,8 @@ For tests that depend on callback order, read `fibers.md`.
   at dashboard.stryker-mutator.io, to update the badge. A failed upload does not block release. Only the score is sent: the report with the mutants
   is built by Infection only inside its own upload.
 - Open: Infection generates no mutants in a file of plain functions (`src/api.php`, `src/Internal/internal.php`),
-  only in classes: all 73 mutants of time are in `IsoInterval`, all 19 of exceptionally in `ErrorHandler`
-  (`--logger-text=var/mutants.txt --log-verbosity=all` lists them). It once did, hence the `@infection-ignore`
+  only in classes. Use `--logger-text=var/mutants.txt --log-verbosity=all` to list the mutants.
+  It once generated mutants in functions, hence the `@infection-ignore`
   in `timestamp()` of time. Until it does again, `make infect` says nothing about functions: go through
   the mutants of a changed one by hand (a bound, a sign, a dropped statement) and check that a test fails.
 - Coverage is for the badge of a package (`tools/monorepo/AGENTS.md`), not a gate: no target, no statuses

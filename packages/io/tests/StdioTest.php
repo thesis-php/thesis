@@ -19,6 +19,33 @@ use function Thesis\Time\sec;
 #[Test]
 final class StdioTest
 {
+    public function closingADuplicateLeavesTheOriginalOpen(): void
+    {
+        $stream = SharedStream::open('php://stdout', 'w');
+        $stream->close();
+
+        Assert::true($stream->isClosed);
+        Assert::true(\is_resource(STDOUT));
+    }
+
+    public function failedOpenDoesNotReportAnEarlierWarning(): void
+    {
+        @trigger_error('previous warning', E_USER_WARNING);
+        stream_wrapper_unregister('php');
+        // A handler that consumes the warning leaves error_get_last() unchanged.
+        set_error_handler(static fn() => true);
+
+        try {
+            $failure = thrown(static fn() => SharedStream::open('php://stdin', 'r'));
+        } finally {
+            restore_error_handler();
+            stream_wrapper_restore('php');
+        }
+
+        Assert::instanceOf($failure, \RuntimeException::class);
+        Assert::same($failure->getMessage(), 'Failed to open php://stdin: unknown error');
+    }
+
     public function childCopiesStdinToStdoutAndStderr(): void
     {
         $autoload = \dirname(__DIR__, 3) . '/vendor/autoload.php';
