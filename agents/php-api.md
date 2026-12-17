@@ -11,7 +11,9 @@
   `can...` for what the object can do (`$connection->canAcceptNextRequest`) and `may...` for a possibility
   (`$body->mayHaveTrailers`). Name boolean options after the action they control (`$verifyPeer`, `$reconnect`).
   Keep field names defined by a protocol or file format.
-- Use `await...` to wait for an event or condition (`awaitReadable()`) and `on...` to register a callback
+- Use `await()` when a method only waits for the result of the operation the object represents.
+  For example, `Task::await()` returns the task's result or throws if the task failed.
+- Use `await...` to wait for a specific event or condition (`awaitReadable()`) and `on...` to register a callback
   (`onReadable()`). This tells callers whether the current task may suspend or can continue after registration.
   Keep names such as `read()`, `write()` and `accept()` when waiting is just part of the operation.
   Add only the forms callers need.

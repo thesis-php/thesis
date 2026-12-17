@@ -79,7 +79,7 @@ final class Supervisor
 
                 // Reporting the exit independently lets the same signal receiver survive every worker.
                 $group->task(function () use ($worker) {
-                    $status = $worker->awaitExit();
+                    $status = $worker->await();
                     $result = match (true) {
                         $status instanceof Exited => "code {$status->code}",
                         $status instanceof Signaled => "signal {$status->signal}",
@@ -100,9 +100,9 @@ final class Supervisor
             $worker->signal($signal);
         }
 
-        if (timeoutOr(sec(3), $worker->awaitExit(...)) === null) {
+        if (timeoutOr(sec(3), $worker->await(...)) === null) {
             $worker->signal(SIGKILL);
-            $worker->awaitExit();
+            $worker->await();
         }
     }
 }

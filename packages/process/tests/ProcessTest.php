@@ -53,7 +53,7 @@ final class ProcessTest
             $ipc->write("ping\n");
 
             Assert::same($ipc->read(1), '!');
-            Assert::equals($worker->awaitExit(), new Exited(0));
+            Assert::equals($worker->await(), new Exited(0));
         });
     }
 
@@ -77,7 +77,7 @@ final class ProcessTest
 
         async(static function (Group $group) use ($script, $expected) {
             $command = [PHP_BINARY, '-r', $script, '--', json_encode($expected, JSON_THROW_ON_ERROR)];
-            Assert::equals(Process::start($group, $command)->awaitExit(), new Exited(0));
+            Assert::equals(Process::start($group, $command)->await(), new Exited(0));
         });
     }
 
@@ -99,9 +99,9 @@ final class ProcessTest
             $ipc->write('request');
             $ipc->close();
 
-            Assert::equals(timeoutOr(sec(2), $worker->awaitExit(...)), new Exited(0));
+            Assert::equals(timeoutOr(sec(2), $worker->await(...)), new Exited(0));
             $sibling->signal(SIGTERM);
-            Assert::equals($sibling->awaitExit(), new Signaled(SIGTERM));
+            Assert::equals($sibling->await(), new Signaled(SIGTERM));
         });
     }
 
@@ -125,7 +125,7 @@ final class ProcessTest
             PHP_WORKER;
 
         async(static function (Group $group) use ($script, $files) {
-            Assert::equals(Process::start($group, [PHP_BINARY, '-r', $script], $files)->awaitExit(), new Exited(0));
+            Assert::equals(Process::start($group, [PHP_BINARY, '-r', $script], $files)->await(), new Exited(0));
         });
     }
 
@@ -168,9 +168,9 @@ final class ProcessTest
             }
 
             foreach (array_reverse($workers, preserve_keys: true) as $code => $worker) {
-                $status = $worker->awaitExit();
+                $status = $worker->await();
                 Assert::equals($status, new Exited($code));
-                Assert::same($worker->awaitExit(), $status);
+                Assert::same($worker->await(), $status);
             }
         });
     }
@@ -183,7 +183,7 @@ final class ProcessTest
             $worker->signal(SIGTERM);
             Assert::same(pcntl_waitpid($worker->pid, $status), $worker->pid);
 
-            $error = thrown(static fn() => timeoutOr(sec(2), $worker->awaitExit(...)));
+            $error = thrown(static fn() => timeoutOr(sec(2), $worker->await(...)));
             Assert::instanceOf($error, ProcessException::class);
         });
     }
@@ -200,7 +200,7 @@ final class ProcessTest
             async(static function (Group $group) {
                 $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
                 $worker->signal(SIGTERM);
-                Assert::equals(timeoutOr(sec(2), $worker->awaitExit(...)), new Signaled(SIGTERM));
+                Assert::equals(timeoutOr(sec(2), $worker->await(...)), new Signaled(SIGTERM));
             });
         } finally {
             $code = proc_close($child);
@@ -213,15 +213,15 @@ final class ProcessTest
         async(static function (Group $group) {
             $peer = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
             $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
-            $first = $group->task($worker->awaitExit(...));
-            $second = $group->task($worker->awaitExit(...));
+            $first = $group->task($worker->await(...));
+            $second = $group->task($worker->await(...));
             checkpoint();
 
             $worker->signal(SIGTERM);
             $status = $first->await();
             Assert::equals($status, new Signaled(SIGTERM));
             Assert::same($second->await(), $status);
-            Assert::null(timeoutOr(ms(5), $peer->awaitExit(...)));
+            Assert::null(timeoutOr(ms(5), $peer->await(...)));
         });
     }
 
@@ -232,16 +232,16 @@ final class ProcessTest
                 $innerWorker = Process::start($inner, [PHP_BINARY, '-r', 'sleep(30);']);
                 $outerWorker = Process::start($outer, [PHP_BINARY, '-r', 'sleep(30);']);
                 $outerWorker->signal(SIGTERM);
-                Assert::equals($outerWorker->awaitExit(), new Signaled(SIGTERM));
+                Assert::equals($outerWorker->await(), new Signaled(SIGTERM));
 
                 $survivor = Process::start($outer, [PHP_BINARY, '-r', 'sleep(30);']);
 
                 return [$innerWorker, $survivor];
             });
 
-            Assert::equals($killed->awaitExit(), new Signaled(SIGKILL));
+            Assert::equals($killed->await(), new Signaled(SIGKILL));
             $survivor->signal(SIGTERM);
-            Assert::equals($survivor->awaitExit(), new Signaled(SIGTERM));
+            Assert::equals($survivor->await(), new Signaled(SIGTERM));
         });
     }
 
@@ -252,8 +252,8 @@ final class ProcessTest
             $signaled = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
             $signaled->signal(SIGTERM);
 
-            Assert::equals($signaled->awaitExit(), new Signaled(SIGTERM));
-            Assert::equals($exited->awaitExit(), new Exited(143));
+            Assert::equals($signaled->await(), new Signaled(SIGTERM));
+            Assert::equals($exited->await(), new Exited(143));
         });
     }
 
@@ -261,9 +261,9 @@ final class ProcessTest
     {
         async(static function (Group $group) {
             $worker = Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']);
-            $other = $group->task($worker->awaitExit(...));
+            $other = $group->task($worker->await(...));
 
-            Assert::null(timeoutOr(ms(5), $worker->awaitExit(...)));
+            Assert::null(timeoutOr(ms(5), $worker->await(...)));
             Assert::false($other->isDone);
             $worker->signal(SIGTERM);
             Assert::equals($other->await(), new Signaled(SIGTERM));
@@ -323,7 +323,7 @@ final class ProcessTest
 
                 for ($i = 0; $i < 2; ++$i) {
                     $worker = Process::start($group, [PHP_BINARY, '-r', 'exit(7);']);
-                    Assert::equals($worker->awaitExit(), new Exited(7));
+                    Assert::equals($worker->await(), new Exited(7));
                     checkpoint();
                     Assert::same(pcntl_signal_get_handler(SIGCHLD), $handler);
                 }
@@ -346,9 +346,9 @@ final class ProcessTest
             Assert::instanceOf($error, \ValueError::class);
 
             $worker = Process::start($group, [PHP_BINARY, '-r', 'exit(0);']);
-            Assert::equals($worker->awaitExit(), new Exited(0));
+            Assert::equals($worker->await(), new Exited(0));
             $worker->signal(SIGKILL);
-            Assert::equals($worker->awaitExit(), new Exited(0));
+            Assert::equals($worker->await(), new Exited(0));
         });
     }
 
@@ -356,7 +356,7 @@ final class ProcessTest
     {
         $worker = async(static fn(Group $group) => Process::start($group, [PHP_BINARY, '-r', 'sleep(30);']));
 
-        Assert::equals($worker->awaitExit(), new Signaled(SIGKILL));
+        Assert::equals($worker->await(), new Signaled(SIGKILL));
         Assert::same(pcntl_waitpid($worker->pid, $status, WNOHANG), -1);
         Assert::same(pcntl_get_last_error(), PCNTL_ECHILD);
     }

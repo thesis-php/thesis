@@ -157,7 +157,7 @@ try {
         } finally {
             $socket->close();
         }
-        $status = $process->awaitExit();
+        $status = $process->await();
         check($status instanceof Exited && $status->code === 0, 'Worker failed to exit cleanly');
     });
 } finally {

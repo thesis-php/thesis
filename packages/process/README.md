@@ -59,7 +59,7 @@ $status = async(static function (Group $group) {
     $reply = $ipc->read(1);
     $ipc->close();
 
-    return $worker->awaitExit();
+    return $worker->await();
 });
 
 echo match (true) {
@@ -86,7 +86,7 @@ streams. Other open descriptors above 2 are redirected to `/dev/null` so a sibli
 Launch needs a readable `/dev/fd` or `/proc/self/fd` and a spare descriptor for each mapping until spawn completes.
 
 Use `$worker->pid` for logging and `$worker->signal(SIGTERM)` to request shutdown.
-`awaitExit()` returns the same object to every waiter. A normal exit returns `Exited`, even when the
+`await()` returns the same object to every waiter. A normal exit returns `Exited`, even when the
 exit code is nonzero. A signal that terminates the worker returns `Signaled`. For example, `exit(143)`
 produces `new Exited(143)`, while termination by `SIGTERM` produces `new Signaled(SIGTERM)`.
 

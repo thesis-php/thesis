@@ -162,7 +162,7 @@ final class Process
      * @throws ProcessException if another wait consumed the exit status
      * @throws Cancelled if the caller is cancelled, even when the child has exited
      */
-    public function awaitExit(): Exited|Signaled
+    public function await(): Exited|Signaled
     {
         $status = $this->exit->await();
 

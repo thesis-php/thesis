@@ -130,7 +130,7 @@ final class HotReloadTest
                 $supervisor->signal(SIGINT);
                 $stream->write('!');
                 Assert::string(timeout(sec(5), $readLine))->matchesRegex('/^Process \d+ exited with code 0\.$/');
-                Assert::equals(timeout(sec(5), $supervisor->awaitExit(...)), new Exited(0));
+                Assert::equals(timeout(sec(5), $supervisor->await(...)), new Exited(0));
             },
         );
     }
@@ -327,7 +327,7 @@ final class HotReloadTest
                 Assert::same(timeout(sec(5), $readLine), "Supervisor {$supervisor->pid} is listening for SIGHUP.");
                 $test($readLine, $supervisor, $stream);
                 $supervisor->signal(SIGTERM);
-                Assert::equals(timeout(sec(5), $supervisor->awaitExit(...)), new Exited(0));
+                Assert::equals(timeout(sec(5), $supervisor->await(...)), new Exited(0));
             } finally {
                 $stream->close();
             }
