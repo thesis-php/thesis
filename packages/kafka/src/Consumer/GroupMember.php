@@ -18,11 +18,13 @@ final readonly class GroupMember
      * @param list<string> $topics topics this member subscribed to
      * @param array<string, list<int>> $ownedPartitions currently owned (cooperative), empty for eager
      * @param ?string $userData opaque assignor state (sticky), null otherwise
+     * @param ?string $groupInstanceId stable identity of a static member, null for a dynamic member
      */
     public function __construct(
         public string $memberId,
         public array $topics,
         public array $ownedPartitions = [],
         public ?string $userData = null,
+        public ?string $groupInstanceId = null,
     ) {}
 }

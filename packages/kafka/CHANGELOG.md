@@ -21,6 +21,9 @@ The API of the branch `0.1.x` is gone, see `README.md`.
   `flush()`, `close()`.
 - `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,
   autocommit, `ConsumeMode::Poll` and the callback form `Client::consume()`.
+- Static membership with `Consumer\GroupConfig::$groupInstanceId` and automatic rebalancing when a topic
+  gains partitions, disappears or returns. Balancers receive `Consumer\GroupMember::$groupInstanceId`.
+- Group consumers retry temporary coordinator failures. Fetches rotate partitions and restart at a rebalance.
 - `Consumer\Record::$timestampType` identifies whether the producer (`CreateTime`) or the broker
   (`LogAppendTime`) set the timestamp.
 - TLS through `Thesis\Net\ClientTls`, SASL PLAIN and SCRAM with re-authentication.

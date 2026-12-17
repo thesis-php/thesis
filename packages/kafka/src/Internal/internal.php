@@ -6,6 +6,7 @@ namespace Thesis\Kafka\Internal;
 
 use Thesis\Async\Task;
 use Thesis\Async\TaskCancelled;
+use Thesis\Kafka\Consumer\GroupMember;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\NetworkException;
 use Time\Duration;
@@ -81,4 +82,26 @@ function sessionExpiration(int $startedAtNs, int $roundTripNs, int $lifetimeMs):
     $maxPessimismNs = (int) ($lifetimeNs * (0.05 - 0.03 * random_int(0, 1000) / 1000));
 
     return $startedAtNs + max($lifetimeNs - max($minPessimismNs, $maxPessimismNs), 0);
+}
+
+/**
+ * A static member keeps its place across restarts even when its member id changes.
+ *
+ * @internal
+ */
+function compareMembers(GroupMember $a, GroupMember $b): int
+{
+    if ($a->groupInstanceId === null && $b->groupInstanceId === null) {
+        return strcmp($a->memberId, $b->memberId);
+    }
+
+    if ($a->groupInstanceId === null) {
+        return 1;
+    }
+
+    if ($b->groupInstanceId === null) {
+        return -1;
+    }
+
+    return strcmp($a->groupInstanceId, $b->groupInstanceId);
 }

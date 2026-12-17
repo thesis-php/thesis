@@ -12,12 +12,10 @@ They identify tasks across the move. The transaction tasks build on each other i
 | Task | What to check |
 | --- | --- |
 | [037 Mutation testing](#037-mutation-testing-on-clean-brokers) | Timed-out mutants leave topics behind and distort the mutation score. |
-| [023 Group membership](#023-group-membership) | Static members cannot join. A brief coordinator outage stops the consumer. |
 | [024 Compression](#024-compression-codecs) | Snappy and LZ4 framing, compatibility tests and a decompression limit. |
 | [041 Controller requests](#041-requests-that-go-to-the-controller) | Investigate routing to the controller. |
 | [042 Connections and metadata](#042-connection-and-metadata-leftovers) | Check map growth, request deadlines and other audit findings. |
 | [044 Idempotent producer](#044-limits-of-the-idempotent-sequence-and-epoch) | Test sequence wraparound and the epoch limit. |
-| [045 Fetch and rebalancing](#045-fetch-at-a-rebalance-and-partition-order) | Check rebalance delays and partition starvation. |
 
 ## Performance
 
@@ -49,8 +47,6 @@ The original journal gave these tasks titles only. Earlier tasks left the follow
   Test quotas by client ID using `Config::$clientId`.
 - **034 Consumer position and partition selection.** A seek, a search of an offset by a timestamp, the choice of
   partitions, and a way for the user to skip a bad record or a batch over the decompression limit.
-- **035 New partitions of a topic.** A rebalance of the group when a topic gets new partitions or is deleted
-  (019 left it here and to 023).
 - **036 Release preparation.** No details in the journal.
 
 ## Deferred work
@@ -60,8 +56,8 @@ These were not part of `0.1.x`. They have no active task numbers.
 - Share groups (KIP-932). Needs a broker that supports them. The generator fix for the null marker of a nullable
   struct is done.
 - The new consumer group protocol (KIP-848).
-- Cooperative rebalancing (KIP-429). `Consumer\RebalanceProtocol::Cooperative` exists, but the join code does not
-  support it: see the unverified findings of [023](#023-group-membership).
+- Cooperative rebalancing (KIP-429). The join sends the balancer metadata, but the consumer still
+  revokes the whole assignment at every rebalance.
 - Metrics: local metrics for the user, and client telemetry for the broker (KIP-714).
 - SASL OAUTHBEARER. Kerberos (GSSAPI) is not planned.
 - A typed admin client. Today there is only `Client::request()`.
@@ -139,52 +135,6 @@ another threshold. Out of scope then: consumer groups that tests leave on the br
 broker settings in `compose.yaml`.
 
 ## Consumer fixes
-
-### 023 Group membership
-
-Findings of the audit:
-
-- **Static membership cannot join.** `JoinController` never uses the member id from a successful `JoinGroup`
-  response. A static member then syncs with an empty id. No test uses `groupInstanceId`. Confidence: high on the
-  code, medium-high on the broker behaviour.
-- **A short coordinator outage kills the consumer.** `Coordinator::request()` makes five attempts, which take
-  about 1.5 s. The session timeout is 45 s. Confidence: medium-high. Finished tasks left to this task: how many
-  attempts a group request has, a consumer that survives a short outage of the coordinator, and `FencedInstanceID`.
-- Unverified: `JoinController::join()` loops without a wait or a limit on `RebalanceInProgress`.
-- Unverified: `doJoin()` never calls `ClassicGroupBalancer::memberMetadata()`, so a cooperative balancer cannot
-  work.
-- Unverified: offsets are resolved before the heartbeat starts (`GroupSession`).
-- A difference from Java: range and round-robin do not sort static members by instance id first.
-
-Found later, while other tasks were implemented:
-
-- Seen on a broker: JoinGroup and SyncGroup use their own connection (`Connection\Kind::Group`). It is idle
-  between rebalances. When it is half-open, the next JoinGroup waits the rebalance timeout plus the request
-  timeout, the coordinator removes the member, and the member joins again with a new member id. The wait is
-  bounded, but the member is still removed.
-- From the code: the member id from `MemberIdRequired` stays inside `JoinController::join()`. When `close()` ends
-  the first join, `GroupConsumer::run()` still has an empty member id and sends no LeaveGroup. The broker keeps
-  the member until its session timeout ends.
-- From the code, then confirmed on a broker: `Coordinator::request()` calls `discover()` outside the `try` of its
-  attempt loop. A failed FindCoordinator (a timeout, a closed connection) leaves `request()` at once and is not
-  retried. On a silent broker a group request ends after about 2 request timeouts, not after 5 attempts
-  (`GroupCommitTest::closeWithAutocommitIsBounded` showed the timing).
-- Two callers that find the coordinator at the same time both sent FindCoordinator in the older code, after its
-  shared future was removed. No test covers two callers: the test kit cannot hold a FindCoordinator request at
-  a known moment. Shared work is an `Async\Once` now: check whether the coordinator discovery is one.
-- From a run of Infection on `GroupConsumer`: the mutant that removes the early `return` of
-  `GroupConsumer::leaveGroup()` escapes. No test checks that a static member (`groupInstanceId`) sends no
-  LeaveGroup.
-
-### 045 Fetch at a rebalance and partition order
-
-- Seen on a broker: a Fetch that is cancelled at a rebalance still holds its connection on the broker until
-  `Consumer\Config::$maxWait` ends (5 s by default). The next Fetch of the member waits behind it on the same
-  connection. Every rebalance is delayed by up to `maxWait`. The rewrite does not change the mechanism:
-  a pipelined request cannot be taken back (`packages/kafka/AGENTS.md`).
-- Unverified, from the code: `Fetcher::createFetchRequest()` always sends the partitions in the same order. When
-  an answer is cut at `Consumer\Config::$maxBytes`, the last partitions can starve. The Java client rotates the
-  order.
 
 ### Findings without a task
 

@@ -142,6 +142,7 @@ final readonly class Fetcher
 
             // Send the leader epoch we know. The broker rejects the fetch if
             // this epoch is older than its own. That protects us from a stale leader.
+            $first ??= $tp;
             $leaderEpoch = $topicMetadata->partitions[$tp->partition]->leaderEpoch ?? -1;
             $topicIds[$tp->topic] = $topicMetadata->topicId;
 
@@ -159,6 +160,10 @@ final readonly class Fetcher
 
         if ($topicIds === []) {
             return null;
+        }
+
+        if (isset($first) && \count($partitions) > 1) {
+            $this->subscription->rotate($first);
         }
 
         $topics = [];

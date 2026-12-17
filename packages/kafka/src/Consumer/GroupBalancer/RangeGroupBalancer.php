@@ -8,6 +8,7 @@ use Thesis\Kafka\Consumer\ClassicGroupBalancer;
 use Thesis\Kafka\Consumer\RebalanceProtocol;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
+use function Thesis\Kafka\Internal\compareMembers;
 
 /**
  * @api
@@ -44,6 +45,8 @@ final readonly class RangeGroupBalancer implements ClassicGroupBalancer
     #[\Override]
     public function assign(array $members, array $partitionCounts): array
     {
+        usort($members, compareMembers(...));
+
         // Range works per topic, independently. To slice a topic's partitions
         // we need its subscribers, but members are keyed the other way (member
         // → topics). Invert into topic → subscribers.
@@ -70,11 +73,6 @@ final readonly class RangeGroupBalancer implements ClassicGroupBalancer
         }
 
         foreach ($subscribersByTopic as $topic => $subscribers) {
-            // Sort subscribers for determinism. Only the leader runs this, but
-            // the result must not depend on the order members happened to join —
-            // sorting by id makes the slicing reproducible.
-            sort($subscribers);
-
             $partitionCount = $partitionCounts[$topic] ?? 0;
             $subscriberCount = \count($subscribers);
 
