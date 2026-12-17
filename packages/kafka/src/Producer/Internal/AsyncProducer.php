@@ -90,7 +90,7 @@ final class AsyncProducer implements Producer
             return $this->queue($records);
         }
 
-        return $this->queueList($records, logFailures: true);
+        return $this->queueList($records);
     }
 
     #[\Override]
@@ -100,10 +100,7 @@ final class AsyncProducer implements Producer
             return $this->queue($records)->await();
         }
 
-        // The caller gets the failures here, so they are not logged.
-        $results = $this->queueList($records, logFailures: false);
-
-        return array_map(static fn(Deferred $result) => $result->await(), $results);
+        return array_map(static fn(Deferred $result) => $result->await(), $this->queueList($records));
     }
 
     #[\Override]
@@ -195,7 +192,7 @@ final class AsyncProducer implements Producer
      * @throws Exception\ProducerClosed
      * @throws Cancelled the records queued before are still sent, close() waits for them
      */
-    private function queueList(array $records, bool $logFailures): array
+    private function queueList(array $records): array
     {
         $results = [];
 
@@ -205,14 +202,12 @@ final class AsyncProducer implements Producer
             } catch (Cancelled|Exception\ProducerClosed $exception) {
                 throw $exception;
             } catch (\Throwable $exception) {
-                if ($logFailures) {
-                    // @infection-ignore-all
-                    $this->logger->error('produce failed', [
-                        'topic' => $record->topic ?? $this->config->defaultTopic,
-                        'partition' => $record->partition,
-                        'exception' => $exception,
-                    ]);
-                }
+                // @infection-ignore-all
+                $this->logger->error('produce failed', [
+                    'topic' => $record->topic ?? $this->config->defaultTopic,
+                    'partition' => $record->partition,
+                    'exception' => $exception,
+                ]);
 
                 /** @var Deferred<Producer\Produced> */
                 $result = new Deferred();
@@ -235,7 +230,7 @@ final class AsyncProducer implements Producer
 
         $topic = $record->topic
             ?? $this->config->defaultTopic
-            ?? throw new \LogicException('No producer record topic and no default');
+            ?? throw new Exception\InvalidConfiguration('Set a topic on the record or a default topic on the producer.');
 
         // @infection-ignore-all
         $logger = $this->logger->with([

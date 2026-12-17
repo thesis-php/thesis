@@ -184,7 +184,7 @@ final readonly class OffsetResolver
             foreach ($group->topics as $topic) {
                 $name = $topic->name !== ''
                     ? $topic->name
-                    : ($namesByTopicId[$topic->topicId->toString()] ?? throw new \UnexpectedValueException(
+                    : ($namesByTopicId[$topic->topicId->toString()] ?? throw new Exception\UnexpectedValue(
                         "OffsetFetch returned an unknown topic id '{$topic->topicId->toString()}'.",
                     ));
 

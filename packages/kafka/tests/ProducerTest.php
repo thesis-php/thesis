@@ -10,6 +10,7 @@ use Testo\Retry;
 use Testo\Test;
 use Thesis\Async\TimedOut;
 use Thesis\Kafka\Exception\BatchFull;
+use Thesis\Kafka\Exception\InvalidConfiguration;
 use Thesis\Kafka\Exception\ProtocolError;
 use Thesis\Kafka\Producer\Partitioner\RoundRobinPartitioner;
 use Thesis\Kafka\Producer\Record;
@@ -167,6 +168,25 @@ final readonly class ProducerTest
             Assert::same($results[1]->partition, 2);
             Assert::int($results[0]->offset ?? -1)->greaterThanOrEqual(0);
             Assert::same($results[1]->offset, ($results[0]->offset ?? 0) + 1);
+        });
+    }
+
+    #[Test]
+    public function missingTopicFailsOnlyTheAffectedRecord(): void
+    {
+        Kafka::test(static function (Kafka $kafka): void {
+            $producer = $kafka->producer();
+            $missing = new Record('missing');
+            $valid = new Record('valid', topic: $kafka->topic());
+
+            Assert::instanceOf(thrown(static fn() => $producer->produce($missing)), InvalidConfiguration::class);
+            $results = $producer->produce([$missing, $valid]);
+            \assert(\count($results) === 2);
+            Assert::instanceOf($kafka->errorOf($results[0]), InvalidConfiguration::class);
+            Assert::same($kafka->await($results[1])->offset, 0);
+
+            $failure = thrown(static fn() => $producer->produceSync([$missing]));
+            Assert::instanceOf($failure, InvalidConfiguration::class);
         });
     }
 
@@ -366,6 +386,27 @@ final readonly class ProducerTest
             Assert::same($kafka->await($first)->offset, 0);
             // The caller has got the failure, so the producer does not log it.
             Assert::same($log->records(level: LogLevel::ERROR), []);
+        });
+    }
+
+    #[Test]
+    public function produceSyncLogsEveryQueueFailureAndThrowsTheFirst(): void
+    {
+        $log = new MemoryLog();
+
+        Kafka::connect()->logger($log)->test(static function (Kafka $kafka) use ($log): void {
+            $topic = $kafka->topic();
+            $producer = $kafka->producer(new Producer\Config(batchSize: 256, manualFlush: true));
+            $record = new Record(value: str_repeat('a', 180), topic: $topic);
+            $producer->produce($record);
+
+            $failure = thrown(static fn() => $producer->produceSync([$record, $record]));
+
+            Assert::instanceOf($failure, BatchFull::class);
+            $errors = $log->records('produce failed', LogLevel::ERROR);
+            Assert::count($errors, 2);
+            Assert::same($errors[0]->context['exception'] ?? null, $failure);
+            Assert::instanceOf($errors[1]->context['exception'] ?? null, BatchFull::class);
         });
     }
 

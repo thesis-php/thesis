@@ -45,6 +45,11 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Requests and time limits
 
+- Every request header carries `Config::$clientId`, including ApiVersions and SASL. A broker keeps its
+  connections across a metadata refresh only when both the host string and port still match.
+- OffsetCommit v10 sends topic IDs. Resolve missing metadata through `Cluster::topic()` before sending.
+  The lookup can suspend, so check that the group membership still matches afterwards.
+
 - `Internal\Cluster::request()` is the only way to send a request. It runs the request with its retries in
   `Internal\RequestLimit::run()`, `Config::$requestTimeout` by default, and throws `Exception\RequestTimedOut`
   (a `NetworkException`) when the limit ends. A caller that needs another limit passes `timeout:`.
@@ -63,6 +68,12 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   The only wall clock is a record timestamp and `Metadata::$loadedAtMs`.
 
 ### Protocol
+
+- For `LogAppendTime`, use the batch's `maxTimestamp` for every record. The broker leaves the producer's
+  timestamp deltas in place. Only `CreateTime` uses them.
+- `Protocol\Errors::for()` keeps top-level errors alongside nested errors. Give responses a dedicated
+  mapper when callers need structured context such as a topic and partition. The fallback scans generated
+  fields for error codes and messages.
 
 - To update the Apache Kafka schemas in `codegen/schemas/messages/`, run `make kafka-sync-schemas` for the
   latest stable release or `make kafka-sync-schemas KAFKA_VERSION=4.2.0` for a specific tag. The download
@@ -87,6 +98,9 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 - Every exception of the library extends `Thesis\Kafka\Exception`, one class per failure in `src/Exception/`,
   with public readonly context properties. A failure of the network extends `NetworkException`: only those
   move a request to the next broker and are retried.
+- Use `InvalidConfiguration` for invalid input from the caller and `UnexpectedValue` for invalid broker
+  data. Check that ListOffsets returned every requested partition before reading offsets from the map.
+  Keep `LogicException` for programming errors such as using a client before starting it.
 
 ## Decisions
 
@@ -106,7 +120,8 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   and wait until the record was in a batch.
 - A failed record is logged at the error level once, whoever awaits it: nobody may. The sender logs
   a failed send (`produce failed permanently`), `ReadyBatch::abort()` logs a batch given up by `close()`,
-  and `produce()` logs a record of a list that failed before its batch (`produceSync()` throws it instead).
+  and `queueList()` logs each record it cannot add to a batch. This also covers `produceSync()`, which
+  throws only the first error in the list.
 - `Protocol\Reader` and `Protocol\Writer` stay a codec of their own over a string instead of `Io\Buffer`:
   Kafka needs a rewind (`Reader::reset()`, an ApiVersions body decoded twice), compact and nullable forms
   with their own errors, and about 500 generated classes call them.

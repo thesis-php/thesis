@@ -73,20 +73,15 @@ final class RecordBatch implements \Countable
      */
     private int $estimatedSize = Record::HEADER_SIZE;
 
+    private readonly Record\Attributes $attributes;
+
     public function __construct(
         public readonly Compressor $compressor,
-        public readonly Record\Attributes $attributes,
         public readonly Crc32 $crc32c = new Crc32\Native(),
         public readonly int $partitionLeaderEpoch = -1,
         public readonly int $firstOffset = 0,
     ) {
-        $codec = $this->attributes->compression;
-
-        if ($this->compressor->codec() !== $codec) {
-            throw new \LogicException(
-                "Compressor codec {$this->compressor->codec()->name} does not match attributes codec {$codec->name}.",
-            );
-        }
+        $this->attributes = new Record\Attributes(compression: $compressor->codec());
     }
 
     public function append(Producer\Record $record): void

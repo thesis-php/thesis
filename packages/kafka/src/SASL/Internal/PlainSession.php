@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka\SASL\Internal;
 
+use Thesis\Kafka\Exception\SaslAuthenticationFailed;
 use Thesis\Kafka\SASL;
 
 /**
@@ -25,6 +26,6 @@ final readonly class PlainSession implements SASL\Session
 
     public function challenge(int $step, string $bytes): SASL\Exchange
     {
-        throw new \LogicException('PLAIN does not produce challenges.');
+        throw new SaslAuthenticationFailed('PLAIN does not support challenges.');
     }
 }

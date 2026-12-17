@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka\Consumer\Internal\GroupConsumer;
 
-use Ramsey\Uuid\Uuid;
 use Thesis\Async\Mutex;
 use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Exception;
@@ -12,6 +11,7 @@ use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
+use Thesis\Kafka\Protocol\Generated\OffsetCommitRequest\OffsetCommitRequestTopic;
 use Thesis\Kafka\TopicPartition;
 
 /**
@@ -210,13 +210,11 @@ final class OffsetCommitter
             return;
         }
 
-        $metadata = $this->cluster->metadata();
-
-        /** @var array<non-empty-string, list<Generated\OffsetCommitRequest\OffsetCommitRequestTopic\OffsetCommitRequestPartition>> */
+        /** @var array<int|non-empty-string, list<OffsetCommitRequestTopic\OffsetCommitRequestPartition>> */
         $byTopic = [];
 
         foreach ($partitions as $tp) {
-            $byTopic[$tp->topic][] = new Generated\OffsetCommitRequest\OffsetCommitRequestTopic\OffsetCommitRequestPartition(
+            $byTopic[$tp->topic][] = new OffsetCommitRequestTopic\OffsetCommitRequestPartition(
                 partitionIndex: $tp->partition,
                 committedOffset: $offsets[$tp]->offset,
                 committedLeaderEpoch: $offsets[$tp]->epoch,
@@ -227,11 +225,17 @@ final class OffsetCommitter
         $topics = [];
 
         foreach ($byTopic as $topic => $topicPartitions) {
-            $topics[] = new Generated\OffsetCommitRequest\OffsetCommitRequestTopic(
+            $topic = (string) $topic;
+            $topics[] = new OffsetCommitRequestTopic(
                 name: $topic,
-                topicId: $metadata->topics[$topic]->topicId ?? Uuid::fromString(Uuid::NIL),
+                topicId: $this->cluster->topic($topic)->topicId,
                 partitions: $topicPartitions,
             );
+        }
+
+        // A metadata lookup can suspend while the group rebalances.
+        if ($membership !== $this->membership) {
+            throw new Exception\CommitRejected($partitions);
         }
 
         $response = $this->coordinator->request(
@@ -249,7 +253,11 @@ final class OffsetCommitter
 
         if (!$errors->empty()) {
             // The generation of the member is not the current one: a rebalance has started or ended.
-            if ($errors->has(ErrorCode::RebalanceInProgress, ErrorCode::IllegalGeneration, ErrorCode::UnknownMemberID)) {
+            if ($errors->has(
+                ErrorCode::RebalanceInProgress,
+                ErrorCode::IllegalGeneration,
+                ErrorCode::UnknownMemberID,
+            )) {
                 throw new Exception\CommitRejected($partitions, new Exception\ProtocolError($errors));
             }
 

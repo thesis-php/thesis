@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Kafka\Internal\Protocol\Record;
+namespace Thesis\Kafka\Consumer;
 
 /**
- * @internal
+ * Identifies who set {@see Record::$timestamp}.
+ *
+ * @api
  */
 enum TimestampType: int
 {

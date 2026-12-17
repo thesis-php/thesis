@@ -546,12 +546,21 @@ final class Cluster implements MetadataProvider
         }
     }
 
+    private static function brokerEndpoint(Generated\MetadataResponse\MetadataResponseBroker $broker): Config\Endpoint
+    {
+        try {
+            return Config\Endpoint::fromString("{$broker->host}:{$broker->port}");
+        } catch (Exception\InvalidConfiguration $e) {
+            throw new Exception\UnexpectedValue("Invalid address for broker {$broker->nodeId}.", previous: $e);
+        }
+    }
+
     private function discover(Generated\MetadataResponse $metadata): void
     {
         $next = [];
 
         foreach ($metadata->brokers as $broker) {
-            $next[$broker->nodeId] = Config\Endpoint::fromString("{$broker->host}:{$broker->port}");
+            $next[$broker->nodeId] = self::brokerEndpoint($broker);
         }
 
         foreach ($this->brokers as $id => $broker) {
@@ -593,7 +602,7 @@ final class Cluster implements MetadataProvider
         foreach ($metadata->brokers as $broker) {
             $brokers[$broker->nodeId] = new Metadata\BrokerMetadata(
                 id: $broker->nodeId,
-                endpoint: Config\Endpoint::fromString("{$broker->host}:{$broker->port}"),
+                endpoint: self::brokerEndpoint($broker),
                 rack: $broker->rack,
             );
         }

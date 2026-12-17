@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka;
 
+use Thesis\Async\Cancelled;
+
 /**
  * Consumes records from the topics it was created for. The topics are fixed at creation:
  * to read other topics, create another consumer.
@@ -39,7 +41,8 @@ interface Consumer extends ConsumerSession
      * @return iterable<non-empty-list<Consumer\Record>>
      * @throws Exception\ConsumerClosed if the consumer is closed
      * @throws Exception\ConsumerBusy if another consume() holds the consumer
-     * @throws Exception\RequestTimedOut if a request of the consumer group got no answer in time
+     * @throws Exception\RequestTimedOut if a group request or a request to start a direct consumer timed out
+     * @throws Cancelled if the caller was cancelled while waiting for setup
      * @throws Exception
      */
     public function consume(Consumer\ConsumeMode $mode = Consumer\ConsumeMode::Stream): iterable;

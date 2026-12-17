@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Kafka\Protocol;
 
 use Ramsey\Uuid\UuidInterface;
+use Thesis\Kafka\Exception\InvalidConfiguration;
 
 /**
  * Writes Kafka wire-format primitives into an in-memory byte buffer.
@@ -78,9 +79,17 @@ final class Writer implements
         $this->writeUnsignedVarint(($value << 1) ^ ($value >> 63));
     }
 
+    /**
+     * @throws InvalidConfiguration if the string exceeds 32,767 bytes. The buffer stays unchanged.
+     */
     public function writeString(string $value): void
     {
         $length = \strlen($value);
+
+        if ($length > 0x7FFF) {
+            throw new InvalidConfiguration("Kafka strings with a signed 16-bit length cannot exceed 32767 bytes, got {$length}.");
+        }
+
         $this->writeInt16($length);
 
         if ($length > 0) {
@@ -88,6 +97,9 @@ final class Writer implements
         }
     }
 
+    /**
+     * @throws InvalidConfiguration if the string exceeds 32,767 bytes. The buffer stays unchanged.
+     */
     public function writeNullableString(?string $value): void
     {
         if ($value === null) {
