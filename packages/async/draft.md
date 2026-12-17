@@ -239,7 +239,7 @@ To defer the initial check for buffered bytes, call `queue($callback)` and cance
 
 ### Awaiting a result
 
-Return a task or deferred as `Awaitable<T>` when callers only need its result. The interface exposes
+Return a `Task<T>`, `Deferred<T>` or `Once<T>` as `Awaitable<T>` when callers only need its result. The interface exposes
 `await()`, which returns the value or throws the failure. Outside a shield, even a completed result checks caller cancellation.
 The owner can keep the `Task<T>` to cancel the task or the `Deferred<T>` to supply the result.
 

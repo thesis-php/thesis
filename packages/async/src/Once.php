@@ -11,8 +11,9 @@ use function Thesis\Async\Internal\scope;
  *
  * @api
  * @template-covariant T
+ * @implements Awaitable<T>
  */
-final class Once
+final class Once implements Awaitable
 {
     /**
      * @var null|\Closure(): T

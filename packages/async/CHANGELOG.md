@@ -33,7 +33,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Each input to `all()`, `allSettled()`, `race()` and `some()` receives its own task’s `Group`.
 - Wait for a quorum with `some()` and process iterables with bounded concurrency using `each()` and `map()`.
 
-- Expose only `await()` by returning a `Task<T>` or `Deferred<T>` as `Awaitable<T>`.
+- Expose only `await()` by returning a `Task<T>`, `Deferred<T>` or `Once<T>` as `Awaitable<T>`.
 - Share an externally supplied value or failure across waiters with `Deferred`. Completing it twice throws `LogicException`.
 
 - Subscribe to catchable Unix signals with `onSignal()`. Wait once with `awaitSignal()` or `awaitShutdownSignal()`,

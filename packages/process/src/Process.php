@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis;
 
+use Thesis\Async\Awaitable;
 use Thesis\Async\Cancelled;
 use Thesis\Async\Deferred;
 use Thesis\Async\Group;
@@ -20,8 +21,9 @@ use function Thesis\Async\shield;
  * A direct child owned by a group. Ending the group kills and reaps a child that is still running.
  *
  * @api
+ * @implements Awaitable<Exited|Signaled>
  */
-final class Process
+final class Process implements Awaitable
 {
     /**
      * A nested loop can collect an exit before the loop that owns the child resumes.
