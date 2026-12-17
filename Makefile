@@ -26,6 +26,11 @@ terminal: var ## (t) Open Bash in the PHP container
 	$(RUN) /bin/bash
 .PHONY: t terminal
 
+run: ## Run a command in the PHP container CMD="php path/to/file.php"
+	$(if $(CMD),,$(error CMD= specifies the command to run))
+	$(RUN) $(CMD)
+.PHONY: run
+
 up: ## Start services
 	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) up --remove-orphans --detach --wait)
 .PHONY: up
