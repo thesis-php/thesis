@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-A straightforward event dispatcher for PHP.
+Dispatches events based on listener parameter types.
 <!-- #endregion description -->
 
 <!-- #region badges -->

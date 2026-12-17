@@ -11,7 +11,7 @@ use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'Time\Duration polyfill, duration helpers and clocks.',
+    description: 'Time\Duration polyfill, duration helpers and PSR-20 clocks.',
     licenseSince: 2026,
     version: '0.4',
     keywords: ['php', 'time', 'duration', 'clock', 'stopwatch', 'psr-20', 'polyfill'],

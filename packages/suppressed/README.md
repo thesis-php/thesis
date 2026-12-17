@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Keep the original exception and any errors raised during cleanup.
+Keeps the original exception and any errors raised during cleanup.
 <!-- #endregion description -->
 
 <!-- #region badges -->

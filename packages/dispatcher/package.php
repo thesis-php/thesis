@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'A straightforward event dispatcher for PHP.',
+    description: 'Dispatches events based on listener parameter types.',
     licenseSince: 2026,
     version: '0.4',
     keywords: ['php', 'event-dispatcher', 'events'],

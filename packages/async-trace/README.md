@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.
+Traces async tasks to reveal blocking code, long waits and cancellations.
 <!-- #endregion description -->
 
 <!-- #region badges -->

@@ -1,6 +1,6 @@
 {
     "name": "thesis/cache-local",
-    "description": "An in-memory LRU cache that protects against cache stampedes within a process.",
+    "description": "An in-memory LRU cache that prevents concurrent loads of the same key.",
     "keywords": [
         "php",
         "async",

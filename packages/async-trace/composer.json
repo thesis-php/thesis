@@ -1,6 +1,6 @@
 {
     "name": "thesis/async-trace",
-    "description": "Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.",
+    "description": "Traces async tasks to reveal blocking code, long waits and cancellations.",
     "keywords": [
         "php",
         "async",

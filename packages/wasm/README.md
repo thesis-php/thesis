@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Experimental browser build of PHP for running Thesis tasks in WebAssembly.
+Runs Thesis tasks in the browser with an experimental WebAssembly build of PHP.
 <!-- #endregion description -->
 
 <!-- #region badges -->

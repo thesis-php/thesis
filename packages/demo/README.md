@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-A small HTTP server with console logging that shows how concurrent requests overlap.
+Shows how an HTTP server handles other requests while one handler waits.
 <!-- #endregion description -->
 
 <!-- #region badges -->

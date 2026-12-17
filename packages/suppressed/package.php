@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Keep the original exception and any errors raised during cleanup.',
+    description: 'Keeps the original exception and any errors raised during cleanup.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'exceptions', 'error-handling', 'suppressed-exceptions'],

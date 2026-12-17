@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies.
+Async HTTP/1.1 client with connection pooling and streamed bodies.
 <!-- #endregion description -->
 
 <!-- #region badges -->

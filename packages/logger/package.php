@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'A simple, non-blocking PSR-3 logger with JSON output.',
+    description: 'Non-blocking PSR-3 logging with JSON and console output.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'logging', 'psr-3', 'psr-20', 'ndjson', 'console'],

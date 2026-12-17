@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Time\Duration polyfill, duration helpers and clocks.
+Time\Duration polyfill, duration helpers and PSR-20 clocks.
 <!-- #endregion description -->
 
 <!-- #region badges -->

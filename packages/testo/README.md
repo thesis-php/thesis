@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Virtual time and randomized scheduling for Testo.
+Virtual time and randomized task scheduling for Testo.
 <!-- #endregion description -->
 
 <!-- #region badges -->

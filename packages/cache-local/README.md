@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-An in-memory LRU cache that protects against cache stampedes within a process.
+An in-memory LRU cache that prevents concurrent loads of the same key.
 <!-- #endregion description -->
 
 <!-- #region badges -->

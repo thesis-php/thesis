@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'An in-memory LRU cache that protects against cache stampedes within a process.',
+    description: 'An in-memory LRU cache that prevents concurrent loads of the same key.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis Local Cache',

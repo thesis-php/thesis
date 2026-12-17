@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Render Twig templates as buffered or streamed HTTP responses.
+Renders Twig templates as buffered or streamed HTTP responses.
 <!-- #endregion description -->
 
 <!-- #region badges -->

@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Restarts a command on file changes, preserving its TTY.
+Restarts a command when files change, keeping its terminal attached.
 <!-- #endregion description -->
 
 <!-- #region badges -->

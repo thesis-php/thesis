@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Asynchronous HTTP/1 server with routing and streamed bodies.
+Async HTTP/1 server with routing and streamed bodies.
 <!-- #endregion description -->
 
 <!-- #region badges -->

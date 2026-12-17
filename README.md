@@ -20,28 +20,28 @@ The [experimental WebAssembly build](packages/wasm/) runs Thesis tasks in the br
 
 | Package | Release | Description |
 |---|---|---|
-| [thesis/amqp](packages/amqp) | [![Release](https://img.shields.io/github/v/release/thesis-php/amqp)](https://github.com/thesis-php/amqp/releases) | AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects. |
+| [thesis/amqp](packages/amqp) | [![Release](https://img.shields.io/github/v/release/thesis-php/amqp)](https://github.com/thesis-php/amqp/releases) | Async AMQP 0.9.1 client for RabbitMQ with publisher confirms and automatic reconnects. |
 | [thesis/async](packages/async) | [![Release](https://img.shields.io/github/v/release/thesis-php/async)](https://github.com/thesis-php/async/releases) | Native structured concurrency for PHP. |
-| [thesis/async-trace](packages/async-trace) | [![Release](https://img.shields.io/github/v/release/thesis-php/async-trace)](https://github.com/thesis-php/async-trace/releases) | Trace thesis/async tasks to diagnose cancellation, blocking code and long waits. |
+| [thesis/async-trace](packages/async-trace) | [![Release](https://img.shields.io/github/v/release/thesis-php/async-trace)](https://github.com/thesis-php/async-trace/releases) | Traces async tasks to reveal blocking code, long waits and cancellations. |
 | [thesis/cache](packages/cache) | [![Release](https://img.shields.io/github/v/release/thesis-php/cache)](https://github.com/thesis-php/cache/releases) | A cache contract for async PHP with on-demand loading and configurable TTLs. |
-| [thesis/cache-local](packages/cache-local) | [![Release](https://img.shields.io/github/v/release/thesis-php/cache-local)](https://github.com/thesis-php/cache-local/releases) | An in-memory LRU cache that protects against cache stampedes within a process. |
-| [thesis/dispatcher](packages/dispatcher) | [![Release](https://img.shields.io/github/v/release/thesis-php/dispatcher)](https://github.com/thesis-php/dispatcher/releases) | A straightforward event dispatcher for PHP. |
+| [thesis/cache-local](packages/cache-local) | [![Release](https://img.shields.io/github/v/release/thesis-php/cache-local)](https://github.com/thesis-php/cache-local/releases) | An in-memory LRU cache that prevents concurrent loads of the same key. |
+| [thesis/dispatcher](packages/dispatcher) | [![Release](https://img.shields.io/github/v/release/thesis-php/dispatcher)](https://github.com/thesis-php/dispatcher/releases) | Dispatches events based on listener parameter types. |
 | [thesis/exceptionally](packages/exceptionally) | [![Release](https://img.shields.io/github/v/release/thesis-php/exceptionally)](https://github.com/thesis-php/exceptionally/releases) | Turns PHP errors into exceptions. |
 | [thesis/formatter](packages/formatter) | [![Release](https://img.shields.io/github/v/release/thesis-php/formatter)](https://github.com/thesis-php/formatter/releases) | Formats PHP values and names for error messages. |
-| [thesis/hot-reload](packages/hot-reload) | [![Release](https://img.shields.io/github/v/release/thesis-php/hot-reload)](https://github.com/thesis-php/hot-reload/releases) | Restarts a command on file changes, preserving its TTY. |
+| [thesis/hot-reload](packages/hot-reload) | [![Release](https://img.shields.io/github/v/release/thesis-php/hot-reload)](https://github.com/thesis-php/hot-reload/releases) | Restarts a command when files change, keeping its terminal attached. |
 | [thesis/http](packages/http) | [![Release](https://img.shields.io/github/v/release/thesis-php/http)](https://github.com/thesis-php/http/releases) | Shared HTTP headers, cookies, streamed bodies and HTTP/1 framing. |
-| [thesis/http-client](packages/http-client) | [![Release](https://img.shields.io/github/v/release/thesis-php/http-client)](https://github.com/thesis-php/http-client/releases) | Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies. |
-| [thesis/http-server](packages/http-server) | [![Release](https://img.shields.io/github/v/release/thesis-php/http-server)](https://github.com/thesis-php/http-server/releases) | Asynchronous HTTP/1 server with routing and streamed bodies. |
+| [thesis/http-client](packages/http-client) | [![Release](https://img.shields.io/github/v/release/thesis-php/http-client)](https://github.com/thesis-php/http-client/releases) | Async HTTP/1.1 client with connection pooling and streamed bodies. |
+| [thesis/http-server](packages/http-server) | [![Release](https://img.shields.io/github/v/release/thesis-php/http-server)](https://github.com/thesis-php/http-server/releases) | Async HTTP/1 server with routing and streamed bodies. |
 | [thesis/io](packages/io) | [![Release](https://img.shields.io/github/v/release/thesis-php/io)](https://github.com/thesis-php/io/releases) | Binary buffers and non-blocking streams for PHP. |
-| [thesis/logger](packages/logger) | [![Release](https://img.shields.io/github/v/release/thesis-php/logger)](https://github.com/thesis-php/logger/releases) | A simple, non-blocking PSR-3 logger with JSON output. |
+| [thesis/logger](packages/logger) | [![Release](https://img.shields.io/github/v/release/thesis-php/logger)](https://github.com/thesis-php/logger/releases) | Non-blocking PSR-3 logging with JSON and console output. |
 | [thesis/net](packages/net) | [![Release](https://img.shields.io/github/v/release/thesis-php/net)](https://github.com/thesis-php/net/releases) | Non-blocking TCP, UDP and Unix sockets for PHP. |
-| [thesis/phpstan](packages/phpstan) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan)](https://github.com/thesis-php/phpstan/releases) | PHPStan support for Thesis. |
-| [thesis/process](packages/process) | [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases) | Group-owned Unix worker processes with signal handling and inherited IPC descriptors. |
-| [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Locates call sites and declarations. |
-| [thesis/suppressed](packages/suppressed) | [![Release](https://img.shields.io/github/v/release/thesis-php/suppressed)](https://github.com/thesis-php/suppressed/releases) | Keep the original exception and any errors raised during cleanup. |
-| [thesis/testo](packages/testo) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo)](https://github.com/thesis-php/testo/releases) | Virtual time and randomized scheduling for Testo. |
-| [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill, duration helpers and clocks. |
-| [thesis/twig](packages/twig) | [![Release](https://img.shields.io/github/v/release/thesis-php/twig)](https://github.com/thesis-php/twig/releases) | Render Twig templates as buffered or streamed HTTP responses. |
+| [thesis/phpstan](packages/phpstan) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan)](https://github.com/thesis-php/phpstan/releases) | Helps PHPStan infer more precise types for Thesis code. |
+| [thesis/process](packages/process) | [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases) | Runs Unix workers in a task group and stops them when the group closes. |
+| [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Finds the file and line of a PHP call or declaration. |
+| [thesis/suppressed](packages/suppressed) | [![Release](https://img.shields.io/github/v/release/thesis-php/suppressed)](https://github.com/thesis-php/suppressed/releases) | Keeps the original exception and any errors raised during cleanup. |
+| [thesis/testo](packages/testo) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo)](https://github.com/thesis-php/testo/releases) | Virtual time and randomized task scheduling for Testo. |
+| [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill, duration helpers and PSR-20 clocks. |
+| [thesis/twig](packages/twig) | [![Release](https://img.shields.io/github/v/release/thesis-php/twig)](https://github.com/thesis-php/twig/releases) | Renders Twig templates as buffered or streamed HTTP responses. |
 
 <!-- packages:end -->
 

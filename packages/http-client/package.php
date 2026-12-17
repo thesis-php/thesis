@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies.',
+    description: 'Async HTTP/1.1 client with connection pooling and streamed bodies.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis HTTP Client',

@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'A small HTTP server with console logging that shows how concurrent requests overlap.',
+    description: 'Shows how an HTTP server handles other requests while one handler waits.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'demo', 'http', 'http-server', 'https', 'logging'],

@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Locates call sites and declarations.
+Finds the file and line of a PHP call or declaration.
 <!-- #endregion description -->
 
 <!-- #region badges -->

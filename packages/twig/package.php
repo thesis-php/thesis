@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Render Twig templates as buffered or streamed HTTP responses.',
+    description: 'Renders Twig templates as buffered or streamed HTTP responses.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'http', 'http-server', 'html', 'twig', 'templates', 'streaming', 'mime-types'],

@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Group-owned Unix worker processes with signal handling and inherited IPC descriptors.
+Runs Unix workers in a task group and stops them when the group closes.
 <!-- #endregion description -->
 
 <!-- #region badges -->

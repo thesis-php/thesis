@@ -1,6 +1,6 @@
 {
     "name": "thesis/phpstan",
-    "description": "PHPStan support for Thesis.",
+    "description": "Helps PHPStan infer more precise types for Thesis code.",
     "keywords": [
         "php",
         "phpstan",

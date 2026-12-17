@@ -1,6 +1,6 @@
 {
     "name": "thesis/process",
-    "description": "Group-owned Unix worker processes with signal handling and inherited IPC descriptors.",
+    "description": "Runs Unix workers in a task group and stops them when the group closes.",
     "keywords": [
         "php",
         "async",

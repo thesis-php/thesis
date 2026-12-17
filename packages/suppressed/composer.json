@@ -1,6 +1,6 @@
 {
     "name": "thesis/suppressed",
-    "description": "Keep the original exception and any errors raised during cleanup.",
+    "description": "Keeps the original exception and any errors raised during cleanup.",
     "keywords": [
         "php",
         "exceptions",

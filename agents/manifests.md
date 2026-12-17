@@ -35,12 +35,6 @@ or changing the public API of a package that others use. How the generator works
   never from the layout of `packages/`: the exceptions (`optional`, `skip`, through `Tools`), the Testo suite
   of a package with `tests/`. The settings of a tool itself stay in its config:
   the plugins of every suite are in `testo.php` (`PhpErrorsPlugin`: a PHP error fails the test).
-- `keywords` of a manifest and of `monorepo.php` go to `composer.json` and are the topics of the repository
-  on GitHub (`repositories.md`), so `make sync` checks them by the rules of a topic.
-- In both a package manifest and `monorepo.php`, write `description` as one sentence of at most 100 characters,
-  including spaces and punctuation. State the main purpose. Put the feature list in the README.
-- When features change, review the package keywords and, for changes across the ecosystem, the root keywords.
-  Update the description when the main purpose changes. Packagist and GitHub use both fields for discovery.
 - **No list of packages is written by hand**, in a config, a workflow or a Makefile: what is done per package
   is derived from the manifests and the layout of a package (`tests/`), by the configs through `Tools`
   or by `make sync` into a generated file or a marked part of one. A package takes part or not by a field
@@ -48,6 +42,19 @@ or changing the public API of a package that others use. How the generator works
   Examples in the text of a topic or a README are not lists.
 - An exception of a package to a tool is declared in its manifest (`optional`, `skip`), never in a config.
   PHPStan errors are ignored in the code instead, by `@phpstan-ignore identifier (reason)`.
+
+### Descriptions and keywords
+
+- In both a package manifest and `monorepo.php`, write `description` as one sentence of at most 100 characters,
+  including spaces and punctuation. Lead with the reason someone would install the package.
+- Use a noun phrase when it names the benefit clearly, as in “Native structured concurrency for PHP.”
+  When the action says it better, start with a verb in the third person, as in “Turns PHP errors into exceptions.”
+  Generic openings like “Functions for” bury the action. Cut vague praise like “simple” or “straightforward”.
+  Leave the feature list to the README.
+- `keywords` of a manifest and of `monorepo.php` go to `composer.json` and are the topics of the repository
+  on GitHub (`repositories.md`), so `make sync` checks them by the rules of a topic.
+- When features change, review the package keywords and, for changes across the ecosystem, the root keywords.
+  Update the description when the main purpose changes. Packagist and GitHub use both fields for discovery.
 
 ### A package
 

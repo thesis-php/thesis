@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Locates call sites and declarations.',
+    description: 'Finds the file and line of a PHP call or declaration.',
     licenseSince: 2026,
     version: '0.2',
     keywords: ['php', 'source-location', 'backtrace', 'debugging'],

@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Experimental browser build of PHP for running Thesis tasks in WebAssembly.',
+    description: 'Runs Thesis tasks in the browser with an experimental WebAssembly build of PHP.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'webassembly', 'browser'],

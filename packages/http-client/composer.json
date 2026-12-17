@@ -1,6 +1,6 @@
 {
     "name": "thesis/http-client",
-    "description": "Asynchronous HTTP/1.1 client with connection pooling and streamed request and response bodies.",
+    "description": "Async HTTP/1.1 client with connection pooling and streamed bodies.",
     "keywords": [
         "php",
         "async",

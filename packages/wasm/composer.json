@@ -1,6 +1,6 @@
 {
     "name": "thesis/wasm",
-    "description": "Experimental browser build of PHP for running Thesis tasks in WebAssembly.",
+    "description": "Runs Thesis tasks in the browser with an experimental WebAssembly build of PHP.",
     "keywords": [
         "php",
         "async",

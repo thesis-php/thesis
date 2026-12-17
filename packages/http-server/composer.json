@@ -1,6 +1,6 @@
 {
     "name": "thesis/http-server",
-    "description": "Asynchronous HTTP/1 server with routing and streamed bodies.",
+    "description": "Async HTTP/1 server with routing and streamed bodies.",
     "keywords": [
         "php",
         "async",

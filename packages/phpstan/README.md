@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-PHPStan support for Thesis.
+Helps PHPStan infer more precise types for Thesis code.
 <!-- #endregion description -->
 
 <!-- #region badges -->

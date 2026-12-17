@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Group-owned Unix worker processes with signal handling and inherited IPC descriptors.',
+    description: 'Runs Unix workers in a task group and stops them when the group closes.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'process', 'subprocess', 'workers', 'ipc', 'unix'],

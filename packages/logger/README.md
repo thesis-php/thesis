@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-A simple, non-blocking PSR-3 logger with JSON output.
+Non-blocking PSR-3 logging with JSON and console output.
 <!-- #endregion description -->
 
 <!-- #region badges -->

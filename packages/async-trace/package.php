@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Trace thesis/async tasks to diagnose cancellation, blocking code and long waits.',
+    description: 'Traces async tasks to reveal blocking code, long waits and cancellations.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'fibers', 'tracing', 'jsonl', 'debugging', 'cancellation', 'blocking', 'watchdog'],

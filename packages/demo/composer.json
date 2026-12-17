@@ -1,6 +1,6 @@
 {
     "name": "thesis/demo",
-    "description": "A small HTTP server with console logging that shows how concurrent requests overlap.",
+    "description": "Shows how an HTTP server handles other requests while one handler waits.",
     "keywords": [
         "php",
         "async",

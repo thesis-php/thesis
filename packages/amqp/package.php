@@ -6,7 +6,7 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects.',
+    description: 'Async AMQP 0.9.1 client for RabbitMQ with publisher confirms and automatic reconnects.',
     licenseSince: 2026,
     version: '2.0',
     title: 'Thesis AMQP',

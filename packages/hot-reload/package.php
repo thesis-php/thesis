@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Restarts a command on file changes, preserving its TTY.',
+    description: 'Restarts a command when files change, keeping its terminal attached.',
     licenseSince: 2026,
     version: '0.5',
     keywords: ['php', 'hot-reload', 'file-watcher', 'process', 'development', 'unix'],

@@ -20,9 +20,8 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
   that a package needs no extensions.
 - Always put the introduction immediately after the generated header, followed by `## Installation`.
   Place all detailed sections after installation.
-- Write one sentence of at most 100 characters in the manifest description. Say what the package is and why someone
-  would use it. `make sync` places it under the README title. Start the handwritten introduction with an example
-  or details that build on the description.
+- Follow “Descriptions and keywords” in `agents/manifests.md` for the manifest description. `make sync` places it
+  under the README title. Start the handwritten introduction with an example or details that build on the description.
 - When the reader must choose between companion functions, name them together
   and give the practical difference before discussing their shared behaviour.
 - Show one typical call in the introduction. Let the code demonstrate the outcome. If error handling matters,

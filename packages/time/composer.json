@@ -1,6 +1,6 @@
 {
     "name": "thesis/time",
-    "description": "Time\\Duration polyfill, duration helpers and clocks.",
+    "description": "Time\\Duration polyfill, duration helpers and PSR-20 clocks.",
     "keywords": [
         "php",
         "time",

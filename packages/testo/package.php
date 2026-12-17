@@ -8,7 +8,7 @@ use Thesis\Monorepo\Documentation;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Virtual time and randomized scheduling for Testo.',
+    description: 'Virtual time and randomized task scheduling for Testo.',
     licenseSince: 2026,
     version: '0.1',
     keywords: ['php', 'async', 'testing', 'testo', 'event-loop', 'virtual-time'],

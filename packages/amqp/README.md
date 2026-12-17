@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-AMQP 0.9.1 client for RabbitMQ: publisher confirms, consumers as iterators, reconnects.
+Async AMQP 0.9.1 client for RabbitMQ with publisher confirms and automatic reconnects.
 <!-- #endregion description -->
 
 <!-- #region badges -->

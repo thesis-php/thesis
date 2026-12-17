@@ -1,6 +1,6 @@
 {
     "name": "thesis/testo",
-    "description": "Virtual time and randomized scheduling for Testo.",
+    "description": "Virtual time and randomized task scheduling for Testo.",
     "keywords": [
         "php",
         "async",

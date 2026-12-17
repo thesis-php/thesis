@@ -10,7 +10,7 @@ use Thesis\Monorepo\Manifest;
 use Thesis\Monorepo\RectorSkip;
 
 return new Manifest(
-    description: 'PHPStan support for Thesis.',
+    description: 'Helps PHPStan infer more precise types for Thesis code.',
     licenseSince: 2026,
     version: '0.1',
     title: 'Thesis PHPStan',

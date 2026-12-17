@@ -1,6 +1,6 @@
 {
     "name": "thesis/hot-reload",
-    "description": "Restarts a command on file changes, preserving its TTY.",
+    "description": "Restarts a command when files change, keeping its terminal attached.",
     "keywords": [
         "php",
         "hot-reload",

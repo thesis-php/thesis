@@ -1,6 +1,6 @@
 {
     "name": "thesis/twig",
-    "description": "Render Twig templates as buffered or streamed HTTP responses.",
+    "description": "Renders Twig templates as buffered or streamed HTTP responses.",
     "keywords": [
         "php",
         "async",
