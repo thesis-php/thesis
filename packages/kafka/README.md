@@ -1,0 +1,559 @@
+<!-- #region title -->
+# Thesis Kafka
+<!-- #endregion title -->
+
+<!-- #region description -->
+Kafka client in pure PHP: batching producer, group and direct consumers, SASL and TLS.
+<!-- #endregion description -->
+
+<!-- #region badges -->
+[![PHP](https://img.shields.io/packagist/dependency-v/thesis/kafka/php)](https://packagist.org/packages/thesis/kafka)
+[![Release](https://img.shields.io/github/v/release/thesis-php/kafka)](https://github.com/thesis-php/kafka/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/thesis-php/kafka/blob/main/LICENSE)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-brightgreen)](https://github.com/thesis-php/thesis/blob/main/phpstan.neon)
+[![Coverage](https://img.shields.io/codecov/c/github/thesis-php/thesis/main?component=kafka)](https://app.codecov.io/gh/thesis-php/thesis/tree/main/packages/kafka/src)
+<!-- #endregion badges -->
+
+<!-- #region repository -->
+> This read-only repository mirrors
+> [`packages/kafka`](https://github.com/thesis-php/thesis/tree/main/packages/kafka).
+> Open issues and pull requests in the [thesis-php/thesis](https://github.com/thesis-php/thesis) monorepo.
+>
+> [Report a bug](https://github.com/thesis-php/thesis/issues/new?template=bug.yml) · [Request a feature](https://github.com/thesis-php/thesis/issues/new?template=feature.yml) · [Changelog](CHANGELOG.md)
+> · [Contributing](CONTRIBUTING.md)
+<!-- #endregion repository -->
+
+This client speaks the Apache Kafka wire protocol in pure PHP, without librdkafka or an extension.
+It runs on [thesis/async](https://github.com/thesis-php/async): a producer batches records per partition,
+a consumer reads a topic directly or as a member of a consumer group, and the task tree cancels every wait.
+
+> **Experimental.** The API is unstable.
+
+## Installation
+
+```shell
+composer require thesis/kafka
+```
+
+Requires 64-bit PHP 8.6+.
+
+## Quick start
+
+A `Client` does no I/O until `start()`. It runs its background work in the group you give it: the readers
+of the connections, the senders of a producer, the fetch loops and the heartbeats of a consumer.
+
+```php
+use Thesis\Async\Group;
+use Thesis\Kafka\Client;
+use Thesis\Kafka\Config;
+use Thesis\Kafka\Producer;
+use function Thesis\Async\async;
+use function Thesis\Async\shield;
+use function Thesis\Async\timeout;
+use function Thesis\Time\sec;
+
+$client = new Client(new Config(seeds: ['kafka-1:9092', 'kafka-2:9092', 'kafka-3:9092']));
+
+async(static function (Group $group) use ($client) {
+    $client->start($group);
+
+    try {
+        $producer = $client->createProducer(new Producer\Config(defaultTopic: 'events'));
+        $producer->produceSync(new Producer\Record('hello'));
+    } finally {
+        shield(static fn() => timeout(sec(30), $client->stop(...)));
+    }
+});
+```
+
+`start()` connects to the first seed broker that answers and loads the metadata of the cluster,
+so a wrong address or a failed authentication is thrown there. `stop()` closes the producers and the consumers
+that the client created, then the connections. A stopped client does not start again: create a new one.
+Stop the client while its group is alive. When the group is already cancelled, `timeout()` throws `Cancelled`
+at once, the consumers leave their groups without a last commit, and the group closes the connections.
+
+No call takes a timeout or a cancellation. Every wait belongs to the calling task: `timeout()` bounds it,
+and a cancelled group stops it. The examples below skip the bootstrap.
+The [examples](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples) directory has runnable files.
+
+## Producer
+
+Create a producer from the client. `defaultTopic` is used when a record has no topic of its own.
+
+```php
+use Thesis\Kafka\Producer;
+
+$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events'));
+```
+
+### Produce
+
+`produce()` puts the record into the batch of its partition and returns. It does not wait for the broker.
+The producer sends the record by its rules (the linger time, a full batch, `flush()`, `close()`).
+The call returns an `Awaitable` of thesis/async for the result of the record.
+
+```php
+use Thesis\Kafka\Producer;
+
+$result = $producer->produce(new Producer\Record('hello'));
+
+// Other work, more records.
+
+$produced = $result->await();
+
+echo "Delivered to partition {$produced->partition} at offset {$produced->offset}\n";
+```
+
+`await()` waits until the record has a result. It returns `Producer\Produced` when the broker has acknowledged
+the record, and throws when the record has failed. The error is the error of the delivery, or
+`Exception\ProducerClosed` when a `close()` with a time limit gave up the record. You can call `await()`
+many times and in any task. It does not flush.
+
+The record is sent whether or not anyone awaits it. To bound the wait for one record, call `await()` inside
+`timeout()`: when the limit ends, only the wait stops, and the record is still sent.
+
+```php
+use function Thesis\Async\timeout;
+use function Thesis\Time\sec;
+
+$produced = timeout(sec(5), $result->await(...));
+```
+
+You may drop the awaitable. A failed record is logged at the error level with its topic and partition.
+
+Pass a list to hand over many records. The call returns an awaitable per record, in the order of the list.
+Each record has its own result: some may be acknowledged while others fail.
+
+```php
+$results = $producer->produce([
+    new Producer\Record(value: 'a', topic: 'events'),
+    new Producer\Record(value: 'b', topic: 'events'),
+]);
+
+foreach ($results as $result) {
+    $produced = $result->await();
+}
+```
+
+A record of a list that cannot be put into a batch, for example because its batch is full in manual-flush
+mode, gets this error as its result, and the call goes on with the next records. For a single record,
+`produce()` throws this error.
+
+Before the record is in a batch, `produce()` can wait for the metadata of the topic, the producer id
+or a slow partition. When the caller is cancelled during these waits, the record is not sent.
+Once `produce()` has returned, the record is sent.
+
+### Sync produce
+
+`produceSync()` sends the records and waits until each one has a result. Other tasks run while it waits.
+It does not flush: the linger time and manual-flush mode apply as usual. Pass one record or a list.
+It returns `Producer\Produced` for one record and a list of them, in the order of the input, for a list.
+It throws the first error of the records.
+
+```php
+$produced = $producer->produceSync([
+    new Producer\Record(value: 'a', topic: 'events'),
+    new Producer\Record(value: 'b', topic: 'events'),
+]);
+```
+
+To bound the wait, call it inside `timeout()`. When the limit ends, the records that are already in batches
+are still sent. To get the result of each record anyway, use `produce()`.
+
+```php
+use function Thesis\Async\timeout;
+use function Thesis\Time\sec;
+
+timeout(sec(5), static fn() => $producer->produceSync(new Producer\Record('hello')));
+```
+
+### Idempotent producer
+
+Set `idempotent: true`. The broker then drops duplicates, so a retry does not write the same record twice.
+
+```php
+$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', idempotent: true));
+```
+
+A record can still fail, for example when the broker rejects it or when all attempts run out of time.
+Only this record and the records of its batch fail. The producer then raises its epoch,
+and the partition starts its sequence at 0 again, so the next records of the partition are delivered
+in the order of `produce()`.
+After a timeout the producer does not know whether the broker wrote the failed record:
+it may be in the topic once.
+
+### Manual flush
+
+With `manualFlush: true` the producer does not send batches on its own. You call `flush()` when you want them
+sent. Use it to group many records into few requests.
+
+```php
+$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', manualFlush: true));
+
+for ($i = 0; $i < 100; ++$i) {
+    $results[] = $producer->produce(new Producer\Record("record={$i}"));
+}
+
+$producer->flush();
+```
+
+`flush()` returns once every record has a result, so an `await()` after it does not wait. `flush()` does not
+throw the errors of the records: they are in the awaitables and in the log. When a batch is full, `produce()` throws `Exception\BatchFull`:
+call `flush()` and produce the record again.
+
+See [examples/produce-manual-flush.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-manual-flush.php).
+
+### Timeouts and retries
+
+Each attempt to send a batch has a time limit: `produceTimeout` of the producer plus `requestTimeout`
+of the client. The broker can use the whole `produceTimeout` to wait for the replicas.
+The rest is for the network.
+
+When a broker does not answer in this time, the attempt fails like a lost connection. A connection that was
+silent for the whole time is closed, and the next attempt uses a new one. The producer makes at most
+`produceAttempts` attempts. When the last one gets no answer, the records fail with `Exception\ProduceTimedOut`.
+
+Without `idempotent: true`, a retry can write the batch twice: the broker can get the first attempt
+while only the answer is lost.
+
+```php
+use Thesis\Kafka\Exception\ProduceTimedOut;
+use function Thesis\Time\sec;
+
+$producer = $client->createProducer(new Producer\Config(
+    defaultTopic: 'events',
+    produceTimeout: sec(10),
+    produceAttempts: 3,
+));
+
+try {
+    $producer->produceSync(new Producer\Record('hello'));
+} catch (ProduceTimedOut $exception) {
+    echo "No answer for {$exception->topic}-{$exception->partition}\n";
+}
+```
+
+See [examples/produce-timeout.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-timeout.php).
+
+A slow partition makes only the callers of this partition wait. When a `produce()` fills a batch,
+the next calls for this partition wait until the partition takes this batch to send it.
+The calls for other partitions and topics do not wait.
+
+### Close
+
+`close()` sends the open batches at once, without the linger time. Then it waits until every record has
+a result, and closes the connections. After the call, `produce()` and `produceSync()` throw
+`Exception\ProducerClosed`.
+
+```php
+$producer->close();
+```
+
+Each attempt has a time limit, but with retries this wait can be long. Bound it with `timeout()`.
+When the limit ends, the records that are not delivered yet fail with `Exception\ProducerClosed`,
+the producer is closed anyway, and `timeout()` throws `TimedOut`.
+
+```php
+use function Thesis\Async\timeout;
+use function Thesis\Time\sec;
+
+timeout(sec(5), $producer->close(...));
+```
+
+Use `flush()` to wait for the records and keep the producer open.
+See [examples/produce-close.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-close.php).
+
+## Consumer
+
+### Manual consume
+
+Without a group, the consumer reads every partition of the topic. Iterate the batches it yields.
+A batch is a non-empty list of records of one partition, in offset order.
+
+```php
+$consumer = $client->createConsumer(['events']);
+
+foreach ($consumer->consume() as $batch) {
+    // handle $batch
+}
+```
+
+See [examples/consume-manual.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-manual.php).
+
+### Group consumer
+
+Pass a `GroupConfig` to join a consumer group. The members of the group share the partitions,
+and the group rebalances them when members come and go.
+
+```php
+use Thesis\Kafka\Consumer;
+
+$consumer = $client->createConsumer(['events'], new Consumer\Config(
+    group: new Consumer\GroupConfig(groupId: 'thesis-consumer'),
+));
+
+foreach ($consumer->consume() as $batch) {
+    // handle $batch
+    $consumer->commitRecords($batch);
+}
+```
+
+See [examples/consume-group.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group.php).
+
+### Start position
+
+`autoOffsetReset` tells the consumer where to read when it has no position. This happens in two cases:
+
+- a group has no committed offset for a partition, or a consumer has no group;
+- the position is out of the range of the log, for example after the retention of the topic
+  has deleted the records at the position.
+
+| Value | What the consumer does |
+|-------|------------------------|
+| `AutoOffsetReset::Earliest` (default) | Reads from the first record in the log. |
+| `AutoOffsetReset::Latest` | Reads only the records that come after the reset. |
+| `AutoOffsetReset::None` | Does not choose. A group consumer without a committed offset throws `Exception\NoOffsetForPartitions`. A position out of range throws `Exception\OffsetOutOfRange`. |
+
+A consumer without a group has no committed offset, so it cannot use `None`:
+`createConsumer()` and `Client::consume()` throw `Exception\InvalidConfiguration`.
+
+```php
+use Thesis\Kafka\Consumer;
+use Thesis\Kafka\Exception\OffsetOutOfRange;
+
+$consumer = $client->createConsumer(['events'], new Consumer\Config(
+    autoOffsetReset: Consumer\AutoOffsetReset::None,
+    group: new Consumer\GroupConfig(groupId: 'thesis-consumer'),
+));
+
+try {
+    foreach ($consumer->consume() as $batch) {
+        // handle $batch
+    }
+} catch (OffsetOutOfRange $exception) {
+    echo "No records at offset {$exception->offset} of {$exception->partition}\n";
+}
+```
+
+### Poll loop
+
+`ConsumeMode::Poll` waits for the first batch for at most `pollTimeout` of the consumer config.
+Then it also returns the batches that are in the buffer of the consumer at this moment, without a wait,
+and ends. When the time ends before the first batch, it returns nothing.
+Use it to do other work between polls.
+
+`prefetchBufferSize` of the consumer config limits the buffer. When the buffer is full, the fetch waits
+for the reader.
+
+```php
+use Thesis\Kafka\Consumer;
+
+while (true) {
+    foreach ($consumer->consume(Consumer\ConsumeMode::Poll) as $batch) {
+        // handle $batch
+    }
+}
+```
+
+### Close and errors
+
+Only one `consume()` reads at a time. A second call throws `Exception\ConsumerBusy`. The iterable
+of `consume()` holds the consumer until its iteration ends or the iterable is destroyed.
+
+When the task that iterates is cancelled, for example by `timeout()`, the iteration ends with that
+cancellation and the consumer stays open. The batches in the buffer stay for the next `consume()`,
+so no record is lost.
+
+`close()` stops the fetch, leaves the group and closes the connections. A running `consume()` gives no other
+batch and ends without an exception. The batches in the buffer are dropped. `close()` can be called many
+times, also before the first `consume()`. A closed consumer throws `Exception\ConsumerClosed`
+from every `consume()`.
+
+A fatal error closes the consumer at once: the fetch stops, autocommit stops, a group member leaves the group,
+and the connections are closed. Fatal errors are the errors of a fetch that no retry can fix
+(see [Fetch errors](#fetch-errors)) and every failure of the group: join, sync, heartbeat, offsets.
+A request of the group that gets no answer in time, also on the last attempt, is a fatal error too:
+`Exception\RequestTimedOut`. The waiting `consume()` throws the error. When no `consume()` waits,
+the next one throws it. After that `consume()` throws `Exception\ConsumerClosed`.
+An exception of your own code inside the `foreach` does not close the consumer.
+
+A failed start of a consumer without a group is not fatal, for example when the broker is not reachable.
+The next `consume()` tries to start again.
+
+```php
+use Thesis\Kafka\Exception;
+use Thesis\Kafka\Exception\ConsumerClosed;
+
+try {
+    foreach ($consumer->consume() as $batch) {
+        // handle $batch
+    }
+} catch (ConsumerClosed) {
+    // the consumer was closed before
+} catch (Exception $exception) {
+    // a fatal error: the consumer is closed now
+}
+```
+
+### Commit
+
+There are two ways to commit in a group.
+
+`commitRecords()` commits the records you pass. For each partition it commits the highest offset + 1.
+A committed offset covers every record before it, so commit only when the whole prefix is processed.
+
+```php
+$consumer->commitRecords($batch);
+```
+
+`commitUncommitted()` commits the delivered position of each partition that the member owns now.
+This is the position behind the last batch that the consumer gave you, also the batch you work on now.
+You do not pass the records back. Already committed offsets are skipped, so it does nothing when no new
+batch arrived, and also before the first join.
+
+```php
+$consumer->commitUncommitted();
+```
+
+Both methods throw when the commit fails. A failed commit does not close the consumer, and the positions stay,
+so a later commit can send them.
+
+- `Exception\CommitRejected`: the member does not own the partitions in `$partitions` now. It has lost them
+  at a rebalance, or it has not joined the group yet. Nothing is committed. Do not retry: the member that owns
+  a partition reads its records again. When the broker rejected the commit, the previous exception is
+  the `Exception\ProtocolError` of the broker. `commitRecords()` checks the partitions before it sends anything:
+  one record of a partition that the member does not own rejects the whole call.
+- `Exception\RequestTimedOut`: the coordinator did not answer in time.
+- `Exception\ConsumerClosed`: the consumer is closed, or a fatal error has closed it.
+- Any other error of the broker is `Exception\ProtocolError`.
+
+```php
+use Thesis\Kafka\Exception\CommitRejected;
+
+try {
+    $consumer->commitRecords($batch);
+} catch (CommitRejected $exception) {
+    // a rebalance: the new owner of $exception->partitions reads these records again
+}
+```
+
+See [examples/commit-uncommitted.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/commit-uncommitted.php).
+
+### Autocommit
+
+Set `autocommit: true` to commit the processed position on a timer. Set the period with `autocommitInterval`.
+
+A batch is processed when the `foreach` over `consume()` asks for the next batch, or when the iteration ends
+on its own after this batch: the end of a `Poll` or `close()`. A batch whose loop body ends with `break`,
+with an exception or with a cancellation is not processed. A batch whose generation ends at a rebalance
+while you work on it is not processed either: its partition can belong to another member now.
+A later processed batch of the same partition covers such a batch.
+
+Autocommit never commits the batch you work on. The consumer also commits the processed position before
+it rejoins the group at a rebalance, and at `close()`. `close()` does not wait for the batch in work:
+this batch is not committed, and the next member reads it again. The commit at `close()` has the request
+timeout, but not more than the session timeout. A failure of these commits is written to the log.
+It does not reach you and does not close the consumer.
+
+```php
+use Thesis\Kafka\Consumer;
+use function Thesis\Time\sec;
+
+$consumer = $client->createConsumer(['events'], new Consumer\Config(
+    group: new Consumer\GroupConfig(
+        groupId: 'thesis-consumer',
+        autocommit: true,
+        autocommitInterval: sec(5),
+    ),
+));
+```
+
+### Callback API
+
+`Client::consume()` runs a callback for each batch in a background task of the client's group.
+It returns a subscription that you close and join on shutdown. The loop runs until it is closed or fails,
+also when you do not keep the subscription. The callback can close it too: the loop then gives it
+no other batch.
+
+```php
+use Thesis\Kafka\Consumer;
+use Thesis\Kafka\ConsumerSession;
+use function Thesis\Async\awaitShutdownSignal;
+
+$subscription = $client->consume(
+    ['events'],
+    static function (array $records, ConsumerSession $session) {
+        // handle $records
+        $session->commitRecords($records);
+    },
+    new Consumer\Config(group: new Consumer\GroupConfig(groupId: 'thesis-consumer')),
+);
+
+awaitShutdownSignal();
+$subscription->close();
+$subscription->join();
+```
+
+`join()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
+
+See [examples/consume-group-callable.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group-callable.php).
+
+### Fetch errors
+
+The consumer reacts to each error of a fetch in one of three ways.
+
+- **Offset out of range.** The consumer resets the position by `autoOffsetReset`
+  (see [Start position](#start-position)) and reads on. With `None` it stops.
+- **An error that a new attempt can fix.** For example, the leader of a partition has moved, or a broker
+  is down or does not answer. The consumer waits a little, asks for new metadata and tries again, without
+  a limit of attempts. The pause grows up to 1 s. A partition goes on from its position at its new leader,
+  so no record is lost or read twice. The other partitions do not wait for it.
+  To stop the wait, cancel the task that iterates `consume()` or close the consumer.
+- **Any other error.** For example, a partition error that no retry can fix, or a batch that the consumer
+  cannot decode (`Exception\UnsupportedCodec`, `Exception\CorruptRecordBatch`). The consumer stops reading
+  all partitions, `consume()` throws the error, and the consumer is closed
+  (see [Close and errors](#close-and-errors)). A partition error comes as `Exception\ProtocolError`.
+  A group consumer leaves the group. With `Client::consume()`, `join()` throws the error.
+
+Each fetch has a time limit: `maxWait` of the consumer plus `requestTimeout` of the client. A connection
+that was silent for this whole time is closed, and the next attempt uses a new one.
+
+## Connection
+
+`Config` takes the seed brokers as `host:port`. The client learns the other brokers from the metadata.
+
+```php
+use Thesis\Kafka\Config;
+use Thesis\Kafka\SASL;
+use Thesis\Net\ClientTls;
+use function Thesis\Time\sec;
+
+$config = new Config(
+    seeds: ['kafka-1:9093'],
+    connectTimeout: sec(5),
+    requestTimeout: sec(30),
+    tls: new ClientTls(caFile: '/etc/ssl/kafka-ca.pem'),
+    sasl: new Config\SASLConfig([new SASL\Scram\Sha512ScramAuthenticator('user', 'secret')]),
+);
+```
+
+TLS is a [`Thesis\Net\ClientTls`](https://github.com/thesis-php/net#tls). SASL supports PLAIN,
+SCRAM-SHA-256 and SCRAM-SHA-512, and the client authenticates again before a session of the broker
+expires (KIP-368).
+
+`requestTimeout` bounds a request with its retries. A request that gets no answer in this time throws
+`Exception\RequestTimedOut`. `Client::request()` sends any request of the protocol
+(`Thesis\Kafka\Protocol\Generated`) and returns its response. The errors inside a response are not thrown.
+
+## Logging
+
+`Client` accepts any PSR-3 logger as its second argument.
+
+```php
+use Thesis\Kafka\Client;
+use Thesis\Kafka\Config;
+
+$client = new Client(new Config(seeds: ['kafka-1:9092']), $logger);
+```
+
+See [examples/consume-group.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group.php).

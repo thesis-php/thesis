@@ -91,6 +91,12 @@ component_management:
         - packages/io/src/**
       flag_regexes:
         - '^io$'
+    - component_id: kafka
+      name: thesis/kafka
+      paths:
+        - packages/kafka/src/**
+      flag_regexes:
+        - '^kafka$'
     - component_id: logger
       name: thesis/logger
       paths:

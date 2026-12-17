@@ -21,6 +21,7 @@ body:
         - thesis/http-client
         - thesis/http-server
         - thesis/io
+        - thesis/kafka
         - thesis/logger
         - thesis/net
         - thesis/phpstan

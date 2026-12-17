@@ -50,6 +50,7 @@ Read each applicable topic before the work it covers.
 - [Manifests](agents/manifests.md) for new packages, dependencies, generated files, manifests and `monorepo.php`.
   When adding or removing features, review [descriptions and keywords](agents/manifests.md#descriptions-and-keywords).
 - [Changelogs](agents/changelogs.md) for public API or observable changes (check `[Unreleased]`) and changelog edits.
+- [Imports](agents/imports.md) for moving an older Thesis package into the monorepo.
 - [Versions](agents/versions.md) for package series and constraints on monorepo packages.
 - [Repositories](agents/repositories.md) for splits and package repository settings on GitHub.
 - [Releases](agents/releases.md) for release commits, checks and maintenance patches.
@@ -82,7 +83,7 @@ for `bin/monorepo` and [PHP CS Fixer](tools/php-cs-fixer/AGENTS.md) for custom r
   Leave full runs to CI or the user's pre-push run. Run full `make check` only on explicit request.
 - Use `P=<name>` per changed package. Examples include `make phpstan P=async`, `make fixer P=async`
   and `make rector P=async`. For packages with `tests/`, run `make test P=async`. It starts services
-  from `compose.yaml` (RabbitMQ) via `make up`. Use `make down` to stop them. Never skip an integration
+  from `compose.yaml` (RabbitMQ, Kafka) via `make up`. Use `make down` to stop them. Never skip an integration
   test for a missing service. A skip hides a broken environment.
 - For packages with tests, `make check P=async` runs style, Rector, PHPStan and tests plus the fast monorepo
   `deps-analyze`. CI also checks generated files, compatibility, coverage and benchmarks.

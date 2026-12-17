@@ -1,0 +1,24 @@
+# Changelog
+
+This changelog records notable changes to the package.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+The package moved from [thesis-php/kafka](https://github.com/thesis-php/kafka), which ran on amphp,
+to the [Thesis monorepo](https://github.com/thesis-php/thesis) and is rewritten
+on [thesis/async](https://github.com/thesis-php/async) and [thesis/net](https://github.com/thesis-php/net).
+The API of the branch `0.1.x` is gone, see `README.md`.
+
+### Added
+
+- `Client`, a service of thesis/async: `start($group)` loads the cluster metadata, `stop()` closes its producers,
+  consumers and connections. `Client::request()` sends any request of the Kafka protocol.
+- `Producer` with batches per partition, linger, retries, compression and an idempotent mode:
+  `produce()` returns an `Awaitable` of the result of each record, `produceSync()` waits for the results,
+  `flush()`, `close()`.
+- `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,
+  autocommit, `ConsumeMode::Poll` and the callback form `Client::consume()`.
+- TLS through `Thesis\Net\ClientTls`, SASL PLAIN and SCRAM with re-authentication.
