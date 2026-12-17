@@ -45,7 +45,7 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 - In a package README, link to another component's documentation with its full, unversioned URL.
   Link directly to the relevant section, for example `https://thesis-php.dev/phpstan/#zero-duration`.
   GitHub and Packagist display the README on their own domains, where a path starting with `/` would lead elsewhere.
-  VitePress removes `https://thesis-php.dev` when it renders the link. With `make docs-dev`, following that link
+  VitePress removes `https://thesis-php.dev` when it renders the link. With `make docs`, following that link
   opens the section on localhost, so you can test both pages from your working tree.
 - Within the same README, use a heading anchor such as `#installation`. In pages written only for the docs site,
   use a site path such as `/phpstan/#zero-duration`.

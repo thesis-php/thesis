@@ -1,10 +1,10 @@
 # Thesis documentation
 
-From the monorepo root, run `make docs-dev` and open <http://localhost:5174>.
+From the monorepo root, run `make docs` and open <http://localhost:5174>.
 VitePress updates the open page when you edit the text of a README, chapter or guide.
 The watcher uses Node.js 22.13 or later on the host and restarts the server when it needs to regenerate pages or navigation, for example when you move the README's repository end marker to another line, rename a chapter or guide heading, or add or remove a source file. Changes to package manifests, catalog tooling and dependency files also restart the server.
 
-`make docs` builds the static site in `docs/.vitepress/dist/`.
+`make docs-build` builds the static site in `docs/.vitepress/dist/`.
 
 Set `documentation: new Documentation(group: ComponentGroup::Utilities, icon: 'timer')` (using the package’s Lucide icon) in a package manifest and run `make sync` to add the documentation link to its README.
 Keep single-page documentation entirely in the package README. VitePress renders it as the component page.
@@ -17,12 +17,12 @@ The home page and top navigation link to the component index and the first guide
 The site uses the default VitePress theme and builds its search index locally.
 
 GitHub Pages publishes the documentation at <https://thesis-php.dev/>.
-The workflow builds with `make docs` and publishes `docs/.vitepress/dist/`.
+The workflow builds with `make docs-build` and publishes `docs/.vitepress/dist/`.
 
 Unversioned component and chapter URLs open the highest stable minor series, for example
 `/time/0.4.x/`. Before the first stable release they open `/time/dev/`.
 The version selector offers minor series and `dev`.
-With `make docs-dev`, unversioned URLs open the working tree under `/<component>/dev/`.
+With `make docs`, unversioned URLs open the working tree under `/<component>/dev/`.
 
 Each minor series uses its highest stable package tag. For that release the site reads the
 highest numbered documentation revision, or the release itself until the first revision exists.

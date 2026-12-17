@@ -4,7 +4,8 @@ Port 5174 belongs to the developer. Agents run documentation builds and preview 
 worktree with a copy of the changes being checked. Both VitePress commands recreate `docs/.generated`,
 and release preparation recreates `docs/.releases`, so using another port in the same checkout still
 disrupts the running server.
-In the agent worktree, run `make docs` to prepare and check the site. For a live preview, run
+Even `make -n docs` and `make -q docs` start the watcher because the recipe begins with `+`.
+In the agent worktree, run `make docs-build` to prepare and check the site. For a live preview, run
 `docker compose run --rm -p 127.0.0.1:5175:5174 docs npm run dev` and open `http://localhost:5175`.
 If 5175 is occupied, choose another free host port. Stop only the preview you started.
 
