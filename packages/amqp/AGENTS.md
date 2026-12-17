@@ -70,6 +70,6 @@ The API and the guarantees are in `README.md`.
 - Removed from the API of the older thesis/amqp: `noWait`, `immediate` (RabbitMQ rejects it), bcmath for decimals,
   `Config::fromArray()`, its own time span type (`Time\Duration` instead).
 - The fake broker of the tests (`FakeServer`, `FakePeer`) speaks the protocol over a real local TCP socket,
-  so `Client` is tested end to end. Heartbeat tests run on `#[VirtualTime]` of thesis/testo-plugin.
+  so `Client` is tested end to end. Heartbeat tests run on `#[VirtualTime]` of thesis/testo.
   `tests/Integration` checks against the RabbitMQ of `compose.yaml` what a fake cannot: the semantics of the broker.
 - Not done yet: an RPC helper with direct reply-to.

@@ -17,7 +17,7 @@ What we get that libpq does not give:
 - Pipelining for free: the extended protocol sends Parse/Bind/Execute of many queries before one Sync.
 - The binary format per column, rows streamed instead of a buffered result, `COPY` as `io\Reader`/`Writer`,
   `NOTIFY` as asynchronous messages in the reader loop of `agents/services.md`.
-- Tests on a fake server and on the virtual time of `testo-plugin`. No extension to install.
+- Tests on a fake server and on the virtual time of `thesis/testo`. No extension to install.
 
 Rejected:
 
@@ -195,7 +195,7 @@ joins it silently, and the child tasks inherit it through the group.
 
 At runtime the types are right already: the decoder works by the oid of a column (`int4` is `int`,
 not a string as in amphp). Statically `query()` returns `array<string, mixed>`. The fix is an extension
-of `thesis/phpstan-extension`, as sqlx (`query!`) and staabm/phpstan-dba do: for a literal or constant SQL
+of `thesis/phpstan`, as sqlx (`query!`) and staabm/phpstan-dba do: for a literal or constant SQL
 it sends Parse + Describe to a database at analysis time.
 
 - RowDescription gives the names, oids and order of the columns: `list<array{id: int, name: string, ...}>`
@@ -297,7 +297,7 @@ are written down. A chain of sessions, one stage each (1–2k lines with tests),
    Ends with the benchmark again (0.62 µs per row).
 3. The leaves, each needs only the core, can run in parallel: codecs in groups (numbers/bool/text/bytea,
    dates/interval, json/uuid/inet, arrays/enums), the pool and transactions, `LISTEN`/`NOTIFY`, `COPY`,
-   cancellation, the TLS modes and SCRAM-PLUS, the extension of `phpstan-extension`.
+   cancellation, the TLS modes and SCRAM-PLUS, the extension of `thesis/phpstan`.
 4. A review by a fresh session (`/code-review`) after every stage. The README last, once the API settles.
 
 Parallel sessions clash with two rules: work on `main` in one working copy (`make test P=postgres` sees
@@ -339,7 +339,7 @@ Stage 3 and later:
    The lock belongs to a session, so it holds a pinned connection.
 4. Replicas: several hosts with `target_session_attrs` (`read-write`, `prefer-standby`) by `in_hot_standby`.
    Failover first; routing `transaction(readOnly: true)` to a standby later.
-5. Test helpers for users in `testo-plugin`: a test inside a transaction rolled back at its end, parallel tests
+5. Test helpers for users in `thesis/testo`: a test inside a transaction rolled back at its end, parallel tests
    on databases made by `CREATE DATABASE … TEMPLATE` (a copy of the schema in milliseconds, not migrations
    per test).
 6. Logical replication (pgoutput) as an iterator of changes, a package of its own: CDC without Debezium,

@@ -1,8 +1,8 @@
 # Tests
 
 Read before writing or changing a test, or running mutation testing (`make infect`). For tests on the Thesis loop,
-see [virtual time](../packages/testo-plugin/README.md#virtual-time) and
-[randomized scheduling](../packages/testo-plugin/README.md#randomized-scheduling).
+see [virtual time](../packages/testo/README.md#virtual-time) and
+[randomized scheduling](../packages/testo/README.md#randomized-scheduling).
 Run the suite with `make test P=<name>` and pass options in `ARGS`.
 For assertions and CLI options, see the [Testo reference guides](../vendor/testo/testo/skills/).
 For tests that depend on callback order, read `fibers.md`.

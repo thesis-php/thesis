@@ -36,6 +36,6 @@ must verify that the object does not need the cycle collector.
 
 ## Open questions
 
-- An attribute in thesis/testo-plugin that disables the collector for the test and its expectations, instead of
+- An attribute in thesis/testo that disables the collector for the test and its expectations, instead of
   `gc_disable()` and `finally` by hand. Then `Expect::notLeaks()` is reliable in a test that allocates a lot.
 - Which existing classes have no such test yet: a pass over the packages before the rule is adopted.

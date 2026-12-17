@@ -53,7 +53,7 @@ return new Manifest(
             constraint: '^3.4',
             purpose: 'Provides the comparison server for benchmarks.',
         ),
-        new Dependency('thesis/testo-plugin'),
+        new Dependency('thesis/testo'),
         new Dependency('testo/assert', '^0.1.17'),
         new Dependency('testo/codecov', '^0.2.5'),
         new Dependency('testo/data', '^0.1.10'),

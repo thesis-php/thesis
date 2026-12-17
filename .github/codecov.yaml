@@ -115,12 +115,12 @@ component_management:
         - packages/source-location/src/**
       flag_regexes:
         - '^source-location$'
-    - component_id: testo-plugin
-      name: thesis/testo-plugin
+    - component_id: testo
+      name: thesis/testo
       paths:
-        - packages/testo-plugin/src/**
+        - packages/testo/src/**
       flag_regexes:
-        - '^testo-plugin$'
+        - '^testo$'
     - component_id: time
       name: thesis/time
       paths:

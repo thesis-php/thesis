@@ -24,7 +24,7 @@ return new Manifest(
         new Dependency('testo/data', '^0.1.10'),
         new Dependency('testo/test', '^0.1.8'),
         new Dependency('testo/testo', '^0.10.29'),
-        new Dependency('thesis/testo-plugin'),
+        new Dependency('thesis/testo'),
     ],
     rootEntry: true,
     requireFullMsi: true,

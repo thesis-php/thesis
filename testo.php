@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Testo\Application\Config\ApplicationConfig;
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Internal\Tools;
-use Thesis\TestoPlugin\Internal\PhpErrorsPlugin;
+use Thesis\Testo\Internal\PhpErrorsPlugin;
 
 $tools = Tools::of(Monorepo::load(__DIR__));
 

@@ -58,7 +58,7 @@ appears in no exception message and in no dump of `Config` or `ConnectionFailed`
 
 ## Mutation testing
 
-`make infect` runs on every package but `amqp` and `phpstan-extension` (the matrix of `ci.yaml`).
+`make infect` runs on every package but `amqp` and `thesis/phpstan` (the matrix of `ci.yaml`).
 `amqp` is next: the protocol and the state of a channel, where the tests may run the code and check nothing.
 
 ## Order

@@ -10,7 +10,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TimedOut;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\block;
 use function Thesis\Async\checkpoint;

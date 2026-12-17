@@ -1,0 +1,10 @@
+services:
+    -
+        class: Thesis\Phpstan\Internal\AllReturnType
+        tags: [phpstan.broker.dynamicFunctionReturnTypeExtension]
+    -
+        class: Thesis\Phpstan\Internal\MapReturnType
+        tags: [phpstan.broker.dynamicFunctionReturnTypeExtension]
+    -
+        class: Thesis\Phpstan\Internal\ZeroDurationType
+        tags: [phpstan.broker.expressionTypeResolverExtension]

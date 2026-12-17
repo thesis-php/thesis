@@ -7,8 +7,8 @@ namespace Thesis\Cache;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Cache;
-use Thesis\TestoPlugin\RandomizeSchedule;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\RandomizeSchedule;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Time\hours;
 
 #[Test]

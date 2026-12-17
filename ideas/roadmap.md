@@ -65,7 +65,7 @@ Defer Kafka, gRPC, message-bus, dic, norm, modules and their dependents, includi
 - **Application level**: a job queue with retries, a dead letter queue and idempotency on `pgmq`, `amqp`
   and `redis`; the outbox pattern (`postgres` with `amqp`), a bridge to message-bus. An application server
   on the HTTP server, `hot-reload` and `trapSignals()`, with PSR-15 and Symfony Runtime bridges.
-- **Tooling**: PHPStan rules in `phpstan-extension` for async code (a blocking call in a fiber: `sleep()`,
+- **Tooling**: PHPStan rules in `thesis/phpstan` for async code (a blocking call in a fiber: `sleep()`,
   network `file_get_contents()`, PDO; a task nobody awaits; the reference cycles of
   [memory.md](memory.md)). Rector rules to migrate from amphp. A documentation site and benchmarks
   against amphp, ReactPHP and Swoole.

@@ -32,7 +32,7 @@ use Thesis\Io\StreamClosed;
 use Thesis\Io\StringReader;
 use Thesis\Io\Writer;
 use Thesis\Net\Socket;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;

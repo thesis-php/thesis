@@ -115,10 +115,10 @@
         "thesis/io": "0.1.x-dev",
         "thesis/logger": "0.1.x-dev",
         "thesis/net": "0.1.x-dev",
-        "thesis/phpstan-extension": "0.1.x-dev",
+        "thesis/phpstan": "0.1.x-dev",
         "thesis/process": "0.1.x-dev",
         "thesis/source-location": "0.2.x-dev",
-        "thesis/testo-plugin": "0.1.x-dev",
+        "thesis/testo": "0.1.x-dev",
         "thesis/time": "0.4.x-dev",
         "thesis/wasm": "0.1.x-dev"
     },
@@ -144,9 +144,9 @@
             ],
             "Thesis\\Io\\": "packages/io/src/",
             "Thesis\\Net\\": "packages/net/src/",
-            "Thesis\\PhpstanExtension\\": "packages/phpstan-extension/src/",
+            "Thesis\\Phpstan\\": "packages/phpstan/src/",
             "Thesis\\SourceLocation\\": "packages/source-location/src/",
-            "Thesis\\TestoPlugin\\": "packages/testo-plugin/src/",
+            "Thesis\\Testo\\": "packages/testo/src/",
             "Thesis\\Time\\": "packages/time/src/"
         },
         "files": [
@@ -206,7 +206,7 @@
             "Thesis\\Rector\\": "tools/rector/src/",
             "Thesis\\Rector\\Tests\\": "tools/rector/tests/",
             "Thesis\\SourceLocation\\": "packages/source-location/tests/",
-            "Thesis\\TestoPlugin\\": "packages/testo-plugin/tests/",
+            "Thesis\\Testo\\": "packages/testo/tests/",
             "Thesis\\Time\\": "packages/time/tests/"
         },
         "files": [

@@ -23,10 +23,10 @@ body:
         - thesis/io
         - thesis/logger
         - thesis/net
-        - thesis/phpstan-extension
+        - thesis/phpstan
         - thesis/process
         - thesis/source-location
-        - thesis/testo-plugin
+        - thesis/testo
         - thesis/time
         - thesis/wasm
         - A new component or the monorepo

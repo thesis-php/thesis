@@ -63,7 +63,7 @@ Accepted:
 - a serializable object with `__invoke()`, instead of a `Task` interface.
 
 An anonymous closure (`ReflectionFunction::isAnonymous()`) or one bound to an object is rejected with a clear
-message; a rule of `phpstan-extension` may catch it at analysis time and infer the result from the signature.
+message; a rule of `thesis/phpstan` may catch it at analysis time and infer the result from the signature.
 Every argument is visible at the call: what crosses the process boundary is explicit.
 
 Rejected: **serializable closures** (laravel/serializable-closure, used by amphp/parallel-functions;

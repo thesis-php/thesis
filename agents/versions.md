@@ -14,7 +14,7 @@ the minor of all.
 - **A series per package.** The manifest declares the current series of the package: `version: '0.1'`.
   It is changed by hand, in the commit that starts the series (a break below 1.0, a new minor above).
   `sync` writes it into the generated `composer.json` of the package as `extra.branch-alias`
-  (`dev-main` is `0.1.x-dev`), merged with the `extra` of the manifest (`phpstan-extension`), which may not set
+  (`dev-main` is `0.1.x-dev`), merged with the `extra` of the manifest (`phpstan`), which may not set
   `branch-alias` itself. The root `composer.json` replaces every package with its series (`0.1.x-dev`),
   not `self.version`: the root is `dev-main`, which no `^0.Y` of an external dependency would accept.
 - **Constraints from the series.** A monorepo dependency's default constraint (`*`) generates the range compatible

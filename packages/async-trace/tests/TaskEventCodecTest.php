@@ -12,8 +12,8 @@ use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskSuspended;
 use Thesis\SourceLocation\CallSite;
 use Thesis\SourceLocation\Location;
-use Thesis\TestoPlugin\RandomizeSchedule;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\RandomizeSchedule;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Async\Trace\Tests\thrown;
 use function Thesis\Time\ns;
 

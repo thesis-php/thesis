@@ -10,7 +10,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use Time\Duration;
 use Time\TimeException;
 use function Thesis\Async\async;

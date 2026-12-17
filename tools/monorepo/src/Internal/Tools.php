@@ -106,7 +106,7 @@ final class Tools
             }
 
             foreach ($this->monorepo->packages as $package) {
-                // Testo fails a suite without tests: packages/phpstan-extension has none, PHPStan checks it.
+                // Testo fails a suite without tests: packages/phpstan has none, PHPStan checks it.
                 if ($package->hasTests) {
                     $suites[] = new SuiteConfig(
                         name: $package->dir,

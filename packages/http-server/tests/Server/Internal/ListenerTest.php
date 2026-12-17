@@ -27,7 +27,7 @@ use Thesis\Net\Server as SocketListener;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
 use Thesis\Net\TlsFailed;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use Thesis\Time\WallClock;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;

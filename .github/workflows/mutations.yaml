@@ -50,7 +50,7 @@ jobs:
             logger
             net
             source-location
-            testo-plugin
+            testo
             time
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PACKAGE: ${{ inputs.package }}

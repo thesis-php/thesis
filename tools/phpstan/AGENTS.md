@@ -1,6 +1,6 @@
 # Monorepo PHPStan extensions
 
-The root `phpstan.neon` loads these extensions for contributors. The published `thesis/phpstan-extension` describes
+The root `phpstan.neon` loads these extensions for contributors. The published `thesis/phpstan` describes
 the types and contracts of packages for their users.
 
 - Each rule checks package sources and a second copy of the package layout under `fixtures/`. Both registrations

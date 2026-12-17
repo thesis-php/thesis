@@ -1,0 +1,62 @@
+{
+    "name": "thesis/phpstan",
+    "description": "PHPStan support for Thesis.",
+    "keywords": [
+        "php",
+        "phpstan",
+        "phpstan-extension",
+        "static-analysis"
+    ],
+    "license": "MIT",
+    "type": "phpstan-extension",
+    "authors": [
+        {
+            "name": "Valentin Udaltsov",
+            "email": "udaltsov.valentin@gmail.com"
+        },
+        {
+            "name": "Vadim Zanfir",
+            "email": "vadimzanfir@gmail.com"
+        },
+        {
+            "name": "Andrey Klimenko",
+            "homepage": "https://github.com/klimick"
+        },
+        {
+            "name": "Anton Rastrygin",
+            "homepage": "https://github.com/the-toster"
+        },
+        {
+            "name": "Pavel Ivanov",
+            "homepage": "https://github.com/etherlord"
+        },
+        {
+            "name": "Contributors",
+            "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/thesis-php/thesis/issues",
+        "source": "https://github.com/thesis-php/thesis/tree/main/packages/phpstan",
+        "security": "https://github.com/thesis-php/thesis/security/policy"
+    },
+    "require": {
+        "php": "^8.6",
+        "phpstan/phpstan": "^2.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "Thesis\\Phpstan\\": "src/"
+        }
+    },
+    "extra": {
+        "phpstan": {
+            "includes": [
+                "extension.neon"
+            ]
+        },
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

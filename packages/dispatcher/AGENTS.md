@@ -98,7 +98,7 @@ The dispatcher routes events by the type of each listener's first parameter. The
   so the list apart from the methods is not a trap, and the listeners are not the public API of the class.
   No listeners is not an error: a subscriber may listen to nothing by its settings.
 - Rejected: the methods marked `#[Listener]` of 0.3.0, found by reflection. A mark fits a container that scans
-  classes, not an object given by hand: it needed a rule of `phpstan-extension` for what PHP does not check
+  classes, not an object given by hand: it needed a rule of `thesis/phpstan` for what PHP does not check
   (public, not abstract, the dispatcher as the second parameter), and a forgotten mark showed only as a listener
   that never runs. Rejected with it, the ways to give a marked object to the dispatcher:
   `[...listenersOf(new BlockingDetector()), $print]` (it shows how a class is written wherever it is used,

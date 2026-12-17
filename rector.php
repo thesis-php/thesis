@@ -38,7 +38,7 @@ return RectorConfig
         StringableForToStringRector::class,
         AddOverrideAttributeToOverriddenPropertiesRector::class,
         // The fixtures call functions with named arguments out of order on purpose.
-        SortCallLikeNamedArgsRector::class => [__DIR__ . '/packages/phpstan-extension/types'],
+        SortCallLikeNamedArgsRector::class => [__DIR__ . '/packages/phpstan/types'],
         ...Tools::of(Monorepo::load(__DIR__))->rectorSkips,
     ])
 ;

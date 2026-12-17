@@ -15,7 +15,7 @@ return Tools
     ->ignoreErrorsOnPackageAndPaths(
         packageName: 'nikic/php-parser',
         paths: [
-            __DIR__ . '/packages/phpstan-extension/src',
+            __DIR__ . '/packages/phpstan/src',
             __DIR__ . '/tools/phpstan/src',
             __DIR__ . '/tools/rector/src',
         ],

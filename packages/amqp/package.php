@@ -25,7 +25,7 @@ return new Manifest(
         new Dependency('testo/assert', '^0.1.17'),
         new Dependency('testo/test', '^0.1.8'),
         new Dependency('testo/testo', '^0.10.29'),
-        new Dependency('thesis/testo-plugin'),
+        new Dependency('thesis/testo'),
     ],
     // The test of the protocol layer compares the files in src/ with what generate() gives
     devFiles: ['codegen/generate.php'],

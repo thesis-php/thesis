@@ -22,7 +22,7 @@ use Thesis\Http\Status;
 use Thesis\Io\Buffer;
 use Thesis\Io\StringReader;
 use Thesis\Net\Socket;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Async\async;
 use function Thesis\Async\block;
 use function Thesis\Async\now;

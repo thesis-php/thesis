@@ -148,10 +148,10 @@ Everything runs in Docker through `make`.
 - `io`: Binary buffers and non-blocking streams for PHP. Requires: async, time.
 - `logger`: A simple, non-blocking PSR-3 logger with JSON output. Requires: async, io, time.
 - `net`: Non-blocking TCP, UDP and Unix sockets for PHP. Requires: async, io, time.
-- `phpstan-extension`: PHPStan support for Thesis.
+- `phpstan`: PHPStan support for Thesis.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Locates call sites and declarations.
-- `testo-plugin`: Virtual time and randomized scheduling for Testo. Requires: async.
+- `testo`: Virtual time and randomized scheduling for Testo. Requires: async.
 - `time`: Time\Duration polyfill, duration helpers and clocks.
 - `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.
 

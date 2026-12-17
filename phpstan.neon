@@ -1,6 +1,6 @@
 includes:
     - vendor/phpstan/phpstan-strict-rules/rules.neon
-    - packages/phpstan-extension/extension.neon
+    - packages/phpstan/extension.neon
 
 parameters:
     level: max

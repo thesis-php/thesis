@@ -51,9 +51,12 @@ or changing the public API of a package that others use. How the generator works
 
 ### A package
 
+- Name an integration after the external project, for example `thesis/testo`. The vendor identifies Thesis
+  and the description says what the integration does. Add a suffix only to distinguish separate packages
+  for the same project.
 - `packages/<name>/` holds `package.php`, `src/`, `tests/`, `README.md`, `CHANGELOG.md` (`changelogs.md`),
   `AGENTS.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md` and optionally `skills/` and `benchmarks/`
-  (`benchmarks.md`). Without `tests/` (`phpstan-extension`, checked by `make phpstan`) the package gets
+  (`benchmarks.md`). Without `tests/` (`thesis/phpstan`, checked by `make phpstan`) the package gets
   no Testo suite and no `autoload-dev`.
 - `nestedNamespace: true` splits the package name at the first hyphen. Later words form one component name,
   so a package named `cache-in-memory` would map to `Thesis\Cache\InMemory\`.
@@ -113,7 +116,7 @@ or changing the public API of a package that others use. How the generator works
 
 - When you change the public API of a package, find its users (`grep -rl 'Thesis\\Async\\' packages/*/src`)
   and fix them in the same change. Atomic changes across packages are the reason this is a monorepo.
-- `phpstan-extension` gives the types that PHPDoc cannot express (a type per key of `all()`), knowing
+- `thesis/phpstan` gives the types that PHPDoc cannot express (a type per key of `all()`), knowing
   the functions of other packages by name and semantics. The PHPDoc stays the contract and is fixed in the package
   wherever generics can express the type. A change of a function the extension describes changes it too:
   run `make phpstan` to check the extension's `types/` fixtures.

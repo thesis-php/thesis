@@ -19,7 +19,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
 - Every composer.json is generated entirely, from typed properties of `Manifest` and `Config`: a key without
   a property does not exist, so nothing is read back from the current file. `type` (default `library`)
   and `extra` are written as given: `extra` is free-form by the design of composer, a config of a plugin
-  (phpstan/extension-installer for `packages/phpstan-extension`). Rejected: a raw array of composer.json keys
+  (phpstan/extension-installer for `packages/phpstan`). Rejected: a raw array of composer.json keys
   merged last, it bypasses the model; a library modelling composer.json (symplify/composer-json-manipulator
   is abandoned), our DTOs are that model.
 - The quality tools (PHP CS Fixer, Rector, PHPStan, composer-dependency-analyser, Infection, Tally,
@@ -78,7 +78,7 @@ Rejected: a scaffolding command, a new package is copied by hand after an existi
   of the split, the license, the level read from `phpstan.neon`, the coverage of the component of the package
   in Codecov, which `sync` writes to `.github/codecov.yaml`, and the mutation score of the module of the package
   in the Stryker Dashboard (both in `agents/tests.md`). A package without `tests/` has no coverage badge
-  and no component: 0 % of code that another tool checks (`phpstan-extension`). A package out of the job `infect`
+  and no component: 0 % of code that another tool checks (`phpstan`). A package out of the job `infect`
   (`requireFullMsi`) has no mutation badge: nothing sends its score, the badge would say `unknown`.
   Rejected: the badge of the CI of the monorepo: it is one for all the packages and says nothing of this one.
   The license badge shows MIT even before the first release and links to the split repository’s LICENSE.
@@ -187,10 +187,10 @@ Decisions:
 - A commit without the package passes the split heads of its parents to its children: a package removed and added
   again continues its history (splitsh started a new root, which could not be pushed without a force).
   A commit where `packages` is a file or a link has no packages, it does not break the splits after it.
-- A package is split by the name of its directory, renames are not followed: a renamed `packages/<name>` starts
-  a new root, which cannot fast-forward the history of the old name. So a package is renamed together with
-  a new repository: delete the old repository (`github` creates it again), do not rename it on GitHub
-  (`testo` → `testo-plugin` was rejected by the next split).
+- The split follows the directory name. A rename starts a new history or resumes the history of a previous
+  directory with that name. Renaming the repository on GitHub left the next push unable to fast-forward
+  when we renamed Testo. For an unreleased package, let `github` create a new repository and `packagist`
+  register the new name after the first push. Retire the old repository and Packagist entry separately.
 - A parent that is an ancestor of another parent is dropped and a repeated one is kept once, so a merge
   is kept only where both sides changed the package. A commit is reused when its only parent has the same tree.
 - Author, committer, encoding and message are copied byte for byte, every other header is dropped: a signature

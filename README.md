@@ -35,10 +35,10 @@ The [experimental WebAssembly build](packages/wasm/) runs Thesis tasks in the br
 | [thesis/io](packages/io) | [![Release](https://img.shields.io/github/v/release/thesis-php/io)](https://github.com/thesis-php/io/releases) | Binary buffers and non-blocking streams for PHP. |
 | [thesis/logger](packages/logger) | [![Release](https://img.shields.io/github/v/release/thesis-php/logger)](https://github.com/thesis-php/logger/releases) | A simple, non-blocking PSR-3 logger with JSON output. |
 | [thesis/net](packages/net) | [![Release](https://img.shields.io/github/v/release/thesis-php/net)](https://github.com/thesis-php/net/releases) | Non-blocking TCP, UDP and Unix sockets for PHP. |
-| [thesis/phpstan-extension](packages/phpstan-extension) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan-extension)](https://github.com/thesis-php/phpstan-extension/releases) | PHPStan support for Thesis. |
+| [thesis/phpstan](packages/phpstan) | [![Release](https://img.shields.io/github/v/release/thesis-php/phpstan)](https://github.com/thesis-php/phpstan/releases) | PHPStan support for Thesis. |
 | [thesis/process](packages/process) | [![Release](https://img.shields.io/github/v/release/thesis-php/process)](https://github.com/thesis-php/process/releases) | Group-owned Unix worker processes with signal handling and inherited IPC descriptors. |
 | [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Locates call sites and declarations. |
-| [thesis/testo-plugin](packages/testo-plugin) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo-plugin)](https://github.com/thesis-php/testo-plugin/releases) | Virtual time and randomized scheduling for Testo. |
+| [thesis/testo](packages/testo) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo)](https://github.com/thesis-php/testo/releases) | Virtual time and randomized scheduling for Testo. |
 | [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill, duration helpers and clocks. |
 
 <!-- packages:end -->

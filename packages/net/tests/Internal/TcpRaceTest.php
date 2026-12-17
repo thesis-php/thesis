@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
 use Thesis\Net\Socket;
-use Thesis\TestoPlugin\VirtualTime;
+use Thesis\Testo\VirtualTime;
 use function Thesis\Async\delay;
 use function Thesis\Async\now;
 use function Thesis\Net\thrown;
