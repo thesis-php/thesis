@@ -5,8 +5,8 @@ the types and contracts of packages for their users.
 
 - Each rule checks package sources and a second copy of the package layout under `fixtures/`. Both registrations
   use paths relative to the repository so the checks also work when PHPStan runs from a package directory.
-- `make phpstan` analyses the fixtures. Mark each expected diagnostic with its identifier in a `@phpstan-ignore`.
-  A missing diagnostic fails the analysis as an unmatched ignore.
+- `make phpstan` analyses the fixtures. Use `@phpstan-ignore identifier (reason)` to explain what each
+  diagnostic must catch. A missing diagnostic fails the analysis as an unmatched ignore.
 - Check API tags on declarations in the file's namespace, including namespace constants and traits with no user.
   File nodes let the rule inspect declarations once without traversing method bodies or relying on trait usage.
 - The local type resolver reads `@var` on individual namespace-level constant declarations in single-namespace files.

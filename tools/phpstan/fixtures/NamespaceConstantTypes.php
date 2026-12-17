@@ -17,9 +17,9 @@ function constantKeepsKeyAndValueTypes(Key $key): void
     assertType('string|null', LABELS[$key] ?? null);
     $labels = LABELS;
     $labels[$key] = 'label';
-    // @phpstan-ignore offsetAssign.dimType
+    // @phpstan-ignore offsetAssign.dimType (The map must reject keys other than DateTimeImmutable.)
     $labels[new \stdClass()] = 'label';
-    // @phpstan-ignore offsetAssign.valueType
+    // @phpstan-ignore offsetAssign.valueType (The map must reject non-string labels.)
     $labels[$key] = 1;
 }
 

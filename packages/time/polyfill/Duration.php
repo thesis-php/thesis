@@ -188,11 +188,11 @@ final readonly class Duration
         try {
             foreach ($data as $name => $value) {
                 match ($name) {
-                    /** @phpstan-ignore assign.propertyType */
+                    // @phpstan-ignore assign.propertyType (PHP checks the int type. We check the range below.)
                     'seconds' => $this->seconds = $value,
-                    /** @phpstan-ignore assign.propertyType */
+                    // @phpstan-ignore assign.propertyType (PHP checks the int type. We check the range below.)
                     'nanoseconds' => $this->nanoseconds = $value,
-                    /** @phpstan-ignore assign.propertyType */
+                    // @phpstan-ignore assign.propertyType (PHP must reject a non-boolean value.)
                     'negative' => $this->negative = $value,
                     default => throw new \Error(\sprintf('Cannot create dynamic property Time\Duration::$%s', $name)),
                 };

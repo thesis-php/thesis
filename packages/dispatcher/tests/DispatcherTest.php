@@ -277,8 +277,8 @@ final class DispatcherTest
     public function resolvesTheListenersOfAClassOnce(): void
     {
         $dispatcher = new Dispatcher([static function (Event $event) {}]);
-        /** @var class-string $class a class that is not declared: is_a() asks the autoloaders for it every time */
-        // @phpstan-ignore varTag.nativeType
+        /** @var class-string $class */
+        // @phpstan-ignore varTag.nativeType (An undeclared class makes is_a() try autoloading on every call.)
         $class = 'Thesis\Dispatcher\Fixtures\NotDeclared';
         $loads = 0;
         $autoload = static function (string $loaded) use ($class, &$loads) {

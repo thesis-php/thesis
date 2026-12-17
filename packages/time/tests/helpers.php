@@ -104,6 +104,6 @@ function loadPolyfillCopy(): string
         }
     }
 
-    /** @phpstan-ignore return.type */
+    // @phpstan-ignore return.type (The tests use the renamed copy through the same API as Duration.)
     return $copy;
 }

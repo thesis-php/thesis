@@ -68,7 +68,8 @@
 - PHPStan checks covariance of declared throws. With implicit throws enabled, a missing tag leaves the set open.
   A partial list can make PHPStan reject a valid catch. A broad tag can hide an unrelated catch.
   For subtle contracts add a caller in the package's `types/` with a valid catch and a deliberately unrelated
-  catch marked `@phpstan-ignore catch.neverThrown`. A missing diagnostic fails `make phpstan` too.
+  catch marked with a reason, e.g. `@phpstan-ignore catch.neverThrown (Only readJson decodes the body.)`.
+  A missing diagnostic fails `make phpstan` too.
 - For an unchecked exception, `reportUncheckedExceptionDeadCatch: false` only hides the diagnostic.
   In PHPStan 2.4.0 a flag set only in `catch (Cancelled)` still had type `false` after the try block when the
   call's declared throws excluded `Cancelled`. A dynamic throw type extension that included it restored `bool`.

@@ -90,7 +90,7 @@ final class Chunks extends ExclusiveReader implements BodyReader
                 throw new ReadFailed('Failed to read an iterable body chunk.', previous: $error);
             }
 
-            /** @phpstan-ignore identical.alwaysFalse */
+            // @phpstan-ignore identical.alwaysFalse (Another fiber can close the body while the generator waits.)
             if ($this->chunks === null) {
                 throw new StreamClosed('The iterable body is closed.');
             }

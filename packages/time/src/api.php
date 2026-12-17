@@ -188,7 +188,7 @@ function toNsString(Duration $duration): string
         ? (string) $duration->nanoseconds
         : \sprintf('%d%09d', $duration->seconds, $duration->nanoseconds);
 
-    /** @phpstan-ignore return.type */
+    // @phpstan-ignore return.type (The result contains only decimal digits with an optional leading minus sign.)
     return $duration->negative ? '-' . $digits : $digits;
 }
 
