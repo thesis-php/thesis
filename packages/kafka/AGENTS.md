@@ -67,6 +67,21 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   never `hrtime()` or `microtime()`: a deadline computed from another clock does not move with virtual time.
   The only wall clock is a record timestamp and `Metadata::$loadedAtMs`.
 
+### Consumer groups
+
+- Keep the member ID from both `MemberIDRequired` and a successful join. A dynamic member can close
+  while the coordinator holds its first join. A static member gets its ID on success and never sends
+  LeaveGroup. Fencing ends the old member's session.
+- The coordinator lookup and retries share the request's time budget. Invalidate only the `Once`
+  that failed. A concurrent heartbeat or commit may already have found a replacement.
+- Start heartbeats before resolving offsets. A rebalance cancels startup as well as fetching.
+  The leader tracks every subscribed topic, even when no member owns a partition of it.
+  Keep missing topics in the periodic refresh so a recreated topic can trigger a new assignment.
+- Each group consumer owns a cluster. Close its Group connections after sync because they would sit idle
+  until the next rebalance and could go half-open. Close Fetch connections after stopping the fetch loops.
+  A broker can hold a cancelled Fetch for `maxWait`, delaying the next generation on that connection.
+  Rotate the first partition per broker because a single partition can fill `maxBytes`.
+
 ### Protocol
 
 - For `LogAppendTime`, use the batch's `maxTimestamp` for every record. The broker leaves the producer's

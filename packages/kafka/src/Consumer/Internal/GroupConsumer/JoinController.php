@@ -15,76 +15,78 @@ use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
+use function Thesis\Async\delay;
+use function Thesis\Kafka\Internal\backoff;
+use function Thesis\Kafka\Internal\nowNs;
 use function Thesis\Time\toMs;
+use function Thesis\Time\toNs;
 
 /**
  * @internal
  */
-final readonly class JoinController
+final class JoinController
 {
     private const string PROTOCOL_TYPE = 'consumer';
+
+    public private(set) string $memberId = '';
 
     /**
      * @param non-empty-list<non-empty-string> $topics
      */
     public function __construct(
-        private Cluster $cluster,
-        private Coordinator $coordinator,
-        private Consumer\GroupConfig $group,
-        private array $topics,
-        private ContextLogger $logger,
-        private DataSerializer $data = new DataSerializer(),
+        private readonly Cluster $cluster,
+        private readonly Coordinator $coordinator,
+        private readonly Consumer\GroupConfig $group,
+        private readonly array $topics,
+        private readonly ContextLogger $logger,
+        private readonly DataSerializer $data = new DataSerializer(),
     ) {}
 
     /**
      * @throws Exception
      */
-    public function join(string $memberId = ''): Membership
+    public function join(?Membership $previous): Membership
     {
-        while (true) {
-            $join = $this->doJoin($memberId);
+        $deadline = nowNs() + toNs($this->group->sessionTimeout);
 
+        for ($attempt = 1;; ++$attempt) {
+            $join = $this->doJoin($previous);
             $errors = Errors::for($join);
 
-            if ($errors->has(ErrorCode::MemberIDRequired, ErrorCode::RebalanceInProgress)) {
-                $memberId = $join->memberId;
+            if ($errors->has(ErrorCode::MemberIDRequired)) {
+                $this->memberId = $join->memberId;
 
-                continue;
-            }
-
-            if ($errors->has(ErrorCode::UnknownMemberID)) {
-                $memberId = '';
-
-                continue;
+                if ($attempt === 1) {
+                    continue;
+                }
             }
 
             if (!$errors->empty()) {
-                throw new Exception\ProtocolError($errors);
+                $this->retry($errors, $attempt, $deadline);
+
+                continue;
             }
 
+            $this->memberId = $join->memberId;
+            $memberId = $join->memberId;
+            $isLeader = $join->leader === $memberId;
             $assignments = [];
+            $subscriptions = [];
 
-            if ($join->leader === $memberId && !$join->skipAssignment) {
-                $assignments = $this->balance($join);
+            if ($isLeader) {
+                [$assignments, $subscriptions] = $this->balance($join);
             }
 
             $sync = $this->doSync($join, $memberId, $assignments);
-
             $errors = Errors::for($sync);
 
-            if ($errors->has(ErrorCode::RebalanceInProgress, ErrorCode::IllegalGeneration, ErrorCode::UnknownMemberID)) {
-                if ($errors->has(ErrorCode::UnknownMemberID)) {
-                    $memberId = '';
-                }
+            if (!$errors->empty()) {
+                $this->retry($errors, $attempt, $deadline);
 
                 continue;
             }
 
-            if (!$errors->empty()) {
-                throw new Exception\ProtocolError($errors);
-            }
-
-            $isLeader = $join->leader === $memberId;
+            $this->cluster->watchedTopics = array_keys($subscriptions);
 
             // @infection-ignore-all
             $this->logger->info('joined group', [
@@ -100,25 +102,50 @@ final readonly class JoinController
                 generationId: $join->generationId,
                 protocolName: $sync->protocolName,
                 assignments: $this->decodeAssignment($sync->assignment),
+                subscriptions: $subscriptions,
             );
         }
     }
 
     /**
+     * @param positive-int $attempt
+     * @throws Exception\ProtocolError
+     */
+    private function retry(Errors $errors, int $attempt, int $deadline): void
+    {
+        if ($errors->has(ErrorCode::UnknownMemberID)) {
+            $this->memberId = '';
+        }
+
+        if (nowNs() >= $deadline || !$errors->has(
+            ErrorCode::UnknownMemberID,
+            ErrorCode::MemberIDRequired,
+            ErrorCode::RebalanceInProgress,
+            ErrorCode::IllegalGeneration,
+        )) {
+            throw new Exception\ProtocolError($errors);
+        }
+
+        delay(backoff($attempt));
+    }
+
+    /**
      * @throws Exception
      */
-    private function doJoin(string $memberId): Generated\JoinGroupResponse
+    private function doJoin(?Membership $previous): Generated\JoinGroupResponse
     {
         $protocols = [];
 
         foreach ($this->group->balancers as $balancer) {
-            $subscription = new Generated\ConsumerProtocolSubscription(
-                topics: $this->topics,
-                userData: null,
-                ownedPartitions: [],
-                generationId: -1,
-                rackId: null,
-            );
+            $owned = [];
+
+            if ($balancer->protocol() === RebalanceProtocol::Cooperative) {
+                foreach ($previous->assignments ?? [] as $tp) {
+                    $owned[$tp->topic][] = $tp->partition;
+                }
+            }
+
+            $subscription = $balancer->memberMetadata($this->topics, $owned, $previous->generationId ?? -1);
 
             $protocols[] = new Generated\JoinGroupRequest\JoinGroupRequestProtocol(
                 name: $balancer->name(),
@@ -136,7 +163,7 @@ final readonly class JoinController
             groupId: $this->group->groupId,
             sessionTimeoutMs: toMs($this->group->sessionTimeout, \RoundingMode::HalfAwayFromZero),
             rebalanceTimeoutMs: toMs($this->group->rebalanceTimeout, \RoundingMode::HalfAwayFromZero),
-            memberId: $memberId,
+            memberId: $this->memberId,
             groupInstanceId: $this->group->groupInstanceId,
             protocolType: self::PROTOCOL_TYPE,
             protocols: $protocols,
@@ -172,7 +199,10 @@ final readonly class JoinController
     }
 
     /**
-     * @return list<Generated\SyncGroupRequest\SyncGroupRequestAssignment>
+     * @return array{
+     *     list<Generated\SyncGroupRequest\SyncGroupRequestAssignment>,
+     *     array<non-empty-string, ?Cluster\Metadata\TopicMetadata>
+     * }
      * @throws Exception
      */
     private function balance(Generated\JoinGroupResponse $join): array
@@ -196,20 +226,28 @@ final readonly class JoinController
                 topics: $subscription->topics,
                 ownedPartitions: $ownedPartitions,
                 userData: $subscription->userData,
+                groupInstanceId: $member->groupInstanceId,
             );
 
-            $subscribedTopics = [
-                ...$subscribedTopics,
-                ...$subscription->topics,
-            ];
+            array_push($subscribedTopics, ...$subscription->topics);
         }
 
-        $metadata = $this->cluster->lookup($subscribedTopics);
+        if ($subscribedTopics === []) {
+            $subscribedTopics = $this->topics;
+        }
 
+        $metadata = $this->cluster->lookup($subscribedTopics, allowMissing: $this->cluster->watchedTopics !== []);
+        $subscriptions = [];
         $partitionCounts = [];
 
-        foreach ($metadata->topics as $topic => $meta) {
-            $partitionCounts[$topic] = $meta->partitions();
+        foreach ($subscribedTopics as $topic) {
+            \assert($topic !== '');
+            $subscriptions[$topic] = $metadata->topics[$topic] ?? null;
+            $partitionCounts[$topic] = \count($metadata->topics[$topic]->partitions ?? []);
+        }
+
+        if ($join->skipAssignment) {
+            return [[], $subscriptions];
         }
 
         \assert($members !== []);
@@ -247,7 +285,7 @@ final readonly class JoinController
             );
         }
 
-        return $assignments;
+        return [$assignments, $subscriptions];
     }
 
     private function balancerFor(?string $protocolName): Consumer\ClassicGroupBalancer

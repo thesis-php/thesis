@@ -74,6 +74,11 @@ final class Broker
         return $this->connection(Connection\Kind::for($request))->call(new Connection\Call($request), $reply, $limit);
     }
 
+    public function closeConnection(Connection\Kind $kind): void
+    {
+        ($this->alive[$kind->value] ?? null)?->close();
+    }
+
     public function close(): void
     {
         ++$this->generation;

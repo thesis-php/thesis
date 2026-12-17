@@ -31,9 +31,9 @@ final readonly class OffsetCommitByTopicIdTest
             $groupId = $kafka->groupId();
             $cluster = $kafka->cluster();
             Assert::false(isset($cluster->metadata()->topics[$topic]));
-            $coordinator = new Coordinator($groupId, $cluster, ContextLogger::null(), sec(5));
+            $coordinator = new Coordinator($groupId, $cluster, ContextLogger::null(), sec(5), sec(6));
             $committer = new OffsetCommitter($cluster, $coordinator, new Consumer\GroupConfig($groupId));
-            $committer->assign(new Membership('', -1, null, [$records[0]->tp()]));
+            $committer->assign(new Membership('', -1, null, [$records[0]->tp()], []));
             $committer->commitRecords($records);
 
             Assert::same($kafka->committedOffset($groupId, $topic, 0), 1);

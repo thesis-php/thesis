@@ -144,6 +144,17 @@ final class SubscriptionState
     }
 
     /**
+     * Kafka may fill maxBytes with the first partition alone. Move it behind
+     * the others so each partition gets a turn, even across topics.
+     */
+    public function rotate(TopicPartition $first): void
+    {
+        $leader = $this->leaders[$first];
+        unset($this->leaders[$first]);
+        $this->leaders[$first] = $leader;
+    }
+
+    /**
      * Partitions led by the given broker, with their current positions.
      *
      * @return TopicPartition\Map<non-negative-int>

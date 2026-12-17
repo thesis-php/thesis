@@ -9,6 +9,7 @@ use Thesis\Kafka\Consumer\GroupMember;
 use Thesis\Kafka\Consumer\RebalanceProtocol;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
+use function Thesis\Kafka\Internal\compareMembers;
 
 /**
  * @api
@@ -45,6 +46,8 @@ final readonly class RoundRobinGroupBalancer implements ClassicGroupBalancer
     #[\Override]
     public function assign(array $members, array $partitionCounts): array
     {
+        usort($members, compareMembers(...));
+
         // Seed every member with an empty assignment so members that get
         // nothing still have a key for SyncGroup.
         $result = [];
@@ -80,7 +83,6 @@ final readonly class RoundRobinGroupBalancer implements ClassicGroupBalancer
             static fn(GroupMember $member) => $member->memberId,
             $members,
         );
-        sort($memberIds);
 
         // Which topics each member subscribed to: a partition only goes to a
         // member that actually wants its topic.

@@ -12,6 +12,23 @@ use Thesis\Kafka\TopicPartition;
 final readonly class RoundRobinGroupBalancerTest
 {
     #[Test]
+    public function staticMembersComeFirstInInstanceOrder(): void
+    {
+        $assigned = new RoundRobinGroupBalancer()->assign(
+            members: [
+                new GroupMember('A', ['orders']),
+                new GroupMember('B', ['orders'], groupInstanceId: 'worker-2'),
+                new GroupMember('C', ['orders'], groupInstanceId: 'worker-1'),
+            ],
+            partitionCounts: ['orders' => 3],
+        );
+
+        Assert::same($assigned['C'][0]->partition ?? null, 0);
+        Assert::same($assigned['B'][0]->partition ?? null, 1);
+        Assert::same($assigned['A'][0]->partition ?? null, 2);
+    }
+
+    #[Test]
     public function dealsPartitionsInTurn(): void
     {
         $balancer = new RoundRobinGroupBalancer();

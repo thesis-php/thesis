@@ -292,7 +292,10 @@ See [examples/consume-manual.php](https://github.com/thesis-php/thesis/tree/main
 ### Group consumer
 
 Pass a `GroupConfig` to join a consumer group. The members of the group share the partitions,
-and the group rebalances them when members come and go.
+and the group rebalances them when members come and go. The leader also starts a rebalance when
+a subscribed topic gains partitions, disappears or comes back. It checks the latest metadata after
+each heartbeat. The client refreshes metadata every `metadataMaxAge` (5 minutes by default).
+The next generation starts fetching without waiting for the old fetch to reach `maxWait`.
 
 ```php
 use Thesis\Kafka\Consumer;
@@ -308,6 +311,13 @@ foreach ($consumer->consume() as $batch) {
 ```
 
 See [examples/consume-group.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group.php).
+
+For a static member, set `groupInstanceId` in `GroupConfig` to a name unique within the group.
+Reuse the name when the worker restarts. On close the coordinator keeps its slot until `sessionTimeout`
+expires. If another worker takes the name, the coordinator fences the old worker. Its next heartbeat
+fails and `consume()` throws `Exception\ProtocolError` with `ErrorCode::FencedInstanceID`.
+Range and round-robin assign partitions to static members in instance ID order, then to dynamic members
+in member ID order. Custom balancers receive the instance ID in `Consumer\GroupMember::$groupInstanceId`.
 
 ### Start position
 
@@ -373,17 +383,21 @@ When the task that iterates is cancelled, for example by `timeout()`, the iterat
 cancellation and the consumer stays open. The batches in the buffer stay for the next `consume()`,
 so no record is lost.
 
-`close()` stops the fetch, leaves the group and closes the connections. A running `consume()` gives no other
-batch and ends without an exception. The batches in the buffer are dropped. `close()` can be called many
-times, also before the first `consume()`. A closed consumer throws `Exception\ConsumerClosed`
-from every `consume()`.
+`close()` stops the fetch and closes the connections. A dynamic member leaves its group.
+A running `consume()` gives no other batch and ends without an exception. Buffered batches are dropped.
+You can call `close()` many times, even before the first `consume()`. A closed consumer throws
+`Exception\ConsumerClosed` from every `consume()`.
 
-A fatal error closes the consumer at once: the fetch stops, autocommit stops, a group member leaves the group,
-and the connections are closed. Fatal errors are the errors of a fetch that no retry can fix
-(see [Fetch errors](#fetch-errors)) and every failure of the group: join, sync, heartbeat, offsets.
-A request of the group that gets no answer in time, also on the last attempt, is a fatal error too:
-`Exception\RequestTimedOut`. The waiting `consume()` throws the error. When no `consume()` waits,
-the next one throws it. After that `consume()` throws `Exception\ConsumerClosed`.
+The group retries temporary coordinator failures with a backoff, including failures during discovery.
+Each heartbeat and offset fetch has `sessionTimeout` (45 seconds by default) for all attempts.
+Join and sync each get an extra `rebalanceTimeout` for the coordinator to wait for other members.
+A commit request has `requestTimeout`. If retries run out of time, the request fails with
+`Exception\RequestTimedOut`.
+
+A fatal error closes the consumer at once. The fetch and autocommit stop, a dynamic member leaves
+the group and the connections close. Fatal errors include an unrecoverable [fetch error](#fetch-errors)
+and a failed join, sync, heartbeat or offset lookup. The waiting `consume()` throws the error.
+When no `consume()` waits, the next one throws it. After that `consume()` throws `Exception\ConsumerClosed`.
 An exception of your own code inside the `foreach` does not close the consumer.
 
 A failed start of a consumer without a group is not fatal, for example when the broker is not reachable.
@@ -523,7 +537,10 @@ The consumer reacts to each error of a fetch in one of three ways.
   cannot decode (`Exception\UnsupportedCodec`, `Exception\CorruptRecordBatch`). The consumer stops reading
   all partitions, `consume()` throws the error, and the consumer is closed
   (see [Close and errors](#close-and-errors)). A partition error comes as `Exception\ProtocolError`.
-  A group consumer leaves the group. With `Client::consume()`, `join()` throws the error.
+  A dynamic member leaves the group. With `Client::consume()`, `join()` throws the error.
+
+The consumer rotates the first partition in requests to each broker so that a busy partition cannot
+use up `maxBytes` on every fetch.
 
 Each fetch has a time limit: `maxWait` of the consumer plus `requestTimeout` of the client. A connection
 that was silent for this whole time is closed, and the next attempt uses a new one.
@@ -553,7 +570,7 @@ TLS is a [`Thesis\Net\ClientTls`](https://github.com/thesis-php/net#tls). SASL s
 SCRAM-SHA-256 and SCRAM-SHA-512, and the client authenticates again before a session of the broker
 expires (KIP-368).
 
-`requestTimeout` bounds a request with its retries. A request that gets no answer in this time throws
+`requestTimeout` bounds a `Client::request()` call with its retries. A request that gets no answer in this time throws
 `Exception\RequestTimedOut`. `Client::request()` sends any request of the protocol
 (`Thesis\Kafka\Protocol\Generated`) and returns its response. The errors inside a response are not thrown.
 Use `Thesis\Kafka\Protocol\Errors::for($response)` to collect errors from the response and its nested results.

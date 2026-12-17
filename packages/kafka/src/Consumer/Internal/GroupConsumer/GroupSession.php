@@ -11,6 +11,8 @@ use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Consumer\Internal\AssignmentConsumer;
 use Thesis\Kafka\Consumer\Internal\Buffer;
 use Thesis\Kafka\Exception;
+use Thesis\Kafka\Internal\Cluster;
+use Thesis\Kafka\Internal\Connection\Kind;
 use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
@@ -21,15 +23,8 @@ use function Thesis\Async\shield;
 use function Thesis\Kafka\Internal\stopDaemon;
 
 /**
- * The lifetime of a single group generation: resolve the start offsets for the
- * assigned partitions, drive the fetch core, and heartbeat the coordinator to
- * keep the membership alive. It ends when the coordinator asks for a rebalance
- * (surfaced through a heartbeat error) or when the consumer is closed.
- *
- * The fetch puts its batches straight into the buffer of the group consumer.
- * When the heartbeat stops — for any reason — the generation ends: the fetch
- * stops, and control goes back to the join/rebalance driver. A fatal error of
- * the fetch ends the generation too.
+ * Heartbeats run while offsets are resolved and batches are fetched. A rebalance
+ * stops both operations and invalidates queued batches from this generation.
  *
  * @internal
  */
@@ -55,6 +50,7 @@ final class GroupSession
      */
     public function __construct(
         private readonly Group $clientGroup,
+        private readonly Cluster $cluster,
         private readonly AssignmentConsumer $consumer,
         private readonly Coordinator $coordinator,
         private readonly OffsetResolver $offsets,
@@ -73,21 +69,44 @@ final class GroupSession
      */
     public function run(Buffer $buffer): void
     {
-        $offsets = $this->offsets->resolve($this->membership->assignments);
-
-        // @infection-ignore-all
-        $this->logger->info('group started', [
-            'generationId' => $this->membership->generationId,
-            'memberId' => $this->membership->memberId,
-            'offsets' => array_map(
-                static fn(TopicPartition $tp) => [(string) $tp => $offsets[$tp]],
-                $this->membership->assignments,
-            ),
-        ]);
-
         $heartbeat = $this->clientGroup->daemon($this->heartbeat(...), label: 'kafka consumer heartbeat');
+        $startup = $this->clientGroup->daemon(fn() => $this->start($buffer), label: 'kafka consumer offsets');
 
         try {
+            // A group connection would sit idle until the next rebalance.
+            $this->cluster->closeConnections(Kind::Group);
+            $this->ended->await();
+        } finally {
+            $this->isLive = false;
+
+            shield(function () use ($heartbeat, $startup) {
+                stopDaemon($heartbeat);
+                stopDaemon($startup);
+                $this->consumer->stop();
+                // The broker can still hold a cancelled fetch for maxWait.
+                $this->cluster->closeConnections(Kind::Fetch);
+            });
+        }
+    }
+
+    /**
+     * @param Buffer<Delivery> $buffer
+     */
+    private function start(Buffer $buffer): void
+    {
+        try {
+            $offsets = $this->offsets->resolve($this->membership->assignments);
+
+            // @infection-ignore-all
+            $this->logger->info('group started', [
+                'generationId' => $this->membership->generationId,
+                'memberId' => $this->membership->memberId,
+                'offsets' => array_map(
+                    static fn(TopicPartition $tp) => [(string) $tp => $offsets[$tp]],
+                    $this->membership->assignments,
+                ),
+            ]);
+
             if (\count($offsets) > 0) {
                 $this->consumer->start(
                     assignments: $offsets,
@@ -97,18 +116,13 @@ final class GroupSession
                     failed: $this->end(...),
                 );
             }
-
-            // The heartbeat runs for the whole generation. The wait throws a fatal error
-            // of the heartbeat or of the fetch.
-            $this->ended->await();
-        } finally {
-            $this->isLive = false;
-
-            // The heartbeat and the fetch stop also when close() has cancelled the caller.
-            shield(function () use ($heartbeat) {
-                stopDaemon($heartbeat);
-                $this->consumer->stop();
-            });
+        } catch (Cancelled $cancelled) {
+            throw $cancelled;
+        } catch (Exception\UnknownTopic) {
+            // The assignment changed while the member was starting.
+            $this->end();
+        } catch (\Throwable $error) {
+            $this->end($error);
         }
     }
 
@@ -153,6 +167,12 @@ final class GroupSession
                 $errors = Errors::for($response);
 
                 if ($errors->empty()) {
+                    if ($this->membership->needsRebalance($this->cluster->metadata())) {
+                        $this->end();
+
+                        return;
+                    }
+
                     continue;
                 }
 

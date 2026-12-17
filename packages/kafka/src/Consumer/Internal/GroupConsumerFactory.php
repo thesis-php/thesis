@@ -52,6 +52,7 @@ final readonly class GroupConsumerFactory
             cluster: $cluster,
             logger: $logger,
             requestTimeout: $this->config->requestTimeout,
+            sessionTimeout: $group->sessionTimeout,
         );
 
         $lister = new OffsetLister(

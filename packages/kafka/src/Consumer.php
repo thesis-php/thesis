@@ -34,8 +34,8 @@ interface Consumer extends ConsumerSession
      *
      * After {@see close()} the iterable gives no other batch and ends without an exception.
      *
-     * A fatal error closes the consumer: the fetch stops, a member leaves its group, and the connections
-     * are closed. The waiting iteration throws the error, or the next one when none is waiting.
+     * A fatal error stops the fetch and closes the consumer and its connections.
+     * A dynamic member leaves the group. The waiting iteration throws the error, or the next one when none is waiting.
      * Later calls throw {@see Exception\ConsumerClosed}.
      *
      * @return iterable<non-empty-list<Consumer\Record>>

@@ -30,12 +30,6 @@ final readonly class GroupCommitTest
      */
     private const int HEARTBEAT_MS = 300;
 
-    /**
-     * A fetch that is cancelled at a rebalance still holds its connection on
-     * the broker until its wait ends. A short wait keeps the next fetch fast.
-     */
-    private const int MAX_WAIT_MS = 300;
-
     #[Test]
     public function autocommitSkipsBatchInWork(): void
     {
@@ -111,7 +105,6 @@ final readonly class GroupCommitTest
 
             $groupId = $kafka->groupId();
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
 
             // The timer does not fire in this test. Only the commits before the rejoin and at close() run.
             $first = $kafka->groupConsumer(
@@ -120,7 +113,6 @@ final readonly class GroupCommitTest
                 autocommit: true,
                 autocommitInterval: sec(60),
                 heartbeatInterval: $heartbeat,
-                maxWait: $maxWait,
             );
 
             $partition = null;
@@ -137,7 +129,7 @@ final readonly class GroupCommitTest
                     $partition = $batch[0]->partition;
 
                     // A rebalance ends the generation of this batch while it is in work.
-                    $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+                    $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
                     Assert::count($kafka->consume($second, count: 1), 1);
                 }
             }
@@ -359,13 +351,12 @@ final readonly class GroupCommitTest
 
             $groupId = $kafka->groupId();
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
 
-            $first = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $first = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $before = $kafka->consume($first, count: 2);
             Assert::same(self::partitions($before), [0, 1]);
 
-            $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $secondPartitions = self::partitions($kafka->consume($second, count: 1));
             Assert::count($secondPartitions, 1);
 
@@ -431,13 +422,12 @@ final readonly class GroupCommitTest
 
             $groupId = $kafka->groupId();
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
 
             // The first member reads offset 0 of both partitions and does not commit.
-            $first = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $first = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             Assert::same(self::partitions($kafka->consume($first, count: 2)), [0, 1]);
 
-            $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $secondPartitions = self::partitions($kafka->consume($second, count: 1));
             Assert::count($secondPartitions, 1);
 

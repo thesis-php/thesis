@@ -41,11 +41,6 @@ final class GroupConsumer implements Consumer
     private ?GroupConsumer\Membership $membership = null;
 
     /**
-     * The member id of the last generation, '' before the first join. The shutdown leaves the group with it.
-     */
-    private string $memberId = '';
-
-    /**
      * @var ?Task<void>
      */
     private ?Task $loop = null;
@@ -196,9 +191,7 @@ final class GroupConsumer implements Consumer
     private function runGenerations(): never
     {
         while (true) {
-            $membership = $this->joinController->join($this->memberId);
-            // The coordinator-assigned id is our identity across rebalances.
-            $this->memberId = $membership->memberId;
+            $membership = $this->joinController->join($this->membership);
 
             if ($this->membership !== null) {
                 $before = [];
@@ -230,6 +223,7 @@ final class GroupConsumer implements Consumer
 
             $session = new GroupConsumer\GroupSession(
                 clientGroup: $this->clientGroup,
+                cluster: $this->cluster,
                 consumer: $this->consumer,
                 coordinator: $this->coordinator,
                 offsets: $this->offsets,
@@ -314,8 +308,7 @@ final class GroupConsumer implements Consumer
      */
     private function leaveGroup(): void
     {
-        // The last generation's member id, '' if never joined.
-        $memberId = $this->memberId;
+        $memberId = $this->joinController->memberId;
 
         if ($memberId === '' || $this->group->groupInstanceId !== null) {
             return;

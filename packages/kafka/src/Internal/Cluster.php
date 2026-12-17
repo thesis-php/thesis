@@ -53,6 +53,11 @@ final class Cluster implements MetadataProvider
      */
     private int $controllerId = -1;
 
+    /**
+     * @var list<string>
+     */
+    public array $watchedTopics = [];
+
     private ?Metadata $metadata = null;
 
     /**
@@ -131,17 +136,18 @@ final class Cluster implements MetadataProvider
      *
      * @param list<string> $topics
      * @param ?Duration $timeout {@see Config::$requestTimeout} if null
+     * @param bool $allowMissing accept a deleted topic without waiting for it to appear
      * @throws ProtocolError a topic has an error that cannot be retried
      * @throws RequestTimedOut
      * @throws Exception
      */
-    public function lookup(array $topics, ?Duration $timeout = null): Metadata
+    public function lookup(array $topics, ?Duration $timeout = null, bool $allowMissing = false): Metadata
     {
         $response = $this->request(
             request: $this->createMetadataRequest($topics),
             timeout: $timeout,
             retry: new Retry\Operation(
-                static fn(Generated\MetadataResponse $response): ErrorCode => self::topicError($response, $topics),
+                static fn(Generated\MetadataResponse $response) => self::topicError($response, $topics, $allowMissing),
                 // @infection-ignore-all
                 logger: $this->logger->with([
                     'component' => 'retry',
@@ -212,6 +218,13 @@ final class Cluster implements MetadataProvider
 
             return $retry === null ? $call() : $retry->run($call);
         });
+    }
+
+    public function closeConnections(Connection\Kind $kind): void
+    {
+        foreach ($this->brokers as $broker) {
+            $broker->closeConnection($kind);
+        }
     }
 
     /**
@@ -464,7 +477,7 @@ final class Cluster implements MetadataProvider
             delay($this->config->metadataMaxAge);
 
             try {
-                $this->refreshMetadata(array_keys($this->metadata->topics ?? []));
+                $this->refreshMetadata([...$this->watchedTopics, ...array_keys($this->metadata->topics ?? [])]);
             } catch (Exception $exception) {
                 // @infection-ignore-all
                 $this->logger->warning('periodic metadata refresh failed', ['exception' => $exception]);
@@ -517,12 +530,19 @@ final class Cluster implements MetadataProvider
      *
      * @param list<string> $topics
      */
-    private static function topicError(Generated\MetadataResponse $response, array $topics): ErrorCode
-    {
+    private static function topicError(
+        Generated\MetadataResponse $response,
+        array $topics,
+        bool $allowMissing,
+    ): ErrorCode {
         $retriable = ErrorCode::None;
 
         foreach (Errors::for($response) as $error) {
             if (!$error instanceof Error\TopicError || !\in_array($error->topic, $topics, true)) {
+                continue;
+            }
+
+            if ($allowMissing && $error->code() === ErrorCode::UnknownTopicOrPartition) {
                 continue;
             }
 

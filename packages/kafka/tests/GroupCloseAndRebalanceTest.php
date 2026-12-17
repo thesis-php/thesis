@@ -27,12 +27,6 @@ final readonly class GroupCloseAndRebalanceTest
      */
     private const int HEARTBEAT_MS = 300;
 
-    /**
-     * A fetch that is cancelled at a rebalance still holds its connection on
-     * the broker until its wait ends. A short wait keeps the next fetch fast.
-     */
-    private const int MAX_WAIT_MS = 300;
-
     #[Test]
     public function closeWithFullBufferReturns(): void
     {
@@ -98,7 +92,6 @@ final readonly class GroupCloseAndRebalanceTest
 
             $groupId = $kafka->groupId();
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
             $rebalanceTimeout = sec(2);
 
             $first = $kafka->groupConsumer(
@@ -106,7 +99,6 @@ final readonly class GroupCloseAndRebalanceTest
                 $groupId,
                 rebalanceTimeout: $rebalanceTimeout,
                 heartbeatInterval: $heartbeat,
-                maxWait: $maxWait,
             );
             Assert::count($kafka->consume($first, count: 1), 1);
 
@@ -117,7 +109,6 @@ final readonly class GroupCloseAndRebalanceTest
                 $groupId,
                 rebalanceTimeout: $rebalanceTimeout,
                 heartbeatInterval: $heartbeat,
-                maxWait: $maxWait,
             );
             $secondRecords = $kafka->consume($second, count: 3);
             $secondPartitions = self::partitions($secondRecords);
@@ -155,7 +146,6 @@ final readonly class GroupCloseAndRebalanceTest
 
             $groupId = $kafka->groupId();
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
 
             /** @var list<?string> */
             $first = [];
@@ -176,7 +166,7 @@ final readonly class GroupCloseAndRebalanceTest
             };
 
             // The first member is slow, so its buffer is full when the second member joins.
-            $firstConsumer = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $firstConsumer = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $processedByFirst = static function (?string $value) use (&$first): void {
                 $first[] = $value;
             };
@@ -190,7 +180,7 @@ final readonly class GroupCloseAndRebalanceTest
                 ->until(static fn(bool $done) => $done)
             ;
 
-            $secondConsumer = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat, maxWait: $maxWait);
+            $secondConsumer = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $processedBySecond = static function (?string $value) use (&$second): void {
                 $second[] = $value;
             };
@@ -235,7 +225,6 @@ final readonly class GroupCloseAndRebalanceTest
             $groupId = $kafka->groupId();
             // The handler (3 s) is much slower than the heartbeat interval and the rebalance timeout.
             $heartbeat = ms(self::HEARTBEAT_MS);
-            $maxWait = ms(self::MAX_WAIT_MS);
             $rebalanceTimeout = ms(1500);
             /** @var Deferred<null> */
             $busy = new Deferred();
@@ -255,7 +244,6 @@ final readonly class GroupCloseAndRebalanceTest
                     $groupId,
                     rebalanceTimeout: $rebalanceTimeout,
                     heartbeatInterval: $heartbeat,
-                    maxWait: $maxWait,
                 ),
             );
 
@@ -266,7 +254,6 @@ final readonly class GroupCloseAndRebalanceTest
                 $groupId,
                 rebalanceTimeout: $rebalanceTimeout,
                 heartbeatInterval: $heartbeat,
-                maxWait: $maxWait,
             );
             Assert::count($kafka->consume($second, count: 1), 1);
 
@@ -339,7 +326,6 @@ final readonly class GroupCloseAndRebalanceTest
 
             [$proxy, $client] = $kafka->proxiedClient(requestTimeout: sec(1));
             $groupId = $kafka->groupId();
-            // Short timeouts make a JoinGroup on the silent connection end sooner.
             $rebalanceTimeout = sec(1);
             $sessionTimeout = sec(3);
             $heartbeat = ms(self::HEARTBEAT_MS);
@@ -371,8 +357,7 @@ final readonly class GroupCloseAndRebalanceTest
             ;
 
             // The second member joins directly. The first member hears of the rebalance only
-            // when its heartbeat works again. Its JoinGroup can go to the silent connection
-            // of the first join, so it may come back with a new member id.
+            // when its heartbeat works again. The new JoinGroup needs a fresh connection.
             $second = $kafka->groupConsumer(
                 $topic,
                 $groupId,
@@ -386,6 +371,7 @@ final readonly class GroupCloseAndRebalanceTest
             $both = array_first(array_filter($joins, static fn(array $members) => \count($members) === 2)) ?? [];
 
             Assert::count(array_unique($both), 2);
+            Assert::true(\in_array($joins[1][0] ?? null, $both, true));
         });
     }
 
