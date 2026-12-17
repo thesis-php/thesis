@@ -170,12 +170,13 @@ export async function prepareGuides(groups, base) {
     '---', 'layout: page', 'title: Components', '---', '',
     '<main class="component-list">', '', '<header class="vp-doc">', '', '# Components', '', '</header>', '',
     ...Object.entries(groups).flatMap(([group, members]) => [
+      '<section>', '',
       `## ${group}`, '',
       ...members.map(({ dir, title, description, icon }) =>
         `- [${componentIcon(icon).replaceAll('\n', '')} **${title}** <span>${description}</span>](${defaults[dir]})`),
-      '',
+      '', '</section>', '',
     ]),
-    '', '</main>',
+    '</main>',
     '',
   ].join('\n'));
   await writePage('/guides/', [

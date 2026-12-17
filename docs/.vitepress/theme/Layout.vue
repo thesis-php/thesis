@@ -241,46 +241,46 @@ import DefaultTheme from 'vitepress/theme';
   vertical-align: -0.22em;
 }
 
-:global(.component-list) {
-  --divider-gap: 8px;
-  max-width: 1108px;
-  margin: 0 auto;
-  padding: clamp(16px, 2vw, 24px) var(--page-gutter) 32px;
-}
-
-:global(.component-list h2) {
-  margin: 18px 0 var(--divider-gap);
-}
-
-:global(.component-list h2),
 :global(#app .VPSidebarItem.level-0 > .item > .text) {
   color: color-mix(in srgb, var(--vp-c-text-2) 70%, var(--vp-c-text-3));
   font-size: 12px;
   font-weight: 500;
 }
 
-:global(.component-list ul) {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
-  column-gap: 20px;
-  list-style: none;
+/* The scrollbar can leave less than VitePress's 320px minimum. */
+:global(body:has(.component-list)) {
+  min-width: 0;
 }
 
-:global(.component-list li) {
+:global(.component-list) {
+  max-width: 1108px;
+  margin: 0 auto;
+  padding: clamp(16px, 2vw, 24px) var(--page-gutter) 48px;
+}
+
+:global(.component-list header) {
+  margin-bottom: 24px;
+}
+
+:global(.component-list section) {
   border-top: 1px solid var(--vp-c-divider);
+  padding-block: 10px;
+}
+
+:global(.component-list h2) {
+  padding-block: 5px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 :global(.component-list li > a) {
   display: grid;
   grid-template-columns: 18px 1fr;
-  gap: 2px 8px;
-  align-content: start;
-  height: 100%;
-  padding: var(--divider-gap) 2px;
+  gap: 2px 10px;
+  padding-block: 5px;
 }
 
 :global(.component-list .component-icon) {
-  grid-row: span 2;
   width: 18px;
   height: 18px;
   margin: 3px 0 0;
@@ -291,12 +291,34 @@ import DefaultTheme from 'vitepress/theme';
   grid-column: 2;
   color: var(--vp-c-text-2);
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 :global(.component-list a:is(:hover, :focus-visible) strong) {
   color: var(--vp-c-brand-1);
-  text-decoration: underline;
+}
+
+:global(.component-list li > a:focus-visible) {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  :global(.component-list li > a) {
+    grid-template-columns: 18px 164px 1fr;
+  }
+
+  :global(.component-list a span) {
+    grid-column: 3;
+    line-height: 24px;
+  }
+}
+
+@media (min-width: 840px) {
+  :global(.component-list section) {
+    display: grid;
+    grid-template-columns: 14% 1fr;
+  }
 }
 
 .project-links {
