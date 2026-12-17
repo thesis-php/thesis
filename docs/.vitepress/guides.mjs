@@ -30,7 +30,13 @@ const twigIcon = `<g fill="currentColor" fill-rule="evenodd">
     M16 18.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0m2.8 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/>
 </g>`;
 
-const customIcons = { phpstan: phpstanIcon, testo: testoIcon, twig: twigIcon };
+const alertStackIcon = `<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 15V5a3 3 0 0 1 3-3h10"/>
+  <rect x="6" y="6" width="16" height="16" rx="3"/>
+  <path d="M14 10v4.5m0 3.5h.01"/>
+</g>`;
+
+const customIcons = { 'alert-stack': alertStackIcon, phpstan: phpstanIcon, testo: testoIcon, twig: twigIcon };
 
 export function componentIcon(name) {
   const body = customIcons[name] ?? icons.icons[name].body;

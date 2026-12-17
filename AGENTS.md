@@ -151,6 +151,7 @@ Everything runs in Docker through `make`.
 - `phpstan`: PHPStan support for Thesis.
 - `process`: Group-owned Unix worker processes with signal handling and inherited IPC descriptors. Requires: async, exceptionally, io.
 - `source-location`: Locates call sites and declarations.
+- `suppressed`: Keep the original exception and any errors raised during cleanup.
 - `testo`: Virtual time and randomized scheduling for Testo. Requires: async.
 - `time`: Time\Duration polyfill, duration helpers and clocks.
 - `twig`: Render Twig templates as buffered or streamed HTTP responses. Requires: async, http, http-server.

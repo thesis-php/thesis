@@ -50,6 +50,7 @@ jobs:
             logger
             net
             source-location
+            suppressed
             testo
             time
             twig

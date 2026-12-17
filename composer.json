@@ -119,6 +119,7 @@
         "thesis/phpstan": "0.1.x-dev",
         "thesis/process": "0.1.x-dev",
         "thesis/source-location": "0.2.x-dev",
+        "thesis/suppressed": "0.1.x-dev",
         "thesis/testo": "0.1.x-dev",
         "thesis/time": "0.4.x-dev",
         "thesis/twig": "0.1.x-dev",
@@ -131,7 +132,8 @@
                 "packages/dispatcher/src/",
                 "packages/exceptionally/src/",
                 "packages/logger/src/",
-                "packages/process/src/"
+                "packages/process/src/",
+                "packages/suppressed/src/"
             ],
             "Thesis\\Amqp\\": "packages/amqp/src/",
             "Thesis\\Async\\": "packages/async/src/",
@@ -185,7 +187,8 @@
                 "packages/dispatcher/tests/",
                 "packages/exceptionally/tests/",
                 "packages/logger/tests/",
-                "packages/process/tests/"
+                "packages/process/tests/",
+                "packages/suppressed/tests/"
             ],
             "Thesis\\Amqp\\": "packages/amqp/tests/",
             "Thesis\\Async\\": "packages/async/tests/",

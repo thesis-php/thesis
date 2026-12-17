@@ -26,6 +26,7 @@ body:
         - thesis/phpstan
         - thesis/process
         - thesis/source-location
+        - thesis/suppressed
         - thesis/testo
         - thesis/time
         - thesis/twig

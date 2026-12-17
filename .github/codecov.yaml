@@ -115,6 +115,12 @@ component_management:
         - packages/source-location/src/**
       flag_regexes:
         - '^source-location$'
+    - component_id: suppressed
+      name: thesis/suppressed
+      paths:
+        - packages/suppressed/src/**
+      flag_regexes:
+        - '^suppressed$'
     - component_id: testo
       name: thesis/testo
       paths:

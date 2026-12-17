@@ -1,0 +1,56 @@
+{
+    "name": "thesis/suppressed",
+    "description": "Keep the original exception and any errors raised during cleanup.",
+    "keywords": [
+        "php",
+        "exceptions",
+        "error-handling",
+        "suppressed-exceptions"
+    ],
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Valentin Udaltsov",
+            "email": "udaltsov.valentin@gmail.com"
+        },
+        {
+            "name": "Vadim Zanfir",
+            "email": "vadimzanfir@gmail.com"
+        },
+        {
+            "name": "Andrey Klimenko",
+            "homepage": "https://github.com/klimick"
+        },
+        {
+            "name": "Anton Rastrygin",
+            "homepage": "https://github.com/the-toster"
+        },
+        {
+            "name": "Pavel Ivanov",
+            "homepage": "https://github.com/etherlord"
+        },
+        {
+            "name": "Contributors",
+            "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/thesis-php/thesis/issues",
+        "source": "https://github.com/thesis-php/thesis/tree/main/packages/suppressed",
+        "security": "https://github.com/thesis-php/thesis/security/policy"
+    },
+    "require": {
+        "php": "^8.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "Thesis\\": "src/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}
