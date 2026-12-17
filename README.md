@@ -55,9 +55,10 @@ and arm64. It publishes the numbered images (`8.2` through `8.6`) for amd64 only
 where CI runs `make test-alone`. On arm64, build the version you need locally
 with, for example, `PHP_VERSION=8.2 make build`.
 
-Images are refreshed when the Dockerfile changes on `main`, every Monday and on
-manual runs. Run `make pull` to pick up a weekly refresh or `make build` to rebuild
-locally. Running Compose directly uses the moving `dev` or PHP minor version tag.
+The workflow rebuilds the images on pushes to `main` that change any file under
+`docker/` or the workflow itself (`.github/workflows/php.yaml`). It also runs every
+Monday and on demand. Run `make pull` to get the latest images or `make build` to
+rebuild locally. Running Compose directly uses the moving `dev` or PHP minor version tag.
 
 ```shell
 make i                 # install dependencies

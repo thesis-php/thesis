@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - docker/php/Dockerfile
-      - docker/php/smoke.sh
+      - docker/**
+      - .github/workflows/php.yaml
   schedule:
     # Refresh PHP patch releases, Composer and Debian packages every Monday.
     - cron: '23 3 * * 1'
