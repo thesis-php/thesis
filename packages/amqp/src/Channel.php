@@ -69,6 +69,7 @@ use Thesis\Async\Lock;
 use Thesis\Async\Mutex;
 use Thesis\Async\ScopedValue;
 use Thesis\Io\Buffer;
+use Thesis\Suppressed;
 use function Thesis\Amqp\Internal\properties;
 use function Thesis\Async\shield;
 
@@ -585,6 +586,7 @@ final class Channel
     /**
      * Selects transaction mode if needed, runs $fn and commits when it returns.
      * If $fn throws, including on cancellation, attempts rollback and rethrows the original exception.
+     * Pass that exception to {@see Suppressed::all()} to read a rollback failure.
      *
      * @template T
      * @param callable(self): T $fn
@@ -632,8 +634,8 @@ final class Channel
                 try {
                     // Shielded: a cancelled $fn must not leave its publishes to the next commit.
                     shield($this->txRollback(...));
-                } catch (AmqpException) {
-                    // The channel is closed meanwhile, and the transaction with it: $exception is what matters.
+                } catch (AmqpException $rollbackError) {
+                    Suppressed::add($exception, $rollbackError);
                 }
             }
 

@@ -6,6 +6,7 @@ namespace Thesis\Async;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\Suppressed;
 use function Thesis\Async\Tests\thrown;
 
 #[Test]
@@ -32,7 +33,7 @@ final class SuppressedTest
         };
 
         Assert::true(thrown(static fn() => async($body)) === $first);
-        Assert::same(suppressed($first), [$awaited, $last]);
+        Assert::same(Suppressed::all($first), [$awaited, $last]);
     }
 
     public function cancelledCallerKeepsTheNestedFailureInCompletionOrder(): void
@@ -50,7 +51,7 @@ final class SuppressedTest
         };
 
         Assert::true(thrown(static fn() => async($run)) === $first);
-        Assert::same(suppressed($first), [$second]);
+        Assert::same(Suppressed::all($first), [$second]);
     }
 
     public function bodyFailureKeepsUnhandledChildrenAndTheirFailures(): void
@@ -85,9 +86,9 @@ final class SuppressedTest
 
         $caught = thrown(static fn() => async($run));
         Assert::same($caught, $body);
-        Assert::same(suppressed($caught), [$child]);
-        Assert::same(suppressed($child), [$grandchild]);
-        Assert::same(suppressed($grandchild), []);
+        Assert::same(Suppressed::all($caught), [$child]);
+        Assert::same(Suppressed::all($child), [$grandchild]);
+        Assert::same(Suppressed::all($grandchild), []);
     }
 
     public function successfulBodyReportsChildrenInCompletionOrder(): void
@@ -119,7 +120,7 @@ final class SuppressedTest
         }));
 
         Assert::same($caught, $first);
-        Assert::same(suppressed($caught), [$second, $third]);
+        Assert::same(Suppressed::all($caught), [$second, $third]);
     }
 
     public function nestedTasksKeepBothDirectLinksBetweenSharedErrors(): void
@@ -146,7 +147,7 @@ final class SuppressedTest
         }));
 
         Assert::same($caught, $outer);
-        Assert::same(suppressed($caught), [$inner]);
-        Assert::same(suppressed($inner), [$outer]);
+        Assert::same(Suppressed::all($caught), [$inner]);
+        Assert::same(Suppressed::all($inner), [$outer]);
     }
 }

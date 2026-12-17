@@ -17,6 +17,7 @@ return new Manifest(
         new Dependency('psr/log', '^3.0'),
         new Dependency('thesis/async'),
         new Dependency('thesis/io'),
+        new Dependency('thesis/suppressed', purpose: 'Includes secondary failures in exception context.'),
         new Dependency('thesis/time'),
     ],
     requireDev: [

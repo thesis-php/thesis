@@ -37,12 +37,14 @@ use Thesis\Amqp\Internal\Protocol\QueueDeclare;
 use Thesis\Amqp\Internal\Protocol\QueueDeclareOk;
 use Thesis\Amqp\Internal\Protocol\TxCommit;
 use Thesis\Amqp\Internal\Protocol\TxCommitOk;
+use Thesis\Amqp\Internal\Protocol\TxRollback;
 use Thesis\Amqp\Internal\Protocol\TxSelect;
 use Thesis\Amqp\Internal\Protocol\TxSelectOk;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Io\Buffer;
+use Thesis\Suppressed;
 use function Thesis\Amqp\Internal\properties;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -463,6 +465,28 @@ final class ChannelTest
             Assert::same($id, 1);
             Assert::same($channel->id, 1);
             $peer->socket->close();
+        });
+    }
+
+    public function attachesTheRollbackFailureToTheCallbackError(): void
+    {
+        self::withChannel(static function (Group $group, Channel $channel, FakePeer $peer, int $id) {
+            $broker = $group->task(static function () use ($peer, $id) {
+                $peer->expect(TxSelect::class);
+                $peer->send($id, new TxSelectOk());
+                $peer->expect(TxRollback::class);
+                $peer->send($id, new ChannelClose(ReplyCode::PreconditionFailed->value, 'ROLLBACK FAILED', 90, 30));
+                $peer->expect(ChannelCloseOk::class);
+            });
+
+            $error = new \RuntimeException();
+            $caught = thrown(static fn() => $channel->transactional(static fn() => throw $error));
+
+            Assert::same($caught, $error);
+            $rollback = array_first(Suppressed::all($caught));
+            Assert::instanceOf($rollback, ChannelClosed::class);
+            Assert::same($rollback->replyCode, ReplyCode::PreconditionFailed);
+            $broker->await();
         });
     }
 

@@ -65,7 +65,7 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 - Run a group to completion with `async()`, start children with `Group::task()` and suspend them with `delay()`.
   Check for completion without waiting with `Task::$isDone`.
   An interrupted caller cancels and joins the group. A further interruption can end cleanup early. Waiting from {main} also advances timers and I/O.
-- Read additional unhandled task failures with `suppressed()`.
+- Read additional unhandled task failures with `Thesis\Suppressed::all($error)`.
 - Cancel a task and its descendants with `Task::cancel()`. Delays, waits and attempts to start children of a cancelled task observe the request.
   `TaskCancelled` requires the original `Cancelled` as its cause.
 - Protect waits during asynchronous cleanup with `shield()`. Pass `timeout:` to give cleanup its own deadline.

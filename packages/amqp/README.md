@@ -169,8 +169,9 @@ if it throws. Calls on the same channel run one transaction at a time. Other cal
 acknowledgements and transaction control wait for the callback and its commit or rollback. Tasks started by the
 callback inherit its transaction: join them inside the callback to include their work. Nesting `transactional()`
 on the same channel throws `LogicException`.
-If the callback throws, the caller receives the same exception even if rollback fails because the channel
-has closed. Catch `AmqpException` for broker or connection failures during the transaction.
+If the callback throws, the caller receives the same exception. If rollback also fails, read the rollback error
+with [`Thesis\Suppressed::all($error)`](https://thesis-php.dev/suppressed/#reading-failures).
+Catch `AmqpException` for broker or connection failures during the transaction.
 
 Concurrent calls to `confirmSelect()` or `txSelect()` for the same mode share one broker acknowledgement.
 Once the broker accepts a mode, a caller asking for the other gets a local `LogicException`. The channel stays open.

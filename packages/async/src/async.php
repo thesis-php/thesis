@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Thesis\Async;
 
 use Thesis\Async\Internal\Suspension;
+use Thesis\Suppressed;
 use Time\Duration;
 use Time\TimeException;
 use const Thesis\Async\Internal\LOOP;
-use const Thesis\Async\Internal\SUPPRESSED;
 
 /**
  * Runs the body with its own group and returns its result after the group finishes.
  * A failure cancels the group's remaining work. The caller can catch the error and continue.
+ * Pass the error to {@see Suppressed::all()} to read any additional failures.
  *
  * @api
  * @template T
@@ -195,15 +196,4 @@ function timeoutOr(Duration $limit, callable $body, mixed $default = null, ?stri
         onExpiry: static fn() => $default,
         label: $label,
     );
-}
-
-/**
- * Other unhandled failures attached directly to this error, in completion order.
- *
- * @api
- * @return list<\Throwable>
- */
-function suppressed(\Throwable $error): array
-{
-    return array_values(SUPPRESSED[$error] ?? []);
 }

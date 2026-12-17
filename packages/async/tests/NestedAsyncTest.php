@@ -7,6 +7,7 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Suppressed;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\sec;
 use const Thesis\Time\ZERO_DURATION;
@@ -188,7 +189,7 @@ final class NestedAsyncTest
 
             $caught = thrown(static fn() => shield($child->await(...)));
             Assert::same($caught, $bodyError);
-            Assert::same(suppressed($caught), [$releaseError]);
+            Assert::same(Suppressed::all($caught), [$releaseError]);
         };
 
         Assert::same(thrown(static fn() => async($run)), $bodyError);
@@ -251,7 +252,7 @@ final class NestedAsyncTest
         }));
 
         Assert::same($caught, $childError);
-        Assert::same(suppressed($caught), [$releaseError]);
+        Assert::same(Suppressed::all($caught), [$releaseError]);
     }
 
     public function discardedResultCanRethrowItsOwnersCancellation(): void
@@ -565,7 +566,7 @@ final class NestedAsyncTest
         };
 
         Assert::same(thrown(static fn() => async($body)), $failure);
-        Assert::instanceOf(array_first(suppressed($failure)), \LogicException::class);
+        Assert::instanceOf(array_first(Suppressed::all($failure)), \LogicException::class);
     }
 
     public function unawaitedDaemonFailureInterruptsTheOwner(): void

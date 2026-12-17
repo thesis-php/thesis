@@ -98,7 +98,7 @@ A shielded wait can observe the child’s exception, and the group still fails.
 The parent's own exception takes precedence. Otherwise, the first child to finish with an error determines the failure.
 The caller can catch it around `async()`, `timeout()` or `timeoutOr()` and continue.
 
-Use `suppressed($error)` to get the other failures attached to the exception.
+Use `Thesis\Suppressed::all($error)` to get the other failures attached to the exception.
 It returns a list in completion order, or an empty list for an error with no additional failures.
 A nested task's error can have its own suppressed failures. When walking them recursively, track visited
 exceptions by identity: rethrowing the same objects in different tasks can form a cycle.
@@ -206,7 +206,7 @@ On success, `$value` holds the returned value and `$error` is null. On failure, 
 Caller cancellation interrupts the operation.
 
 `race()` returns the first successful value after cancelling and joining the remaining tasks. If every task fails,
-it throws the first failure in completion order. Use `suppressed()` on that exception to read the other failures.
+it throws the first failure in completion order. Use `Thesis\Suppressed::all($error)` to read the other failures.
 Pass at least one task to `race()`.
 
 `some($count, $tasks)` returns the first `$count` successes in completion order, preserving their keys.

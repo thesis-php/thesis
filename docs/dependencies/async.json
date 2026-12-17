@@ -1,4 +1,5 @@
 {
     "thesis/source-location": "Records where tasks were created and suspended.",
+    "thesis/suppressed": "Keeps additional task failures with the primary exception.",
     "thesis/time": "Measures elapsed time and schedules timers."
 }

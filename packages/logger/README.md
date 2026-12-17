@@ -103,6 +103,37 @@ the first 32 context entries and skips keys longer than 128 bytes, keys starting
 It truncates text to 1024 bytes. A non-scalar exception message appears as its type. Unset file and line fields
 become `''` and `0`.
 
+## Suppressed exceptions
+
+If a transaction and its rollback both fail, use
+[Thesis Suppressed](https://thesis-php.dev/suppressed/#attaching-failures) to attach the rollback error.
+Log the original exception.
+
+```php
+use Thesis\Suppressed;
+
+$error = new \DomainException('Duplicate order');
+Suppressed::add($error, new \RuntimeException('Rollback failed'));
+$logger->error('Transaction failed', ['exception' => $error]);
+```
+
+The JSON record contains this `context.exception` object.
+
+```json
+{
+  "type": "DomainException", "message": "Duplicate order",
+  "file": "/workspace/order.php", "line": 14,
+  "suppressed": [
+    {
+      "type": "RuntimeException", "message": "Rollback failed",
+      "file": "/workspace/order.php", "line": 15
+    }
+  ]
+}
+```
+
+Both formatters include the first 32 direct failures in the order you attached them and omit `suppressed` when empty.
+
 ## Errors and fibers
 
 Use a [PSR-3](https://www.php-fig.org/psr/psr-3/#11-basics) level for both `minLevel` and `log()`. An unknown level throws

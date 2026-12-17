@@ -41,6 +41,7 @@ return new Manifest(
         new Dependency('thesis/exceptionally'),
         new Dependency('thesis/http'),
         new Dependency('thesis/net'),
+        new Dependency('thesis/suppressed', purpose: 'Keeps errors raised while sending an error response.'),
         new Dependency('thesis/time', '^0.4.1'),
         new Dependency('thesis/io'),
     ],

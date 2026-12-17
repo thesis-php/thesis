@@ -53,6 +53,7 @@
         "php": "^8.6",
         "thesis/dispatcher": "^0.4",
         "thesis/source-location": "^0.2",
+        "thesis/suppressed": "^0.1",
         "thesis/time": "^0.4.1"
     },
     "suggest": {

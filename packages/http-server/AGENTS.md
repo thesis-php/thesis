@@ -180,6 +180,7 @@ and reader in `Body\Internal`. Cache entries, byte ranges and preconditions belo
   when the status has no known reason phrase. Both formats expose only the status and its reason phrase.
   The router owns Allow. Error handlers format responses before the final head. If formatting a 500 fails,
   preserve the original failure for ConnectionHandlingFailed and attempt an empty 500 only before writing starts.
+  Attach formatting, write and body cleanup errors to that failure with `Thesis\Suppressed`. Propagate cancellation.
 - Match a requirement against its parameter value. Wrapping fragments together in capturing groups
   changes numbered backreferences and can mistake user-named captures for route parameters.
   Compound segments can share one expression when each parameter is unconstrained or repeats one

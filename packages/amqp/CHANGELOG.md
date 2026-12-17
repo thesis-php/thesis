@@ -11,6 +11,10 @@ The package moved to the [Thesis monorepo](https://github.com/thesis-php/thesis)
 on [thesis/async](https://github.com/thesis-php/async), [thesis/io](https://github.com/thesis-php/io)
 and [thesis/net](https://github.com/thesis-php/net): the API of 1.x is gone, see `README.md`.
 
+### Added
+
+- `Channel::transactional()` attaches a failed rollback to the original exception with `Thesis\Suppressed`.
+
 ### Changed
 
 - **BC break:** The package now requires 64-bit PHP 8.6+.

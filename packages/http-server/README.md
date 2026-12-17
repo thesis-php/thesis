@@ -528,6 +528,8 @@ For a failure event it includes the original error too. Cancellation still propa
 
 Request events begin once the server has parsed the head. A malformed request head never starts an exchange. A handler exception followed by a successful 500 write produces
 both a finished request and a server error. A handler that returns a 500 produces only the normal request events.
+If preparing or sending the 500 response also fails, a `ConnectionHandlingFailed` subscriber can read those errors
+with [`Thesis\Suppressed::all($event->error)`](https://thesis-php.dev/suppressed/#reading-failures).
 The server dispatches `RequestEnded` directly when processing leaves the exchange, including on cancellation.
 Read `$event->response?->headers` for application response headers. The writer has already taken the body.
 If a write fails, `$event->isResponseWritten` is false even when `$event->response` holds a response.

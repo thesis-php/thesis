@@ -56,6 +56,7 @@
         "thesis/logger": "dev-main",
         "thesis/net": "dev-main",
         "thesis/source-location": "dev-main",
+        "thesis/suppressed": "dev-main",
         "thesis/time": "dev-main"
     },
     "require-dev": {

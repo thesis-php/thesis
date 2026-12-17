@@ -11,10 +11,15 @@ use Psr\Log\LogLevel;
  *
  * @api
  * @see https://www.php-fig.org/psr/psr-3/#1-specification
- * @phpstan-type NormalizedContext array<
- *     array-key,
- *     scalar|null|array{type: string, message: string, file: string, line: int}
- * >
+ * @phpstan-type ExceptionDetails array{type: string, message: string, file: string, line: int}
+ * @phpstan-type NormalizedException array{
+ *     type: string,
+ *     message: string,
+ *     file: string,
+ *     line: int,
+ *     suppressed?: non-empty-list<ExceptionDetails>
+ * }
+ * @phpstan-type NormalizedContext array<array-key, scalar|null|NormalizedException>
  */
 final readonly class Record
 {

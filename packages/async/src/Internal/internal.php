@@ -8,6 +8,7 @@ use Thesis\Async\Cancelled;
 use Thesis\Async\Group;
 use Thesis\Async\ScopedValue;
 use Thesis\Async\TaskCancelled;
+use Thesis\Suppressed;
 use function Thesis\Async\async;
 use function Thesis\Async\shield;
 
@@ -60,28 +61,6 @@ function scope(): Task|Loop
     $task?->throwIfCancelledUnlessShielded();
 
     return $task ?? LOOP;
-}
-
-/**
- * @internal
- * @var \WeakMap<\Throwable, array<int, \Throwable>> in the order of addition
- */
-const SUPPRESSED = new \WeakMap();
-
-/**
- * @internal
- */
-function combineFailures(?\Throwable $primary, \Throwable $next): \Throwable
-{
-    if ($primary === null || $next === $primary) {
-        return $next;
-    }
-
-    $errors = SUPPRESSED;
-    $errors[$primary] ??= [];
-    $errors[$primary][spl_object_id($next)] = $next;
-
-    return $primary;
 }
 
 /**
@@ -187,7 +166,7 @@ function some(string $function, int $count, array $tasks): array
                         throw $error;
                     }
 
-                    $failure = combineFailures($failure, $error);
+                    $failure = Suppressed::combine($failure, $error);
 
                     if (--$possibleSuccesses < $count) {
                         throw $failure;

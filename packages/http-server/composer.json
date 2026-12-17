@@ -63,6 +63,7 @@
         "thesis/http": "^0.1",
         "thesis/io": "^0.1",
         "thesis/net": "^0.1",
+        "thesis/suppressed": "^0.1",
         "thesis/time": "^0.4.1"
     },
     "autoload": {

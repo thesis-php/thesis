@@ -18,6 +18,7 @@ return new Manifest(
         new Dependency('thesis/async'),
         new Dependency('thesis/io', purpose: 'Reads and writes AMQP frames.'),
         new Dependency('thesis/net', purpose: 'Connects to the broker over TCP or TLS.'),
+        new Dependency('thesis/suppressed', purpose: 'Attaches rollback failures to the callback exception.'),
         new Dependency('thesis/time'),
     ],
     requireDev: [

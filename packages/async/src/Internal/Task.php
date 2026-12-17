@@ -11,6 +11,7 @@ use Thesis\Async\Settled;
 use Thesis\Async\Task as TaskI;
 use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
+use Thesis\Suppressed;
 use Time\Duration;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -278,7 +279,7 @@ final class Task implements TaskI, Group
             return;
         }
 
-        $this->error = combineFailures($this->error, $error);
+        $this->error = Suppressed::combine($this->error, $error);
         $this->reportFailure();
     }
 

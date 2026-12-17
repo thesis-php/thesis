@@ -70,6 +70,9 @@ composer require thesis/async
 If a task started with `$group->task()` or `$group->daemon()` fails, the group cancels its owner and the other
 children. This happens even if the owner is already waiting in `await()`. That wait can throw `Cancelled`.
 After cleanup, `async()` throws the original failure unless the owner's own body threw another error.
+If several tasks fail, pass that exception to
+[`Thesis\Suppressed::all($error)`](https://thesis-php.dev/suppressed/#reading-failures)
+to read the other child failures in completion order.
 
 To recover from a failure while other work continues, catch it around a nested `async()`, `timeout()` or `timeoutOr()`.
 Here a failed recommendations request leaves the order running.

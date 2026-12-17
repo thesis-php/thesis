@@ -6,6 +6,7 @@ namespace Thesis\Async;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\Suppressed;
 use function Thesis\Async\Tests\thrown;
 
 #[Test]
@@ -73,7 +74,7 @@ final class ScopedValueTest
 
         $failure = thrown(static fn() => async($run));
         Assert::true($failure === $body);
-        Assert::same(suppressed($failure), [$cleanup]);
+        Assert::same(Suppressed::all($failure), [$cleanup]);
     }
 
     public function virtualTimeRunsWithTheCallersBindings(): void

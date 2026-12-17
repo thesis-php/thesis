@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Async;
 
+use Thesis\Suppressed;
+
 /**
  * Runs the tasks concurrently and returns their results in input order.
  * The first failure cancels the remaining tasks and waits for their cleanup.
@@ -70,7 +72,7 @@ function allSettled(array $tasks): array
  * Cancels and joins the remaining tasks. For example, wait for two replicas out of three.
  *
  * If $count successes become impossible, cancels and joins the remaining tasks and rethrows
- * the first failure. Pass it to `suppressed()` for other failures, including failures during cancellation.
+ * the first failure. Pass it to {@see Suppressed::all()} for other failures, including those during cancellation.
  * On success, failures are discarded.
  *
  * @api
@@ -91,7 +93,7 @@ function some(int $count, array $tasks): array
 
 /**
  * Returns the first success after cancelling and joining the remaining tasks.
- * If every task fails, throws the first failure with the rest available through suppressed().
+ * If every task fails, throws the first failure with the rest available through {@see Suppressed::all()}.
  *
  * @api
  * @template T

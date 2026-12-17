@@ -59,6 +59,9 @@
 - Use `finally` for cleanup. Catch the failures the operation handles. Catch `\Throwable` when cleanup,
   supervision or reporting needs every failure. Preserve cancellation through cleanup. Never turn cancellation
   into a retryable I/O failure. `TimedOut`, `TaskCancelled` and `OnceCancelled` describe distinct outcomes.
+- When cleanup fails and the caller must receive the original exception, attach the cleanup error with
+  `Thesis\Suppressed::add()` before rethrowing. Use `Thesis\Suppressed::combine()` to keep the first failure
+  while collecting several. Leave `previous` for the cause of an exception.
 
 ## Checks and decisions
 

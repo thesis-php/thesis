@@ -86,6 +86,11 @@ When `$primary` is null, `combine()` returns `$next`. Otherwise it attaches `$ne
 It returns an empty list when there are none. Each failure can have its own suppressed exceptions.
 If you follow the links recursively, track the objects you have visited to avoid cycles.
 
+## Logging failures
+
+[Thesis Logger](https://thesis-php.dev/logger/#suppressed-exceptions) includes suppressed failures
+when you log the original exception.
+
 ## Exception lifetime
 
 `Suppressed` stores failures in a [`WeakMap`](https://www.php.net/WeakMap). The map holds a weak reference to the

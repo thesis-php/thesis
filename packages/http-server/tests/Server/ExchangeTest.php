@@ -27,6 +27,8 @@ use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StringReader;
+use Thesis\Io\WriteFailed;
+use Thesis\Suppressed;
 use function Thesis\Http\serverContext;
 use function Thesis\Http\thrown;
 use function Thesis\Http\withoutResponseDate;
@@ -478,40 +480,58 @@ final class ExchangeTest
         }
     }
 
-    public function reportsACompletedErrorWriteWhenBodyCleanupFails(): void
+    public function attachesErrorHandlerAndFallbackWriteFailuresInOrder(): void
+    {
+        $write = new WriteFailed('Write failed.');
+        $output = new RecordingWriter(failure: $write);
+        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $connection = new Connection($input, $output, new Config('/test.sock'));
+        $error = new \RuntimeException('Handler failed.');
+        $render = new \RuntimeException('Rendering failed.');
+        $context = new Context(new CallbackErrorHandler(static fn() => throw $render), new Dispatcher());
+
+        Assert::same(thrown(static fn() => $connection->run($context, static fn() => throw $error)), $error);
+        Assert::true(Suppressed::all($error) === [$render, $write]);
+    }
+
+    #[DataSet([false])]
+    #[DataSet([true])]
+    public function preservesTheErrorWriteOutcomeWhenBodyCleanupFails(bool $writeFails): void
     {
         $outcomes = [];
         $onEnd = static function (Event\RequestEnded $event) use (&$outcomes) {
             $outcomes[] = $event->isResponseWritten;
         };
-        $output = new RecordingWriter();
+        $write = $writeFails ? new WriteFailed('Write failed.') : null;
+        $output = new RecordingWriter(failure: $write);
         $connection = new Connection(
             input: new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\n"),
             output: $output,
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
         );
-        $errorHandler = new class implements ErrorHandler {
-            public function handleError(int $status, Request $request): Response
-            {
-                $body = new Chunks(static function () {
-                    try {
-                        yield 'body';
-                    } finally {
-                        throw new \RuntimeException('Cleanup failed.');
-                    }
-                });
-                $body->read(1);
-
-                return new Response($status, body: $body);
+        $cleanup = new \RuntimeException('Cleanup failed.');
+        $body = new Chunks(static function () use ($cleanup) {
+            try {
+                yield 'body';
+            } finally {
+                throw $cleanup;
             }
-        };
+        });
+        $body->read(1);
+        $errorHandler = new CallbackErrorHandler(static fn(int $status) => new Response($status, body: $body));
         $context = new Context($errorHandler, new Dispatcher());
         $error = new \RuntimeException('Handler failed.');
         Assert::same(thrown(static fn() => $connection->run($context, static fn() => throw $error)), $error);
 
-        Assert::string($output->bytes)->startsWith('HTTP/1.1 500 ');
-        Assert::same($outcomes, [true]);
+        Assert::same($outcomes, [!$writeFails]);
+
+        if ($write === null) {
+            Assert::string($output->bytes)->startsWith('HTTP/1.1 500 ');
+            Assert::true(Suppressed::all($error) === [$cleanup]);
+        } else {
+            Assert::true(Suppressed::all($error) === [$write, $cleanup]);
+        }
     }
 
     public function closesTheResponseBodyEvenWhenTheRequestIsHead(): void

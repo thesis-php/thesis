@@ -28,6 +28,7 @@ use Thesis\Http\Status;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
+use Thesis\Suppressed;
 use function Thesis\Async\now;
 use const Thesis\Http\EMPTY_BODY;
 
@@ -331,20 +332,13 @@ final class Exchange
         }
 
         $this->continue?->commit();
-
-        try {
-            $this->status = Status::INTERNAL_SERVER_ERROR;
-            $this->writeServerError($request, $errorHandler);
-        } catch (Cancelled $cancelled) {
-            throw $cancelled;
-        } catch (\Throwable) {
-            // Keep the handler failure available to the caller even if the peer cannot receive the error.
-        }
+        $this->status = Status::INTERNAL_SERVER_ERROR;
+        $this->writeServerError($request, $errorHandler, $error);
 
         throw $error;
     }
 
-    private function writeServerError(Request $request, ErrorHandler $errorHandler): void
+    private function writeServerError(Request $request, ErrorHandler $errorHandler, \Throwable $failure): void
     {
         $body = null;
 
@@ -353,9 +347,8 @@ final class Exchange
                 $response = $errorHandler->handleError(Status::INTERNAL_SERVER_ERROR, $request);
                 $body = $response->takeBody();
                 [$reply, $bytes] = $this->output->encodeHead($response, $body, $this->head, isPersistent: false);
-            } catch (Cancelled $error) {
-                throw $error;
-            } catch (\Throwable) {
+            } catch (\Throwable $error) {
+                self::recordResponseFailure($failure, $error);
                 $this->writeError(Status::INTERNAL_SERVER_ERROR);
 
                 return;
@@ -365,9 +358,24 @@ final class Exchange
             $this->status = $response->status;
             $this->output->writeResponse($body, $reply, $bytes);
             $this->isResponseWritten = true;
+        } catch (\Throwable $error) {
+            self::recordResponseFailure($failure, $error);
         } finally {
-            $body?->close();
+            try {
+                $body?->close();
+            } catch (\Throwable $error) {
+                self::recordResponseFailure($failure, $error);
+            }
         }
+    }
+
+    private static function recordResponseFailure(\Throwable $failure, \Throwable $error): void
+    {
+        if ($error instanceof Cancelled) {
+            throw $error;
+        }
+
+        Suppressed::add($failure, $error);
     }
 
     /**

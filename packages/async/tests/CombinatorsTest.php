@@ -7,6 +7,7 @@ namespace Thesis\Async;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Suppressed;
 use function Thesis\Async\Tests\thrown;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
@@ -149,7 +150,7 @@ final class CombinatorsTest
         ]));
 
         Assert::same($caught, $early);
-        Assert::same(suppressed($caught), [$late]);
+        Assert::same(Suppressed::all($caught), [$late]);
     }
 
     public function quorumDecidesWhetherToKeepALosersCleanupFailure(): void
@@ -167,7 +168,7 @@ final class CombinatorsTest
 
         $failure = new \DomainException();
         Assert::same(thrown(static fn() => some(2, [$slow, static fn() => throw $failure])), $failure);
-        Assert::same(suppressed($failure), [$cleanup]);
+        Assert::same(Suppressed::all($failure), [$cleanup]);
     }
 
     public function deadlineDuringRaceKeepsCleanupFailuresWithoutAWinner(): void

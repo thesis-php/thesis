@@ -36,7 +36,8 @@ The API and the guarantees are in `README.md`.
 - `noWait` is always false: without a reply an error of the broker cannot be attributed to its call.
 - Calls whose effect outlives a cancelled caller run under `shield()`: channel open, `consume()` (a consumer
   nobody reads), `get()` (a delivery nobody acks), `confirmSelect()`/`txSelect()` (a mode the channel does not know
-  of) and the rollback of `transactional()`. A failed rollback does not replace the exception of the callable.
+  of) and the rollback of `transactional()`. Attach a failed rollback to the callback exception with
+  `Thesis\Suppressed::add()` and rethrow the callback exception.
   An expired async timeout waits for the shielded call to finish and then throws `TimedOut`.
 - Heartbeats cost no clock read per frame: the reader and the writer set flags, a daemon checks them every half
   of the interval. 4 silent halves (2 intervals) close the connection, as RabbitMQ does on its side.

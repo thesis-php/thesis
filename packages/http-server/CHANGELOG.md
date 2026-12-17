@@ -44,6 +44,9 @@ Install `thesis/http-server` to use the server.
 
 ### Added
 
+- Read failures while preparing or sending a 500 response with `Thesis\Suppressed::all($event->error)`
+  in a `ConnectionHandlingFailed` subscriber.
+
 - Read or iterate over `$request->body` (`Server\RequestBody`) once. Check `isClaimed` to see if it is still available.
   Use `takeReader()` for the decoded stream, `drain()` to discard the payload or `trailers()` for final fields.
 

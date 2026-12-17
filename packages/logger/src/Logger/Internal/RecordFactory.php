@@ -6,16 +6,20 @@ namespace Thesis\Logger\Internal;
 
 use Psr\Log\LogLevel;
 use Thesis\Logger\Record;
+use Thesis\Suppressed;
 
 /**
  * Builds a record with normalized PSR-3 context, including an exception under the `exception` key.
  *
  * @internal
  * @see https://www.php-fig.org/psr/psr-3/#13-context
+ * @phpstan-import-type ExceptionDetails from Record
+ * @phpstan-import-type NormalizedException from Record
  */
 final class RecordFactory
 {
     private const int MAX_FIELDS = 32;
+    private const int MAX_SUPPRESSED = 32;
     private const int MAX_KEY_BYTES = 128;
     private const int MAX_TEXT_BYTES = 1024;
 
@@ -58,7 +62,7 @@ final class RecordFactory
     }
 
     /**
-     * @return scalar|null|array{type: string, message: string, file: string, line: int}
+     * @return scalar|null|NormalizedException
      */
     private static function field(int|string $key, mixed $value): null|int|float|bool|string|array
     {
@@ -72,9 +76,23 @@ final class RecordFactory
     }
 
     /**
-     * @return array{type: string, message: string, file: string, line: int}
+     * @return NormalizedException
      */
     private static function exception(\Throwable $error): array
+    {
+        $details = self::exceptionDetails($error);
+
+        foreach (\array_slice(Suppressed::all($error), 0, self::MAX_SUPPRESSED) as $failure) {
+            $details['suppressed'][] = self::exceptionDetails($failure);
+        }
+
+        return $details;
+    }
+
+    /**
+     * @return ExceptionDetails
+     */
+    private static function exceptionDetails(\Throwable $error): array
     {
         $message = self::rawProperty($error, 'message');
         $file = self::rawProperty($error, 'file');

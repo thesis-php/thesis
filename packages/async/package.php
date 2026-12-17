@@ -29,6 +29,7 @@ return new Manifest(
     require: [
         new Dependency('thesis/dispatcher'),
         new Dependency('thesis/source-location', purpose: 'Records where tasks were created and suspended.'),
+        new Dependency('thesis/suppressed', purpose: 'Keeps additional task failures with the primary exception.'),
         new Dependency(
             name: 'thesis/time',
             constraint: '^0.4.1',

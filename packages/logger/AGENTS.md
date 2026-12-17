@@ -34,6 +34,8 @@
   or serializing objects from the arbitrary PSR-3 context. A bad context value must not break the log call. Use
   a bounded type summary and snapshot exceptions under the PSR-3 `exception` key. Read the backing fields:
   even final throwable getters can invoke property hooks, magic access or a message object's string conversion.
+- Apply the same snapshot rules to the first 32 direct failures from `Thesis\Suppressed`. Omit `suppressed`
+  when empty. Following nested links can revisit the same exception or expand a single record without bound.
 - Skip context keys with malformed UTF-8. JSON substitutes the replacement character for malformed bytes,
   which can turn two distinct keys into duplicate object members.
 - Monolog is a development dependency. A comparison test checks that Stringable messages are cast before

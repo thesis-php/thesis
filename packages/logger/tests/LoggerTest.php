@@ -98,6 +98,32 @@ final class LoggerTest
         Assert::string($output->writes[1] ?? '')->endsWith(" INFO Ready true\n");
     }
 
+    public function logsOnlyTheFirst32DirectlySuppressedFailures(): void
+    {
+        $error = new \RuntimeException('Transaction failed.');
+        $expected = [];
+
+        for ($i = 1; $i <= 32; ++$i) {
+            $cleanup = new \Error("Cleanup {$i}");
+            Suppressed::add($error, $cleanup);
+            Suppressed::add($cleanup, $error);
+            $expected[] = [
+                'type' => \Error::class,
+                'message' => "Cleanup {$i}",
+                'file' => __FILE__,
+                'line' => $cleanup->getLine(),
+            ];
+        }
+
+        Suppressed::add($error, new \Error('Beyond the limit.'));
+        $record = RecordFactory::capture(new \DateTimeImmutable(), LogLevel::ERROR, 'Failed', ['exception' => $error]);
+
+        Assert::same($record->context['exception']['suppressed'] ?? null, $expected);
+        $context = json_encode($record->context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        Assert::string(new Json()->format($record))->endsWith('"context":' . $context . '}');
+        Assert::string(new Console(colors: false)->format($record))->endsWith(' ERROR Failed ' . $context);
+    }
+
     public function snapshotsContextBeforeTheFormatterRuns(): void
     {
         $record = null;

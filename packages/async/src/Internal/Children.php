@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Async\Internal;
 
 use Thesis\Async\Event\CancelCause;
+use Thesis\Suppressed;
 
 /**
  * @internal
@@ -70,7 +71,7 @@ final class Children
     public function collectFailures(?\Throwable $primary): ?\Throwable
     {
         foreach ($this->failures as $error) {
-            $primary = combineFailures($primary, $error);
+            $primary = Suppressed::combine($primary, $error);
         }
 
         return $primary;

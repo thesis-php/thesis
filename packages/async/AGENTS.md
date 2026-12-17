@@ -123,8 +123,8 @@
 - The caller holds the root and each group holds its unfinished children. A strong parent link lets the
   cycle collector visit siblings from a single waiting task. Keep the link weak and clear it on completion.
   Shared waiters and application objects can still connect tasks.
-- Record suppressed failures when the parent finishes.
-  Keep direct failures distinct by object identity and preserve both links when nested tasks throw the same objects in reverse order.
+- Use `Thesis\Suppressed::combine()` when the parent finishes. Keep direct failures distinct by object identity
+  and preserve both links when nested tasks throw the same objects in reverse order.
 - Combinators treat a cancellation from a different task tree as an input failure. Compare cancellation by identity.
 - Group::cancelChildren() cancels the current children and daemons. The owner can start more work afterwards.
   Registering a new daemon must allow cancellation again, including at owner shutdown.
