@@ -79,6 +79,32 @@ github packagist:
 	$(if $(IN_CONTAINER),,$(DOCKER_COMPOSE) run --rm -e GITHUB_TOKEN -e PACKAGIST_USERNAME -e PACKAGIST_TOKEN php) bin/monorepo $@ $(ARGS)
 .PHONY: github packagist
 
+# Kafka
+
+KAFKA_SCHEMAS := packages/kafka/codegen/schemas/messages
+
+kafka-sync-schemas: ## Download schemas from the latest Kafka release [KAFKA_VERSION=4.2.0]
+	@$(RUN) bash -eo pipefail -c '\
+		version="$(KAFKA_VERSION)"; \
+		if [ -z "$$version" ]; then \
+			version=$$(git ls-remote --tags --refs --sort=-v:refname https://github.com/apache/kafka.git \
+				| grep -oP "refs/tags/\K[0-9]+\.[0-9]+\.[0-9]+$$" | sed -n 1p) \
+				|| { echo "Could not resolve KAFKA_VERSION" >&2; exit 1; }; \
+		fi; \
+		echo "Downloading Kafka $$version schemas..."; \
+		tmp=$$(mktemp -d); \
+		trap "rm -rf $$tmp" EXIT; \
+		curl -fsSL "https://codeload.github.com/apache/kafka/tar.gz/refs/tags/$$version" \
+			| tar -xz --strip-components=7 -C "$$tmp" --wildcards \
+				"kafka-$$version/clients/src/main/resources/common/message/*.json"; \
+		mkdir -p "$(KAFKA_SCHEMAS)"; \
+		cp "$$tmp"/*.json "$(KAFKA_SCHEMAS)/"'
+.PHONY: kafka-sync-schemas
+
+kafka-generate: vendor ## Generate the Kafka protocol from local message schemas
+	$(RUN) php packages/kafka/codegen/generate.php
+.PHONY: kafka-generate
+
 # Quality
 
 fixer: var vendor ## Fix code style [P=]

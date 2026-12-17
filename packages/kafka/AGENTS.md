@@ -64,16 +64,19 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Protocol
 
-- Files in `src/Protocol/Generated/` are never edited by hand. Fix `codegen/` and run
-  `docker compose run --rm php php packages/kafka/codegen/generate.php`: it writes every file and deletes those
-  no longer generated. The output passes PHP CS Fixer and Rector as it is, so a change of the generator is checked
+- To update the Apache Kafka schemas in `codegen/schemas/messages/`, run `make kafka-sync-schemas` for the
+  latest stable release or `make kafka-sync-schemas KAFKA_VERSION=4.2.0` for a specific tag. The download
+  leaves files absent from the release in place. Check for removed schemas before regenerating. Never edit
+  the schemas by hand.
+- Files in `src/Protocol/Generated/` are never edited by hand. After changing `codegen/` or updating the schemas,
+  run `make kafka-generate`. It writes every file and deletes those no longer generated.
+  The output passes PHP CS Fixer and Rector as it is, so a change of the generator is checked
   with `make fix P=kafka/src/Protocol/Generated`, which must change nothing. `codegen/Generator/Ast/Printer.php`
   puts the blank lines of the fixer and wraps a call with named arguments (`Ast::named()`) where a line would pass
   120 characters. A `@param` is written as `phpdoc_annotation_without_dot` leaves it. A field named like a variable
   of `decode()` is read into `$<name>Field`: `Version` of `LeaderChangeMessage` overwrote `$version`, the version
   passed to its structs. `tests/Generator/GeneratorTest.php` tests the generator, and `generatedCodeIsUpToDate()`
   fails on a stale or extra file. Commit the generator change and the generated files together.
-- Files in `codegen/schemas/messages/` come from the Apache Kafka repository and are not edited by hand.
 - Kafka error codes are mapped through `Protocol\ErrorCode` and the enums of `Protocol\Error\`.
   A raw number is compared only with `0` (no error).
 - Whatever a broker sends, a decoding failure is a `Thesis\Kafka\Exception` (`MalformedResponse`): any other
