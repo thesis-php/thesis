@@ -119,6 +119,17 @@ final readonly class OffsetLister
 
         $response = $this->send($leaderId, $request, $retryTimeouts);
 
+        return self::extract($response, $partitions);
+    }
+
+    /**
+     * @param non-empty-list<TopicPartition> $partitions
+     * @return TopicPartition\Map<non-negative-int>
+     * @throws Exception\ProtocolError
+     * @throws Exception\UnexpectedValue
+     */
+    private static function extract(Generated\ListOffsetsResponse $response, array $partitions): TopicPartition\Map
+    {
         $errors = Errors::for($response);
 
         if (!$errors->empty()) {
@@ -131,20 +142,20 @@ final readonly class OffsetLister
         foreach ($response->topics as $topicResponse) {
             foreach ($topicResponse->partitions as $partitionResponse) {
                 $topic = $topicResponse->name;
-                \assert($topic !== '');
-
                 $partition = $partitionResponse->partitionIndex;
-                \assert($partition >= 0);
-
-                $tp = new TopicPartition(
-                    $topic,
-                    $partition,
-                );
-
                 $offset = $partitionResponse->offset;
-                \assert($offset >= 0);
 
-                $result[$tp] = $offset;
+                if ($topic === '' || $partition < 0 || $offset < 0) {
+                    throw new Exception\UnexpectedValue("ListOffsets returned offset {$offset} for {$topic}/{$partition}.");
+                }
+
+                $result[new TopicPartition($topic, $partition)] = $offset;
+            }
+        }
+
+        foreach ($partitions as $tp) {
+            if (!isset($result[$tp])) {
+                throw new Exception\UnexpectedValue("ListOffsets omitted partition {$tp}.");
             }
         }
 

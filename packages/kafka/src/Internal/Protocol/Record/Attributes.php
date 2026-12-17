@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Kafka\Internal\Protocol\Record;
 
 use Thesis\Kafka\Compressor\Codec;
+use Thesis\Kafka\Consumer\TimestampType;
 use Thesis\Kafka\Exception\UnexpectedValue;
 
 /**

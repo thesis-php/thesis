@@ -162,10 +162,13 @@ final readonly class RecordBatch
                         ),
                         $record->headers,
                     ),
-                    timestamp: $records->firstTimestamp + $record->timestampDelta,
+                    timestamp: $attributes->timestampType === Consumer\TimestampType::LogAppendTime
+                        ? $maxTimestamp
+                        : $firstTimestamp + $record->timestampDelta,
                     leaderEpoch: $records->partitionLeaderEpoch,
                     producerId: $records->producerId,
                     producerEpoch: $records->producerEpoch,
+                    timestampType: $attributes->timestampType,
                 ));
             }
         }

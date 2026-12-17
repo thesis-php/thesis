@@ -49,6 +49,7 @@ interface Producer
      *
      * @param Producer\Record|non-empty-list<Producer\Record> $records
      * @return ($records is non-empty-list<Producer\Record> ? non-empty-list<Awaitable<Producer\Produced>> : Awaitable<Producer\Produced>)
+     * @throws Exception\InvalidConfiguration if a single record has no topic and the producer has no default
      * @throws Exception\ProducerClosed if close() was called, also while this call waited
      * @throws Exception if the record could not be put into a batch, for example {@see Exception\BatchFull}
      *     in manual-flush mode; for a list, the reason is the result of the record

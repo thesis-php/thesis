@@ -490,18 +490,21 @@ final readonly class Kafka
      */
     public function groupMembers(string $groupId): array
     {
+        return array_column($this->describeMembers($groupId), 'memberId');
+    }
+
+    /**
+     * @param non-empty-string $groupId
+     * @return list<Generated\DescribeGroupsResponse\DescribedGroup\DescribedGroupMember>
+     */
+    public function describeMembers(string $groupId): array
+    {
         $response = $this->coordinatorRequest(
             $groupId,
             new Generated\DescribeGroupsRequest(groups: [$groupId], includeAuthorizedOperations: false),
         );
 
-        $members = [];
-
-        foreach ($response->groups[0]->members ?? [] as $member) {
-            $members[] = $member->memberId;
-        }
-
-        return $members;
+        return $response->groups[0]->members ?? [];
     }
 
     /**

@@ -12,14 +12,8 @@ They identify tasks across the move. The transaction tasks build on each other i
 | Task | What to check |
 | --- | --- |
 | [037 Mutation testing](#037-mutation-testing-on-clean-brokers) | Timed-out mutants leave topics behind and distort the mutation score. |
-| [009 Offset commits](#009-topic-ids-in-offset-commit) | A broker that uses topic IDs rejects commits with a nil ID. |
 | [023 Group membership](#023-group-membership) | Static members cannot join. A brief coordinator outage stops the consumer. |
 | [024 Compression](#024-compression-codecs) | Snappy and LZ4 framing, compatibility tests and a decompression limit. |
-| [025 Client ID](#025-send-the-client-id) | The request header still sends a null client ID after the port. |
-| [028 Endpoint matching](#028-compare-the-port-of-an-endpoint) | The ported client still compares only the host. |
-| [029 Record timestamps](#029-timestamp-of-logappendtime-records) | Report the broker time and timestamp type for LogAppendTime. |
-| [030 Protocol errors](#030-errors-lost-by-errorsfor) | Preserve top-level Metadata errors and errors from unlisted responses. |
-| [031 Library exceptions](#031-library-exceptions-in-place-of-generic-ones) | Translate generic exceptions at the API boundary. |
 | [041 Controller requests](#041-requests-that-go-to-the-controller) | Investigate routing to the controller. |
 | [042 Connections and metadata](#042-connection-and-metadata-leftovers) | Check map growth, request deadlines and other audit findings. |
 | [044 Idempotent producer](#044-limits-of-the-idempotent-sequence-and-epoch) | Test sequence wraparound and the epoch limit. |
@@ -52,10 +46,9 @@ The original journal gave these tasks titles only. Earlier tasks left the follow
 - **032 TLS tests.** No test covers TLS. The connection tasks (015) left TLS out. TLS is `Thesis\Net\ClientTls`
   in `Config::$tls` now, so the tests need a broker with a TLS listener in `compose.yaml`.
 - **033 Broker throttling.** Client quotas and what the client does with the throttle time of a response.
-  Task 025 left it here: quotas by client id need the client id first.
+  Test quotas by client ID using `Config::$clientId`.
 - **034 Consumer position and partition selection.** A seek, a search of an offset by a timestamp, the choice of
-  partitions, and a way for the user to skip a bad record or a batch over the decompression limit (019, 020,
-  024 and 029 left these here).
+  partitions, and a way for the user to skip a bad record or a batch over the decompression limit.
 - **035 New partitions of a topic.** A rebalance of the group when a topic gets new partitions or is deleted
   (019 left it here and to 023).
 - **036 Release preparation.** No details in the journal.
@@ -147,12 +140,6 @@ broker settings in `compose.yaml`.
 
 ## Consumer fixes
 
-### 009 Topic ids in offset commit
-
-`GroupConsumer\OffsetCommitter` falls back to a nil topic id when the topic is not in the metadata. With a version
-of OffsetCommit that addresses topics by id, the broker rejects the commit. The fallback is still in the code.
-Produce already addresses a topic by its id where the version asks for it: follow that code.
-
 ### 023 Group membership
 
 Findings of the audit:
@@ -189,44 +176,6 @@ Found later, while other tasks were implemented:
   `GroupConsumer::leaveGroup()` escapes. No test checks that a static member (`groupInstanceId`) sends no
   LeaveGroup.
 
-### 029 Timestamp of LogAppendTime records
-
-**Wrong timestamp for `LogAppendTime` batches.** `Consumer\Internal\Protocol\RecordBatch::decode()` sets the time
-of every record to `firstTimestamp` plus the delta of the record. `Internal\Protocol\Record\Attributes` parses the
-timestamp type of the batch into the internal enum `Internal\Protocol\Record\TimestampType`, and nothing reads it.
-Confidence: high. Still open.
-
-With `message.timestamp.type=LogAppendTime` the broker sets this attribute and writes its own time into
-`maxTimestamp` of the batch. It does not rewrite the time of each record. So every record of such a batch has the
-time `maxTimestamp`. Today such a record reports the time that the producer sent, which the broker has replaced.
-Other clients show the type of the time: the Java client with `ConsumerRecord::timestampType()`, the Go clients
-(franz-go, confluent-kafka-go) with a timestamp type of the record.
-
-Decisions, agreed with the developer:
-
-- A new `@api` enum `Thesis\Kafka\Consumer\TimestampType` with the cases `CreateTime` and `LogAppendTime`.
-- `Consumer\Record` gets a new public property `$timestampType` of this enum. It is the last parameter of the
-  constructor and has the default `TimestampType::CreateTime`, so code that creates a `Consumer\Record` today
-  still works.
-- A record of a batch with `LogAppendTime` has `$timestamp` equal to `maxTimestamp` of the batch and
-  `$timestampType` `LogAppendTime`. Every record of one batch has the same time.
-- A record of a batch with `CreateTime` has the time as today and `$timestampType` `CreateTime`.
-- The doc of `Consumer\Record::$timestamp` says which time it is for each type. `README.md` names the new
-  property where it describes a record, or gets one sentence about the timestamp and its type.
-- Whether the internal enum stays or the public one replaces it is the choice of the implementer.
-
-Tests. `Producer\Record` has an optional `$timestamp`, so a test can send a record with an old time. The kit
-creates the topic: `$kafka->topic(configs: ['message.timestamp.type' => 'LogAppendTime'])`.
-
-- Log append time: a producer sends two records in one batch with an old timestamp, for example one hour ago.
-  A consumer reads them. Both have the type `LogAppendTime` and the same timestamp, and this timestamp is not
-  older than the start of the test.
-- Create time: a topic with the default config. A producer sends two records with two different old timestamps.
-  A consumer reads them. Each has the type `CreateTime` and its own timestamp.
-
-Out of scope: the message formats before v2, which the client does not read (`UnsupportedMessageFormat`).
-A producer that asks for the type of the time of a topic. A search of an offset by a timestamp (034).
-
 ### 045 Fetch at a rebalance and partition order
 
 - Seen on a broker: a Fetch that is cancelled at a rebalance still holds its connection on the broker until
@@ -250,87 +199,6 @@ Finished tasks wrote these down and fixed none of them. None was seen on a broke
   did not plan it: no test could show it, because the kit had no broker that answers a Fetch with garbage.
 
 ## Client, protocol and producer fixes
-
-### 025 Send the client id
-
-**`Config::$clientId` is never sent.** The request header of every request is built with `clientId: null`
-(in the older code `Internal\Connection\WriteBuffer::write()`, now `Internal\Connection`). Nothing else reads
-the property. Broker quotas, request logs and metrics by client id do not work. Confidence: high. Still open.
-
-Decisions:
-
-- Every request has the client id: also ApiVersions, the SASL requests and the requests of every kind of
-  connection.
-- The value is `Config::$clientId`, unchanged. It is never null, because the property is a `non-empty-string`.
-- No `@api` signature changes.
-- `README.md` gets one sentence where it shows how a client is created: what the client id is and that the broker
-  sees it.
-
-Tests. The broker shows the client id of a group member: `DescribeGroupsResponse` has `clientId` in
-`DescribedGroup\DescribedGroupMember`. The kit's `groupMembers($groupId)` sends DescribeGroups and returns only
-the member ids, and `createClient()` has no parameter for the client id.
-
-- Client id of a group member: a client with its own client id creates a group consumer and reads a record.
-  DescribeGroups for the group shows a member with this client id.
-- Default client id: the same with the default config. The member has the default client id of `Config`, not an
-  empty string.
-
-Out of scope: the rack id of a consumer and client telemetry (deferred), quotas and throttling (033).
-
-### 028 Compare the port of an endpoint
-
-**`Endpoint::matches()` compares only the host.** Its one caller is `Internal\Cluster::discover()`: for each
-broker of a metadata answer it keeps the existing `Cluster\Broker` when the endpoint matches, and closes and
-replaces it when it does not. A broker that keeps its node id and host but changes its port is still called on
-the old port. Confidence: high on the code. A rare event. Still open.
-
-Decisions:
-
-- `matches()` returns true only when the host and the port are both equal. The signature does not change. This
-  change of the behaviour of an `@api` method is agreed with the developer.
-- The host is compared as today: as a string, without a lookup and without a change of the letter case.
-- `matches()` gets a doc comment that says what it compares. `Cluster::discover()` keeps its logic.
-
-Tests. No broker of the test cluster changes its port while it runs, so an integration test cannot show the
-wrong call. `Endpoint` is public API, so its test calls `matches()` directly: same host and port (true), same
-host and other port (false), other host and same port (false). A client still keeps its connections after
-a metadata refresh that reports the same brokers.
-
-### 030 Errors lost by `Errors::for()`
-
-- **The top-level error of Metadata is lost.** `Protocol\Errors::fromMetadata()` reads only the topic and
-  partition codes. A Metadata v13 response with a top-level error gives "Kafka request failed with 0 protocol
-  error(s)". Confidence: high.
-- **Responses that are not in the list report no errors.** The `match` of `Errors::for()` ends with
-  `default => []`. Examples: DeleteRecords, OffsetForLeaderEpoch, ConsumerGroupHeartbeat, DescribeTopicPartitions.
-- `fromFetch()` reports an empty topic name for versions that carry only the topic id.
-
-### 031 Library exceptions in place of generic ones
-
-No generic exception may reach the user (`packages/kafka/AGENTS.md`, "Errors"). When the task starts, check every
-generic `throw` in `src/` outside of `src/Protocol/Generated/`. Known places:
-
-- The producer: `\LogicException` "No producer record topic and no default" (`AsyncProducer`), and
-  `\LogicException` when the codec of a batch does not match (`Producer\Internal\Protocol\RecordBatch`).
-  In the older code the first one also reached the user through the failed future of a record of a bulk call.
-- The consumer: the `\LogicException` of `AssignmentConsumer` that the audit named is gone from the current code.
-  `\UnexpectedValueException` in two places, found from the code and not seen on a broker:
-  - `GroupConsumer\OffsetResolver::extract()` throws it for a topic id that it does not know.
-  - A read of a `TopicPartition\Map` with a partition that is not in it throws it. `FetchCycle::resolve()` reads
-    the answer of `OffsetLister::list()` this way after a reset. If a ListOffsets answer leaves out a partition
-    that was asked for, the exception stops the consumer and leaves `consume()`. A correct broker answers for
-    every partition.
-- The protocol: `Reader::peek()` throws a bare `\OutOfBoundsException`. `Writer::writeString()` does not guard
-  the limit of 32,767 bytes of a string (the older code had only an `assert`).
-- `Endpoint::fromString()` throws `\UnexpectedValueException` (task 028 left it here).
-- Seen in the current code and not named by the audit: `\UnexpectedValueException` in `JoinController` when no
-  balancer has the chosen protocol name, and `\LogicException` in `Client` for a wrong order of `start()` and
-  `stop()`. Decide for each whether it is a misuse of the API or a failure that the user can get.
-
-The older repository also had to decide whether a timeout of a direct consumer's setup reaches the user as
-`Amp\CancelledException` or as a library exception. The rewrite answers it: a time limit ends with
-`Exception\RequestTimedOut`, and `Cancelled` leaves a call only when the caller itself is cancelled. What is left:
-check that the `@throws` of `Consumer::consume()` says so.
 
 ### 041 Requests that go to the controller
 

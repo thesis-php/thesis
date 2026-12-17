@@ -66,6 +66,8 @@ async(static function (Group $group) use ($client) {
 });
 ```
 
+The broker sees `Config::$clientId` (default `thesis`) on every request, including the initial handshake.
+
 `start()` connects to the first seed broker that answers and loads the metadata of the cluster,
 so a wrong address or a failed authentication is thrown there. `stop()` closes the producers and the consumers
 that the client created, then the connections. A stopped client does not start again: create a new one.
@@ -79,6 +81,8 @@ The [examples](https://github.com/thesis-php/thesis/tree/main/packages/kafka/exa
 ## Producer
 
 Create a producer from the client. `defaultTopic` is used when a record has no topic of its own.
+If both are missing, `produce()` throws `Exception\InvalidConfiguration` for a single record.
+For a list, the affected record's `await()` throws it.
 
 ```php
 use Thesis\Kafka\Producer;
@@ -148,7 +152,8 @@ Once `produce()` has returned, the record is sent.
 `produceSync()` sends the records and waits until each one has a result. Other tasks run while it waits.
 It does not flush: the linger time and manual-flush mode apply as usual. Pass one record or a list.
 It returns `Producer\Produced` for one record and a list of them, in the order of the input, for a list.
-It throws the first error of the records.
+For a list, the producer logs each record it cannot add to a batch at the error level.
+`produceSync()` throws the first error in input order.
 
 ```php
 $produced = $producer->produceSync([
@@ -265,6 +270,10 @@ See [examples/produce-close.php](https://github.com/thesis-php/thesis/tree/main/
 
 ## Consumer
 
+`Consumer\Record::$timestamp` is a Unix timestamp in milliseconds. Check `$record->timestampType` to see
+who set it. With `Consumer\TimestampType::CreateTime`, each record keeps the producer's timestamp.
+With `Consumer\TimestampType::LogAppendTime`, all records in a batch share the time the broker appended it.
+
 ### Manual consume
 
 Without a group, the consumer reads every partition of the topic. Iterate the batches it yields.
@@ -378,6 +387,7 @@ the next one throws it. After that `consume()` throws `Exception\ConsumerClosed`
 An exception of your own code inside the `foreach` does not close the consumer.
 
 A failed start of a consumer without a group is not fatal, for example when the broker is not reachable.
+If a setup request times out, `consume()` throws `Exception\RequestTimedOut`.
 The next `consume()` tries to start again.
 
 ```php
@@ -521,6 +531,8 @@ that was silent for this whole time is closed, and the next attempt uses a new o
 ## Connection
 
 `Config` takes the seed brokers as `host:port`. The client learns the other brokers from the metadata.
+An address without a host or a valid port throws `Exception\InvalidConfiguration`.
+When a broker changes its host or port, the client replaces its connection on the next metadata refresh.
 
 ```php
 use Thesis\Kafka\Config;
@@ -544,6 +556,8 @@ expires (KIP-368).
 `requestTimeout` bounds a request with its retries. A request that gets no answer in this time throws
 `Exception\RequestTimedOut`. `Client::request()` sends any request of the protocol
 (`Thesis\Kafka\Protocol\Generated`) and returns its response. The errors inside a response are not thrown.
+Use `Thesis\Kafka\Protocol\Errors::for($response)` to collect errors from the response and its nested results.
+When a Fetch response identifies topics by ID, partition errors use that ID in place of the topic name.
 
 ## Logging
 

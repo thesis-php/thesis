@@ -41,6 +41,7 @@ final readonly class Config
      * @param ?ClientTls $tls connects over TLS if set
      * @param list<non-empty-string> $preloadTopics topics whose metadata is loaded with every metadata request
      * @param ?Duration $metadataMaxAge the interval between metadata refreshes, 5 min if null
+     * @throws Exception\InvalidConfiguration if a seed address lacks a host or a valid port
      */
     public function __construct(
         array $seeds,

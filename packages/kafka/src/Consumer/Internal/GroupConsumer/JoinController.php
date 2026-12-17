@@ -258,7 +258,7 @@ final readonly class JoinController
             }
         }
 
-        throw new \UnexpectedValueException(
+        throw new Exception\UnexpectedValue(
             "Coordinator selected unknown balancer protocol: '{$protocolName}'.",
         );
     }

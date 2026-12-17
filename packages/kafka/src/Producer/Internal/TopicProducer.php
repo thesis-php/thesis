@@ -8,7 +8,6 @@ use Thesis\Async\Deferred;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Internal\MetadataProvider;
-use Thesis\Kafka\Internal\Protocol\Record;
 use Thesis\Kafka\Producer;
 use function Thesis\Async\onTimer;
 use function Thesis\Time\toNs;
@@ -167,9 +166,6 @@ final class TopicProducer
     {
         $batch = new Protocol\RecordBatch(
             compressor: $this->config->compressor,
-            attributes: new Record\Attributes(
-                compression: $this->config->compressor->codec(),
-            ),
             crc32c: $this->config->crc32,
         );
 

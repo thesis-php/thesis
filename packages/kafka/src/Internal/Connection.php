@@ -209,7 +209,7 @@ final class Connection
         }
 
         try {
-            $this->socket->write(self::frame($call->request, $id, $requestVersion));
+            $this->socket->write($this->frame($call->request, $id, $requestVersion));
 
             if ($reply === Connection\Reply::None) {
                 return null;
@@ -553,7 +553,7 @@ final class Connection
      * @param non-negative-int $version
      * @param Generated\Request<*> $request
      */
-    private static function frame(Generated\Request $request, int $correlationId, int $version): string
+    private function frame(Generated\Request $request, int $correlationId, int $version): string
     {
         $apiKey = $request->apiKey();
         $payload = new Writer();
@@ -562,7 +562,7 @@ final class Connection
             requestApiKey: $apiKey->value,
             requestApiVersion: $version,
             correlationId: $correlationId,
-            clientId: null,
+            clientId: $this->config->clientId,
         )->encode($payload, $apiKey->requestHeaderVersion($version));
 
         $request->encode($payload, $version);

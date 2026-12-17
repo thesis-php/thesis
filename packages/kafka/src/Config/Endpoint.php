@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka\Config;
 
+use Thesis\Kafka\Exception\InvalidConfiguration;
+
 /**
  * @api
  */
@@ -20,6 +22,7 @@ final readonly class Endpoint implements \Stringable
 
     /**
      * @param Endpoint|non-empty-string $endpoint
+     * @throws InvalidConfiguration if the address lacks a host or a valid port
      */
     public static function parse(self|string $endpoint): self
     {
@@ -32,7 +35,7 @@ final readonly class Endpoint implements \Stringable
 
     /**
      * @param non-empty-string $address `host:port`, an IPv6 host in brackets: `[::1]:9092`
-     * @throws \UnexpectedValueException if the host or the port is missing or the port is out of range
+     * @throws InvalidConfiguration if the address lacks a host or a valid port
      */
     public static function fromString(string $address): self
     {
@@ -41,19 +44,22 @@ final readonly class Endpoint implements \Stringable
         $port = $colon === false ? '' : substr($address, $colon + 1);
 
         if ($host === '') {
-            throw new \UnexpectedValueException("No host in the address {$address}.");
+            throw new InvalidConfiguration("No host in the address {$address}.");
         }
 
         if (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
-            throw new \UnexpectedValueException("Invalid port in the address {$address}.");
+            throw new InvalidConfiguration("Invalid port in the address {$address}.");
         }
 
         return new self($host, (int) $port);
     }
 
+    /**
+     * Compares the exact host string and port without resolving the host.
+     */
     public function matches(self $endpoint): bool
     {
-        return $this->host === $endpoint->host;
+        return $this->host === $endpoint->host && $this->port === $endpoint->port;
     }
 
     /**

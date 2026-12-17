@@ -8,8 +8,10 @@ use Testo\Assert;
 use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
+use Thesis\Kafka\Exception\InvalidConfiguration;
 use Thesis\Kafka\Exception\UnexpectedEof;
 use Thesis\Kafka\Exception\UnexpectedValue;
+use function Thesis\Kafka\thrown;
 
 /**
  * The expected bytes were written by the old encoder, which used BcMath.
@@ -146,6 +148,40 @@ final readonly class WireFormatTest
         ;
 
         new Reader((string) $writer)->readUnsignedVarint();
+    }
+
+    #[Test]
+    public function peekPastEndThrowsUnexpectedEof(): void
+    {
+        Expect::exception(UnexpectedEof::class);
+
+        new Reader('ab')->peek(2, skip: 1);
+    }
+
+    #[Test]
+    public function oversizedStringsLeaveTheBufferUnchanged(): void
+    {
+        $writer = new Writer('prefix');
+        $value = str_repeat('é', 16_384);
+
+        foreach ([$writer->writeString(...), $writer->writeNullableString(...)] as $write) {
+            Assert::instanceOf(thrown(static fn() => $write($value)), InvalidConfiguration::class);
+            Assert::same((string) $writer, 'prefix');
+        }
+
+        $compact = new Writer();
+        $compact->writeCompactString($value);
+        Assert::same(new Reader((string) $compact)->readCompactString(), $value);
+    }
+
+    #[Test]
+    public function longestStringFitsInSignedInt16(): void
+    {
+        $value = str_repeat('x', 0x7FFF);
+        $writer = new Writer();
+        $writer->writeString($value);
+
+        Assert::same(new Reader((string) $writer)->readString(), $value);
     }
 
     #[Test]

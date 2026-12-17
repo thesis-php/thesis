@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka\Protocol;
 
+use Thesis\Kafka\Protocol\Generated\OffsetForLeaderEpochResponse\OffsetForLeaderTopicResult;
+use Thesis\Kafka\Protocol\Generated\OffsetForLeaderEpochResponse\OffsetForLeaderTopicResult\EpochEndOffset;
+
 /**
  * @api
  * @template-implements \IteratorAggregate<array-key, Error>
@@ -15,18 +18,20 @@ final readonly class Errors implements
 {
     /**
      * Collects the errors of a response at every level: the response, its topics, partitions, groups and so on.
-     * A response of another type has none.
      */
     public static function for(Generated\Response $response): self
     {
         $errors = match (true) {
-            $response instanceof Generated\MetadataResponse => self::fromMetadata($response),
+            $response instanceof Generated\MetadataResponse,
+            $response instanceof Generated\DescribeTopicPartitionsResponse => self::fromMetadata($response),
             $response instanceof Generated\CreateTopicsResponse => self::fromCreateTopics($response),
             $response instanceof Generated\DeleteTopicsResponse => self::fromDeleteTopics($response),
             $response instanceof Generated\CreatePartitionsResponse => self::fromCreatePartitions($response),
             $response instanceof Generated\ProduceResponse => self::fromProduce($response),
             $response instanceof Generated\FetchResponse => self::fromFetch($response),
-            $response instanceof Generated\ListOffsetsResponse => self::fromListOffsets($response),
+            $response instanceof Generated\DeleteRecordsResponse,
+            $response instanceof Generated\OffsetForLeaderEpochResponse,
+            $response instanceof Generated\ListOffsetsResponse => self::fromPartitionResults($response),
             $response instanceof Generated\OffsetCommitResponse => self::fromOffsetCommit($response),
             $response instanceof Generated\OffsetFetchResponse => self::fromOffsetFetch($response),
             $response instanceof Generated\OffsetDeleteResponse => self::fromOffsetDelete($response),
@@ -59,7 +64,7 @@ final readonly class Errors implements
             $response instanceof Generated\DescribeProducersResponse => self::fromDescribeProducers($response),
             $response instanceof Generated\DescribeTransactionsResponse => self::fromDescribeTransactions($response),
             $response instanceof Generated\ListTransactionsResponse => self::fromTopLevel($response->errorCode),
-            default => [],
+            default => self::fromStruct($response),
         };
 
         return new self($errors);
@@ -152,26 +157,56 @@ final readonly class Errors implements
     /**
      * @return list<Error>
      */
-    private static function fromMetadata(Generated\MetadataResponse $response): array
-    {
-        $errors = [];
+    private static function fromMetadata(
+        Generated\MetadataResponse|Generated\DescribeTopicPartitionsResponse $response,
+    ): array {
+        $errors = self::fromTopLevel($response->errorCode ?? 0);
 
         foreach ($response->topics as $topic) {
+            $name = $topic->name ?? $topic->topicId->toString();
             $code = self::code($topic->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TopicError($topic->name ?? '<unknown>', $code);
+                $errors[] = new Error\TopicError($name, $code);
             }
 
             foreach ($topic->partitions as $partition) {
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
-                        topic: $topic->name ?? '<unknown>',
-                        partition: $partition->partitionIndex,
-                        code: $code,
-                    );
+                    $errors[] = new Error\PartitionError($name, $partition->partitionIndex, $code);
+                }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * For responses without a dedicated mapper, follow the generated structs and lists of structs.
+     * Keep the broker's error code and message even when we have no more specific error type.
+     *
+     * @return list<Error>
+     */
+    private static function fromStruct(Decodable $struct): array
+    {
+        $fields = get_object_vars($struct);
+        $code = $fields['errorCode'] ?? 0;
+        $message = $fields['errorMessage'] ?? null;
+        $errors = self::fromTopLevel(\is_int($code) ? $code : 0, \is_string($message) ? $message : null);
+
+        if ($struct instanceof Generated\ShareFetchResponse\ShareFetchableTopicResponse\PartitionData) {
+            array_push($errors, ...self::fromTopLevel($struct->acknowledgeErrorCode, $struct->acknowledgeErrorMessage));
+        }
+
+        foreach ($fields as $value) {
+            if ($value instanceof Decodable) {
+                array_push($errors, ...self::fromStruct($value));
+            } elseif (\is_array($value)) {
+                foreach ($value as $item) {
+                    if ($item instanceof Decodable) {
+                        array_push($errors, ...self::fromStruct($item));
+                    }
                 }
             }
         }
@@ -195,6 +230,10 @@ final readonly class Errors implements
                     code: $code,
                     message: $topic->errorMessage,
                 );
+            }
+
+            if ($topic->topicConfigErrorCode !== 0) {
+                $errors[] = new Error\TopicError($topic->name, self::code($topic->topicConfigErrorCode));
             }
         }
 
@@ -258,7 +297,7 @@ final readonly class Errors implements
 
                 if ($code !== ErrorCode::None) {
                     $errors[] = new Error\PartitionError(
-                        topic: $topic->name,
+                        topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                         partition: $partition->index,
                         code: $code,
                         message: $partition->errorMessage,
@@ -283,7 +322,7 @@ final readonly class Errors implements
 
                 if ($code !== ErrorCode::None) {
                     $errors[] = new Error\PartitionError(
-                        topic: $topic->topic,
+                        topic: $topic->topic !== '' ? $topic->topic : $topic->topicId->toString(),
                         partition: $partition->partitionIndex,
                         code: $code,
                     );
@@ -297,8 +336,9 @@ final readonly class Errors implements
     /**
      * @return list<Error>
      */
-    private static function fromListOffsets(Generated\ListOffsetsResponse $response): array
-    {
+    private static function fromPartitionResults(
+        Generated\ListOffsetsResponse|Generated\DeleteRecordsResponse|Generated\OffsetForLeaderEpochResponse $response,
+    ): array {
         $errors = [];
 
         foreach ($response->topics as $topic) {
@@ -307,8 +347,12 @@ final readonly class Errors implements
 
                 if ($code !== ErrorCode::None) {
                     $errors[] = new Error\PartitionError(
-                        topic: $topic->name,
-                        partition: $partition->partitionIndex,
+                        topic: $topic instanceof OffsetForLeaderTopicResult
+                            ? $topic->topic
+                            : $topic->name,
+                        partition: $partition instanceof EpochEndOffset
+                            ? $partition->partition
+                            : $partition->partitionIndex,
                         code: $code,
                     );
                 }
@@ -331,7 +375,7 @@ final readonly class Errors implements
 
                 if ($code !== ErrorCode::None) {
                     $errors[] = new Error\PartitionError(
-                        topic: $topic->name,
+                        topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                         partition: $partition->partitionIndex,
                         code: $code,
                     );
@@ -376,7 +420,7 @@ final readonly class Errors implements
 
                     if ($code !== ErrorCode::None) {
                         $errors[] = new Error\PartitionError(
-                            topic: $topic->name,
+                            topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                             partition: $partition->partitionIndex,
                             code: $code,
                         );
@@ -687,6 +731,12 @@ final readonly class Errors implements
 
             if ($code !== ErrorCode::None) {
                 $errors[] = new Error\AclError($code, $result->errorMessage);
+            }
+
+            foreach ($result->matchingAcls as $acl) {
+                if ($acl->errorCode !== 0) {
+                    $errors[] = new Error\AclError(self::code($acl->errorCode), $acl->errorMessage);
+                }
             }
         }
 

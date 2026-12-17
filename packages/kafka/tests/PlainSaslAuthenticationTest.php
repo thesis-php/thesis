@@ -18,6 +18,16 @@ final readonly class PlainSaslAuthenticationTest
     private const string BROKER = 'kafka-plain-standalone:9092';
 
     #[Test]
+    public function plainRejectsAnUnexpectedChallenge(): void
+    {
+        $session = new PlainAuthenticator('test', 'test-secret')->authenticate();
+        $session->start();
+
+        Expect::exception(SaslAuthenticationFailed::class);
+        $session->challenge(1, 'unexpected');
+    }
+
+    #[Test]
     public function metadataWithoutSaslClosesConnection(): void
     {
         // The client loads the metadata at its start.
