@@ -71,7 +71,7 @@ function scope(): Task|Loop
  * @template K of array-key
  * @template T
  * @param array<K, T> $queue
- * @return T|null
+ * @return ?T
  */
 function dequeue(array &$queue): mixed
 {

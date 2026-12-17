@@ -17,7 +17,7 @@ final class SelectableStream
     public static array $writes = [];
 
     /**
-     * @var resource|false
+     * @var false|resource
      */
     private mixed $descriptor = false;
 
@@ -33,7 +33,7 @@ final class SelectableStream
     }
 
     /**
-     * @return resource|false
+     * @return false|resource
      */
     public function stream_cast(int $castAs): mixed
     {
@@ -55,7 +55,7 @@ final class SelectableStream
         return false;
     }
 
-    public function stream_write(string $bytes): int|false
+    public function stream_write(string $bytes): false|int
     {
         self::$writes[] = \strlen($bytes);
 

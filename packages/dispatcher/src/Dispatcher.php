@@ -31,7 +31,7 @@ final class Dispatcher
     private array $listenersByClass = [];
 
     /**
-     * @param iterable<(callable(never, self): void)|Dispatcher\Subscriber> $listeners called in the order
+     * @param iterable<Dispatcher\Subscriber|(callable(never, self): void)> $listeners called in the order
      *                                                                                 of iteration, the keys
      *                                                                                 are ignored
      * @throws \ValueError if a listener cannot take an event or is a generator

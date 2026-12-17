@@ -93,7 +93,7 @@ final class Frames
     }
 
     /**
-     * @return array{int<0, 65535>, Method|ContentHeader|string|null} the channel and the frame:
+     * @return array{int<0, 65535>, null|string|Method|ContentHeader} the channel and the frame:
      *     a method, a content header, a piece of a body, or null for a heartbeat
      * @throws IoException
      * @throws ProtocolError
@@ -130,10 +130,10 @@ final class Frames
      * The payload of a frame of $type, whatever bytes the server has sent: nothing but a frame
      * or a ProtocolError leaves it.
      *
-     * @return Method|ContentHeader|string|null a method, a content header, a piece of a body, or null for a heartbeat
+     * @return null|string|Method|ContentHeader a method, a content header, a piece of a body, or null for a heartbeat
      * @throws ProtocolError
      */
-    public static function decode(int $type, Buffer $payload): null|Method|ContentHeader|string
+    public static function decode(int $type, Buffer $payload): null|string|Method|ContentHeader
     {
         try {
             $frame = match ($type) {
@@ -157,7 +157,7 @@ final class Frames
         return $frame;
     }
 
-    public static function describe(null|Method|ContentHeader|string $frame): string
+    public static function describe(null|string|Method|ContentHeader $frame): string
     {
         return match (true) {
             $frame === null => 'a heartbeat',

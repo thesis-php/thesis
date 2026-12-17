@@ -296,7 +296,7 @@ final class CombinatorsTest
         $seen = [];
 
         $caught = thrown(static function () use ($items, $failure, &$seen) {
-            each($items, 2, static function (object|int $item) use ($failure, &$seen) {
+            each($items, 2, static function (int|object $item) use ($failure, &$seen) {
                 if (\is_object($item)) {
                     checkpoint();
 
@@ -327,7 +327,7 @@ final class CombinatorsTest
         })();
 
         $calls = 0;
-        $result = map($items, 2, static function (object|int $item) use (&$calls) {
+        $result = map($items, 2, static function (int|object $item) use (&$calls) {
             Assert::true(++$calls <= 3);
 
             return true;

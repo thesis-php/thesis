@@ -38,7 +38,7 @@ final readonly class Client
 
     /**
      * @param iterable<Middleware> $middleware outermost first
-     * @param null|callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector opens a socket to the origin
+     * @param ?callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector opens a socket to the origin
      */
     public function __construct(
         public Config $config = new Config(),

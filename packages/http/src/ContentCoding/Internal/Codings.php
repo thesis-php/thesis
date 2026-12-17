@@ -52,7 +52,7 @@ final readonly class Codings
     }
 
     /**
-     * @return non-empty-lowercase-string|null
+     * @return ?non-empty-lowercase-string
      */
     public function canonical(string $name): ?string
     {

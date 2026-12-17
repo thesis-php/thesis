@@ -53,7 +53,7 @@ final class Client implements Service
     /**
      * Resolves after the initial handshake, even if stop() arrives during startup.
      *
-     * @var ?Deferred<Task<void>|null>
+     * @var ?Deferred<?Task<void>>
      */
     private ?Deferred $supervisor = null;
 
@@ -106,7 +106,7 @@ final class Client implements Service
             throw new \LogicException('The client has already started.');
         }
 
-        /** @var Deferred<Task<void>|null> */
+        /** @var Deferred<?Task<void>> */
         $supervisor = new Deferred();
         $this->supervisor = $supervisor;
 

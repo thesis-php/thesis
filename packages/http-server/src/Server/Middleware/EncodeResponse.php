@@ -124,9 +124,9 @@ final readonly class EncodeResponse implements Middleware
     }
 
     /**
-     * @return ContentEncoder|false|null false for identity, null if no representation is acceptable
+     * @return null|false|ContentEncoder false for identity, null if no representation is acceptable
      */
-    private function negotiate(string $field, bool $allowEncoding): null|ContentEncoder|false
+    private function negotiate(string $field, bool $allowEncoding): null|false|ContentEncoder
     {
         if ($field === '') {
             // Parsing an empty field also selects identity.

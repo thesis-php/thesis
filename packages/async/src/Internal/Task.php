@@ -113,7 +113,7 @@ final class Task implements TaskI, Group
     private ?Children $children = null;
 
     /**
-     * @var T|null
+     * @var ?T
      */
     private mixed $result = null;
 
@@ -135,7 +135,7 @@ final class Task implements TaskI, Group
     public private(set) bool $isDone = false;
 
     /**
-     * @var null|(\Closure(Group): T)
+     * @var ?\Closure(Group): T
      */
     private ?\Closure $body;
 

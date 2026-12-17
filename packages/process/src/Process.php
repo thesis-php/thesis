@@ -136,7 +136,7 @@ final class Process implements Awaitable
     }
 
     /**
-     * @var resource|null
+     * @var ?resource
      */
     private mixed $handle;
 

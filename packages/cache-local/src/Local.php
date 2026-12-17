@@ -211,9 +211,9 @@ final class Local implements Cache, \Countable
     }
 
     /**
-     * @return int|false|null false if the TTL is not positive (the entry is deleted), null for no expiry
+     * @return null|false|int false if the TTL is not positive (the entry is deleted), null for no expiry
      */
-    private static function expiresAt(int $now, int $ttl): null|int|false
+    private static function expiresAt(int $now, int $ttl): null|false|int
     {
         if ($ttl <= 0) {
             return false;

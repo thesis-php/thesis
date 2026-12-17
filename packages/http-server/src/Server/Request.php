@@ -56,7 +56,7 @@ final class Request
     }
 
     /**
-     * @var QueryParams|null
+     * @var ?QueryParams
      */
     private ?array $parsedQuery = null;
 

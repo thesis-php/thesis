@@ -10,9 +10,9 @@ use Thesis\SourceLocation\CallSite;
  * Records task events until stop() or program shutdown.
  *
  * @api
- * @param non-empty-string|null $path output base path, or a directory ending in / to mirror the entry script
- * @param bool|null $history keep a timestamped recording for each run
- * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
+ * @param ?non-empty-string $path output base path, or a directory ending in / to mirror the entry script
+ * @param ?bool $history keep a timestamped recording for each run
+ * @param ?string $mount host[:local], with the current directory used when local is omitted or empty
  * @throws \ValueError if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened
  */
@@ -28,9 +28,9 @@ function startTracing(?string $path = null, ?bool $history = null, ?string $moun
  * @api
  * @template T
  * @param callable(): T $fn
- * @param non-empty-string|null $path output base path, or a directory ending in / to mirror the entry script
- * @param bool|null $history keep a timestamped recording for each run
- * @param string|null $mount host[:local], with the current directory used when local is omitted or empty
+ * @param ?non-empty-string $path output base path, or a directory ending in / to mirror the entry script
+ * @param ?bool $history keep a timestamped recording for each run
+ * @param ?string $mount host[:local], with the current directory used when local is omitted or empty
  * @return T
  * @throws \ValueError if the mount is invalid
  * @throws \RuntimeException if the recording cannot be opened

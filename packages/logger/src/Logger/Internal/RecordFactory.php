@@ -62,9 +62,9 @@ final class RecordFactory
     }
 
     /**
-     * @return scalar|null|NormalizedException
+     * @return null|scalar|NormalizedException
      */
-    private static function field(int|string $key, mixed $value): null|int|float|bool|string|array
+    private static function field(int|string $key, mixed $value): null|bool|int|float|string|array
     {
         return match (true) {
             $key === 'exception' && $value instanceof \Throwable => self::exception($value),

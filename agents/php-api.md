@@ -32,7 +32,8 @@
   All packages share `Thesis\`, so check variant names for collisions. Independent operations belong in the
   package namespace, as in `Thesis\Async\`. The entry point's test may live in the root (`Thesis\DispatcherTest`).
   Keep internals, test helpers and fixtures under the package namespace. See `manifests.md` for the layout.
-- In a union of primitive types and a class, put the primitive types first (`string|array|Query`).
+- Keep union members in the same order in PHP and PHPDoc. Among classes, put the main case first
+  (`RouteMatch|MethodNotAllowed`).
 - In a keyed collection, `get($key)` may return null for a missing key. If a key can hold several values,
   `all($key)` returns them in order and returns an empty list for a missing key.
   When null is a stored value, `get($key, $default)` lets callers distinguish it from a missing key.

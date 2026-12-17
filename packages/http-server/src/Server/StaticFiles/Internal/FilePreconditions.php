@@ -15,7 +15,7 @@ final readonly class FilePreconditions
     public const string DATE_FORMAT = 'D, d M Y H:i:s \G\M\T';
 
     /**
-     * @return Status::NOT_MODIFIED|Status::PRECONDITION_FAILED|null
+     * @return null|Status::NOT_MODIFIED|Status::PRECONDITION_FAILED
      */
     public static function evaluate(Request $request, string $etag, int $modified, int $now): ?int
     {

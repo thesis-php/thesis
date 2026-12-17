@@ -132,7 +132,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     public static function pair(): array
     {
         error_clear_last();
-        /** @var array{resource, resource}|false */
+        /** @var false|array{resource, resource} */
         $pair = @stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
 
         if ($pair === false) {

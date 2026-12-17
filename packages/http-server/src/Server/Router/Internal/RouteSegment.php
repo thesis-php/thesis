@@ -79,7 +79,7 @@ final readonly class RouteSegment
     }
 
     /**
-     * @return list<string>|null
+     * @return ?list<string>
      */
     public function match(string $segment): ?array
     {

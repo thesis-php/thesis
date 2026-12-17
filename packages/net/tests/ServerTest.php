@@ -119,7 +119,7 @@ final class ServerTest
             // One connection wakes all accepts. One wins and the others back off.
             // On their retry, the losers wait for readability before starting their next backoff.
             $delays = [0, 5, 0, 10, 0, 20, 0, 40, 0, 80, 0, 160, 0, 320, 0, 640, 0, 1000, 0, 1000];
-            /** @var Channel<Socket|null> */
+            /** @var Channel<?Socket> */
             $accepted = new Channel(0);
 
             foreach ($delays as $_) {

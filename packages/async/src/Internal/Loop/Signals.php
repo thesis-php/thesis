@@ -28,7 +28,7 @@ final class Signals
     private array $handlers = [];
 
     /**
-     * @var array<int, (callable(): mixed)|int> handlers replaced by the first subscription
+     * @var array<int, int|(callable(): mixed)> handlers replaced by the first subscription
      */
     private array $previousHandlers = [];
 
@@ -69,7 +69,7 @@ final class Signals
     {
         if (!isset($this->handlers[$signal])) {
             // First: it throws \ValueError for a number that is no signal, before anything is opened.
-            /** @var callable|int */
+            /** @var int|callable */
             $previous = pcntl_signal_get_handler($signal);
 
             if ($this->handlers === []) {
@@ -141,7 +141,7 @@ final class Signals
     private function openPipe(): void
     {
         error_clear_last();
-        /** @var array{resource, resource}|false */
+        /** @var false|array{resource, resource} */
         $pipe = @stream_socket_pair(domain: STREAM_PF_UNIX, type: STREAM_SOCK_STREAM, protocol: STREAM_IPPROTO_IP);
 
         if ($pipe === false) {

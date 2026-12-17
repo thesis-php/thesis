@@ -107,7 +107,7 @@ final class DnsResolver implements HostResolver
      * The resolver returns IPv6 addresses first. {@see Socket::connect()} alternates families, starting with IPv6.
      * An internationalized name is asked for in its ASCII form (UTS #46), which needs ext-intl.
      *
-     * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses receives positive DNS answers
+     * @param ?callable(non-empty-list<non-empty-string>): void $onAddresses receives positive DNS answers
      *     as each family arrives. Local and cached addresses are returned directly. A callback failure propagates.
      * @param-immediately-invoked-callable $onAddresses
      */
@@ -171,7 +171,7 @@ final class DnsResolver implements HostResolver
      * @param non-empty-string $host
      * @param non-empty-string $name
      * @param non-empty-string $cacheKey
-     * @param null|callable(non-empty-list<non-empty-string>): void $onAddresses
+     * @param ?callable(non-empty-list<non-empty-string>): void $onAddresses
      * @return non-empty-list<non-empty-string>
      * @throws DnsFailed
      */

@@ -11,10 +11,10 @@ use function Thesis\exceptionallyIfReported;
 /**
  * Not called: `make phpstan` checks the assertions when it analyses the file.
  *
- * @param callable(): (string|false) $stringOrFalse
- * @param callable(): (int|false) $intOrFalse
+ * @param callable(): (false|string) $stringOrFalse
+ * @param callable(): (false|int) $intOrFalse
  * @param callable(): bool $bool
- * @param callable(): (string|bool) $stringOrBool
+ * @param callable(): (bool|string) $stringOrBool
  * @param callable(): ?string $nullable
  * @param callable(): mixed $mixed
  * @param callable(): false $false

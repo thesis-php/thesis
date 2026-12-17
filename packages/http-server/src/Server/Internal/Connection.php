@@ -43,7 +43,7 @@ final class Connection
     private bool $recheckOnNextRequest = false;
 
     /**
-     * @var (\Closure(): void)|null
+     * @var ?\Closure(): void
      */
     private ?\Closure $cancelProbe = null;
 

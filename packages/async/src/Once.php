@@ -16,7 +16,7 @@ use function Thesis\Async\Internal\scope;
 final class Once implements Awaitable
 {
     /**
-     * @var null|\Closure(): T
+     * @var ?\Closure(): T
      */
     private ?\Closure $fn;
 

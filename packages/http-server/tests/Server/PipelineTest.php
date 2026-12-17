@@ -72,7 +72,7 @@ final readonly class PipelineTest
 
     public function distinguishesBindingsFromTheKeyDefault(): void
     {
-        /** @var ContextKey<string|null> */
+        /** @var ContextKey<?string> */
         $key = new ContextKey('guest');
         Assert::false($this->context->has($key));
         Assert::same($this->context->get($key), 'guest');
@@ -97,7 +97,7 @@ final readonly class PipelineTest
 
     public function passesBindingsOnlyToTheSelectedInvocation(): void
     {
-        /** @var ContextKey<string|null> */
+        /** @var ContextKey<?string> */
         $user = new ContextKey(null);
         $seen = [];
         $outer = new CallbackMiddleware(static function ($request, $context, $pipeline) use ($user) {

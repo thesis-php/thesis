@@ -14,7 +14,7 @@ use Testo\Test;
 final class FileRangesTest
 {
     /**
-     * @param list<array{int, int}>|null $expected
+     * @param ?list<array{int, int}> $expected
      */
     #[DataProvider('fields')]
     public function parsesByteRanges(string $field, int $size, ?array $expected): void
@@ -23,7 +23,7 @@ final class FileRangesTest
     }
 
     /**
-     * @return iterable<string, array{string, int, list<array{int, int}>|null}>
+     * @return iterable<string, array{string, int, ?list<array{int, int}>}>
      */
     public static function fields(): iterable
     {

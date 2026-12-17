@@ -102,10 +102,10 @@ final class Loop
     }
 
     /**
-     * @param (\Closure(): void)|Suspension $onExpiry
+     * @param Suspension|(\Closure(): void) $onExpiry
      * @return string the registration ID
      */
-    public function scheduleAfter(Duration $duration, \Closure|Suspension $onExpiry, bool $referenced = true): string
+    public function scheduleAfter(Duration $duration, Suspension|\Closure $onExpiry, bool $referenced = true): string
     {
         $now = $this->clock->now;
         // Adding zero yields the same deadline.
@@ -116,9 +116,9 @@ final class Loop
     }
 
     /**
-     * @param (\Closure(): void)|Suspension $onExpiry
+     * @param Suspension|(\Closure(): void) $onExpiry
      */
-    public function scheduleAt(Duration $deadline, \Closure|Suspension $onExpiry): string
+    public function scheduleAt(Duration $deadline, Suspension|\Closure $onExpiry): string
     {
         return $this->timers->add($deadline, $onExpiry);
     }

@@ -943,7 +943,7 @@ final class ChannelTest
 
     public function nullAndTheInternalSentinelAreValues(): void
     {
-        /** @var Channel<\stdClass|null> */
+        /** @var Channel<?\stdClass> */
         $channel = new Channel(2);
         $channel->send(null);
         $channel->send(Internal\NULL_SENTINEL);

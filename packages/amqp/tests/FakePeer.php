@@ -142,7 +142,7 @@ final readonly class FakePeer
     /**
      * The next frame that is not a heartbeat.
      *
-     * @return array{int<0, 65535>, Method|ContentHeader|string}
+     * @return array{int<0, 65535>, string|Method|ContentHeader}
      */
     public function frame(): array
     {

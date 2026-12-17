@@ -67,9 +67,9 @@ function ip(string $host): ?string
 
 /**
  * @internal
- * @param string|false $name the address returned by stream_socket_get_name(), or false if it could not get the address
+ * @param false|string $name the address returned by stream_socket_get_name(), or false if it could not get the address
  */
-function address(string|false $name, bool $unix): Address
+function address(false|string $name, bool $unix): Address
 {
     if ($unix || $name === false) {
         return new UnixAddress(path: $name === false ? '' : $name);

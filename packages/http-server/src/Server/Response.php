@@ -61,10 +61,10 @@ final readonly class Response
     /**
      * A factory runs now and propagates its exception. The first body read starts iteration.
      *
-     * @param ChunkGenerator|iterable<string>|\Closure(): ChunkGenerator $chunks
+     * @param iterable<string>|ChunkGenerator|\Closure(): ChunkGenerator $chunks
      * @param-immediately-invoked-callable $chunks
      */
-    public static function eventStream(\Generator|iterable|\Closure $chunks): self
+    public static function eventStream(iterable|\Generator|\Closure $chunks): self
     {
         /** @var Headers $headers */
         static $headers = new Headers([

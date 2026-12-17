@@ -61,7 +61,7 @@ final class Status
     public const int HTTP_VERSION_NOT_SUPPORTED = 505;
 
     /**
-     * @return non-empty-string|null the standard phrase, or null for a code without a named constant
+     * @return ?non-empty-string the standard phrase, or null for a code without a named constant
      */
     public static function reasonPhrase(int $code): ?string
     {

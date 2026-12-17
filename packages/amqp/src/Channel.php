@@ -726,7 +726,7 @@ final class Channel
     /**
      * @throws ProtocolError
      */
-    private function handle(null|Method|ContentHeader|string $frame): void
+    private function handle(null|string|Method|ContentHeader $frame): void
     {
         if ($frame === null) {
             return;

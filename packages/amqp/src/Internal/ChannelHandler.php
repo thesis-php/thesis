@@ -16,7 +16,7 @@ use Thesis\Amqp\Internal\Protocol\Method;
 final readonly class ChannelHandler
 {
     /**
-     * @param \Closure(Method|ContentHeader|string|null): void $handle a frame of the channel
+     * @param \Closure(null|string|Method|ContentHeader): void $handle a frame of the channel
      * @param \Closure(AmqpException): void $terminate the connection is gone
      * @param \Closure(): void $drain the connection is about to close: cancel the consumers, await the confirms
      */

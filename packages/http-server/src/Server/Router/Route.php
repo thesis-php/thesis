@@ -142,7 +142,7 @@ final readonly class Route
     }
 
     /**
-     * @var non-empty-list<non-empty-string>|null
+     * @var ?non-empty-list<non-empty-string>
      */
     public ?array $methods;
 
@@ -152,7 +152,7 @@ final readonly class Route
     public \Closure $handler;
 
     /**
-     * @param non-empty-string|non-empty-list<non-empty-string>|null $methods
+     * @param null|non-empty-string|non-empty-list<non-empty-string> $methods
      * @param Handler $handler
      * @param array<non-empty-string, string> $requirements
      * @param array<non-empty-string, string> $defaults

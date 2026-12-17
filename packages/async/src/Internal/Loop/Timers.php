@@ -21,7 +21,7 @@ final class Timers
     private \SplPriorityQueue $queue;
 
     /**
-     * @var array<string, (\Closure(): void)|Suspension>
+     * @var array<string, Suspension|(\Closure(): void)>
      */
     private array $handlers = [];
 
@@ -44,9 +44,9 @@ final class Timers
     }
 
     /**
-     * @param (\Closure(): void)|Suspension $onExpiry
+     * @param Suspension|(\Closure(): void) $onExpiry
      */
-    public function add(Duration $deadline, \Closure|Suspension $onExpiry, bool $referenced = true): string
+    public function add(Duration $deadline, Suspension|\Closure $onExpiry, bool $referenced = true): string
     {
         $id = nextWatcherId();
         $this->queue->insert(new Timer($id, $deadline), $deadline->negate());

@@ -7,7 +7,7 @@ namespace Thesis\Async\Internal\ClockFixture;
 use function microtime as wallTime;
 
 /**
- * @return list<float|int>
+ * @return list<int|float>
  * @internal
  */
 function clocks(): array

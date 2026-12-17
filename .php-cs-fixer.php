@@ -10,6 +10,7 @@ use Thesis\Monorepo\Internal\Tools;
 use Thesis\PhpCsFixer\LocalVarPhpdocFixer;
 use Thesis\PhpCsFixer\NamespaceConstantPhpdocFixer;
 use Thesis\PhpCsFixer\StaticCallChainFixer;
+use Thesis\PhpCsFixer\UnionTypesFixer;
 
 $skipped = Tools::of(Monorepo::load(__DIR__))->fixerSkips;
 
@@ -28,7 +29,12 @@ return new Config()
     // The fixer parses syntax up to PHP 8.5 and refuses to run on 8.6. The code has no syntax of 8.6 (agents/php.md).
     // Delete once the fixer supports 8.6.
     ->setUnsupportedPhpVersionAllowed(true)
-    ->registerCustomFixers([new LocalVarPhpdocFixer(), new NamespaceConstantPhpdocFixer(), new StaticCallChainFixer()])
+    ->registerCustomFixers([
+        new LocalVarPhpdocFixer(),
+        new NamespaceConstantPhpdocFixer(),
+        new StaticCallChainFixer(),
+        new UnionTypesFixer(),
+    ])
     ->setRules([
         '@PHP8x4Migration' => true,
         '@PHP8x2Migration:risky' => true,
@@ -39,6 +45,7 @@ return new Config()
         'Thesis/local_var_phpdoc' => true,
         'Thesis/namespace_constant_phpdoc' => true,
         'Thesis/static_call_chain' => true,
+        'Thesis/union_types' => true,
         'attribute_empty_parentheses' => true,
         'blank_line_before_statement' => ['statements' => [
             'continue',
@@ -91,10 +98,11 @@ return new Config()
         'no_trailing_whitespace_in_string' => false,
         // A non-nullable property can be unset to release its value. Assigning null would throw TypeError.
         'no_unset_on_property' => false,
+        'nullable_type_declaration' => ['syntax' => 'question_mark'],
         'nullable_type_declaration_for_default_null_value' => true,
         'ordered_class_elements' => ['order' => ['use_trait']],
         'ordered_imports' => ['imports_order' => ['class', 'function', 'const']],
-        'ordered_types' => ['sort_algorithm' => 'none'],
+        'ordered_types' => false,
         'phpdoc_add_missing_param_annotation' => false,
         'phpdoc_align' => false,
         'phpdoc_array_type' => true,

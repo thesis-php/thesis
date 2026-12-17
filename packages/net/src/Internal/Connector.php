@@ -69,9 +69,9 @@ final readonly class Connector
      * @param non-empty-string $address
      * @param array<string, array<string, mixed>> $context
      * @param ?non-empty-string $host
-     * @return Socket|non-empty-string the connected socket, or an error message if the connection failed
+     * @return non-empty-string|Socket the connected socket, or an error message if the connection failed
      */
-    private static function attempt(string $scheme, string $address, array $context, ?string $host): Socket|string
+    private static function attempt(string $scheme, string $address, array $context, ?string $host): string|Socket
     {
         // PHP leaves the message empty only for a failure it cannot name ("Unknown error"), and no test can cause one.
         // @infection-ignore FunctionCallRemoval

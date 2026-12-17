@@ -25,10 +25,10 @@ final class TcpRace
 
     /**
      * @param non-empty-list<non-empty-string>|AddressLookup $source
-     * @param callable(non-empty-string): (Socket|non-empty-string) $attempt
-     * @return Socket|non-empty-string
+     * @param callable(non-empty-string): (non-empty-string|Socket) $attempt
+     * @return non-empty-string|Socket
      */
-    public static function connect(array|\Closure $source, callable $attempt): Socket|string
+    public static function connect(array|\Closure $source, callable $attempt): string|Socket
     {
         $race = new self();
 
@@ -131,10 +131,10 @@ final class TcpRace
     }
 
     /**
-     * @param callable(non-empty-string): (Socket|non-empty-string) $attempt
-     * @return Socket|non-empty-string
+     * @param callable(non-empty-string): (non-empty-string|Socket) $attempt
+     * @return non-empty-string|Socket
      */
-    private function run(Group $group, callable $attempt): Socket|string
+    private function run(Group $group, callable $attempt): string|Socket
     {
         while (true) {
             if ($this->winner !== null) {

@@ -43,7 +43,7 @@ final class RouteNode
     private array $routes = [];
 
     /**
-     * @var array{Route, list<non-empty-string>}|null
+     * @var ?array{Route, list<non-empty-string>}
      */
     private ?array $fallback = null;
 

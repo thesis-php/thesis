@@ -34,7 +34,7 @@ interface Cache
      * If the key stays missing, a waiting caller may run its own callback.
      *
      * @param callable(string): V $compute receives the key passed to getOrCompute()
-     * @param Duration|(callable(V): ?Duration)|null $ttl a duration or a callback that receives the computed value.
+     * @param null|Duration|(callable(V): ?Duration) $ttl a duration or a callback that receives the computed value.
      *     Null keeps the value until deletion or eviction. Zero or a negative duration skips storage.
      * @param-immediately-invoked-callable $compute
      * @param-immediately-invoked-callable $ttl

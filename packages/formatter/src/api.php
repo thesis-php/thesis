@@ -28,7 +28,7 @@ function formatClass(string|object $class): string
 
 /**
  * @api
- * @param callable|string|array{object|string, string} $fn not a native type: checking a callable would autoload
+ * @param string|array{string|object, string}|callable $fn not a native type: checking a callable would autoload
  *     the class of 'Foo::bar', and the function may be one that does not exist
  * @return non-empty-string
  * @phpstan-ignore missingType.callable (any callable is formatted)
@@ -40,7 +40,7 @@ function formatFunction(mixed $fn): string
 
 /**
  * @api
- * @param callable|string|array{object|string, string} $fn not a native type: checking a callable would autoload
+ * @param string|array{string|object, string}|callable $fn not a native type: checking a callable would autoload
  *     the class of 'Foo::bar', and the function may be one that does not exist
  * @return non-empty-string
  * @phpstan-ignore missingType.callable (any callable is formatted)

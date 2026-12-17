@@ -18,7 +18,7 @@ use Thesis\Async\Lock;
 final readonly class PendingCall
 {
     /**
-     * @var Deferred<Method|Delivery|null>
+     * @var Deferred<null|Method|Delivery>
      */
     public Deferred $reply;
 

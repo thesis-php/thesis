@@ -46,7 +46,7 @@ final readonly class Config
      *     or a configured endpoint
      * @param ?ServerTls $tls the TLS settings, or null to serve plaintext
      * @param positive-int $maxConnections connections served at the same time
-     * @param positive-int|null $maxRequestsPerConnection requests allowed on one connection, or null for no limit
+     * @param ?positive-int $maxRequestsPerConnection requests allowed on one connection, or null for no limit
      * @param positive-int $maxHeadBytes bytes allowed per request head, including the final empty line
      * @param non-negative-int $maxBodyBytes decoded bytes allowed per request body
      * @param ?Duration $headTimeout time to receive a complete request head, defaults to 10 seconds
@@ -57,7 +57,7 @@ final readonly class Config
      * @param ?Duration $shutdownTimeout time for active exchanges to finish after shutdown, defaults to 5 seconds
      * @param list<TcpEndpoint|UnixEndpoint> $endpoints listening endpoints in bind order, used instead of $endpoint
      * @param non-negative-int $maxCodingLayers
-     * @param positive-int|null $minBodyBytesPerSecond minimum transport rate during reads, or null to disable
+     * @param ?positive-int $minBodyBytesPerSecond minimum transport rate during reads, or null to disable
      * @throws \ValueError if neither or both endpoint options are supplied
      * @throws \ValueError if a timeout is negative
      * @throws \ValueError if an endpoint string is neither an absolute Unix path nor a valid TCP address

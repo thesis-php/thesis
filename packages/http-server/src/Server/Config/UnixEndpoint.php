@@ -16,7 +16,7 @@ final readonly class UnixEndpoint
     /**
      * @param non-empty-string $path the socket path to bind
      * @param positive-int $backlog the maximum number of pending connections, capped by the OS
-     * @param positive-int|null $maxConnections connection limit for this endpoint, or null to use the config default
+     * @param ?positive-int $maxConnections connection limit for this endpoint, or null to use the config default
      */
     public function __construct(
         public string $path,

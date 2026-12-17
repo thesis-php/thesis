@@ -41,7 +41,7 @@ final readonly class Http1Transport
     private KeyedSemaphore $slots;
 
     /**
-     * @param null|callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector
+     * @param ?callable(non-empty-string, int<0, 65535>, ?ClientTls): Socket $connector
      */
     public function __construct(
         private Config $config,

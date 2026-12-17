@@ -47,3 +47,10 @@ Remove it once the upstream fixer handles namespace constants with its `const` s
 An unnamed `@var` applies to the variable assigned by the next statement. Match the name after the full type:
 a callable type can itself contain named parameters. Keep the name when removing it would make a description
 starting with a variable read as the annotated variable instead.
+
+## Thesis/union_types
+
+The built-in order rules can move `null` or sort alphabetically. Use one order for PHP and PHPDoc so a refinement
+such as `positive-int` stays in the same position as `int`. Preserve the author's order within each group.
+Run after `nullable_type_declaration` and `types_spaces` so native unions have adjacent tokens. In PHPDoc,
+let `TypeExpression` visit nested unions so the nullable marker stays on the right type, as in `?callable(): ?T`.

@@ -19,7 +19,7 @@ use Psr\Log\LogLevel;
  *     line: int,
  *     suppressed?: non-empty-list<ExceptionDetails>
  * }
- * @phpstan-type NormalizedContext array<array-key, scalar|null|NormalizedException>
+ * @phpstan-type NormalizedContext array<array-key, null|scalar|NormalizedException>
  */
 final readonly class Record
 {

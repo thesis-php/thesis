@@ -64,7 +64,7 @@ final readonly class Listener
      * The dispatcher uses the subscriber's listeners in order. It does not call the subscriber itself,
      * even if the subscriber is invokable.
      *
-     * @param iterable<(callable(never, Dispatcher): void)|Subscriber> $listeners
+     * @param iterable<Subscriber|(callable(never, Dispatcher): void)> $listeners
      * @return list<self>
      * @throws \ValueError if a listener cannot take an event or is a generator
      */

@@ -18,7 +18,7 @@ final class Tracing
     private const int EXPORT_TIMEOUT_NS = 5 * 1_000_000_000;
 
     /**
-     * @var array<int, self>|null
+     * @var ?array<int, self>
      */
     private static ?array $active = null;
 
@@ -28,7 +28,7 @@ final class Tracing
 
     /**
      * @internal
-     * @param non-empty-string|null $path
+     * @param ?non-empty-string $path
      */
     public static function open(
         ?string $path,
@@ -61,12 +61,12 @@ final class Tracing
         }
     }
 
-    private readonly int|false $pid;
+    private readonly false|int $pid;
 
     private readonly int $number;
 
     /**
-     * @var (\Closure(): void)|null
+     * @var ?\Closure(): void
      */
     private ?\Closure $detach;
 
@@ -185,7 +185,7 @@ final class Tracing
     }
 
     /**
-     * @return non-empty-string|null
+     * @return ?non-empty-string
      */
     private static function environmentPath(string $variable): ?string
     {
@@ -311,7 +311,7 @@ final class Tracing
 
     /**
      * @param non-empty-string $path
-     * @return resource|null null if the path is already taken
+     * @return ?resource null if the path is already taken
      */
     private static function createExclusive(string $path): mixed
     {

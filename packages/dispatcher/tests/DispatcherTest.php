@@ -349,7 +349,7 @@ final class DispatcherTest
         ];
 
         yield 'a union with a scalar' => [
-            static function (Other|string $event) {},
+            static function (string|Other $event) {},
             'event',
             ' must be typed with classes, interfaces or object, got Thesis\Dispatcher\Fixtures\Other|string.',
         ];

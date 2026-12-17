@@ -44,7 +44,7 @@ final class PendingCallback
     private ?string $id = null;
 
     /**
-     * @var (\Closure(): void)|null
+     * @var ?\Closure(): void
      */
     private ?\Closure $callback;
 

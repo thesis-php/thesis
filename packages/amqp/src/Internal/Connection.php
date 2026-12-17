@@ -181,7 +181,7 @@ final class Connection
 
     /**
      * @param int<1, 65535> $channel
-     * @param \Closure(Method|ContentHeader|string|null): void $handle throws ProtocolError for a frame out of place
+     * @param \Closure(null|string|Method|ContentHeader): void $handle throws ProtocolError for a frame out of place
      * @param \Closure(AmqpException): void $terminate
      * @param \Closure(): void $drain
      */
@@ -371,7 +371,7 @@ final class Connection
         $this->closeOk?->complete(null);
     }
 
-    private function handle(null|Method|ContentHeader|string $frame): void
+    private function handle(null|string|Method|ContentHeader $frame): void
     {
         match (true) {
             $frame === null, $frame instanceof ConnectionUpdateSecretOk => null,

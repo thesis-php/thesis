@@ -10,7 +10,7 @@ namespace Thesis\Http\Server\StaticFiles\Internal;
 final readonly class FileRanges
 {
     /**
-     * @return list<array{int, int}>|null
+     * @return ?list<array{int, int}>
      */
     public static function parse(string $field, int $size): ?array
     {
@@ -67,7 +67,7 @@ final readonly class FileRanges
     }
 
     /**
-     * @return array{int, int}|null inclusive bounds, or null to ignore an invalid or unsupported range
+     * @return ?array{int, int} inclusive bounds, or null to ignore an invalid or unsupported range
      */
     private static function range(string $field, int $size): ?array
     {
