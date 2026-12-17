@@ -7,7 +7,7 @@ RUN docker-php-ext-install pcntl
 FROM php-build AS dev-build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libonig-dev \
-    && docker-php-ext-install -j"$(nproc)" mbstring sockets intl
+    && docker-php-ext-install -j"$(nproc)" bcmath mbstring sockets intl
 
 # The PHP 8.6 image has no PECL. Build Xdebug with the same tools as the bundled extensions.
 RUN curl -fsSL --retry 3 https://codeload.github.com/xdebug/xdebug/tar.gz/3.6.0alpha1 -o /tmp/xdebug.tar.gz \

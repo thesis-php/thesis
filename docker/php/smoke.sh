@@ -22,6 +22,7 @@ SH
 
 if [ "$version" = dev ]; then
     docker run --rm -i "$image" sh -eux <<'SH'
+        php --ri bcmath
         php --ri intl
         php --ri mbstring
         php --ri sockets
