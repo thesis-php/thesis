@@ -24,16 +24,20 @@ use function Thesis\Async\timeoutOr;
  */
 final readonly class Consumer implements \IteratorAggregate
 {
+    public string $tag;
+
     /**
      * @internal
      * @param AsyncChannel<Delivery> $deliveries
      * @param \Closure(): void $cancel
      */
     public function __construct(
-        public string $tag,
+        string $tag,
         private AsyncChannel $deliveries,
         private \Closure $cancel,
-    ) {}
+    ) {
+        $this->tag = $tag;
+    }
 
     /**
      * Stops the deliveries: once the server has confirmed it, the iteration ends after what has arrived.

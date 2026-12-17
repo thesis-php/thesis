@@ -5,10 +5,12 @@ declare(strict_types=1);
 use Rector\CodeQuality\Rector\Attribute\SortAttributeNamedArgsRector;
 use Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector;
 use Rector\Config\RectorConfig;
+use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php80\Rector\Class_\StringableForToStringRector;
 use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRector;
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Internal\Tools;
+use Thesis\Rector\ApiPromotionRector;
 
 return RectorConfig
     ::configure()
@@ -26,10 +28,13 @@ return RectorConfig
     // Not up to the PHP of composer.json: the syntax of PHP 8.6 waits until every analyzer parses it (agents/php.md).
     ->withPhpSets(php85: true)
     ->withRules([
+        ApiPromotionRector::class,
         SortCallLikeNamedArgsRector::class,
         SortAttributeNamedArgsRector::class,
     ])
     ->withSkip([
+        // ApiPromotionRector delegates to this rule outside internal constructors of API classes.
+        ClassPropertyAssignToConstructorPromotionRector::class,
         StringableForToStringRector::class,
         AddOverrideAttributeToOverriddenPropertiesRector::class,
         // The fixtures call functions with named arguments out of order on purpose.

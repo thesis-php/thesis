@@ -20,6 +20,32 @@ use Thesis\Async\Cancelled;
  */
 final class Delivery
 {
+    public readonly Message $message;
+
+    public readonly string $exchange;
+
+    public readonly string $routingKey;
+
+    /**
+     * @var non-negative-int
+     */
+    public readonly int $deliveryTag;
+
+    /**
+     * @var bool true if the broker marked the message as a redelivery
+     */
+    public readonly bool $isRedelivered;
+
+    /**
+     * @var ?string null for a delivery of {@see Channel::get()}
+     */
+    public readonly ?string $consumerTag;
+
+    /**
+     * @var bool true for a delivery with `noAck`
+     */
+    public private(set) bool $isSettled;
+
     /**
      * @internal
      * @param \Closure(BasicAck|BasicNack|BasicReject): void $settle
@@ -32,14 +58,22 @@ final class Delivery
     public function __construct(
         private readonly \Closure $settle,
         private readonly \Closure $reply,
-        public readonly Message $message,
-        public readonly string $exchange,
-        public readonly string $routingKey,
-        public readonly int $deliveryTag,
-        public readonly bool $isRedelivered,
-        public readonly ?string $consumerTag,
-        public private(set) bool $isSettled,
-    ) {}
+        Message $message,
+        string $exchange,
+        string $routingKey,
+        int $deliveryTag,
+        bool $isRedelivered,
+        ?string $consumerTag,
+        bool $isSettled,
+    ) {
+        $this->message = $message;
+        $this->exchange = $exchange;
+        $this->routingKey = $routingKey;
+        $this->deliveryTag = $deliveryTag;
+        $this->isRedelivered = $isRedelivered;
+        $this->consumerTag = $consumerTag;
+        $this->isSettled = $isSettled;
+    }
 
     /**
      * @param bool $multiple every delivery of the channel up to this one, of any consumer of the channel

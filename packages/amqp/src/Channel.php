@@ -136,14 +136,20 @@ final class Channel
     private readonly Confirms $confirms;
 
     /**
+     * @var int<1, 65535>
+     */
+    public readonly int $id;
+
+    /**
      * @internal
      * @param int<1, 65535> $id
      * @throws ConnectionClosed
      */
     public function __construct(
         private readonly Connection $connection,
-        public readonly int $id,
+        int $id,
     ) {
+        $this->id = $id;
         $this->callMutex = new Mutex();
         $this->writeMutex = new Mutex();
         /** @var ScopedValue<?Deferred<null>> */

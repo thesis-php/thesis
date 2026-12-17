@@ -68,6 +68,8 @@ return new Config(
         'Thesis\PhpCsFixer\\' => 'tools/php-cs-fixer/src/',
         'Thesis\PhpCsFixer\Tests\\' => 'tools/php-cs-fixer/tests/',
         'Thesis\PhpStanRules\\' => 'tools/phpstan/src/',
+        'Thesis\Rector\\' => 'tools/rector/src/',
+        'Thesis\Rector\Tests\\' => 'tools/rector/tests/',
     ],
     allowPlugins: [
         'ergebnis/composer-normalize' => true,

@@ -31,15 +31,25 @@ final class MultipartPart extends ExclusiveReader implements BodyReader
         get => false;
     }
 
+    public readonly string $name;
+
+    public readonly ?string $filename;
+
+    public readonly ?string $contentType;
+
     /**
      * @internal
      */
     public function __construct(
-        public readonly string $name,
-        public readonly ?string $filename,
-        public readonly ?string $contentType,
+        string $name,
+        ?string $filename,
+        ?string $contentType,
         private readonly MultipartReader $reader,
-    ) {}
+    ) {
+        $this->name = $name;
+        $this->filename = $filename;
+        $this->contentType = $contentType;
+    }
 
     protected function doRead(int $max): ?string
     {
