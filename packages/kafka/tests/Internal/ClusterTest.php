@@ -91,6 +91,8 @@ final readonly class ClusterTest
             ;
 
             Assert::array($metadata->topics)->hasCount(0);
+            // Once all requests have returned, no older answer can bring this topic back.
+            Assert::same(new \ReflectionProperty(Cluster::class, 'topicAnswers')->getValue($cluster), []);
         });
     }
 

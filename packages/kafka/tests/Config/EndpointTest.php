@@ -22,6 +22,14 @@ final readonly class EndpointTest
     }
 
     #[Test]
+    public function acceptsAnUnbracketedIpv6HostFromBrokerMetadata(): void
+    {
+        $endpoint = Endpoint::fromString('2001:db8::1:9092');
+        Assert::same($endpoint->host, '2001:db8::1');
+        Assert::same($endpoint->port, 9092);
+    }
+
+    #[Test]
     public function matchesBothHostAndPort(): void
     {
         $endpoint = new Endpoint('broker', 9092);

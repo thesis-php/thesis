@@ -47,13 +47,6 @@ final class Cluster implements MetadataProvider
     private array $brokers = [];
 
     /**
-     * The current controller's broker ID, or -1 when the cluster has
-     * no elected controller right now (mid-election). Kept in sync
-     * with the last MetadataResponse.
-     */
-    private int $controllerId = -1;
-
-    /**
      * @var list<string>
      */
     public array $watchedTopics = [];
@@ -81,9 +74,15 @@ final class Cluster implements MetadataProvider
      */
     private int $metadataRequests = 0;
 
+    private int $brokerAnswer = 0;
+
     /**
-     * The number of the metadata request whose answer is in the cache, by topic.
-     * An answer to an older request does not replace it.
+     * @var array<positive-int, true>
+     */
+    private array $pendingMetadata = [];
+
+    /**
+     * Only keep a topic's last answer number while an older answer can still arrive.
      *
      * @var array<non-empty-string, positive-int>
      */
@@ -293,11 +292,25 @@ final class Cluster implements MetadataProvider
             return $this->doMetadataRequest($request, $limit); // @phpstan-ignore return.type
         }
 
-        if ($request->apiKey()->requiresAnyListener(Generated\Listener::Controller)) {
-            return $this->doControllerRequest($request, $limit);
+        $key = $request->apiKey();
+
+        // Metadata advertises broker endpoints. Even on a combined node the
+        // controller listener is a separate endpoint.
+        if (!$key->requiresAnyListener(Generated\Listener::Broker)) {
+            throw new Exception\NoCompatibleRequestVersion($key);
         }
 
-        return $this->doBrokerRequest($request, $limit, $reply);
+        $response = $this->doBrokerRequest($request, $limit, $reply);
+
+        if (
+            $response !== null
+            && $key->requiresAnyListener(Generated\Listener::Controller)
+            && Errors::for($response)->has(ErrorCode::NotController)
+        ) {
+            return $this->retryAtController($request, $limit);
+        }
+
+        return $response;
     }
 
     /**
@@ -309,24 +322,31 @@ final class Cluster implements MetadataProvider
         RequestLimit $limit,
     ): Generated\MetadataResponse {
         $number = ++$this->metadataRequests;
+        $this->pendingMetadata[$number] = true;
 
-        /** @var Generated\MetadataResponse */
-        $response = $this->doBrokerRequest($request, $limit);
+        try {
+            /** @var Generated\MetadataResponse */
+            $response = $this->doBrokerRequest($request, $limit);
 
-        // Most MetadataResponse error codes are per-topic or
-        // per-partition and don't invalidate the response as a
-        // whole — a missing leader for one partition doesn't make
-        // the broker list wrong. We only bail out on a top-level
-        // error code. per-topic and per-partition errors stay in
-        // the response for the caller (Producer/Consumer) to react to.
-        if ($response->errorCode !== 0) {
-            throw new ProtocolError(Errors::for($response));
+            // Topic and partition errors leave the broker list usable.
+            if ($response->errorCode !== 0) {
+                throw new ProtocolError(Errors::for($response));
+            }
+
+            $this->createMetadataSnapshot($response, $number);
+
+            return $response;
+        } finally {
+            $oldest = array_key_first($this->pendingMetadata) === $number;
+            unset($this->pendingMetadata[$number]);
+
+            if ($this->pendingMetadata === []) {
+                $this->topicAnswers = [];
+            } elseif ($oldest) {
+                $pending = array_key_first($this->pendingMetadata);
+                $this->topicAnswers = array_filter($this->topicAnswers, static fn(int $answer) => $answer > $pending);
+            }
         }
-
-        $this->discover($response);
-        $this->createMetadataSnapshot($response, $number);
-
-        return $response;
     }
 
     /**
@@ -335,65 +355,30 @@ final class Cluster implements MetadataProvider
      * @return T
      * @throws Exception
      */
-    private function doControllerRequest(Generated\Request $request, RequestLimit $limit): Generated\Response
+    private function retryAtController(Generated\Request $request, RequestLimit $limit): Generated\Response
     {
-        // Only two attempts: first with whatever controllerId we currently
-        // believe, second after a forced metadata refresh. Anything
-        // beyond two attempts in a tight loop suggests a real cluster
-        // issue (no controller elected, repeated split-brain) and is
-        // not something blind retry can fix.
-        for ($attempt = 0; $attempt < 2; ++$attempt) {
-            if ($this->controllerId === -1) {
-                $this->doMetadataRequest(
-                    new Generated\MetadataRequest(
-                        topics: [],
-                        allowAutoTopicCreation: false,
-                        includeClusterAuthorizedOperations: false,
-                        includeTopicAuthorizedOperations: false,
-                    ),
-                    $limit,
-                );
-            }
+        // KRaft brokers forward admin requests. Older clusters can require the
+        // elected broker. Refresh and retry once within the original deadline.
+        $this->doMetadataRequest(new Generated\MetadataRequest(
+            topics: [],
+            allowAutoTopicCreation: false,
+            includeClusterAuthorizedOperations: false,
+            includeTopicAuthorizedOperations: false,
+        ), $limit);
 
-            if ($this->controllerId === -1) {
-                // @infection-ignore-all
-                $this->logger->warning('no controller elected', [
-                    'error' => ErrorCode::NotController->name,
-                ]);
+        $controller = $this->brokers[$this->metadata->controllerId] ?? null;
 
-                // Refresh completed but cluster has no controller right now (mid-election).
-                throw new NoAvailableController('No controller elected: maybe cluster is in mid-election?');
-            }
-
-            $controller = $this->brokers[$this->controllerId] ?? null;
-
-            if ($controller === null) {
-                $this->controllerId = -1;
-
-                continue;
-            }
-
-            $response = $controller->request($request, limit: $limit);
-
-            // NOT_CONTROLLER means the broker we picked thinks it isn't
-            // the controller anymore. Could be a re-election between
-            // our last metadata refresh and now. Force a refresh and
-            // retry again.
-            if (Errors::for($response)->has(ErrorCode::NotController)) {
-                $this->controllerId = -1;
-
-                continue;
-            }
-
-            return $response;
+        if ($controller === null) {
+            throw new NoAvailableController('Metadata lists no available controller.');
         }
 
-        // @infection-ignore-all
-        $this->logger->warning('controller unavailable, retries exhausted', [
-            'error' => ErrorCode::NotController->name,
-        ]);
+        $response = $controller->request($request, limit: $limit);
 
-        throw new NoAvailableController('Controller keeps changing, exhausted retries.');
+        if (Errors::for($response)->has(ErrorCode::NotController)) {
+            throw new NoAvailableController('The controller changed again after a metadata refresh.');
+        }
+
+        return $response;
     }
 
     /**
@@ -575,12 +560,19 @@ final class Cluster implements MetadataProvider
         }
     }
 
-    private function discover(Generated\MetadataResponse $metadata): void
+    /**
+     * @return array<int, Metadata\BrokerMetadata>
+     */
+    private function discover(Generated\MetadataResponse $metadata): array
     {
         $next = [];
 
         foreach ($metadata->brokers as $broker) {
-            $next[$broker->nodeId] = self::brokerEndpoint($broker);
+            $next[$broker->nodeId] = new Metadata\BrokerMetadata(
+                id: $broker->nodeId,
+                endpoint: self::brokerEndpoint($broker),
+                rack: $broker->rack,
+            );
         }
 
         foreach ($this->brokers as $id => $broker) {
@@ -590,7 +582,8 @@ final class Cluster implements MetadataProvider
             }
         }
 
-        foreach ($next as $id => $endpoint) {
+        foreach ($next as $id => $node) {
+            $endpoint = $node->endpoint;
             $broker = $this->brokers[$id] ?? null;
 
             // Same broker, same endpoint. Keep the
@@ -605,11 +598,7 @@ final class Cluster implements MetadataProvider
             $this->brokers[$id] = $this->broker(new Cluster\NodeId($id), $endpoint);
         }
 
-        // Always write back what the broker reported, including -1
-        // (no controller right now, mid-election). Keeping a stale
-        // controllerId here would route controller-only requests to
-        // the wrong broker, which would just answer NOT_CONTROLLER.
-        $this->controllerId = $metadata->controllerId;
+        return $next;
     }
 
     /**
@@ -617,14 +606,15 @@ final class Cluster implements MetadataProvider
      */
     private function createMetadataSnapshot(Generated\MetadataResponse $metadata, int $number): void
     {
-        $brokers = [];
-
-        foreach ($metadata->brokers as $broker) {
-            $brokers[$broker->nodeId] = new Metadata\BrokerMetadata(
-                id: $broker->nodeId,
-                endpoint: self::brokerEndpoint($broker),
-                rack: $broker->rack,
-            );
+        if ($number > $this->brokerAnswer) {
+            $brokers = $this->discover($metadata);
+            $this->brokerAnswer = $number;
+            $controllerId = $metadata->controllerId;
+        } else {
+            // An older request may still carry the newest answer for some topics.
+            \assert($this->metadata !== null);
+            $controllerId = $this->metadata->controllerId;
+            $brokers = $this->metadata->brokers;
         }
 
         $topics = [];
@@ -685,7 +675,9 @@ final class Cluster implements MetadataProvider
                 continue;
             }
 
-            $this->topicAnswers[$name] = $number;
+            if (array_key_first($this->pendingMetadata) !== $number) {
+                $this->topicAnswers[$name] = $number;
+            }
 
             if ($topic === null) {
                 unset($merged[$name]);
@@ -696,9 +688,8 @@ final class Cluster implements MetadataProvider
 
         $this->metadata = new Metadata(
             brokers: $brokers,
-            controllerId: $metadata->controllerId,
+            controllerId: $controllerId,
             topics: $merged,
-            loadedAtMs: (int) (microtime(true) * 1000),
         );
     }
 }

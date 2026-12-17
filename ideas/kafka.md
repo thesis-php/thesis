@@ -13,9 +13,6 @@ They identify tasks across the move. The transaction tasks build on each other i
 | --- | --- |
 | [037 Mutation testing](#037-mutation-testing-on-clean-brokers) | Timed-out mutants leave topics behind and distort the mutation score. |
 | [024 Compression](#024-compression-codecs) | Snappy and LZ4 framing, compatibility tests and a decompression limit. |
-| [041 Controller requests](#041-requests-that-go-to-the-controller) | Investigate routing to the controller. |
-| [042 Connections and metadata](#042-connection-and-metadata-leftovers) | Check map growth, request deadlines and other audit findings. |
-| [044 Idempotent producer](#044-limits-of-the-idempotent-sequence-and-epoch) | Test sequence wraparound and the epoch limit. |
 
 ## Performance
 
@@ -147,38 +144,6 @@ Finished tasks wrote these down and fixed none of them. None was seen on a broke
   slow. They end with the consumer or with their own time limits.
 - `Consumer\Internal\Protocol\RecordBatch::decode()` does not check the batch length. The task about fetch errors
   did not plan it: no test could show it, because the kit had no broker that answers a Fetch with garbage.
-
-## Client, protocol and producer fixes
-
-### 041 Requests that go to the controller
-
-The journal has only the title, without findings. The task that named it (the metadata timer) left "routing of
-requests to the controller" out of its scope. The current `Internal\Cluster::request()` already sends a request
-whose API key needs the controller listener to the controller, and `Exception\NoAvailableController` exists.
-Start with an audit of that path: which requests go there, and what happens when the controller moves or is
-being elected (`NotController`).
-
-### 044 Limits of the idempotent sequence and epoch
-
-No integration test can reach these limits, so the task first needs a decision on how to test them. Both were
-only seen in the code.
-
-- **The sequence does not wrap at the int32 maximum.** The idempotent producer only adds to the sequence of
-  a partition (in the older code `IdempotencyCoordinator::reserveSequence()`). After 2147483647 the Java client
-  goes on with 0. A partition reaches the limit after 2^31 records of one producer.
-- **The epoch has no upper limit.** The producer raises its epoch by one after each batch that failed for good.
-  The epoch is an int16 on the wire. At 32767 the Java client asks for a new producer id with InitProducerId.
-
-Related notes of the finished task about a failed batch, seen on a broker (Kafka 3.9 and 4.x):
-
-- A broker accepts a higher epoch of a known producer id with sequence 0, without a request. With another
-  sequence it answers `OutOfOrderSequenceNumber`. The old epoch then gets `InvalidProducerEpoch` on this partition.
-- `DuplicateSequenceNumber` is treated as a failure. The Java client treats it as success. No test can get the
-  error with one request in flight: a copy of one of the last five batches gets a success with the old offset,
-  and an older copy gets `OutOfOrderSequenceNumber`. This was checked with raw requests. Check it again if an
-  idempotent producer may have more than one request in flight.
-- Kafka 3.9 accepts a first sequence that is not 0 from a producer id that has no state on the partition. This is
-  not a bug of the client. A test of a sequence gap must first write a record to the partition.
 
 ## 024 Compression codecs
 
@@ -356,8 +321,7 @@ What to keep in mind when this is planned:
   default, and a transactional producer will require 1 (task 003).
 - A request with several partitions gets an error for each partition. The retry of one partition must not send
   the batches of the other partitions again. The idempotent producer gives every batch its sequence numbers,
-  and a batch that is sent twice is a duplicate only for the broker's last five batches of the partition
-  ([task 044](#044-limits-of-the-idempotent-sequence-and-epoch)).
+  and a batch that is sent twice is a duplicate only for the broker's last five batches of the partition.
 - An older finding, fixed since, is the risk to avoid: one slow partition blocked the routing of the batches of
   all other partitions.
 
@@ -689,41 +653,6 @@ a transaction, produces results through it, and ends the transaction with a comm
 Out of scope: the cooperative rebalance protocol, the new consumer group protocol (KIP-848) and share groups.
 
 ## Audit notes
-
-### 042 Connection and metadata leftovers
-
-Found while the cluster and connection tasks were implemented. No task covered them.
-
-- **Requests without a client time limit.** In the older code Fetch, ListOffsets and two metadata requests of
-  the group consumer (the lookup in `JoinController::balance()` and the refresh in the `UnknownBroker` branch of
-  `Coordinator::request()`) ran without a limit, so a half-open connection was not detected for them. Now every
-  request goes through `Cluster::request()` with a `RequestLimit`. Check that these four paths do.
-- **`Cluster::$topicAnswers` only grows.** `Internal\Cluster` keeps the number of the last metadata answer for
-  every topic name it ever saw, also for deleted topics. A client that works with many short-lived topics leaks
-  memory slowly. Still in the code.
-- **`Metadata::$loadedAtMs` is written and never read.**
-- **An old connection removes a new one.** `Broker` removes a connection from its list by kind, not by identity,
-  and clears the opening slot by kind. Confidence: medium. It could not be reproduced: a new connection of a kind
-  is made only after the old one was removed. Left as it is.
-- Unverified: if the connection is already closed when `onClose()` is registered in `Broker`, the closed
-  connection stays in use. A `sessionLifetimeMs` of 0 on re-authentication makes every request re-authenticate.
-  An IPv6 advertised host without brackets breaks `Endpoint::fromString()`.
-- Unverified: a stale leader id can point to a broker that `Cluster::discover()` removed, which gives
-  `UnknownBroker`.
-- **A scenario of the test kit that ran out of time keeps running.** `tests/Testing/Setup.php` stops waiting for
-  the closure and cleans up, but the closure stays in the event loop until the process ends. It can disturb the
-  next tests of the run. Decide again on the task tree: a scenario that runs as a task can be cancelled.
-- The log record `topic metadata error` of `Cluster::createMetadataSnapshot()` has the raw number of the response
-  in `errorCode`, and the name of the error from the enum. For a code that the enum does not have, the two do not
-  match. Harmless.
-- Seen on a broker once, not checked in the code: `Internal\Cluster::close()` did not end a metadata lookup that
-  waited for a connection to a silent broker. The scenario: a direct consumer behind a proxy after
-  `$proxy->silence()`, a request timeout of 10 s, `close()` during the setup. The lookup was still waiting 5 s
-  after `close()`. It looked like a request that waits for a connection that is still opening does not see the
-  close of the cluster.
-- A cost of the half-open rule, seen on a broker: a connection that went silent after it answered once is not
-  closed by the first request timeout, because something was read after that timeout started. The next request
-  on it waits one more request timeout, and only then the connection is closed.
 
 ### Named by a finished task, planned nowhere
 

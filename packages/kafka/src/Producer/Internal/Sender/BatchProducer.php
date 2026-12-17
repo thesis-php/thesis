@@ -62,13 +62,18 @@ final readonly class BatchProducer
      */
     public function produce(ReadyBatch $batch): void
     {
-        // The numbers stay the same on every attempt. So the broker knows a copy of a written batch.
-        $sequence = $this->config->idempotent
-            ? $this->idempotency->next(new TopicPartition($batch->topic, $batch->partition), \count($batch->batch))
-            : null;
+        $sequence = null;
 
         for ($attempt = 1;; ++$attempt) {
             try {
+                if ($this->config->idempotent) {
+                    // Reserve once per batch, even when another partition changes the epoch during a retry.
+                    $sequence ??= $this->idempotency->next(
+                        tp: new TopicPartition($batch->topic, $batch->partition),
+                        count: \count($batch->batch),
+                    );
+                }
+
                 $failure = $this->send($batch, $sequence, $attempt);
 
                 if ($failure === null) {
@@ -155,6 +160,7 @@ final readonly class BatchProducer
             'topic' => $batch->topic,
             'partition' => $batch->partition,
             'recordCount' => \count($batch->records),
+            'producerId' => $sequence?->producerId,
             'producerEpoch' => $sequence?->producerEpoch,
             'baseSequence' => $sequence?->baseSequence,
             'attempt' => $attempt,
@@ -236,7 +242,7 @@ final readonly class BatchProducer
     private function failForGood(ReadyBatch $batch, ?BatchSequence $sequence, \Throwable $error): void
     {
         if ($sequence !== null) {
-            $this->idempotency->raiseEpoch();
+            $this->idempotency->raiseEpoch($sequence);
         }
 
         $batch->fail($error);

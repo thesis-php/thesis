@@ -8,6 +8,8 @@ use Thesis\Async\Cancelled;
 use Thesis\Async\Group;
 use Thesis\Async\Once;
 use Thesis\Async\OnceCancelled;
+use Thesis\Async\Task;
+use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Kafka\Config;
 use Thesis\Kafka\Config\Endpoint;
@@ -45,9 +47,11 @@ final class Broker
     private array $opening = [];
 
     /**
-     * Grows with every {@see close()}: a connect that ends after it closes its connection.
+     * @var array<value-of<Connection\Kind>, Task<Connection>>
      */
-    private int $generation = 0;
+    private array $connecting = [];
+
+    private bool $closed = false;
 
     /**
      * @param Group $group the group of the client, it runs the readers of the connections
@@ -81,7 +85,12 @@ final class Broker
 
     public function close(): void
     {
-        ++$this->generation;
+        $this->closed = true;
+
+        foreach ($this->connecting as $task) {
+            $task->cancel();
+        }
+
         $connections = $this->alive;
         $this->alive = [];
 
@@ -116,40 +125,64 @@ final class Broker
      */
     private function open(Connection\Kind $kind): Connection
     {
-        $generation = $this->generation;
+        $opened = null;
 
         try {
             // The time limit covers the TCP connection, TLS, ApiVersions and SASL.
             $connection = timeout(
                 $this->config->connectTimeout->add($this->config->requestTimeout),
-                fn() => Connection::open($this->group, $this->config, $this->endpoint, $this->logger),
+                function (Group $group) use ($kind, &$opened) {
+                    if ($this->closed) {
+                        throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
+                    }
+
+                    // close() can interrupt the handshake without cancelling the caller of the shared Once.
+                    $task = $group->task(function () use (&$opened) {
+                        $opened = Connection::open($this->group, $this->config, $this->endpoint, $this->logger);
+
+                        return $opened;
+                    });
+                    $this->connecting[$kind->value] = $task;
+
+                    try {
+                        return $task->await();
+                    } finally {
+                        unset($this->connecting[$kind->value]);
+                    }
+                },
             );
         } catch (Cancelled $cancelled) {
-            // The Once stays: the next caller connects with it.
+            // Cancellation can win after the handshake finished but before await() returned.
+            $opened?->close();
+
             throw $cancelled;
         } catch (\Throwable $exception) {
+            $opened?->close();
             // A failed Once keeps its failure, so the next request needs a new one.
             unset($this->opening[$kind->value]);
+
+            if ($exception instanceof TaskCancelled && $this->closed) {
+                throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
+            }
 
             throw $exception instanceof TimedOut ? new ConnectionFailed($this->endpoint, $exception) : $exception;
         }
 
         unset($this->opening[$kind->value]);
 
-        if ($generation !== $this->generation) {
+        if ($this->closed) {
             $connection->close();
 
             throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
         }
 
-        $this->alive[$kind->value] = $connection;
-
-        // The next request opens a new connection.
+        // A reader can close the connection before open() returns. Register before publishing it.
         $connection->onClose(function () use ($kind, $connection) {
             if (($this->alive[$kind->value] ?? null) === $connection) {
                 unset($this->alive[$kind->value]);
             }
         });
+        $this->alive[$kind->value] = $connection;
 
         return $connection;
     }

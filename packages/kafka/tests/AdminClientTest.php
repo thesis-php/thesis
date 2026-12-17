@@ -31,6 +31,41 @@ final readonly class AdminClientTest
     }
 
     #[Test]
+    public function brokerRequestsCanUseTheSeedWhenTheAdvertisedBrokerIsDown(): void
+    {
+        Kafka::connect(Kafka::PROXIED_BROKER)->test(static function (Kafka $kafka) {
+            // The listener advertises the proxy port. No proxy is running.
+            $client = $kafka->createClient(seeds: [new Config\Endpoint('kafka-proxied-standalone', 9094)]);
+            $versions = $client->request(new Generated\ApiVersionsRequest('thesis-kafka-tests', 'dev'));
+            Assert::same($versions->errorCode, 0);
+
+            $result = $client->request(new Generated\CreateTopicsRequest(
+                topics: [new Generated\CreateTopicsRequest\CreatableTopic(
+                    name: $kafka->topicName(),
+                    numPartitions: 1,
+                    replicationFactor: 1,
+                    assignments: [],
+                    configs: [],
+                )],
+                timeoutMs: 5000,
+                validateOnly: true,
+            ));
+            Assert::same($result->topics[0]->errorCode ?? null, 0);
+        });
+    }
+
+    #[Test]
+    public function controllerOnlyRequestHasNoBrokerRoute(): void
+    {
+        Kafka::test(static function (Kafka $kafka) {
+            $request = new Generated\AllocateProducerIdsRequest(brokerId: -1, brokerEpoch: -1);
+            $failure = thrown(static fn() => $kafka->client->request($request));
+            Assert::instanceOf($failure, Exception\NoCompatibleRequestVersion::class);
+            Assert::same($failure->key, Generated\ApiKey::AllocateProducerIds);
+        });
+    }
+
+    #[Test]
     public function describeCluster(): void
     {
         Kafka::test(static function (Kafka $kafka): void {

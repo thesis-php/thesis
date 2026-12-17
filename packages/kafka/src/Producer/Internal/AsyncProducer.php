@@ -239,11 +239,7 @@ final class AsyncProducer implements Producer
 
         try {
             if ($this->config->idempotent) {
-                $idempotency = $this->idempotencyCoordinator->initialize();
-                // @infection-ignore-all
-                $logger = $logger->with([
-                    'producerId' => $idempotency->producerId,
-                ]);
+                $this->idempotencyCoordinator->initialize();
 
                 // The producer can close while it waits for the producer id.
                 $this->ensureOpen();

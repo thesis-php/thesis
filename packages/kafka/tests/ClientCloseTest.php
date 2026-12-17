@@ -13,6 +13,7 @@ use Thesis\Kafka\Exception\ConnectionClosed;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\Testing\Kafka;
 use function Thesis\Async\delay;
+use function Thesis\Async\timeout;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
@@ -57,6 +58,28 @@ final readonly class ClientCloseTest
             ;
 
             $request->await();
+        });
+    }
+
+    #[Test]
+    public function stopInterruptsSharedConnectionSetup(): void
+    {
+        Kafka::connect(Kafka::PROXIED_BROKER)->test(static function (Kafka $kafka, Group $group) {
+            [$proxy, $client] = $kafka->proxiedClient(requestTimeout: sec(10));
+            $accepted = $proxy->accepted;
+            $proxy->silence();
+            $request = static fn() => thrown(static fn() => $client->request(Kafka::metadataRequest()));
+            $first = $group->task($request);
+            $second = $group->task($request);
+            $kafka->poll(static fn() => $proxy->accepted)
+                ->expecting('a connection waiting for ApiVersions')
+                ->until(static fn(int $count) => $count > $accepted)
+            ;
+
+            $client->stop();
+            Assert::instanceOf(timeout(sec(1), $first->await(...)), ConnectionClosed::class);
+            Assert::instanceOf(timeout(sec(1), $second->await(...)), ConnectionClosed::class);
+            Assert::same($proxy->accepted, $accepted + 1);
         });
     }
 

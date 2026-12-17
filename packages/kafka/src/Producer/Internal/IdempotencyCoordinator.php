@@ -20,6 +20,9 @@ use Thesis\Kafka\TopicPartition;
  */
 final class IdempotencyCoordinator
 {
+    private const int SEQUENCE_MODULUS = 1 << 31;
+    private const int MAX_EPOCH = 0x7FFF;
+
     private ?Idempotency $idempotency = null;
 
     /**
@@ -71,11 +74,12 @@ final class IdempotencyCoordinator
      * move to the newest epoch and start again at sequence 0.
      *
      * @param non-negative-int $count the number of records in the batch
+     * @throws Exception if a new producer id is needed and the request fails
      */
     public function next(TopicPartition $tp, int $count): BatchSequence
     {
-        $idempotency = $this->idempotency;
-        \assert($idempotency !== null, 'a batch is sent only after the producer id is known');
+        // A batch can already be queued when another batch exhausts the epoch.
+        $idempotency = $this->initialize();
 
         $next = $this->sequences[$tp] ?? null;
 
@@ -90,7 +94,7 @@ final class IdempotencyCoordinator
         $this->sequences[$tp] = new BatchSequence(
             producerId: $next->producerId,
             producerEpoch: $next->producerEpoch,
-            baseSequence: $next->baseSequence + $count,
+            baseSequence: ($next->baseSequence + $count) % self::SEQUENCE_MODULUS,
         );
 
         return $next;
@@ -101,10 +105,24 @@ final class IdempotencyCoordinator
      * written the batch or not, so the old sequence of the partition is not
      * safe any more. The broker accepts a higher epoch with sequence 0.
      */
-    public function raiseEpoch(): void
+    public function raiseEpoch(BatchSequence $failed): void
     {
         $idempotency = $this->idempotency;
-        \assert($idempotency !== null, 'a batch is sent only after the producer id is known');
+
+        // A failure from another partition may have retired these numbers already.
+        if (
+            $idempotency?->producerId !== $failed->producerId
+            || $idempotency->producerEpoch !== $failed->producerEpoch
+        ) {
+            return;
+        }
+
+        if ($idempotency->producerEpoch === self::MAX_EPOCH) {
+            $this->idempotency = null;
+            $this->sequences = new TopicPartition\Map();
+
+            return;
+        }
 
         $this->idempotency = new Idempotency(
             producerId: $idempotency->producerId,
