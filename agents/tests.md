@@ -1,95 +1,105 @@
 # Tests
 
-Read before writing or changing a test, or running mutation testing (`make infect`). For tests on the Thesis loop,
+Read before writing or changing tests or running `make infect`. Run `make test P=<name>` with options in `ARGS`.
+See the [Testo guides](../vendor/testo/testo/skills/) for assertions and CLI options. For the Thesis loop,
 see [virtual time](../packages/testo/README.md#virtual-time) and
 [randomized scheduling](../packages/testo/README.md#randomized-scheduling).
-Run the suite with `make test P=<name>` and pass options in `ARGS`.
-For assertions and CLI options, see the [Testo reference guides](../vendor/testo/testo/skills/).
-For tests that depend on callback order, read `fibers.md`.
+Read [fibers.md](fibers.md) if callback order matters.
 
-## Rules
+## Writing tests
 
-- A test can wait for I/O from the top level. Call `async()` when it needs a task group.
 - Write the failing test first, then the fix.
-- `make infect P=<name>` kills every mutant of a package with `mutationTesting` (on by default) in its manifest.
-  A surviving mutant gets a test. A mutant that shows code to be redundant gets the code simplified. Only one
-  that no input tells from the code (most often it only makes the code slower) is skipped by a comment
-  above the statement it mutates: the reason, then `// @infection-ignore <Mutator>, ...`. An annotation covers
-  everything inside the statement, so above a loop or an `if` with more in it the comment goes before
-  the expression: `/* @infection-ignore LessThan */ $shift < 64`. A misspelt mutator skips nothing,
-  Infection only warns, so the mutant still fails the run.
-- `make infect` of several packages runs in parallel: the files of a run (coverage, mutants) are in `/tmp`
-  of its container. Not in one container of `make t`: its `/tmp` is shared.
-  Trap: a `tmpDir` in the config (it was `var`) is shared by every run, and Infection deletes all of it at the end
-  of a run, the coverage of the others too. Every run takes `--threads=max`, so two at once share the cores:
-  a mutant that runs slower than `timeout` counts as killed, check the timeouts of such a run alone.
-- Trap: on x86_64 Xdebug 3.6.0alpha1 of the PHP 8.6 image (8.6.0) dies with signal 11 in the first test
-  of the initial run of `make infect`, on every package. It is the per-test coverage that `--coverage-xml`
-  turns on: `XDEBUG_MODE=coverage vendor/bin/testo run --coverage --coverage-xml=/tmp/cov --suite=formatter`
-  crashes, the same without `--coverage-xml` passes, on any `--coverage-level`. aarch64 passes (a Mac),
-  so the job `infect` runs on `ubuntu-24.04-arm`; reproduce with `docker run --platform linux/amd64`.
-  Move it back to `ubuntu-latest` once a release of Xdebug passes there.
-- Once a package reaches 100% MSI, set `requireFullMsi: true` in its manifest. The separate Mutation tests workflow
-  runs the full suite of each eligible package whose source, tests or manifest changed on a PR or branch push.
-  It checks every eligible package nightly on main, so changes in dependencies and shared tools are covered too.
-  Run it manually for one package or leave the input empty for all. A surviving mutant fails the workflow and
-  appears in its log. GitHub Actions handles notifications. CI and releases finish independently.
-- The mutation score is also the badge of a package (`tools/monorepo/AGENTS.md`). `make infect P=<name>` writes
-  the summary of the run to `var/infection/<name>.json`, and on a run of `main` the job `infect` puts its `msi`
-  to the module `<name>` of the project `github.com/thesis-php/thesis` in the Stryker Dashboard, also when
-  Infection has failed on a surviving mutant: the badge shows the score there is. It needs
-  `secrets.STRYKER_DASHBOARD_API_KEY` of the monorepo, the key of the repository enabled
-  at dashboard.stryker-mutator.io, to update the badge. A failed upload does not block release. Only the score is sent: the report with the mutants
-  is built by Infection only inside its own upload.
-- Open: Infection generates no mutants in a file of plain functions (`src/api.php`, `src/Internal/internal.php`),
-  only in classes. Use `--logger-text=var/mutants.txt --log-verbosity=all` to list the mutants.
-  It once generated mutants in functions, hence the `@infection-ignore`
-  in `timestamp()` of time. Until it does again, `make infect` says nothing about functions: go through
-  the mutants of a changed one by hand (a bound, a sign, a dropped statement) and check that a test fails.
-- Coverage is for the badge of a package (`tools/monorepo/AGENTS.md`), not a gate: no target, no statuses
-  and no comments of Codecov. Each tested package uploads its Clover report with the package flag when its coverage job runs.
-  For required MSI, the same Testo run writes coverage XML and JUnit for Infection. After Testo passes,
-  Infection reuses those reports with `--skip-initial-tests`. A Codecov upload failure does not block release.
-  The coverage job runs the remaining packages. Codecov carries each flag forward until its next upload,
-  so a commit that tests one package keeps the latest coverage for the others.
-  `make coverage` starts RabbitMQ only for the AMQP integration tests so a broker startup failure cannot
-  block coverage of the other packages.
-  The report of one suite lists the `src/` of every package, so the component `<name>` of `.github/codecov.yaml`
-  takes the flag and `packages/<name>/src/**` together: a package is covered by its own tests, not by those
-  of the packages that use it. Trap: one run of every suite with coverage exhausts 2 GB in Xdebug,
-  a run per package takes at most a minute. On ARM like `infect`: the suites were checked under coverage
-  only there. The upload needs `secrets.CODECOV_TOKEN` of the monorepo or tokens turned off for public
-  repositories in the settings of the organization in Codecov. Trap: the default branch of the monorepo
-  in the settings of Codecov must be `main` (Codecov creates a repository with `master`). The badge reads
-  the components from the config Codecov has saved for the repository, and it saves the config only of an upload
-  on the default branch: otherwise the API shows the coverage of a component and its badge says `unknown`.
-- No traits for test helpers: plain functions (in `tests/helpers.php`) or a base class.
-- A failure the test goes on after is taken by `thrown()` of `tests/helpers.php` of the package, the same
-  in each (it fails the test if nothing is thrown), and checked with `Assert::instanceOf()`, not by `try`,
-  `Assert::fail()` and `catch`. When the exception is the only outcome, it is `Expect::exception()`.
-- That a task still waits is `Assert::false($task->isDone)` after a pause, not a flag the task sets at its end:
-  the flag takes a closure around the call and a capture by reference.
-- A closure that writes a variable of the test captures it by reference, and so does every closure on its way:
-  `static function () use (&$called)`, never `static fn()` around it. An arrow function captures by value,
-  the write is lost, and an assertion like `Assert::false($called)` passes on a broken library.
+- A test can wait for I/O at the top level. Use `async()` when the test needs a task group.
+- Put helpers in `tests/helpers.php` or a base class. Do not use traits.
+- Use `Expect::exception()` if the exception ends the test. To continue, use the package's `thrown()`
+  from `tests/helpers.php` and `Assert::instanceOf()`. The helper fails if nothing is thrown.
+  Do not repeat `try`, `Assert::fail()` and `catch`.
+- To check that a task still waits, pause and call `Assert::false($task->isDone)`. A completion flag
+  would need a wrapper closure and a reference.
+- If a closure writes a test variable, capture it by reference in every enclosing closure too
+  (`static function () use (&$called)`). A single arrow function captures by value, loses the write
+  and can make `Assert::false($called)` pass on broken code.
+
+## Files
+
+- Never create test files, directories or Unix sockets in the repository root, even briefly. An interrupted
+  test or a mutation can bypass cleanup. For relative paths, change to a temporary directory first
+  and restore the working directory in `finally`.
+- Use `sys_get_temp_dir()` for files needed only during a run, including sockets and test certificates.
+  From the host, `make test` and `make infect` each use `docker compose run --rm`. Docker removes the
+  container's private `/tmp` on exit. Clean up in `finally` because runs inside one `make t` share `/tmp`.
+- Keep caches, coverage and mutation reports, and benchmark results in `var/`. The checkout lives on the
+  host, so later runs can reuse caches and developers and CI can read results after the container exits.
+
+## Mutation testing
+
+- Run `make infect P=<name>` for packages with `mutationTesting` (on by default). Require 100% MSI.
+  Add a test for each survivor or simplify redundant code. Once the package reaches 100%,
+  set `requireFullMsi: true` in its manifest.
+- Ignore a mutant only if no input distinguishes it from the original (often it just runs slower).
+  Give the reason above the statement, then add `// @infection-ignore <Mutator>, ...`. This covers
+  the whole statement. Inside a loop or `if`, narrow it to the expression where needed, as in
+  `/* @infection-ignore LessThan */ $shift < 64`. Infection warns on misspellings and still runs the mutant.
+- Check plain functions by hand. Infection has skipped files containing only functions (`src/api.php`,
+  `src/Internal/internal.php`) while mutating classes. List mutants with
+  `ARGS="--logger-text=var/mutants.txt --log-verbosity=all"`. If a changed function is missing, change a bound,
+  flip a sign or drop a statement and verify a test fails. Older runs did mutate functions, hence
+  the annotations in `timestamp()` in thesis/time.
+- Run packages in parallel only in separate containers. Infection deletes its temporary directory on exit.
+  A shared `tmpDir` (formerly `var`) let one run delete another's coverage. Each run uses `--threads=max`.
+  Recheck timeouts in isolation because contention can cause a timeout, which counts as a kill.
+
+## CI and badges
+
+- [Mutation tests](../.github/workflows/mutations.yaml) runs full suites for packages with `requireFullMsi`.
+  PRs and pushes to `main` or maintenance branches select changes to `src/`, `tests/` or `package.php`.
+  Changes to `infection.json5` or the workflow run all eligible packages, as does a missing base commit.
+  Nightly runs on `main` cover dependency and tooling changes. Manual runs take one package or all by default.
+  Survivors appear in the log and fail the workflow. GitHub Actions sends notifications.
+  CI and releases run independently.
+- Run `make coverage P=<name>` per package. All suites together exhaust 2 GB in Xdebug. Individual runs
+  took at most a minute. Only AMQP starts RabbitMQ so broker failures stay local to that suite.
+  For required MSI, Testo also writes coverage XML and JUnit. After it passes, Infection reuses both
+  with `--skip-initial-tests`. The [CI coverage job](../.github/workflows/ci.yaml) covers the rest.
+- Both jobs run on `ubuntu-24.04-arm`, where coverage was tested. On x86_64, Xdebug 3.6.0alpha1 with
+  PHP 8.6.0 crashed with signal 11 on the first test of every Infection baseline. Reproduce under
+  `docker run --platform linux/amd64` with
+  `XDEBUG_MODE=coverage vendor/bin/testo run --coverage --coverage-xml=/tmp/cov --suite=formatter`.
+  Removing `--coverage-xml` disables per-test coverage and passes at any `--coverage-level`.
+  ARM64 passed on a Mac. Move `infect` back to `ubuntu-latest` once an Xdebug release passes there.
+- [Package badges](../tools/monorepo/AGENTS.md) use Stryker Dashboard and Codecov. Upload failures
+  never block releases.
+
+### Stryker Dashboard
+
+On `main` after a successful baseline, `infect` publishes `.stats.msi` from `var/infection/<name>.json`
+to module `<name>` of `github.com/thesis-php/thesis`, even if mutants survived. This keeps the score current.
+Set the monorepo secret `STRYKER_DASHBOARD_API_KEY` to the repository key from dashboard.stryker-mutator.io.
+Infection builds the full mutant report only during its own upload.
+
+### Codecov
+
+- Coverage has no target, statuses or PR comments. Each suite uploads Clover with its package flag.
+  Codecov carries each flag forward until its next upload. Reports include every package's source,
+  so [each component](../.github/codecov.yaml) pairs the flag with `packages/<name>/src/**` to count
+  only the package's own tests.
+- Set the monorepo secret `CODECOV_TOKEN` or disable token requirements for public repositories in the
+  organization's Codecov settings. Check that Codecov's default branch is `main` (it can start as `master`).
+  Only default-branch uploads save the component config used by badges. Otherwise a badge can show
+  `unknown` even when the API reports coverage.
 
 ## Decisions
 
-- Rejected: skipping mutants in the manifests (`InfectionSkip`, generated into `infection.json5`).
-  Infection could skip only a whole method or a line found by its text in every class, and `sync` had to find
-  the method and the line to fail on a stale skip. An annotation of Infection 0.35.10 names the mutators
-  of one statement, sits next to the reason, and leaves with the code.
-- Rejected: the upload to the Stryker Dashboard by Infection itself (`logs.stryker` of `infection.json5`).
-  Infection 0.35.12 sends a report to the project and the branch without `?module=`, so the packages of the matrix
-  would overwrite one score, and it reads the branch and the key from the environment of CI, which the container
-  of `make` does not have.
-- Rejected: moving the files of the other tools from `var` to the container's `/tmp`, where Infection keeps its files.
-  Infection keeps there only the files of one run and deletes them at its end. The caches of PHPStan, Rector
-  and PHP CS Fixer (`var/phpstan`, `var/rector`, `var/php-cs-fixer.cache`) live between runs, and `/tmp` dies
-  with the container of `--rm`: every run would start cold. Parallel runs only overwrite each other's cache.
-- Rejected: `TextLog` of thesis/async-trace in the tests of packages built on async.
-  It fits a test of the scope tree itself: who has cancelled whom, where a task waits. These tests check results
-  (values, bytes, frames). io, net and most of amqp run on real time, where the seconds of a line differ
-  on every run. On virtual time the log holds the scopes and waits inside the package (for example,
-  `KeyedMutex::synchronized()` in `Cache\Local`), so a refactoring there would fail the test, and the seed
-  of `#[RandomizeSchedule]` reorders the lines of a tick. One line of it is no shorter than `now()->sub($start)`.
+- Rejected: manifest skips (`InfectionSkip` generated into `infection.json5`). Infection could skip only
+  whole methods or lines matched by text across classes. Detecting stale skips required `sync` to find
+  the method and line. Since 0.35.10, annotations name mutators beside the reason and leave with the code.
+- Rejected: Infection's `logs.stryker`. In 0.35.12 it omitted `?module=`, so matrix jobs would overwrite
+  each other's score for the same project and branch. The `make` container also lacks the CI environment
+  it reads for the branch and key.
+- Rejected: moving `var/phpstan`, `var/rector` and `var/php-cs-fixer.cache` to `/tmp`. Every container
+  would start cold. Parallel runs can overwrite a cache without deleting another run's working files.
+- Rejected: `TextLog` from thesis/async-trace for tests built on async. It suits scope trees, cancellation
+  and waits. Package tests check values, bytes and frames. Real timestamps vary across runs in io, net
+  and most of amqp. Even on virtual time, tracing internal scopes and waits such as
+  `KeyedMutex::synchronized()` in `Cache\Local` makes refactoring break tests. The `#[RandomizeSchedule]`
+  seed reorders lines within a tick. A log line is no shorter than `now()->sub($start)`.

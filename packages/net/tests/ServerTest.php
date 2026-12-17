@@ -349,21 +349,23 @@ final class ServerTest
     {
         $cwd = getcwd();
         \assert($cwd !== false);
-        $dir = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4));
+        $tmp = sys_get_temp_dir();
+        $dir = $tmp . '/thesis-net-' . bin2hex(random_bytes(4));
         $name = 'thesis-net-' . bin2hex(random_bytes(4)) . '.sock';
-        mkdir($dir);
+        Assert::true(mkdir($dir));
 
         try {
+            Assert::true(chdir($tmp));
             $server = Server::listenUnix($name);
             file_put_contents($dir . '/' . $name, 'keep');
-            chdir($dir);
+            Assert::true(chdir($dir));
             $server->close();
 
-            Assert::false(file_exists($cwd . '/' . $name));
+            Assert::false(file_exists($tmp . '/' . $name));
             Assert::same(file_get_contents($dir . '/' . $name), 'keep');
         } finally {
-            chdir($cwd);
-            @unlink($name);
+            Assert::true(chdir($cwd));
+            @unlink($tmp . '/' . $name);
             @unlink($dir . '/' . $name);
             rmdir($dir);
         }

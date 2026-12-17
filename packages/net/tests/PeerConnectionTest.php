@@ -81,15 +81,18 @@ final class PeerConnectionTest
     {
         $cwd = getcwd();
         \assert($cwd !== false);
+        $dir = sys_get_temp_dir();
         $name = 'thesis-peer-' . bin2hex(random_bytes(4)) . '.sock';
-        $server = Server::listenUnix($name);
+        $server = null;
 
         try {
+            Assert::true(chdir($dir));
+            $server = Server::listenUnix($name);
             $first = Socket::connectUnix($name);
             $server->accept()?->close();
-            $absolute = Socket::connectUnix($cwd . '/' . $name);
+            $absolute = Socket::connectUnix($dir . '/' . $name);
             $server->accept()?->close();
-            chdir(sys_get_temp_dir());
+            Assert::true(chdir('/'));
 
             foreach ([$first, $absolute] as $original) {
                 $second = $original->connectPeer();
@@ -97,8 +100,8 @@ final class PeerConnectionTest
                 Assert::same($server->accept()?->read(1), 'x');
             }
         } finally {
-            chdir($cwd);
-            $server->close();
+            Assert::true(chdir($cwd));
+            $server?->close();
         }
     }
 
