@@ -28,11 +28,13 @@ jobs:
       fail-fast: false
       matrix:
         version: &versions [dev, '8.2', '8.3', '8.4', '8.5', '8.6']
-        arch: [amd64, arm64]
+        # test-alone runs on amd64. Only the development image also runs on ARM.
+        arch: [amd64]
         include:
           - arch: amd64
             runner: ubuntu-latest
-          - arch: arm64
+          - version: dev
+            arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
@@ -67,11 +69,13 @@ jobs:
         with:
           persist-credentials: false
       - *ghcr
-      - name: Publish both architectures under the same tag
+      - name: Publish the version and Dockerfile tags
         env:
           VERSION: ${{ matrix.version }}
         run: |
           revision=$(git hash-object docker/php/Dockerfile)
+          sources=("$IMAGE:amd64-$VERSION")
+          if [ "$VERSION" = dev ]; then sources+=("$IMAGE:arm64-$VERSION"); fi
           docker buildx imagetools create \
             --tag "$IMAGE:$VERSION" --tag "$IMAGE:$revision-$VERSION" \
-            "$IMAGE:amd64-$VERSION" "$IMAGE:arm64-$VERSION"
+            "${sources[@]}"
