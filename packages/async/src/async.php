@@ -19,13 +19,32 @@ use const Thesis\Async\Internal\SUPPRESSED;
  * @param callable(Group): T $body
  * @param ?non-empty-string $label
  * @return T
- * @throws \Throwable if the body or a child task fails
+ * @throws \Throwable if the body or a child fails, or a loop callback throws at top level
+ * @throws Deadlock if the loop runs out of work before the top-level call finishes
  * @throws Cancelled if the calling task was cancelled
  * @throws TaskCancelled if the group cancels this call
  */
 function async(callable $body, ?string $label = null): mixed
 {
-    return Internal\Task::async($body(...), $label);
+    return Internal\Task::call($body(...), $label)->outcome();
+}
+
+/**
+ * Waits for the group as async() does. Returns the body's value or a failure from the body or a child.
+ *
+ * @api
+ * @template T
+ * @param callable(Group): T $body
+ * @param ?non-empty-string $label
+ * @return Settled<T>
+ * @throws Cancelled if the calling task was cancelled
+ * @throws TaskCancelled if the group cancels this call
+ * @throws Deadlock if the loop runs out of work before the top-level call finishes
+ * @throws \Throwable if a loop callback throws while the top-level caller waits
+ */
+function asyncSettled(callable $body, ?string $label = null): Settled
+{
+    return Internal\Task::call($body(...), $label)->settled();
 }
 
 /**

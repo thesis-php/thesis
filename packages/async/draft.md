@@ -5,11 +5,12 @@
 | Call | Returns | When it returns |
 | --- | --- | --- |
 | `async($body)` | The body's result | After the task and its children finish |
+| `asyncSettled($body)` | A `Settled` with the value or failure | After the task and its children finish |
 | `$group->task($body)` | A `Task` for an ordinary child | Once the child is scheduled |
 | `$group->daemon($body)` | A `Task` for a background child | Once the child is scheduled |
 | `$task->await()` | The task's result | When the task completes successfully |
 
-All three calls that start tasks accept a callable body and an optional non-empty string `$label`.
+Each call that starts a task accepts a callable body and an optional non-empty string `$label`.
 The body receives its own `Group` and can return a value of any type.
 
 ### Completion
@@ -32,6 +33,8 @@ The group owner can continue and start more children.
 A failing child or daemon cancels its parent and siblings, even when the parent is awaiting it.
 The group waits for cleanup before `async()` throws the failure.
 To recover locally, catch the error around a nested `async()`, `timeout()` or `timeoutOr()` call.
+Use `asyncSettled()` to capture failures from the body and its children. Caller cancellation and unrelated
+errors from the event loop still interrupt the wait.
 
 Awaiting a cancelled task throws `TaskCancelled`. If the caller itself is cancelled, its wait can throw `Cancelled`.
 
@@ -345,7 +348,8 @@ $dispatcher = new Dispatcher([
 observe($dispatcher, static fn() => async($main, label: 'main'));
 ```
 
-Give a task a non-empty label with `async()`, `Group::task()`, `Group::daemon()`, `timeout()` or `timeoutOr()`.
+Give a task a non-empty label with `async()`, `asyncSettled()`, `Group::task()`, `Group::daemon()`,
+`timeout()` or `timeoutOr()`.
 The default is null. Tasks created for entries of `all()`, `allSettled()`, `some()` and `race()`
 use the array key as their label, or null for an empty key. Workers of `each()` and `map()` have no label.
 

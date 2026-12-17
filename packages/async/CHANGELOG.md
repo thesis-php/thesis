@@ -12,6 +12,9 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 ### Added
 
+- Use `asyncSettled()` to get a group's value or failure as a `Settled`. Caller cancellation and errors from
+  event loop callbacks still propagate.
+
 - Task suspensions expose the call site with the PHP function and class names.
 
 - Attach a task observer with `attachObserver()` and call the returned closure to detach it.

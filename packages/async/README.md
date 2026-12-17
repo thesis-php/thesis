@@ -91,6 +91,20 @@ use function Thesis\Async\async;
 });
 ```
 
+At top level, a timer callback can throw the same kind of exception as the operation you're waiting for.
+Use `asyncSettled()` to tell them apart. It waits for the whole group and returns a `Settled` with the body's
+value or the error from the body or a child. An exception from a loop callback still escapes the call.
+
+```php
+use function Thesis\Async\asyncSettled;
+
+$outcome = asyncSettled(loadRecommendations(...), label: 'recommendations');
+$suggestions = $outcome->error instanceof RecommendationsUnavailable ? [] : $outcome->get();
+```
+
+`get()` returns the value or rethrows the original error. Cancelling the caller interrupts the wait with
+`Cancelled`. If the caller's group cancels just the call, `asyncSettled()` throws `TaskCancelled`.
+
 `$task->cancel()` cancels the task and its descendants. `$group->cancelChildren()` cancels all current children
 and daemons. The owner can continue and start more work. Awaiting a cancelled task throws `TaskCancelled`.
 If cleanup fails, the error takes precedence and fails the group.

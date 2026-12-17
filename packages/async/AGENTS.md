@@ -8,7 +8,7 @@
 - `Group` is the interface for starting children. `Task` is the handle for awaiting or cancelling the same task.
   Only `Internal\Task` implements these two interfaces.
   A group owns its ordinary children, daemons and nested calls. A call runs the body of
-  `async()`, `timeout()` or `timeoutOr()` and waits for the result before returning to its caller.
+  `async()`, `asyncSettled()`, `timeout()` or `timeoutOr()` and waits for the result before returning to its caller.
 - Applications can implement `Awaitable<T>` for their own operations. Return it when callers only need to await the result.
 - Awaiting a task delivers its result or throws. Joining a task waits for completion.
   A wait has a suspension. Name the object $suspension. A waiter is the task or fiber that waits. A wake signals that the wait can finish. The loop resumes the waiting fiber.
@@ -105,6 +105,10 @@
   Rejected: letting the parent recover if it was already awaiting the child. Changing the schedule alone
   could decide whether the group failed.
 - A failed call cancels and joins its remaining work. The caller can catch the error and continue.
+  `Internal\Task::settled()` creates a `Settled` on demand after the join. Storing it on every task would
+  allocate an extra object even for `async()`. A child can still fail after the body returns.
+  Let interruptions escape the join in `asyncSettled()`.
+  Catching around `async()` would also capture errors from unrelated loop callbacks at top level.
   Keep the call's error in completion order until the caller resumes. If cancellation or interruption prevents
   delivery, propagate it as a child failure before the caller starts cleanup.
   Treat interrupted calls as ordinary children before joining cleanup. Another interruption can let the caller

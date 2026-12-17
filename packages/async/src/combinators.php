@@ -47,18 +47,12 @@ function all(array $tasks): array
  */
 function allSettled(array $tasks): array
 {
-    /** @var array<K, Settled<T>> */
     return async(static function (Group $group) use ($tasks) {
         $handles = [];
 
         foreach ($tasks as $key => $task) {
-            $handles[$key] = $group->task(static function () use ($task, $key) {
-                try {
-                    return Settled::success(async($task, label: $key === '' ? null : (string) $key));
-                } catch (\Throwable $error) {
-                    return Settled::failure($error);
-                }
-            });
+            $label = $key === '' ? null : (string) $key;
+            $handles[$key] = $group->task(static fn() => asyncSettled($task, $label));
         }
 
         $outcomes = [];

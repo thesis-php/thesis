@@ -7,6 +7,7 @@ namespace Thesis\Async\Internal;
 use Thesis\Async\Cancelled;
 use Thesis\Async\Event\CancelCause;
 use Thesis\Async\Group;
+use Thesis\Async\Settled;
 use Thesis\Async\Task as TaskI;
 use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
@@ -35,15 +36,15 @@ final class Task implements TaskI, Group
      * @template R
      * @param \Closure(Group): R $body
      * @param ?non-empty-string $label
-     * @return R
+     * @return self<R>
      */
-    public static function async(\Closure $body, ?string $label = null): mixed
+    public static function call(\Closure $body, ?string $label = null): self
     {
         $caller = self::current();
         $task = new self($body, $caller, $label);
         $task->joinCall($caller);
 
-        return $task->outcome();
+        return $task;
     }
 
     public static function current(): ?self
@@ -292,7 +293,7 @@ final class Task implements TaskI, Group
         $this->isFailing = true;
 
         if ($this->kind === TaskKind::Call || $this->kind === TaskKind::ShieldedCall) {
-            // A call unwinds its own group and throws to its caller.
+            // A call unwinds its own group and delivers the failure to its caller.
             $this->children?->requestCancellation(CancelCause::Parent, $this);
         } else {
             \assert($this->parent !== null);
@@ -433,8 +434,10 @@ final class Task implements TaskI, Group
     /**
      * @return T
      */
-    private function outcome(): mixed
+    public function outcome(): mixed
     {
+        \assert($this->isDone);
+
         if ($this->error !== null) {
             throw $this->error;
         }
@@ -445,6 +448,17 @@ final class Task implements TaskI, Group
 
         /** @var T */
         return $this->result;
+    }
+
+    /**
+     * @return Settled<T>
+     * @throws TaskCancelled if the group cancelled this call
+     */
+    public function settled(): Settled
+    {
+        \assert($this->isDone);
+
+        return $this->error === null ? Settled::success($this->outcome()) : Settled::failure($this->error);
     }
 
     public function waitFor(Suspension $suspension, ?self $target = null): void

@@ -9,7 +9,7 @@ namespace Thesis\Async\Internal;
  */
 enum TaskKind
 {
-    // async(), timeout() and timeoutOr() throw to their caller after joining the group.
+    // The caller receives the outcome after joining the group.
     case Call;
     case ShieldedCall;
     case Child;
