@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - docker/php/Dockerfile
+      - docker/php/smoke.sh
   schedule:
     # Refresh PHP patch releases, Composer and Debian packages every Monday.
     - cron: '23 3 * * 1'
@@ -46,24 +47,7 @@ jobs:
           export THESIS_PHP_PREFIX="$IMAGE:$ARCH-"
           if [ "$VERSION" != dev ]; then export PHP_VERSION="$VERSION"; fi
           docker compose build --pull php
-          docker run --rm --user 501:20 "$IMAGE:$ARCH-$VERSION" sh -ec '
-            test "$(whoami)" = dev
-            test "$(id -u dev)" = 501
-            test "$(id -g dev)" = 20
-            test -w "$HOME"
-            composer --version
-            git --version
-            test -w /composer/cache
-            php --ri pcntl
-          '
-          if [ "$VERSION" = dev ]; then
-            docker run --rm "$IMAGE:$ARCH-dev" sh -ec '
-              php --ri intl
-              php --ri mbstring
-              php --ri sockets
-              php --ri xdebug
-            '
-          fi
+          sh docker/php/smoke.sh "$IMAGE:$ARCH-$VERSION" "$VERSION"
       - &ghcr
         uses: docker/login-action@v4
         with:
