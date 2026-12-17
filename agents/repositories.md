@@ -1,26 +1,28 @@
 # Split repositories
 
-Read before touching the split, the repositories of the packages on GitHub or their settings.
-The implementation (`bin/monorepo github`, `split` and `packagist`) is in `tools/monorepo/AGENTS.md`,
-the versions are in `versions.md`, the tags and the releases in `releases.md`.
+For the commands see [github and packagist](../tools/monorepo/agents/github.md) and
+[split](../tools/monorepo/agents/split.md). See also [versions](versions.md) and
+[publishing tags and releases](publishing.md).
 
 The monorepo `thesis-php/thesis` holds every package in `packages/<name>/`, while composer installs `thesis/<name>`
 from a repository of its own. Those repositories are copies of what their directories ship, with the history of it:
 a change made there would be lost on the next split or would diverge from the monorepo.
 
-## Rules
+## Split contents
 
 - **Split.** CI splits `packages/<name>` of `main` with `bin/monorepo split` (`make split`) and pushes it to `main`
   of `thesis-php/<name>` (`versions.md`), the tags are pushed by the release (`releases.md`). The split keeps
   the history of the directory and is deterministic, so the pushes are never forced. How a split commit is written
   is ours to keep stable: a change to it rewrites every split repository.
-- **Only what is shipped.** A split has the entries of the package that `packages/<name>/.split` of the commit
-  lists (`manifests.md`): `src/`, `composer.json`, `LICENSE`, `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`,
-  `SECURITY.md`, `skills/` and the top-level entries in `dist` of the manifest (a polyfill, resources that `src/`
-  loads). The tests, the manifest and `AGENTS.md` stay in the monorepo, so the repository is exactly what composer
-  installs, from the archive and from source alike, and a commit that changes only the rest is not a commit
-  of the split.
-  A package without the list is split whole: that is the history before the lists.
+- Each commit's `packages/<name>/.split` lists [what ships](../tools/monorepo/agents/split.md#package-contents).
+  Include `src/` and `skills/` when present, `composer.json`, `LICENSE`, `README.md`, `CHANGELOG.md`,
+  `CONTRIBUTING.md`, `SECURITY.md` and top-level entries from `bin` and `dist` (a polyfill or resources).
+  Tests, the manifest, `AGENTS.md` and `agents/` stay in the monorepo. Composer installs the same files
+  from source and archives. Changes to excluded files alone never produce a split commit.
+  Before these lists existed, the entire directory shipped. Preserve that history.
+
+## GitHub settings
+
 - **Push by an app.** A GitHub App of the organization pushes the splits and manages the repositories:
   its id and key are `vars.BOT_CLIENT_ID` and `secrets.BOT_PRIVATE_KEY` of the monorepo.
 - **Read-only.** A split repository has pull requests, issues, wiki, projects and discussions disabled.
@@ -51,16 +53,22 @@ a change made there would be lost on the next split or would diverge from the mo
   `GITHUB_TOKEN` of a workflow read-only by default and unable to approve a pull request (a job asks
   for more in `permissions`), secret scanning with push protection, immutable releases (the tag of a release
   cannot be moved or deleted, its title and notes can still be edited).
-- **Packagist.** Before the first push, `github` adds the Packagist webhook to each repository.
+
+## Packagist
+
+- Before the first push, `github` adds the Packagist webhook to each repository.
   Any webhook to its URL counts, including the GitHub integration used by older packages.
   After `split`, `packagist` registers missing packages in the same CI run. Packagist reads `composer.json`
   immediately and refuses an empty repository. Waiting for the next push left new packages unavailable.
   Both commands use the main API token of a maintainer of `thesis` (`vars.PACKAGIST_USERNAME`, `secrets.PACKAGIST_TOKEN`).
   Packagist creates no package with the safe one. The app needs the permission of repository webhooks.
   The abandoned flag of a reused name is not touched (below).
-- **Older repositories of the same name.** `github` refuses a repository that exists without the rulesets
-  of the split: the organization holds older packages under the same names, and taking one over is a decision,
-  not a side effect of a push. A package named like an older repository fails CI until that repository is renamed,
+
+## Reusing a package name
+
+- `github` refuses an existing repository without the split rulesets. The organization owns older packages
+  with the same names. A takeover requires an explicit decision. Unless a package is
+  [held back](../tools/monorepo/agents/github.md#repository-identity), CI fails until the repository is renamed,
   deleted or taken over (below). The old name of a renamed repository is free: it only redirects,
   and a reused name loses that redirect (`thesis-php/time` to `thesis-php/time-span`). The abandoned flag
   of a reused Packagist package is removed by hand.
@@ -80,17 +88,6 @@ a change made there would be lost on the next split or would diverge from the mo
   directly and would bypass them, and the release waits for the checks itself. With contributors: one job
   of `ci.yaml` that needs the others, since a matrix job is named by its package and changes with the manifests.
   Required signatures: the commits are not signed.
-
-- Rejected: the split as an exact copy of the directory, with `.gitattributes` leaving the rest out of the archive
-  only (`tools/monorepo/AGENTS.md`).
-- Rejected: `git subtree split`: walks the whole history on every run. Actions that copy files into a new commit:
-  no history, no deterministic commits, so every split is a new commit.
-- Rejected: splitsh-lite. It links libgit2 through git2go v34, which needs libgit2 1.5 exactly: neither the runners
-  of GitHub nor the PHP image have it, so CI built it from source on every push (53 of the 79 seconds of the job).
-  `bin/monorepo split` gives the ids splitsh gave for the history so far, so the switch rewrote nothing.
-  Also rejected: a fork of splitsh with a prebuilt image (still cgo pinned to libgit2 1.5, plus an image to publish),
-  a tool in Go (a toolchain to distribute for a few git commands and a loop), caching the image of splitsh
-  (the same dependency on an unmaintained binding).
 - Rejected: a workflow that closes pull requests: GitHub can disable them (`has_pull_requests`).
   An archived repository as read-only: the app could not push to it either.
 - Rejected: deploy keys or a personal token: a key per repository is a secret per package, a token belongs

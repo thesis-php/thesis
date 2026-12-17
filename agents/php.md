@@ -1,105 +1,93 @@
 # PHP code
 
-Read before writing or reviewing PHP code in any package or tool. What `make fixer` and `make rector` enforce
-is not here: the tools fix the code anyway. The rules of tests are in `tests.md`.
+Read this file in full for PHP work in packages and tools. It omits rules enforced by `make fixer`
+and `make rector`. See [tests](tests.md) for test rules.
 
-## Rules
+## Form
 
-### Form
+- Omit `<?php` from PHP examples in documentation.
+- Use syntax and APIs supported by the lowest PHP in the manifest. Record the version and reason in
+  the package's `AGENTS.md`. PHP 8.6 allows defaults on `readonly` properties, `Time\Duration` and `clamp()`.
+  Until all analyzers parse partial function application (PFA), use it only in documentation examples.
+  For the same reason, Rector applies sets through 8.5.
+- Limit lines to 120 characters, including comments and tests. Only an unbreakable string literal
+  (an exception message or expected error) or URL may exceed this.
+- Keep inline annotations on one line (`/** @var list<int> $ids */`).
+- Keep a call on one line if it fits, even with named arguments (`self::bytes($random, min: 0, max: 40)`).
+  Otherwise use one argument per line with a trailing comma. Name every argument so names line up.
+  Exclude arguments to a variadic parameter (`\sprintf()`, `...$args`). Naming them would change the keys.
+- Name arguments when they clarify flags and literals (`strict: true`, `limit: 3`), neighbours easy to swap
+  (`actual:` and `expected:`), calls to our own code with many parameters, data objects built field by field
+  (DTOs and manifests) and rarely used functions (`proc_open()`, `stream_socket_pair()`).
+  Skip names when the call already reads well, as in `substr($bytes, $offset, $length)`.
 
-- Omit the opening `<?php` tag from every PHP example in documentation.
-- Packages that require PHP 8.6 may give `readonly` properties default values. Outside documentation examples,
-  avoid partial function application (PFA) until all analyzers can parse it.
-  The functions and classes of 8.6 (`Time\Duration`, `clamp()`) may be used. Rector applies the sets
-  up to 8.5 only, for the same reason. A package whose manifest requires an older PHP has no syntax or API newer
-  than that PHP. Its `AGENTS.md` says which PHP the package runs on and why.
-- Lines are at most 120 characters, comments and tests included. The only exception is a line that cannot be wrapped:
-  a single string literal (an exception message, an expected error) or a URL.
-- An inline annotation in code is one line: `/** @var list<int> $ids */`.
-- A call stays on one line while it fits in 120 characters, named arguments or not:
-  `self::bytes($random, min: 0, max: 40)`. Otherwise its arguments go one per line with a trailing comma,
-  and every argument is named, so the names form a column. The exception is a call whose arguments go
-  to a variadic parameter (`\sprintf()`, `...$args`): PHP cannot name them.
-- Don't neglect named arguments where they help reading: a flag or a bare literal (`strict: true`, `limit: 3`),
-  neighbours that are easy to swap (`actual:`/`expected:`), a call of our own code with many parameters,
-  a data object built field by field (a DTO, a manifest), a rarely used function whose parameters nobody remembers
-  (`proc_open()`, `stream_socket_pair()`). Where the call already reads well, skip them:
-  `substr($bytes, $offset, $length)`.
-- `_` in a numeric literal groups a magnitude, it is placed by hand (the fixer rule put it everywhere: `2_026`).
-  A decimal integer of 5 digits and more is grouped by thousands (`10_000`, `65_536`, `1_048_576`), a shorter one
-  is not (`1000`, `3600`, `8192`). A hex literal of up to 4 digits has no `_` (`0xFFFF`, `0x8000`), a longer one
-  is grouped by bytes (`0x7F_FF_FF_FF`, `0x01_02_03_04`). Never in a number that names something rather than
-  counts (a year, a port, a protocol code: `$port <= 65535`) and never in a fraction.
-- A number derived from simpler ones is written as the computation, PHP folds it at compile time:
-  `1024 * 1024`, `24 * 60 * 60` seconds, `250 * 1_000_000` nanoseconds, `60 * SECONDS_PER_MINUTE`, `2.0 ** 63`.
-  The bound of a binary type is hex (`0xFFFF`, `0xFF_FF_FF_FF`, `-0x80_00_00_00`). A bare literal stays where
-  the number itself is the meaning: a count (`10_000` messages), a limit or a code of a protocol (`65_535` bytes
-  of a datagram, `PIPE_BUF` 4096, a port), a bound with no simpler form (`MAX_SECONDS` of `Time\Duration`).
-- Name constants in `UPPER_SNAKE_CASE` by default. Public DSL directives may use `camelCase` (`doNotAutowire`).
-  Use `ClassCase` for enum cases and their aliases (`Order::Network` is an alias for `Order::Big`).
-- A number is named by a constant when it repeats with one meaning (`SECONDS_PER_HOUR`) or nothing at its place
-  says what it is. It stays a literal where the line already names it: a default of a named parameter
-  (`$heartbeat ?? sec(60)`), a variable (`$defaultPort = ... 5672`), a field on the same line (the flags
-  of the generated `BasicProperties`), a table of protocol codes (`Methods`), a test.
-- The pipe operator (`|>`) is for an explicit pipeline of several transformations of one value, where it replaces
-  deep nesting or a chain of temporary variables. A call or two of nesting stays a plain call: `f(g($x))`,
-  not `$x |> g(...) |> f(...)`.
-- A `match` over a closed set (the cases of an enum, the types of a union, a `@phpstan-sealed` interface) names
-  every member explicitly, including the last (`$event instanceof Ended`), and has no `default`. A new member fails
-  `match.unhandled` in PHPStan instead of falling silently into `default`. `default` is for an open set:
-  a code of a protocol, a string, an implementation of an open interface, `mixed`.
-- No return types on closures and arrow functions: `static fn() => new X()`, not `static fn(): X => new X()`.
-  The exception is a closure whose type PHPStan cannot infer through a generic parameter without it
-  (nested `callable(): T`, `ScopedValue::with()` in an `async()` body in the tests of thesis/async).
-- A path to a parent directory is `dirname(__DIR__)` or `dirname(__DIR__, 2)`, never `__DIR__.'/..'`:
-  a path without `..` reads well in errors and can be compared as a string with other paths.
-- Prefer language features and standard library APIs of the target PHP over older equivalents and userland packages:
-  first-class callables (`f(...)`) instead of wrapper closures, a variadic parameter (`...$args`) instead of
-  `func_get_args()`, `Uri\WhatWg\Url` instead of `parse_url()` or a URL library.
-- A byte of a string is changed by `substr_replace()`, not by `$s[$i] = $s[$i] ^ $mask`: `long_to_shorthand_operator`
-  of the fixer makes it `^=`, which fails at runtime on a string offset. Delete this rule once the fixer leaves
-  offsets alone (PHP-CS-Fixer/PHP-CS-Fixer#9760).
+### Numbers and constants
 
-### Reading
+- Group magnitudes by hand. The fixer grouped even years (`2_026`). Use thousands for decimal integers
+  of five or more digits (`10_000`, `65_536`, `1_048_576`) and bytes for hex literals over four digits
+  (`0x7F_FF_FF_FF`, `0x01_02_03_04`). Leave shorter ones intact (`1000`, `3600`, `8192`, `0xFFFF`, `0x8000`).
+  Never group fractions or identifiers such as years, ports (`$port <= 65535`) and protocol codes.
+- Write derived numbers as computations. PHP folds `1024 * 1024`, `24 * 60 * 60` seconds,
+  `250 * 1_000_000` nanoseconds, `60 * SECONDS_PER_MINUTE` and `2.0 ** 63` at compile time.
+  Use hex for binary type bounds (`0xFFFF`, `0xFF_FF_FF_FF`, `-0x80_00_00_00`).
+  Use literals for counts (`10_000` messages), protocol limits or codes (`65_535` bytes per datagram,
+  `PIPE_BUF` 4096, a port) and irreducible bounds (`MAX_SECONDS` of `Time\Duration`).
+- Use `UPPER_SNAKE_CASE` for constants. Public DSL directives may use `camelCase` (`doNotAutowire`).
+  Use `ClassCase` for enum cases and aliases (`Order::Network` aliases `Order::Big`).
+- Name a number with a constant when it repeats with one meaning (`SECONDS_PER_HOUR`) or lacks context.
+  Keep literals where the line explains them, as in a named default (`$heartbeat ?? sec(60)`), a variable
+  (`$defaultPort = ... 5672`), a field (generated `BasicProperties` flags), a protocol table (`Methods`) or a test.
 
-- Code is read at a glance, not decoded. If a reader has to work out what an expression means (rearrange
-  an inequality, trace a bit trick, recount a bound), rewrite it to say what it means: a plainer form,
-  a named variable or a function. Obvious and a line longer beats clever and short. Only a benchmark
-  keeps a trick (the hot path of `Buffer`), and then a comment on that line says what it computes.
-- A comment explains what the code cannot: a non-obvious reason, a constraint, a trap. If it retells the code,
-  rename the variable, method or class instead and delete the comment. PHPDoc types are not comments,
-  they stay.
-- Comments, error messages and docs are plain English, understood on the first read. PHPDoc may start
-  with a verb (`Waits for a free permit.`), a short note may be a phrase (`Requires PHP 8.6+.`).
-  Name the thing, not a stand-in (`one`, `that of`, `the change`), put a condition first (`When X, ...`),
-  prefer `the package's suite` to `the suite of the package`. Split long sentences, cut empty words.
-- Name the object or actor wherever the reference could be ambiguous. For I/O, name the stream whose
-  `close()` method ran or the peer that closed its end of the connection.
-- For `@param` and `@return`, name the value and say what special values mean (`the peer's certificate, or null
-  if the peer sent none`). Put a longer explanation in the docblock above the tags.
-- No one-letter names except a loop index (`$i`) and the operands of a comparator (`$a`, `$b`):
-  `$n`, `$o`, `$v` make the reader look up what they hold.
-- Where the PHP standard library has a name for the same thing, take it: a number of bytes is `$length`
-  (`substr()`, `fread()`), a position is `$offset`, the data is `$bytes`. In a write loop the bytes one call
-  has written are `$sent`, all written so far `$written`.
+### Expressions
 
-For declarations in `src/`, signatures, namespaces, PHPDoc contracts and durations, read [php-api.md](php-api.md).
+- Use `|>` for several transformations of one value to replace deep nesting or a chain of temporaries.
+  Keep one or two calls nested (`f(g($x))`).
+- In a `match` over a closed set (enum, union, `@phpstan-sealed` interface), name every member explicitly,
+  including the last (`$event instanceof Ended`). Omit `default` so PHPStan reports `match.unhandled` on a new member.
+  Use `default` for an open set such as protocol codes, strings, open interface implementations or `mixed`.
+- Omit return types on closures and arrow functions (`static fn() => new X()`). Add one only when PHPStan
+  cannot infer the type through a generic parameter, as with nested `callable(): T` and `ScopedValue::with()`
+  inside `async()` in thesis/async tests.
+- Use `dirname(__DIR__)` or `dirname(__DIR__, 2)` for parent directories. Paths without `..` read better
+  in errors and compare as strings.
+- Prefer the target PHP's language features and standard library to older equivalents and userland packages.
+  Use first-class callables (`f(...)`) over wrapper closures, variadics (`...$args`) over `func_get_args()`
+  and `Uri\WhatWg\Url` over `parse_url()` or a URL library.
+- Change a byte with `substr_replace()`. The fixer's `long_to_shorthand_operator` rewrites
+  `$s[$i] = $s[$i] ^ $mask` to `^=`, which fails on a string offset. Remove this rule once the fixer
+  leaves offsets alone (PHP-CS-Fixer/PHP-CS-Fixer#9760).
 
-### Exceptions
+## Reading
 
-Read [exceptions.md](exceptions.md) for failure contracts, cancellation, callbacks and PHPStan checks.
-For PHP functions that warn on failure, read [errors.md](errors.md).
+- If readers must rearrange an inequality, trace a bit trick or recount a bound, use a plainer expression,
+  a named variable or a function, even if it takes an extra line. Keep a trick only with benchmark evidence
+  (the hot path of `Buffer`) and a comment on that line saying what it computes.
+- Explain non-obvious reasons, constraints and traps. If a comment retells the code, rename the variable,
+  method or class and delete the comment. Keep PHPDoc types.
+- Write comments, errors and docs in plain English that readers understand at once. PHPDoc may start with
+  a verb (`Waits for a free permit.`). A short note may be a phrase (`Requires PHP 8.6+.`).
+  Replace stand-ins (`one`, `that of`, `the change`) with names. Put conditions first (`When X, ...`).
+  Prefer `the package's suite` to `the suite of the package`. Split long sentences and cut empty words.
+- Name the actor or object when ambiguous. For I/O, name the stream whose `close()` ran or the peer
+  that closed its end of the connection.
+- In `@param` and `@return` name the value and explain special cases (`the peer's certificate, or null
+  if the peer sent none`). Put longer explanations above the tags.
+- Reserve one-letter names for loop indices (`$i`) and comparator operands (`$a`, `$b`).
+  Names like `$n`, `$o` and `$v` make readers look up what they hold.
+- Follow standard library names. Use `$length` for a byte count (`substr()`, `fread()`), `$offset` for a
+  position and `$bytes` for data. In write loops `$sent` counts bytes from one call and `$written` the total.
 
-For class design, member order, constructors, cloning and shared or memoized state, read [php-objects.md](php-objects.md).
+See [API contracts](php-api.md) for declarations, [objects](php-objects.md) for class design and shared
+state, [exceptions](exceptions.md) for failure contracts, cancellation, callbacks and PHPStan checks,
+and [warnings](errors.md) for PHP functions that warn on failure.
 
 ## Decisions
 
-- Rejected: a mechanical rule for named arguments like "name every argument of a call with more than two",
-  it is noise around the standard library.
-- Rejected: `reportAlwaysTrueInLastCondition: true` of PHPStan (it came with the scaffold): it reports the last arm
-  of an exhaustive `match` as always true, so it forced the `default` that hides a new member of a closed set.
-  Turned off, PHPStan still reports a missing member and an always true arm that is not the last.
-- Rejected: a Rector or PHP CS Fixer rule for the named arguments of a multi-line call and for the order
-  of static constructors. Both are fragile (the parameters of a method are known only through reflection,
-  a static constructor is not always one that returns `self`) and cost much code to write and maintain.
-  The reviews catch them.
+- Rejected: naming arguments mechanically, such as in every call with more than two. This adds noise
+  around the standard library.
+- Rejected: PHPStan's `reportAlwaysTrueInLastCondition: true` from the scaffold. It flagged the last
+  exhaustive `match` arm as always true, forcing a `default` that hid new members. With it off, PHPStan
+  still reports missing members and always true arms before the last.
+- Rejected: Rector or PHP CS Fixer rules for named arguments in multiline calls and static constructor order.
+  Both are fragile and costly to write and maintain. Method parameters need reflection and returning `self`
+  does not always mean a static constructor. Reviews catch these cases.

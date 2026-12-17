@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use Symfony\Component\Console\Application;
+use Thesis\Monorepo\Internal\Command\CheckInstructionsCommand;
 use Thesis\Monorepo\Internal\Command\GitHubCommand;
 use Thesis\Monorepo\Internal\Command\PackagistCommand;
 use Thesis\Monorepo\Internal\Command\ReleaseCommand;
@@ -31,6 +32,7 @@ $packagist = new HttpPackagist($env('PACKAGIST_USERNAME'), $env('PACKAGIST_TOKEN
 $remote = $env('SPLIT_REMOTE');
 
 $application = new Application('monorepo');
+$application->addCommand(new CheckInstructionsCommand($root));
 $application->addCommand(new SyncCommand($root));
 $application->addCommand(new ReleaseDocsCommand($root));
 $application->addCommand(new TestComposerCommand($root));

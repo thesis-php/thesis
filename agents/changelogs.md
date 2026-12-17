@@ -1,7 +1,8 @@
 # Changelogs
 
 Before finishing a change that users can observe, compare the new behaviour with `[Unreleased]` and update the entry
-if needed. Read this topic before editing a changelog. How a heading becomes a release is in `releases.md`.
+if needed. Read this topic before editing a changelog. See [release checks](releases.md#eligible-headings)
+before turning a heading into a release.
 
 ## Rules
 

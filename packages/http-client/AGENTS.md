@@ -3,6 +3,10 @@
 The public entry is `Thesis\Http\Client`. Client code uses shared types and HTTP/1 framing from `thesis/http`.
 Keep server classes out of this package.
 
+Before changing or reviewing either head codec, wire fields, framing, trailers, `FixedLengthReader`,
+`ChunkedReader` or their tests, read [shared HTTP/1](../http/agents/http1.md).
+For body ownership, headers and content coding read [thesis/http](../http/AGENTS.md).
+
 - Client middleware delegates with an explicit request. Metadata copies share the streamed upload handoff.
   A short circuit closes an unclaimed upload.
   A final response during an incomplete upload prevents socket reuse. Stop the writer without closing

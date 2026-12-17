@@ -1,7 +1,7 @@
 # HTTP/1 performance
 
-Start with concurrent keep-alive clients and one outstanding request per connection (depth one).
-Use [the server rules](AGENTS.md) for correctness. For the original protocols, tables and older
+Use [the server rules](AGENTS.md) for correctness and the [performance index](AGENTS.md#performance)
+to select measurements for the task. For the original protocols, tables and older
 comparisons, run `git show 55febc3e:packages/http-server/performance.md` from the monorepo root.
 
 ## What to measure next
@@ -18,6 +18,8 @@ comparisons, run `git show 55febc3e:packages/http-server/performance.md` from th
 
 ## How to compare runs
 
+- Prioritize concurrent HTTP/1.1 keep-alive clients with one outstanding request per connection (depth one).
+  Measure GET and POST over TCP. Compare CPU per response, throughput and p99. Use deep pipelines as a stress test.
 - Use `make bench P=http-server` for Tally instruction counts. In-memory exchanges omit the listener,
   socket waits and disconnect watcher. A change to the non-socket writer can dominate that benchmark.
 - For TCP, alternate base and candidate in both orders on the same host. Warm all workers and sockets,
@@ -28,10 +30,11 @@ comparisons, run `git show 55febc3e:packages/http-server/performance.md` from th
   of medians. Treat a gain as inconclusive if it disappears on reversing order or also shows up
   in a control that never runs the changed code.
 - Run both a fixed rate and saturation. Include short-lived connections. When scheduling changes,
-  mix depths one and 16 and report depth-one throughput and p99 separately. Batch p99 ends at the
-  last reply. Record actual and scheduled send times for paced traffic.
+  mix depths one and 16 and report depth-one throughput and p99 separately. Total throughput can rise
+  while depth-one clients wait longer. Batch p99 ends at the last reply. Record actual and scheduled
+  send times for paced traffic.
 
-### HTTP Arena H1 Baseline
+## HTTP Arena H1 Baseline
 
 Use the [routed example](examples/http-arena.php) with Arena's `get.raw`, `post_cl.raw` and
 `post_chunked.raw` at depth one. Use the same templates, handler and PHP flags on both sides.
@@ -177,7 +180,7 @@ readiness to task resumption in the first window. It did not establish the cause
 - `72bc0e46` switched unbuffered epoll waits to edge notifications. At 15,625 GET/s on one
   x86_64 worker CPU fell from 53.65 to 35.79 µs/reply with 1024 connections and from 28.46
   to 28.05 µs with 16. A level-triggered read can enable PHP buffer scans across all watchers.
-  See the [Async rules](../async/AGENTS.md) before changing registrations.
+  Read the [stream polling rules](../async/agents/streams.md) before changing registrations.
 - Keep one checkpoint before reading each head. On an empty keep-alive socket with shared
   deadlines, `SocketDeadlines::read()` yields. Other paths yield in `HeadReader`. Removing the
   duplicate yield saved 5.59% mixed CPU with 256 clients against `e55bdf7`. One GET client cost

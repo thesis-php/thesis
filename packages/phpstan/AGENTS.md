@@ -22,7 +22,7 @@ How to use it is in `README.md`.
 ## Decisions
 
 - Keep the Composer type `phpstan-extension` so `phpstan/extension-installer` loads `extension.neon` automatically.
-  The package name follows the integration naming rule in `agents/manifests.md`.
+  The package name follows the [integration naming rule](../../agents/package-layout.md#creating-a-package).
 - One package for all packages: one install, and a user gets the types of the packages they use. It requires
   none of them: a function is recognized by its name (`'Thesis\Async\all'`), the packages it describes are
   in `requireDev` only, for the fixtures. Rejected: an extension inside each package (its `src/` would reference
@@ -52,7 +52,7 @@ How to use it is in `README.md`.
   with the extension and reports every type that differs. The package has no `tests/`, so no Testo suite:
   Testo fails one without tests. Rejected: `PHPStan\Testing\TypeInferenceTestCase` (PHPUnit), a Testo test
   that runs PHPStan on the fixtures (a second run of what `make phpstan` checks).
-- No mutation testing (`infect` of `ci.yaml`): the code runs only inside PHPStan, and Infection loads a mutant
+- No mutation testing (`infect` of `mutations.yaml`): the code runs only inside PHPStan, and Infection loads a mutant
   only into the process of a test. Rejected: a Testo test that analyses the fixtures in its process. It builds
   the analysis from classes outside the API of PHPStan (`ContainerFactory`, `Analyser`, `PathRoutingParser`),
   repeats the CLI by hand (`Analyser::analyse()` does not tell `pathRoutingParser` which files are analysed,

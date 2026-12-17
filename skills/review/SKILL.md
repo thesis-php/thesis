@@ -19,9 +19,12 @@ Recover the original requirements and what would satisfy them. Review the entire
 commits and any staged, unstaged or new files in scope. Check for missing requirements and regressions
 in the surrounding system. Report pre-existing issues only when they affect the change.
 
-For each affected package run `make test`, `make phpstan`, `make fixer-check` and `make rector-check`
-with `P=<name>`. Reuse results for the same code and configuration. For documentation alone, verify
-the claims and links. Report any checks you could not run.
+For prose, verify claims and links. For PHPDoc, also run `make phpstan P=<name>` for the affected package.
+For code, follow the package's checks and run
+`make phpstan`, `make fixer-check` and `make rector-check` with `P=<name>` for each affected PHP package.
+Run `make test P=<name>` when the package has `tests/`. Testo has no suite without it and fails an empty run.
+Check type fixtures with PHPStan. Reuse results for the same code and configuration.
+Report any applicable checks you could not run.
 
 ### Existing code
 

@@ -7,6 +7,8 @@ description: Writes, simplifies, or edits user-facing README documentation for a
 
 Use `packages/exceptionally/README.md` as an example of tone and scale. Choose sections for the package at hand.
 Read its AGENTS.md and the relevant README sections first. Check claims about public behaviour against the API and tests.
+Before building or previewing the site, read `docs/AGENTS.md` from the monorepo root and follow its commands.
+Use a separate worktree with the edits. The developer's server uses port 5174 and the generated directories.
 
 ## Writing a guide
 
@@ -45,8 +47,8 @@ Read its AGENTS.md and the relevant README sections first. Check claims about pu
 - In a package README, link to another component's documentation with its full, unversioned URL.
   Link directly to the relevant section, for example `https://thesis-php.dev/phpstan/#zero-duration`.
   GitHub and Packagist display the README on their own domains, where a path starting with `/` would lead elsewhere.
-  VitePress removes `https://thesis-php.dev` when it renders the link. With `make docs`, following that link
-  opens the section on localhost, so you can test both pages from your working tree.
+  VitePress removes `https://thesis-php.dev` when it renders the link. In a local preview the link
+  opens the section on localhost, so you can check both pages together.
 - Within the same README, use a heading anchor such as `#installation`. In pages written only for the docs site,
   use a site path such as `/phpstan/#zero-duration`.
 - Link named standards and external APIs to their official documentation. Repeat a link when it points readers to

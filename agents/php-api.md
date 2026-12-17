@@ -6,6 +6,18 @@
   For example, async supports calling `Deferred::complete()` from an `onSignal()` callback between tasks.
   Calling it directly from a `pcntl_signal()` handler is unsupported because it could interrupt a queue update.
   This lets the loop use an ordinary FIFO without handling reentrant writes during that update.
+
+## Updating callers
+
+- When changing a public API, find its callers and update them in the same change. Start with the namespace
+  (`grep -rl 'Thesis\\Async\\' packages/*/src`), then check tests, tools and examples. Atomic changes across
+  packages are why we have a monorepo. Check the [changelog](changelogs.md).
+- Express types in the package's PHPDoc wherever generics allow it. `thesis/phpstan` knows functions by
+  name and semantics and adds precision PHPDoc cannot express, such as a type per key of `all()`.
+  If a function it describes changes, update the extension too. Run `make phpstan P=phpstan` for its `types/` fixtures.
+
+## Names
+
 - Use a boolean property for a fact the object can report without waiting or doing I/O. Choose the prefix
   by meaning. Use `is...` for state (`$task->isDone`), `has...` for presence (`$children->hasTasks`),
   `can...` for what the object can do (`$connection->canAcceptNextRequest`) and `may...` for a possibility
@@ -18,6 +30,12 @@
   (`onReadable()`). This tells callers whether the current task may suspend or can continue after registration.
   Keep names such as `read()`, `write()` and `accept()` when waiting is just part of the operation.
   Add only the forms callers need.
+- In a keyed collection, `get($key)` may return null for a missing key. If a key can hold several values,
+  `all($key)` returns them in order and returns an empty list for a missing key.
+  When null is a stored value, `get($key, $default)` lets callers distinguish it from a missing key.
+
+## Symbol visibility
+
 - Every top-level symbol (class, interface, trait, enum, function, constant) in `src/` is marked either `@api`
   or `@internal` in its PHPDoc, never both. An `Internal` namespace contains only internal symbols, so callers can
   recognize private implementation details by name. Put each internal symbol in the `Internal` namespace
@@ -25,23 +43,17 @@
   can have its own namespace under that `Internal`. When several components share an internal symbol,
   place it under their nearest common owner. Rejected: mirroring the public component tree under a single
   package-wide `Internal`, which separates a component from its implementation.
-- Public symbols normally live in `Thesis\<Name>\`. A package whose main entry point is named after the package
-  may expose it in `Thesis\`, for example `Thesis\Dispatcher` or `Thesis\exceptionally()`.
-  A root function may have public variants alongside it when they perform the same operation and their names
-  start with the full entry point name, as in `exceptionally()` and `exceptionallyIfReported()`.
-  All packages share `Thesis\`, so check variant names for collisions. Independent operations belong in the
-  package namespace, as in `Thesis\Async\`. The entry point's test may live in the root (`Thesis\DispatcherTest`).
-  Keep internals, test helpers and fixtures under the package namespace. See `manifests.md` for the layout.
+- For public symbols use the package namespace. Read [namespaces](package-layout.md#namespaces) for
+  root entry points, variants and test layout.
+
+## Types and arguments
+
 - Keep union members in the same order in PHP and PHPDoc. Among classes, put the main case first
   (`RouteMatch|MethodNotAllowed`).
-- In a keyed collection, `get($key)` may return null for a missing key. If a key can hold several values,
-  `all($key)` returns them in order and returns an empty list for a missing key.
-  When null is a stored value, `get($key, $default)` lets callers distinguish it from a missing key.
-- PHPStan (`level: max`, strict rules) is part of the contract. A constraint expressed in a PHPDoc type
-  (`non-empty-array`, `positive-int`, ...) needs no runtime guard and no test for violating it.
-  Don't flag "PHPDoc isn't enforced at runtime" in reviews: tighten the type instead.
-  Validate external data where it enters typed code. For example, a JSON decoder checks that a recorded class name
-  is a non-empty string before passing it to a constructor that declares `non-empty-string`.
+- PHPStan (`level: max`, strict rules) is part of the contract. PHPDoc constraints such as `non-empty-array`
+  or `positive-int` need no runtime guards or tests for violations. In review, tighten weak types.
+  Validate external data at the boundary. A JSON decoder checks that a class name is a non-empty string
+  before passing it to a constructor that declares `non-empty-string`.
 - When the argument has the expected type but its value or combination with another argument is invalid,
   throw `\ValueError`. For a type PHP cannot declare, such as an open stream resource, throw `\TypeError`.
   An implementation follows the exception contract of its interface.
@@ -51,22 +63,20 @@
   that PHPDoc. Keep only details specific to the override and type annotations that PHPStan needs there. For
   example, it needs the type arguments on a concrete `Generator` when the inherited return type is `Traversable`.
   An override accepts every input and state the contract allows.
-- A function or method with a variadic parameter whose values are a list, not options by name
-  (`awaitSignal(SIGINT, SIGTERM)`), is marked `@no-named-arguments`: PHP would put
-  a named argument into the array under its name as a key, and PHPStan then reports such a call.
-  Without the tag a variadic parameter takes names only where they mean something (`...$options`).
-- A parameter that is only called or captured by a closure is `callable` with a signature (`callable(T): void`),
-  not `Closure`, in a public API and inside alike: users may pass invokable objects, `[$object, 'method']`
-  and the like, and a callable passed on needs no `$fn(...)` on the way. `\Closure` stays where the value is
-  stored in a property (PHP has no `callable` property type, a conversion inside costs the same allocation),
-  compared by identity (`spl_object_id()`, the handler that `offSignal()` removes), told apart by `instanceof`
-  (a task from a `Callback` in the microtasks of `Loop`), and as a return type.
-- A duration in a public API (a timeout, a delay, a TTL, an interval) is `Time\Duration`, created and converted
-  with the functions of `thesis/time` (`sec(5)`, `ms(250)`, `toSecFloat()`). Never a bare `int`/`float` of seconds
-  or milliseconds, and never `float|Duration`: the unit of a number is only a convention, and a union can be widened
-  later but not narrowed. Inside, time is `int` nanoseconds: exact like `Duration` (`ns()`/`toNs()` convert
-  without a loss) and as cheap as a float, while a `Duration` object costs an allocation per operation.
-  Convert at the boundary to what the underlying API takes (float seconds: `$ns / 1e9`).
+- Mark functions and methods that take a variadic list (`awaitSignal(SIGINT, SIGTERM)`) with
+  `@no-named-arguments`. PHP uses argument names as keys and PHPStan then flags the call.
+  Accept names only when the keys have meaning (`...$options`).
+- For a parameter only called or captured by a closure, use `callable` with a signature (`callable(T): void`)
+  in public and internal code. This accepts invokable objects and `[$object, 'method']` and avoids `$fn(...)`
+  when forwarding. Use `\Closure` for return values, properties (PHP forbids `callable` there and converting
+  inside costs the same allocation), `instanceof` checks and identity comparisons. For example, `onSignal()`
+  uses `spl_object_id()` to call the same handler only once per signal delivery.
+- Use `Time\Duration` for public timeouts, delays, TTLs and intervals. Convert with `thesis/time`
+  (`sec(5)`, `ms(250)`, `toSecFloat()`). Never accept or return bare `int` or `float` seconds or milliseconds
+  or `float|Duration`. Numeric units rely on convention and narrowing a union later would break callers.
+  Internally, use integer nanoseconds. They cost as little as floats and convert exactly with `ns()`
+  and `toNs()` within range. A `Duration` costs an allocation per operation. Convert at the boundary
+  to the units the underlying API takes (e.g. `$ns / 1e9` for float seconds).
 
 ## Public members of `@api` types
 

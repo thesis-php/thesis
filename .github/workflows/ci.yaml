@@ -72,7 +72,9 @@ jobs:
           # Include new generated files, excluding the local skills symlink created by Composer.
           git add --intent-to-add . ':(exclude).claude/skills'
           git diff --exit-code
-      # The checks of `make check` except the tests: they run in the test job.
+      - name: Check the size and links of agent instructions
+        run: make instructions-check
+      # The remaining static checks of `make check` only run on code changes.
       - name: Check formatting, Rector rules, types and dependencies
         if: needs.changes.outputs.test == 'true'
         run: make fixer-check rector-check phpstan deps-analyze
@@ -147,7 +149,7 @@ jobs:
         run: make test-alone P=${{ matrix.package }}
 
   # The coverage of each remaining package by its own tests, uploaded to Codecov with the flag of the package for the badge
-  # of its README.md (the components of .github/codecov.yaml). On ARM like infect (agents/tests.md).
+  # of its README.md (the components of .github/codecov.yaml). On ARM like infect (agents/coverage.md).
   # Out of `needs` of the release: a badge does not hold back a release.
   coverage:
     needs: changes
@@ -265,7 +267,7 @@ jobs:
       - *ghcr
       # The app pushes the tags and makes the releases in the split repositories, bypassing their rulesets,
       # and repeats the releases in the monorepo. Workflows: GitHub refuses a tag of the monorepo at a commit
-      # whose workflows differ from those of main to a token that may not write them (agents/releases.md).
+      # whose workflows differ from those of main to a token that may not write them (agents/publishing.md).
       - name: Create a release token
         id: token
         uses: actions/create-github-app-token@v3

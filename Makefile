@@ -81,6 +81,10 @@ github packagist:
 
 # Quality
 
+instructions-check: vendor ## Check the size and links of agent instructions
+	$(RUN) bin/monorepo check-instructions
+.PHONY: instructions-check
+
 fixer: var vendor ## Fix code style [P=]
 	$(RUN) vendor/bin/php-cs-fixer fix $(if $(P),--path-mode=intersection) --diff $(ARGS) $(PATHS)
 .PHONY: fixer
@@ -144,7 +148,7 @@ bench-accept: var vendor ## Make the results of the last `make bench` the expect
 	$(RUN) vendor/bin/tally accept $(ARGS) var/tally $(if $(P),packages/$(P)/benchmarks)
 .PHONY: bench-accept
 
-# (Coverage of one package by its own tests, uploaded by the coverage or infect job (agents/tests.md).
+# (Coverage of one package by its own tests, uploaded by the coverage or infect job (agents/coverage.md).
 # A run of every suite at once exhausts 2 GB in Xdebug)
 coverage: var vendor $(if $(filter amqp,$(P)),up) ## Collect the coverage of a package by its tests into var/coverage/<name>.xml P=
 	$(if $(P),,$(error P= names the package))
@@ -152,7 +156,7 @@ coverage: var vendor $(if $(filter amqp,$(P)),up) ## Collect the coverage of a p
 .PHONY: coverage
 
 # (The score of a package goes to var/infection/<name>.json: the job infect of mutations.yaml sends it
-# to the Stryker Dashboard for the badge of the package (agents/tests.md))
+# to the Stryker Dashboard for the badge of the package (agents/coverage.md))
 infect: var vendor ## Run mutation testing [P=]
 	$(RUN) php -d memory_limit=2G vendor/bin/infection --show-mutations --threads=max $(if $(P),--test-framework-options=--suite=$(P) --logger-summary-json=var/infection/$(P).json packages/$(P)/src/) $(ARGS)
 .PHONY: infect
@@ -162,7 +166,7 @@ infect: var vendor ## Run mutation testing [P=]
 fix: rector fixer ## Apply Rector rules, then fix code style: Rector prints chains in its own way [P=]
 .PHONY: fix
 
-check: fixer-check rector-check phpstan deps-analyze test ## Run all checks
+check: instructions-check fixer-check rector-check phpstan deps-analyze test ## Run all checks
 .PHONY: check
 
 # ---

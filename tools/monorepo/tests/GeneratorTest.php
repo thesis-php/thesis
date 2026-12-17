@@ -270,14 +270,15 @@ final readonly class GeneratorTest
         Assert::same($require('composer.json'), ['php' => '^8.5', 'php-64bit' => '*']);
     }
 
-    public static function writesCatalogBetweenMarkers(): void
+    public static function writesPackageCatalogSeparatelyFromAgentInstructions(): void
     {
         $fixture = self::fixture();
 
         $files = Generator::generate($fixture->load());
 
+        Assert::false(isset($files['AGENTS.md']));
         Assert
-            ::string($files['AGENTS.md'] ?? '')
+            ::string($files['agents/packages.md'] ?? '')
             ->contains("- `bytes`: Package bytes.\n")
             ->contains("- `async`: Package async. Requires: bytes.\n")
         ;

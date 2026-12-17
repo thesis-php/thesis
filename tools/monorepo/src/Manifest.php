@@ -22,7 +22,7 @@ final readonly class Manifest
     public array $devConstraints;
 
     /**
-     * @param non-empty-string $description one sentence, it also goes to the package catalog in AGENTS.md
+     * @param non-empty-string $description one sentence, also shown in agents/packages.md
      * @param positive-int $licenseSince the first year of the copyright in LICENSE
      * @param non-empty-string $version the current series of the package, X.Y: '0.1', '2.0'. Changed by hand
      *     in the commit that starts a series: a break below 1.0, a new minor above (agents/versions.md)

@@ -1,8 +1,8 @@
 # Versions
 
 Read before touching the version of a package or a constraint on a monorepo package.
-How a version is released (the checks, the tags, the workflow) is in `releases.md`, the changelogs
-in `changelogs.md`, the repositories in `repositories.md`.
+See [release checks](releases.md), [tags and CI](publishing.md), [changelogs](changelogs.md)
+and [split repositories](repositories.md).
 
 Every package has versions of its own. One series for all packages would put a package written a week ago
 at 2.0.0, above the tags of the older packages whose names the monorepo reuses (`amqp` 1.0.2 and a branch `1.1.x`,

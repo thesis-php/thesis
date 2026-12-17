@@ -29,7 +29,7 @@ $client->start($group);        // handshake in the calling fiber, then $group->d
 ```
 
 - Complete the handshake in the calling fiber. A connection failure reaches the application at startup.
-  Run background work as group daemons instead of bare `EventLoop::queue()` or `repeat()` callbacks.
+  Run background work as group daemons. Bare `queue()` or `onTimer()` callbacks have no group to stop them.
 - A call before `start()` throws `LogicException` instead of waiting forever.
 - `stop()` works while the daemons are still alive: a graceful close is a protocol exchange (`connection.close`
   and `close-ok`) that needs the reader. Stopping a consumer closes its source (`basic.cancel` closes the channel

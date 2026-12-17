@@ -4,12 +4,9 @@ This package formats values and code for error messages.
 
 ## Invariants that must not be broken
 
-- The package runs on PHP 8.4+, the rest of the monorepo on 8.6. The code, tests included, has no syntax or API
-  newer than 8.4. PHPStan and Rector take the PHP of the monorepo and miss it, `make test-alone P=formatter`
-  on 8.4 and 8.5 catches it. A rule of the 8.5 set of Rector that rewrites the code gets a `RectorSkip`
-  in the manifest.
-- `make test-alone` installs thesis/source-location from Packagist, not from the monorepo: a change that needs
-  an unreleased one fails there until thesis/source-location is released. Raise its lower bound in the manifest then.
+- Keep source and tests compatible with PHP 8.4+. PHPStan and Rector use the monorepo's PHP 8.6 and can miss
+  newer syntax or APIs. Run `make test-alone P=formatter` on 8.4 and 8.5. If a Rector 8.5 rule rewrites this code,
+  add a `RectorSkip` to the manifest. See [dependencies in isolated tests](../../agents/manifests.md#dependencies).
 - Formatting never fails and never grows without a bound: it runs while an error is reported, often on a value
   from outside. Every function takes any input of its native type and formats what it does not recognize
   as a value or a string literal (`formatFunction(42)` is `42()`), never asserts on it.
@@ -41,7 +38,7 @@ This package formats values and code for error messages.
 
 ## Decisions
 
-- Rejected: PHP 8.2, like thesis/time. thesis/source-location requires 8.4 (its `AGENTS.md`), and before 8.4
+- Rejected: PHP 8.2, like thesis/time. [thesis/source-location](../source-location/AGENTS.md) requires 8.4. Before 8.4
   a closure is named `App\{closure}`, which `reflectedFunctionName()` does not take for a closure (checked on 8.2
   and 8.3). The constants with types would also lose them (8.3).
 - Continues the older `thesis/formatter` (0.1.0) in the monorepo, the next series is 0.2.

@@ -29,7 +29,7 @@ These Testo plugins support tests for Thesis packages and applications that use 
 - One package for all Testo integration of thesis: a plugin for another package goes here too. Rejected:
   the plugin in `tests/` of thesis/async (users could not install it), in `src/` of thesis/async (every user
   of async would depend on Testo).
-- The package name follows the integration naming rule in `agents/manifests.md`.
+- The package name follows the [integration naming rule](../../agents/package-layout.md#creating-a-package).
   A feature name like `testo-virtual-time` would leave out randomized scheduling.
 - Rejected: `PhpErrorsPlugin` replaced by `ErrorHandlerPlugin(failOnError: true)` of testo/error-handler.
   It fails the test after it ends, so the test runs on past the warning and fails on its consequence.
