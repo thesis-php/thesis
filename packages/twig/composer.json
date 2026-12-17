@@ -1,0 +1,69 @@
+{
+    "name": "thesis/twig",
+    "description": "Render Twig templates as buffered or streamed HTTP responses.",
+    "keywords": [
+        "php",
+        "async",
+        "http",
+        "http-server",
+        "html",
+        "twig",
+        "templates",
+        "streaming",
+        "mime-types"
+    ],
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Valentin Udaltsov",
+            "email": "udaltsov.valentin@gmail.com"
+        },
+        {
+            "name": "Vadim Zanfir",
+            "email": "vadimzanfir@gmail.com"
+        },
+        {
+            "name": "Andrey Klimenko",
+            "homepage": "https://github.com/klimick"
+        },
+        {
+            "name": "Anton Rastrygin",
+            "homepage": "https://github.com/the-toster"
+        },
+        {
+            "name": "Pavel Ivanov",
+            "homepage": "https://github.com/etherlord"
+        },
+        {
+            "name": "Contributors",
+            "homepage": "https://github.com/thesis-php/thesis/graphs/contributors"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/thesis-php/thesis/issues",
+        "source": "https://github.com/thesis-php/thesis/tree/main/packages/twig",
+        "security": "https://github.com/thesis-php/thesis/security/policy"
+    },
+    "require": {
+        "php": "^8.6",
+        "league/mime-type-detection": "^1.16",
+        "thesis/async": "^0.1",
+        "thesis/http": "^0.1",
+        "thesis/http-server": "^0.1",
+        "twig/twig": "^3.18"
+    },
+    "autoload": {
+        "psr-4": {
+            "Thesis\\Twig\\": "src/"
+        },
+        "files": [
+            "src/api.php"
+        ]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    }
+}

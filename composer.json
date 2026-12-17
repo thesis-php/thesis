@@ -64,7 +64,8 @@
         "psr/clock": "^1.0",
         "psr/log": "^3.0",
         "symfony/polyfill-php84": "^1.34",
-        "testo/testo": "^0.10.60"
+        "testo/testo": "^0.10.60",
+        "twig/twig": "^3.18"
     },
     "require-dev": {
         "ext-intl": "*",
@@ -120,6 +121,7 @@
         "thesis/source-location": "0.2.x-dev",
         "thesis/testo": "0.1.x-dev",
         "thesis/time": "0.4.x-dev",
+        "thesis/twig": "0.1.x-dev",
         "thesis/wasm": "0.1.x-dev"
     },
     "autoload": {
@@ -147,7 +149,8 @@
             "Thesis\\Phpstan\\": "packages/phpstan/src/",
             "Thesis\\SourceLocation\\": "packages/source-location/src/",
             "Thesis\\Testo\\": "packages/testo/src/",
-            "Thesis\\Time\\": "packages/time/src/"
+            "Thesis\\Time\\": "packages/time/src/",
+            "Thesis\\Twig\\": "packages/twig/src/"
         },
         "files": [
             "packages/amqp/src/Internal/internal.php",
@@ -171,7 +174,8 @@
             "packages/io/src/api.php",
             "packages/net/src/Internal/internal.php",
             "packages/time/src/Internal/internal.php",
-            "packages/time/src/api.php"
+            "packages/time/src/api.php",
+            "packages/twig/src/api.php"
         ]
     },
     "autoload-dev": {
@@ -207,7 +211,8 @@
             "Thesis\\Rector\\Tests\\": "tools/rector/tests/",
             "Thesis\\SourceLocation\\": "packages/source-location/tests/",
             "Thesis\\Testo\\": "packages/testo/tests/",
-            "Thesis\\Time\\": "packages/time/tests/"
+            "Thesis\\Time\\": "packages/time/tests/",
+            "Thesis\\Twig\\": "packages/twig/tests/"
         },
         "files": [
             "packages/amqp/tests/helpers.php",

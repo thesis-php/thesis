@@ -20,7 +20,17 @@ const testoIcon = `<g fill="none" stroke="currentColor" stroke-width="2" stroke-
   <path d="M10.5 11.4h.01m3.5 0h.01M5 19v.8A1.2 1.2 0 0 0 6.2 21h11.6a1.2 1.2 0 0 0 1.2-1.2v-1.6a1.2 1.2 0 0 0-1.2-1.2H17M2 19h3m14 0h3"/>
 </g>`;
 
-const customIcons = { phpstan: phpstanIcon, testo: testoIcon };
+// The two blades of grass from twig.symfony.com, with larger eye cutouts for the 16px sidebar.
+const twigIcon = `<g fill="currentColor" fill-rule="evenodd">
+  <path d="M1.2 3C5-3 10 4 10 13q1.5-3 4-3.5c1-.2 1.3.6.5 1.2Q12 13 12 21a1 1 0 0 1-1 1
+    H6a1 1 0 0 1-1-1Q5.5 12 3 9c-.6-1 0-1.7 1-1q2 1.5 3.4 6C7 6 5 0 2.2 3.8c-.6.7-1.5 0-1-.8Z
+    M5.9 17a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0m3 0a1.1 1.1 0 1 0 2.2 0 1.1 1.1 0 1 0-2.2 0"/>
+  <path d="M14.5 15c-.8-.7-.5-1.7.6-1.4q1 .3 2 2 .4-5 1.7-8.3c.4-.8 1.3-.5 1.2.4
+    l-.5 8q1-2.5 2.5-3.5c.8-.5 1.5.2 1 1q-1.8 3-1.3 7.8a1 1 0 0 1-1 1h-4.5a1 1 0 0 1-1-1q.5-4.5-.7-6Z
+    M16 18.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0m2.8 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0"/>
+</g>`;
+
+const customIcons = { phpstan: phpstanIcon, testo: testoIcon, twig: twigIcon };
 
 export function componentIcon(name) {
   const body = customIcons[name] ?? icons.icons[name].body;

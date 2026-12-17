@@ -28,6 +28,7 @@ body:
         - thesis/source-location
         - thesis/testo
         - thesis/time
+        - thesis/twig
         - thesis/wasm
     validations:
       required: true

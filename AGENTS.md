@@ -153,6 +153,7 @@ Everything runs in Docker through `make`.
 - `source-location`: Locates call sites and declarations.
 - `testo`: Virtual time and randomized scheduling for Testo. Requires: async.
 - `time`: Time\Duration polyfill, duration helpers and clocks.
+- `twig`: Render Twig templates as buffered or streamed HTTP responses. Requires: async, http, http-server.
 - `wasm`: Experimental browser build of PHP for running Thesis tasks in WebAssembly. Requires: async, time.
 
 <!-- packages:end -->

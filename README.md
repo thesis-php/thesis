@@ -40,6 +40,7 @@ The [experimental WebAssembly build](packages/wasm/) runs Thesis tasks in the br
 | [thesis/source-location](packages/source-location) | [![Release](https://img.shields.io/github/v/release/thesis-php/source-location)](https://github.com/thesis-php/source-location/releases) | Locates call sites and declarations. |
 | [thesis/testo](packages/testo) | [![Release](https://img.shields.io/github/v/release/thesis-php/testo)](https://github.com/thesis-php/testo/releases) | Virtual time and randomized scheduling for Testo. |
 | [thesis/time](packages/time) | [![Release](https://img.shields.io/github/v/release/thesis-php/time)](https://github.com/thesis-php/time/releases) | Time\Duration polyfill, duration helpers and clocks. |
+| [thesis/twig](packages/twig) | [![Release](https://img.shields.io/github/v/release/thesis-php/twig)](https://github.com/thesis-php/twig/releases) | Render Twig templates as buffered or streamed HTTP responses. |
 
 <!-- packages:end -->
 

@@ -52,6 +52,7 @@ jobs:
             source-location
             testo
             time
+            twig
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           PACKAGE: ${{ inputs.package }}
         run: |

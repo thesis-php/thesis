@@ -127,3 +127,9 @@ component_management:
         - packages/time/src/**
       flag_regexes:
         - '^time$'
+    - component_id: twig
+      name: thesis/twig
+      paths:
+        - packages/twig/src/**
+      flag_regexes:
+        - '^twig$'
