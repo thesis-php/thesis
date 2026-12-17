@@ -17,10 +17,13 @@ use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Status;
 use Thesis\Io\StringReader;
+use Thesis\Io\WriteFailed;
 use Thesis\Net\Socket;
 use Thesis\Time\FrozenClock;
 use function Thesis\Http\Server\Internal\Http1\requestHead;
+use function Thesis\Http\thrown;
 use function Thesis\Time\sec;
+use const Thesis\Time\ZERO_DURATION;
 
 #[Test]
 #[Covers(ResponseWriter::class)]
@@ -144,6 +147,22 @@ final class ResponseWriterTest
             $writer->write('body');
 
             Assert::same($peer->read(4), 'body');
+        } finally {
+            $socket->close();
+            $peer->close();
+        }
+    }
+
+    public function aPartialSocketWriteExpiresAtTheFirstWait(): void
+    {
+        [$socket, $peer] = Socket::pair();
+        $writer = new ResponseWriter($socket, ZERO_DURATION, null, new FrozenClock());
+
+        try {
+            $error = thrown(static fn() => $writer->write(str_repeat('x', 2 * 1024 * 1024)));
+            Assert::instanceOf($error, WriteFailed::class);
+            Assert::true($socket->isClosed);
+            Assert::same($peer->read(1), 'x');
         } finally {
             $socket->close();
             $peer->close();
