@@ -1,19 +1,38 @@
 ARG PHP_TAG=8.6-nts
-FROM php:${PHP_TAG}-trixie AS base
+FROM php:${PHP_TAG}-trixie AS php-build
 
-ENV LC_ALL=C.UTF-8 COMPOSER_HOME=/composer
+# test-alone runs the signal tests on older PHP too.
+RUN docker-php-ext-install pcntl
 
+FROM php-build AS dev-build
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip make libnss-wrapper \
+    && apt-get install -y --no-install-recommends libicu-dev libonig-dev \
+    && docker-php-ext-install -j"$(nproc)" mbstring sockets intl
+
+# The PHP 8.6 image has no PECL. Build Xdebug with the same tools as the bundled extensions.
+RUN curl -fsSL --retry 3 https://codeload.github.com/xdebug/xdebug/tar.gz/3.6.0alpha1 -o /tmp/xdebug.tar.gz \
+    && mkdir -p /usr/src/php/ext/xdebug \
+    && tar -xzf /tmp/xdebug.tar.gz -C /usr/src/php/ext/xdebug --strip-components=1 \
+    && docker-php-ext-install -j"$(nproc)" xdebug
+
+# Match the PHP build's Debian release. Starting fresh keeps the compiler and PHP sources out of the image.
+FROM debian:trixie-slim AS base
+ENV LC_ALL=C.UTF-8 COMPOSER_HOME=/composer PHP_INI_DIR=/usr/local/etc/php
+
+# PHP before 8.6 links mbstring into the CLI and needs libonig5 even without the dev extensions.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates curl git unzip make libnss-wrapper \
+        libargon2-1 libcurl4t64 libonig5 libreadline8t64 libsodium23 libsqlite3-0 libssl3t64 libxml2 zlib1g \
     && rm -rf /var/lib/apt/lists/* \
-    && git config --system --add safe.directory /workspace
-
-COPY --from=composer/composer:2-bin /composer /usr/local/bin/composer
-
-# test-alone runs the signal tests on older PHP too. Make passes the host UID and GID.
-RUN docker-php-ext-install pcntl \
+    && git config --system --add safe.directory /workspace \
     && mkdir -p /composer/cache \
     && chmod 1777 /composer /composer/cache /home
+
+COPY --from=php-build /usr/local/bin/php /usr/local/bin/docker-php-entrypoint /usr/local/bin/
+COPY --from=php-build /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=php-build /usr/local/etc/php/ /usr/local/etc/php/
+COPY --from=composer/composer:2-bin /composer /usr/local/bin/composer
 
 # Compose starts us as the host UID:GID. Give it a name without running as root.
 COPY --chmod=755 <<'EOF' /usr/local/bin/thesis-entrypoint
@@ -38,19 +57,11 @@ USER 1000:1000
 FROM base AS dev
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu-dev libonig-dev libicu76 libonig5 \
-    && docker-php-ext-install -j"$(nproc)" mbstring sockets intl \
-    && apt-get purge -y --auto-remove libicu-dev libonig-dev \
+    && apt-get install -y --no-install-recommends libicu76 \
     && rm -rf /var/lib/apt/lists/*
 
-# The PHP 8.6 image has no PECL. Build Xdebug with the same tools as the bundled extensions.
-RUN curl -fsSL --retry 3 https://codeload.github.com/xdebug/xdebug/tar.gz/3.6.0alpha1 -o /tmp/xdebug.tar.gz \
-    && mkdir -p /usr/src/php/ext/xdebug \
-    && tar -xzf /tmp/xdebug.tar.gz -C /usr/src/php/ext/xdebug --strip-components=1 \
-    && docker-php-ext-install -j"$(nproc)" xdebug \
-    && docker-php-source delete \
-    && rm /tmp/xdebug.tar.gz
-
+COPY --from=dev-build /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=dev-build /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 COPY <<EOF /usr/local/etc/php/conf.d/00-xdebug.ini
 xdebug.mode=off
 xdebug.client_host=host.docker.internal
