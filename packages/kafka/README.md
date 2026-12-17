@@ -183,7 +183,8 @@ $producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', 
 A record can still fail, for example when the broker rejects it or when all attempts run out of time.
 Only this record and the records of its batch fail. The producer then raises its epoch,
 and the partition starts its sequence at 0 again, so the next records of the partition are delivered
-in the order of `produce()`.
+in the order of `produce()`. After epoch 32767 the producer obtains a new ID and resets the sequences
+of all partitions. Sequence numbers wrap from 2147483647 to 0.
 After a timeout the producer does not know whether the broker wrote the failed record:
 it may be in the topic once.
 
@@ -571,8 +572,11 @@ SCRAM-SHA-256 and SCRAM-SHA-512, and the client authenticates again before a ses
 expires (KIP-368).
 
 `requestTimeout` bounds a `Client::request()` call with its retries. A request that gets no answer in this time throws
-`Exception\RequestTimedOut`. `Client::request()` sends any request of the protocol
-(`Thesis\Kafka\Protocol\Generated`) and returns its response. The errors inside a response are not thrown.
+`Exception\RequestTimedOut`. `Client::request()` sends requests from `Thesis\Kafka\Protocol\Generated`
+to broker listeners. A request that requires a controller listener throws `Exception\NoCompatibleRequestVersion`.
+If a broker answers `NotController` for a request supported by both listeners, the client refreshes metadata
+and tries the listed controller once. If no broker is listed as controller or the retry gets `NotController`,
+the client throws `Exception\NoAvailableController`. Other broker errors stay in the response.
 Use `Thesis\Kafka\Protocol\Errors::for($response)` to collect errors from the response and its nested results.
 When a Fetch response identifies topics by ID, partition errors use that ID in place of the topic name.
 

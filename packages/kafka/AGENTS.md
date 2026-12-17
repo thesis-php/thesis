@@ -47,6 +47,14 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 - Every request header carries `Config::$clientId`, including ApiVersions and SASL. A broker keeps its
   connections across a metadata refresh only when both the host string and port still match.
+- Metadata advertises broker listeners. A key that also supports the controller listener can use a broker.
+  KRaft brokers forward admin requests. On `NotController`, refresh metadata and try the listed controller
+  once under the original deadline. A controller-only key has no route through these endpoints.
+- Order metadata replies by request number, separately for the broker list and each topic. An older reply
+  can still cover other topics. Keep a topic's number even after deletion while an older reply can arrive,
+  then drop it so short-lived topics leave no history.
+- Keep a handle to the handshake task so retiring a broker interrupts the shared connect for all waiters.
+  Install the close handler before caching a connection. Its reader may already have stopped.
 - OffsetCommit v10 sends topic IDs. Resolve missing metadata through `Cluster::topic()` before sending.
   The lookup can suspend, so check that the group membership still matches afterwards.
 
@@ -65,7 +73,18 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   a `Deferred`.
 - Time inside is `int` nanoseconds of `Internal\nowNs()` (the loop clock, virtual in a test on virtual time),
   never `hrtime()` or `microtime()`: a deadline computed from another clock does not move with virtual time.
-  The only wall clock is a record timestamp and `Metadata::$loadedAtMs`.
+  Only record timestamps use the wall clock.
+
+### Idempotent producer
+
+- Advance the partition sequence modulo 2^31, including when a batch crosses zero. Kafka 3.9 accepts a
+  nonzero first sequence on a fresh partition. Write a record first when testing a sequence gap.
+- After a permanent failure, raise the epoch only if the failed batch still has the current producer ID
+  and epoch. At 32767 discard the ID and all sequences. Even a queued batch must obtain the new ID
+  before its first send. Retries keep their original numbers.
+- Revisit `DuplicateSequenceNumber` if a partition can have several idempotent requests in flight.
+  With one, Kafka returned the original offset for copies of the last five batches and
+  `OutOfOrderSequenceNumber` for older copies.
 
 ### Consumer groups
 

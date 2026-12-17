@@ -15,10 +15,13 @@ The API of the branch `0.1.x` is gone, see `README.md`.
 ### Added
 
 - `Client`, a service of thesis/async: `start($group)` loads the cluster metadata, `stop()` closes its producers,
-  consumers and connections. `Client::request()` sends any request of the Kafka protocol.
+  consumers and connections, including handshakes in progress. `Client::request()` sends requests to broker
+  listeners and retries administrative requests once after `NotController`.
 - `Producer` with batches per partition, linger, retries, compression and an idempotent mode:
   `produce()` returns an `Awaitable` of the result of each record, `produceSync()` waits for the results,
   `flush()`, `close()`.
+- Idempotent producers wrap partition sequences at the 32-bit limit and obtain a new producer ID
+  when they exhaust the epoch.
 - `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,
   autocommit, `ConsumeMode::Poll` and the callback form `Client::consume()`.
 - Static membership with `Consumer\GroupConfig::$groupInstanceId` and automatic rebalancing when a topic
