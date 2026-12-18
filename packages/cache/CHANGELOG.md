@@ -12,5 +12,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `Thesis\Cache` interface uses `Time\Duration` for TTLs.
 - `Cache::getOrCompute()` loads missing values with a fixed TTL or a TTL derived from the computed value.
 - `Cache\Prefixed` prefixes cache keys. `Cache\None` never stores values.
-- `Cache\PhpSerialized` stores values in a `Cache<string>` using native PHP serialization.
-  Extend `Cache\Serialized` to use another format.
+- `Cache\Serialized` uses two callbacks to store and restore values in a `Cache<string>`.
+  `Cache\Serialized::php()` uses native PHP serialization.

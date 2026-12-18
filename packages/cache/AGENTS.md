@@ -37,13 +37,12 @@ Keep the contract and decorators independent of any runtime. PHP 8.6 supplies `T
   The callback receives the original key so a repository lookup never sees the storage prefix.
 - `Cache\None` calls the callback on every lookup without coordination. Its tests do not extend `CacheContract`
   because the contract tests read back stored values.
-- `Cache\Serialized` keeps cache operations final so each format shares the same TTL and loading logic.
-  Subclasses implement `serialize()` and `deserialize()`. Keep the computed value local to each call so
+- `Cache\Serialized` takes two callbacks so callers can reuse existing functions without defining a subclass.
+  Each decoder handles malformed input in its own format. Keep the computed value local to each call so
   the TTL callback and the caller get the original object. A computed null also skips decoding.
-- Use `Cache\PhpSerialized` only with trusted stores. Catch `E_WARNING` around `unserialize()` because
-  false is a valid value and PHP can return a value despite trailing bytes. A local handler keeps
-  the cache contract free of runtime dependencies. Hooks must run synchronously because the temporary
-  error handler is shared by all fibers.
+- `Serialized::php()` catches `E_WARNING` around `unserialize()` because false is valid and PHP can return
+  a value despite trailing bytes. Hooks and autoloaders must run synchronously because all fibers share
+  the temporary error handler. Only use trusted stores.
   Rejected: `@unserialize()` with `error_get_last()`. If the application's handler returns true for
   the warning, PHP records no error. Corrupt data can then look like a cached false or a valid prefix.
 - Taken from amphp later, when a store needs it: `compute()` (an atomic read-modify-write)

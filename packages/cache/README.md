@@ -104,49 +104,46 @@ $orders->set('42', $order); // orders:42
 Include the separator in each prefix. `$users->getOrCompute('42', $compute)` uses `users:42` in the store
 and passes `'42'` to your callback.
 
-## Storing PHP values in a string cache
+## Serializing values
 
-Wrap a trusted `Cache<string>` in `Cache\PhpSerialized` to store values using PHP serialization.
-Use it only when you trust everyone who can write these keys. PHP can load classes and run object
-hooks during `unserialize()`. Those hooks and autoloaders must run synchronously.
+Wrap a `Cache<string>` in `Cache\Serialized` to store values in a format you choose.
+For PHP serialization, use `Cache\Serialized::php()` only when you trust everyone who can write these keys.
 
 ```php
 use Thesis\Cache;
 
-/** @var Cache\PhpSerialized<\DateTimeImmutable> $dates */
-$dates = new Cache\PhpSerialized($store);
+/** @var Cache<string> $store */
+$cache = Cache\Serialized::php($store);
+$cache->set('last-sync', new \DateTimeImmutable());
+$lastSync = $cache->get('last-sync');
+```
+
+PHP can load classes and run object hooks during [`unserialize()`](https://www.php.net/unserialize).
+Autoloaders and hooks must run synchronously. A warning raises `UnexpectedValueException`.
+Stored `false` and `null` both count as hits.
+
+### Custom formats
+
+Pass a callback that converts a value to a string and another that restores it.
+All callers sharing a key must use the same format.
+
+```php
+$dates = new Cache\Serialized(
+    cache: $store,
+    serialize: static fn(\DateTimeImmutable $date) =>
+        $date->format('Y-m-d\TH:i:s.uP'),
+    deserialize: static fn(string $bytes) =>
+        new \DateTimeImmutable($bytes),
+);
+
 $dates->set('last-sync', new \DateTimeImmutable());
 $lastSync = $dates->get('last-sync');
 ```
 
-Use values that survive a PHP serialization round trip. On a miss, `getOrCompute()` passes the original
-value to the TTL callback and returns that value. A hit restores the stored value, including `false`
-and `null`. The store still coordinates concurrent loads.
+On a miss, `getOrCompute()` passes the original value to the TTL callback and returns it without decoding.
+On a hit, it decodes the stored string. The store still coordinates concurrent loads.
 
-A warning from `unserialize()` raises `UnexpectedValueException`.
-
-### Using another format
-
-Extend `Cache\Serialized<V>` and implement two protected methods. `serialize()` converts a value to
-a string and `deserialize()` restores it. All callers sharing a key must use the same format.
-
-```php
-/** @extends Cache\Serialized<\DateTimeImmutable> */
-final readonly class Dates extends Cache\Serialized
-{
-    protected function serialize(mixed $value): string
-    {
-        return $value->format('Y-m-d\TH:i:s.uP');
-    }
-
-    protected function deserialize(string $bytes): \DateTimeImmutable
-    {
-        return new \DateTimeImmutable($bytes);
-    }
-}
-
-$dates = new Dates($store);
-```
+If either callback throws, the exception reaches the caller. A failed conversion to a string leaves the store unchanged.
 
 ## Disabling caching
 
