@@ -13,7 +13,7 @@ use Time\Duration;
  *
  * @api
  */
-final readonly class CancelOrigin implements Report
+final readonly class CancelOrigin implements \Stringable
 {
     /**
      * @param non-empty-string $what the scope and where it is created: `task 'fetch' at /app/src/main.php:12`

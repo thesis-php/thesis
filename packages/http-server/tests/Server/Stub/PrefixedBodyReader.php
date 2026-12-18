@@ -6,9 +6,9 @@ namespace Thesis\Http\Server\Stub;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 
-final class PrefixedBodyReader extends ExclusiveReader implements BodyReader
+final class PrefixedBodyReader extends Reader\Exclusive implements BodyReader
 {
     public ?int $size {
         get => null;

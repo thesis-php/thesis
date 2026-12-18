@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\StaticFiles\Internal;
 
-use Thesis\Http\Body\Internal\OpenedFile;
+use Thesis\Http\BodyReader\Internal\OpenedFile;
 
 /**
  * @internal

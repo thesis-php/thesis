@@ -10,7 +10,7 @@ use Tally\Attribute\Warmup;
 use Thesis\Dispatcher;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Router;
@@ -47,7 +47,7 @@ final class RouterBench
         ]);
         $request = new Request(Method::GET, new Uri('/users/42'));
 
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         for ($i = 0; $i < $count; ++$i) {
             if ($router($request, $context)->takeBody()->read(3) !== '42') {

@@ -7,14 +7,13 @@ namespace Thesis\Http\Client\Internal;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Io\Buffer;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use const Thesis\Http\EMPTY_HEADERS;
 
 /**
  * @internal
  */
-final class UntilCloseReader extends ExclusiveReader implements BodyReader
+final class UntilCloseReader extends Reader\Exclusive implements BodyReader
 {
     #[\Override]
     public ?int $size {

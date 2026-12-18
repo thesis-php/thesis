@@ -8,14 +8,14 @@ use Thesis\Http\BodyReader;
 use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Thesis\Io\StreamClosed;
 use function Thesis\exceptionally;
 
 /**
  * @internal
  */
-final class InflatingBodyReader extends ExclusiveReader implements BodyReader
+final class InflatingBodyReader extends Reader\Exclusive implements BodyReader
 {
     public ?int $size {
         get => null;

@@ -6,12 +6,11 @@ namespace Thesis\Http\Server\Stub;
 
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\StreamClosed;
 use const Thesis\Http\EMPTY_HEADERS;
 
-final class StubBodyReader extends ExclusiveReader implements BodyReader
+final class StubBodyReader extends Reader\Exclusive implements BodyReader
 {
     public bool $isBuffered = true;
 

@@ -12,7 +12,7 @@ use Thesis\Async\StreamWatcher;
 use Thesis\Async\TaskCancelled;
 use Thesis\Io\Closer;
 use Thesis\Io\ConcurrentRead;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Io\WriteFailed;
@@ -29,7 +29,7 @@ use function Thesis\Net\Internal\lastError;
  *
  * @api
  */
-final class Socket extends ExclusiveReader implements Writer, Closer
+final class Socket extends Reader\Exclusive implements Writer, Closer
 {
     /**
      * Bytes passed to one fwrite() after a partial write, so that a large write is not copied for every syscall.
@@ -67,7 +67,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
      *     an internationalized one in its ASCII form
      * @param bool $noDelay turns Nagle's algorithm off: a protocol batches its writes in a Buffer anyway,
      *     and Nagle would hold back the last small packet of every request
-     * @param ?HostResolver $resolver {@see DnsResolver::system()} if null
+     * @param ?HostResolver $resolver {@see HostResolver\Dns::system()} if null
      * @throws ConnectFailed if the connection cannot be established
      * @throws TlsFailed if the handshake fails
      * @throws TimeException if a DNS deadline exceeds the range of the loop clock
@@ -88,8 +88,8 @@ final class Socket extends ExclusiveReader implements Writer, Closer
                 $source = [$ip];
                 $peerName = $ip;
             } else {
-                $resolver ??= DnsResolver::system();
-                $source = $resolver instanceof DnsResolver
+                $resolver ??= HostResolver\Dns::system();
+                $source = $resolver instanceof HostResolver\Dns
                     ? static fn(callable $onAddresses) => $resolver->resolve($host, $onAddresses)
                     : $resolver->resolve($host);
                 $peerName = Internal\asciiHost($host) ?? $host;
@@ -488,7 +488,7 @@ final class Socket extends ExclusiveReader implements Writer, Closer
     }
 
     /**
-     * Performs the TLS handshake. Call it right after {@see Socket::connect()} or {@see Server::accept()},
+     * Performs the TLS handshake. Call it right after {@see Socket::connect()} or {@see SocketListener::accept()},
      * or once a plaintext protocol has agreed to switch (STARTTLS, the SSLRequest of Postgres).
      * Nothing else may read or write meanwhile.
      *

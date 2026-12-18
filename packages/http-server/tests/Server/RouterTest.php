@@ -9,9 +9,9 @@ use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Method;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Router\MethodNotAllowed;
 use Thesis\Http\Server\Router\Route;
@@ -33,7 +33,7 @@ final readonly class RouterTest
 
     public function __construct()
     {
-        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlPage(), new Dispatcher());
     }
 
     public function listsOriginalRoutesInRegistrationOrder(): void
@@ -81,7 +81,7 @@ final readonly class RouterTest
             Route::any('/proxy', static fn() => new Response(Status::NO_CONTENT)),
         ]);
 
-        $body = new InMemory('options payload');
+        $body = new BodyReader\Bytes('options payload');
         $response = $router(new Request(Method::OPTIONS, '/items/latest', body: $body), $this->context);
         Assert::same($response->status, Status::OK);
         Assert::same($response->headers->get('Allow'), 'POST, OPTIONS');

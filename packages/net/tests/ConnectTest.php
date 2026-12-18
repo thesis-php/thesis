@@ -31,7 +31,7 @@ final class ConnectTest
 
     public function takesIpv6WithBrackets(): void
     {
-        $server = Server::listen('[::1]', 0);
+        $server = SocketListener::listen('[::1]', 0);
         \assert($server->address instanceof InetAddress);
 
         $socket = Socket::connect('[::1]', $server->address->port);
@@ -81,8 +81,8 @@ final class ConnectTest
     {
         timeout(sec(1), static function (Group $group) use ($ip, $zone) {
             $dns = FakeDns::start($group, ['dual.test' => $zone]);
-            $resolver = new DnsResolver([$dns->address], timeout: sec(5), attempts: 1);
-            $server = Server::listen($ip, 0);
+            $resolver = new HostResolver\Dns([$dns->address], timeout: sec(5), attempts: 1);
+            $server = SocketListener::listen($ip, 0);
 
             try {
                 \assert($server->address instanceof InetAddress);
@@ -98,7 +98,7 @@ final class ConnectTest
     {
         // Nothing listens on [::1] at the port the OS has picked for 127.0.0.1. A port found free on [::1]
         // and then taken on 127.0.0.1 may be held there by a TCP connection of another test: "Address in use".
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
         $socket = Socket::connect(
@@ -129,7 +129,7 @@ final class ConnectTest
     #[VirtualTime]
     public function keepsTheSocketHandedOffAsTheNextAttemptBecomesDue(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         // Let the first connection hand off its socket, then cross the deadline before the receiver resumes.
         $port = $server->address->port;
@@ -156,7 +156,7 @@ final class ConnectTest
         \assert($full->address instanceof InetAddress);
         $port = $full->address->port;
 
-        $server = Server::listen('::1', $port);
+        $server = SocketListener::listen('::1', $port);
         $start = now();
 
         $socket = timeout(sec(2), static fn() => Socket::connect(
@@ -181,7 +181,7 @@ final class ConnectTest
         \assert($full->address instanceof InetAddress);
         $port = $full->address->port;
         // nothing listens on [::1] at this port
-        $server = Server::listen('127.0.0.2', $port);
+        $server = SocketListener::listen('127.0.0.2', $port);
         $start = now();
 
         $socket = timeout(sec(2), static fn() => Socket::connect(
@@ -202,7 +202,7 @@ final class ConnectTest
     #[DataSet([false])]
     public function turnsNagleOffUnlessAsked(bool $noDelay): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
         $socket = Socket::connect('127.0.0.1', $server->address->port, noDelay: $noDelay);
@@ -226,7 +226,7 @@ final class ConnectTest
     {
         $error = timeout(sec(1), static function (Group $group) {
             $dns = FakeDns::start($group, []);
-            $resolver = new DnsResolver([$dns->address]);
+            $resolver = new HostResolver\Dns([$dns->address]);
 
             return thrown(static fn() => Socket::connect('Missing.test', 80, resolver: $resolver));
         });
@@ -254,7 +254,7 @@ final class ConnectTest
 
     public function resolvesWithTheSystemResolver(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $address = $server->address;
 
@@ -272,11 +272,11 @@ final class ConnectTest
     /**
      * A listener whose accept queue is full drops SYNs, so a connection to it hangs.
      *
-     * @return array{Server, list<mixed>} the listener and the connections that fill its queue, to keep
+     * @return array{SocketListener, list<mixed>} the listener and the connections that fill its queue, to keep
      */
     private static function hangingListener(): array
     {
-        $full = Server::listen('127.0.0.1', 0, backlog: 1);
+        $full = SocketListener::listen('127.0.0.1', 0, backlog: 1);
         \assert($full->address instanceof InetAddress);
         $fillers = [];
 

@@ -9,7 +9,7 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
-use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use function Thesis\Async\async;

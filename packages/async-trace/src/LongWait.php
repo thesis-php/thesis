@@ -14,7 +14,7 @@ use Time\Duration;
  *
  * @api
  */
-final readonly class LongWait implements Report
+final readonly class LongWait implements \Stringable
 {
     /**
      * @param int $scope the scope that waits

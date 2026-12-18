@@ -7,7 +7,7 @@ namespace Thesis\Http\Server;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Internal\MultipartReader;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use const Thesis\Http\EMPTY_HEADERS;
 
 /**
@@ -15,7 +15,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  *
  * @api
  */
-final class MultipartPart extends ExclusiveReader implements BodyReader
+final class MultipartPart extends Reader\Exclusive implements BodyReader
 {
     private bool $finished = false;
 

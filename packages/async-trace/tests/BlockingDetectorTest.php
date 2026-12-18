@@ -6,6 +6,7 @@ namespace Thesis\Async\Trace;
 
 use Testo\Assert;
 use Testo\Test;
+use Thesis\Async\Event\TaskBodyEnded;
 use Thesis\Async\Event\TaskCancellationRequested;
 use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
@@ -93,6 +94,7 @@ final class BlockingDetectorTest
         };
         $dispatcher = new Dispatcher([new BlockingDetector(threshold: ms(50)), $listener]);
 
+        $dispatcher->dispatch(new TaskBodyEnded(taskId: 8, at: now(), error: null));
         $dispatcher->dispatch(new TaskStarted(taskId: 9, at: now()));
         block(ms(100));
         $dispatcher->dispatch(new TaskSuspended(taskId: 9, at: now(), callSite: null, target: null));

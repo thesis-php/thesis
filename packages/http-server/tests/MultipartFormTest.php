@@ -9,7 +9,7 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataSet;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\Server\Internal\MultipartReader;
 use Thesis\Http\Server\InvalidMultipartForm;
 use Thesis\Http\Server\MultipartPart;

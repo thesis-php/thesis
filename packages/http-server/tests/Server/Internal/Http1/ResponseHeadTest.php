@@ -9,7 +9,7 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\Fields;
 use Thesis\Http\Internal\Http1\Framing;
@@ -108,7 +108,7 @@ final readonly class ResponseHeadTest
 
     public function usesChunkedFramingEvenWhenTheBodyWithTrailersHasAKnownLength(): void
     {
-        $response = new Response(body: new InMemory('payload', ['X-End' => 'yes']));
+        $response = new Response(body: new BodyReader\Bytes('payload', ['X-End' => 'yes']));
         $head = outgoingResponseHead($response, requestHead('GET / HTTP/1.1'));
 
         Assert::same($head->framing, Framing::Chunked);
@@ -121,7 +121,7 @@ final readonly class ResponseHeadTest
 
     public function rejectsTrailersForHttp10(): void
     {
-        $response = new Response(body: new InMemory('', new Headers(['x-count' => '1'])));
+        $response = new Response(body: new BodyReader\Bytes('', new Headers(['x-count' => '1'])));
         Expect::exception(\ValueError::class)->withMessage('An HTTP/1.0 response cannot have trailers.');
 
         outgoingResponseHead($response, requestHead('GET / HTTP/1.0'));
@@ -129,7 +129,7 @@ final readonly class ResponseHeadTest
 
     public function rejectsTrailersForAResponseWithoutABody(): void
     {
-        $response = new Response(204, body: new InMemory('', new Headers(['x-count' => '1'])));
+        $response = new Response(204, body: new BodyReader\Bytes('', new Headers(['x-count' => '1'])));
         Expect::exception(\ValueError::class)->withMessage('A response without a body cannot have trailers.');
 
         outgoingResponseHead($response, requestHead('GET / HTTP/1.1'));

@@ -140,18 +140,35 @@ A report listener runs synchronously and must not throw or suspend.
 
 ```php
 use Thesis\Async\Trace\BlockingDetector;
+use Thesis\Async\Trace\BlockingRun;
 use Thesis\Async\Trace\CancellationTracker;
+use Thesis\Async\Trace\CancelOrigin;
+use Thesis\Async\Trace\LongWait;
 use Thesis\Async\Trace\LongWaitDetector;
-use Thesis\Async\Trace\Report;
 use function Thesis\Time\ms;
 use function Thesis\Time\sec;
 
+$logReport = static function (
+    CancelOrigin|BlockingRun|LongWait $report,
+) {
+    fwrite(STDERR, $report . "\n");
+};
 $dispatcher = new Dispatcher([
     new CancellationTracker(),
     new BlockingDetector(ms(50)),
     new LongWaitDetector(sec(5)),
-    static function (Report $report) { fwrite(STDERR, $report . "\n"); },
+    $logReport,
 ]);
+observe($dispatcher, static fn() => async($main));
+```
+
+To log only the calls that wait too long, type the listener parameter as `LongWait`.
+
+```php
+$logWait = static function (LongWait $report) {
+    fwrite(STDERR, $report->wait . "\n");
+};
+$dispatcher = new Dispatcher([new LongWaitDetector(sec(5)), $logWait]);
 observe($dispatcher, static fn() => async($main));
 ```
 

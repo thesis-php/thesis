@@ -7,17 +7,16 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\Chunks;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Stub\CallbackReader;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Io\Buffer;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
-use Thesis\Io\StringReader;
 use Uri\Rfc3986\Uri;
 use function Thesis\Http\Internal\collectBody;
 
@@ -77,7 +76,7 @@ final class MessageTest
         Assert::same($response->headers->get('content-type'), 'text/plain; charset=utf-8');
         Assert::same(collectBody($response->takeBody()), 'Café');
 
-        $body = new InMemory('Created');
+        $body = new BodyReader\Bytes('Created');
         $response = Response::text($body, status: Status::CREATED);
         Assert::same($response->status, Status::CREATED);
         Assert::same($response->takeBody(), $body);
@@ -85,7 +84,7 @@ final class MessageTest
 
     public function htmlResponseKeepsTheSuppliedBody(): void
     {
-        $body = new InMemory('<p>Hello</p>');
+        $body = new BodyReader\Bytes('<p>Hello</p>');
         $response = Response::html($body);
         Assert::same($response->status, Status::OK);
         Assert::same($response->headers->get('content-type'), 'text/html; charset=utf-8');
@@ -154,7 +153,7 @@ final class MessageTest
     public function outgoingCopiesShareTheBodyAndReplaceTrailersWithIt(): void
     {
         $trailers = new Headers(['x-count' => '1']);
-        $body = new InMemory('payload', $trailers);
+        $body = new BodyReader\Bytes('payload', $trailers);
         $original = new Response(body: $body);
         $copy = $original->withAddedHeader('set-cookie', 'a=1')->withAddedHeader('set-cookie', 'b=2')->withStatus(201);
         $taken = $copy->takeBody();
@@ -297,7 +296,7 @@ final class MessageTest
 
     public function droppingAnUnstartedIteratorClosesTheReaderAndKeepsTheBodyClaimed(): void
     {
-        $source = new StubBodyReader(new StringReader('abc'), 3);
+        $source = new StubBodyReader(new Reader\Bytes('abc'), 3);
         $request = new Request('POST', '/', body: $source);
         $chunks = $request->body->getIterator();
         Assert::false($source->isClosed);
@@ -311,7 +310,7 @@ final class MessageTest
     public function takingTheRequestReaderTransfersItsTrailers(): void
     {
         $fields = new Headers(['x-end' => 'yes']);
-        $request = new Request('POST', '/', body: new InMemory('abc', $fields));
+        $request = new Request('POST', '/', body: new BodyReader\Bytes('abc', $fields));
         $reader = $request->body->takeReader();
 
         Assert::true($request->body->isClaimed);
@@ -326,7 +325,7 @@ final class MessageTest
 
     public function echoTransfersTheReaderOnce(): void
     {
-        $source = new StubBodyReader(new StringReader('abc'), 3);
+        $source = new StubBodyReader(new Reader\Bytes('abc'), 3);
         $request = new Request('POST', '/', body: $source);
         $response = $request->echo();
         Assert::true($request->body->isClaimed);
@@ -419,7 +418,7 @@ final class MessageTest
     public function exposesTrailersOnTheRequestAfterTheReaderEnds(): void
     {
         $buffer = new Buffer(bytes: "3\r\nabc\r\n0\r\nX-End: yes\r\n\r\nnext");
-        $body = new ChunkedReader($buffer, new StringReader(''));
+        $body = new ChunkedReader($buffer, new Reader\Bytes(''));
         $request = new Request('POST', new Uri('/'), body: $body);
 
         Assert::instanceOf(thrown($request->body->trailers(...)), \LogicException::class);

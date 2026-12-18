@@ -15,12 +15,11 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Io\WriteFailed;
 use Thesis\Io\Writer;
-use Thesis\Logger\Formatter\Console;
-use Thesis\Logger\Formatter\Json;
+use Thesis\Logger\Formatter;
+use Thesis\Logger\Handler;
 use Thesis\Logger\Internal\MessageInterpolator;
 use Thesis\Logger\Internal\RecordFactory;
 use Thesis\Logger\Record;
-use Thesis\Logger\StreamHandler;
 use Thesis\Logger\Stub\CallbackFormatter;
 use Thesis\Logger\Stub\RecordingWriter;
 use Thesis\Time\FrozenClock;
@@ -29,12 +28,12 @@ use function Thesis\Logger\thrown;
 
 #[Test]
 #[Covers(Logger::class)]
-#[Covers(StreamHandler::class)]
+#[Covers(Handler\Stream::class)]
 #[Covers(Record::class)]
 #[Covers(RecordFactory::class)]
 #[Covers(MessageInterpolator::class)]
-#[Covers(Json::class)]
-#[Covers(Console::class)]
+#[Covers(Formatter\Json::class)]
+#[Covers(Formatter\Console::class)]
 final class LoggerTest
 {
     public function dropsNestedCallsOnlyOnTheCallingFiber(): void
@@ -49,7 +48,7 @@ final class LoggerTest
 
             return $record->message;
         });
-        $logger = new Logger(new StreamHandler($output, $formatter));
+        $logger = new Logger(new Handler\Stream($output, $formatter));
 
         $logger->info('Outer');
         $logger->info('Next');
@@ -89,7 +88,7 @@ final class LoggerTest
     public function consoleOmitsOnlyTheFieldsUsedInTheMessage(): void
     {
         $output = new RecordingWriter();
-        $logger = new Logger(new StreamHandler($output, new Console(colors: false)));
+        $logger = new Logger(new Handler\Stream($output, new Formatter\Console(colors: false)));
 
         $logger->info('{0} {0}', ['other' => 42, 0 => '{other}']);
         $logger->info('Ready {ok}', ['ok' => true]);
@@ -120,8 +119,8 @@ final class LoggerTest
 
         Assert::same($record->context['exception']['suppressed'] ?? null, $expected);
         $context = json_encode($record->context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        Assert::string(new Json()->format($record))->endsWith('"context":' . $context . '}');
-        Assert::string(new Console(colors: false)->format($record))->endsWith(' ERROR Failed ' . $context);
+        Assert::string(new Formatter\Json()->format($record))->endsWith('"context":' . $context . '}');
+        Assert::string(new Formatter\Console(colors: false)->format($record))->endsWith(' ERROR Failed ' . $context);
     }
 
     public function snapshotsContextBeforeTheFormatterRuns(): void
@@ -132,13 +131,13 @@ final class LoggerTest
 
             return 'Done';
         });
-        $contextValue = new class implements \Stringable {
+        $contextValue = new class {
             public function __toString(): string
             {
                 throw new \LogicException('Logging should not call user code.');
             }
         };
-        $logger = new Logger(new StreamHandler(new RecordingWriter(), $formatter));
+        $logger = new Logger(new Handler\Stream(new RecordingWriter(), $formatter));
 
         $error = new \RuntimeException('Connection lost');
         $logger->debug($contextValue);
@@ -178,7 +177,7 @@ final class LoggerTest
 
     public function snapshotsExceptionFieldsWithoutCallingUserCode(): void
     {
-        $message = new class implements \Stringable {
+        $message = new class {
             public function __toString(): string
             {
                 throw new \LogicException('The logger cast an exception message.');
@@ -263,7 +262,7 @@ final class LoggerTest
         $reference = new MonologLogger('reference', [$referenceOutput], [new PsrLogMessageProcessor()]);
         $output = new RecordingWriter();
         $logger = new Logger($output);
-        $message = new class implements \Stringable {
+        $message = new class {
             public function __toString(): string
             {
                 return 'HTTP returned {status} for {method}, {missing}';
@@ -299,7 +298,7 @@ final class LoggerTest
         $clock = new FrozenClock(new \DateTimeImmutable('2026-11-23T22:12:00.012345+03:00'));
         $logger = new Logger($output, clock: $clock);
 
-        $message = new readonly class ($clock) implements \Stringable {
+        $message = new readonly class ($clock) {
             public function __construct(
                 private FrozenClock $clock,
             ) {}
@@ -338,7 +337,7 @@ final class LoggerTest
 
             return 'Done';
         });
-        $logger = new Logger(new StreamHandler(new RecordingWriter(), $formatter));
+        $logger = new Logger(new Handler\Stream(new RecordingWriter(), $formatter));
         $long = str_repeat('a', 1100);
         $key = str_repeat('k', 128);
 
@@ -368,7 +367,7 @@ final class LoggerTest
         $output = new RecordingWriter();
         $formatted = str_repeat('a', 16 * 1024) . "\r\nSecond line";
         $formatter = new CallbackFormatter(static fn(Record $record) => $formatted);
-        $logger = new Logger(new StreamHandler($output, $formatter));
+        $logger = new Logger(new Handler\Stream($output, $formatter));
 
         $logger->info('Message');
 
@@ -380,7 +379,7 @@ final class LoggerTest
         $failure = new \RuntimeException('The formatter failed.');
         $output = new RecordingWriter();
         $formatter = new CallbackFormatter(static fn() => throw $failure);
-        $logger = new Logger(new StreamHandler($output, $formatter));
+        $logger = new Logger(new Handler\Stream($output, $formatter));
 
         Assert::same(thrown(static fn() => $logger->info('Message')), $failure);
         Assert::same($output->writes, []);

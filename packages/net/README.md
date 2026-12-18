@@ -130,23 +130,23 @@ Call the closure returned by `queue()` to cancel it.
 
 ## Accepting connections
 
-Use `Server::listen()` for TCP and `Server::listenUnix()` for Unix sockets.
+Use `SocketListener::listen()` for TCP and `SocketListener::listenUnix()` for Unix sockets.
 Bind a TCP listener to an IP address. Use `127.0.0.1` for local clients, `0.0.0.0` for all IPv4 interfaces,
 or `::` for IPv6. An IPv6 listener also accepts IPv4 when the OS enables dual-stack sockets.
 
-This echo server gives each connection its own task so a client waiting for data leaves the listener free to accept:
+This echo server gives each connection its own task so a client waiting for data leaves the listener free to accept.
 
 ```php
 use Thesis\Async\Group;
 use Thesis\Io\IoException;
-use Thesis\Net\Server;
+use Thesis\Net\SocketListener;
 use function Thesis\Async\async;
 
-$server = Server::listen('127.0.0.1', 9000);
+$listener = SocketListener::listen('127.0.0.1', 9000);
 
 try {
-    async(static function (Group $group) use ($server) {
-        while (null !== $client = $server->accept()) {
+    async(static function (Group $group) use ($listener) {
+        while (null !== $client = $listener->accept()) {
             $group->task(static function () use ($client) {
                 try {
                     while (null !== $chunk = $client->read(8192)) {
@@ -161,16 +161,16 @@ try {
         }
     });
 } finally {
-    $server->close();
+    $listener->close();
 }
 ```
 
 Closing the listener wakes a pending `accept()` and makes it return `null`. Existing clients can finish their work.
-A supervisor can wait for the listener with `$server->awaitClose()`. To share a port across processes,
-pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose a free port;
-read it from `$server->address`.
+A supervisor can wait for the listener with `$listener->awaitClose()`. To share a port across processes,
+pass `reusePort: true` to each listener. For tests, port `0` lets the OS choose a free port.
+Read it from `$listener->address`.
 
-Use `Server::listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
+Use `SocketListener::listenUnix($path)` to accept connections by path. The path must be free when the listener starts.
 The listener remembers the absolute path, so changing the working directory does not redirect cleanup.
 On close it checks the socket file’s identity and skips a file already replaced. Processes sharing a path must
 coordinate replacement with bind and close. Recording the identity after binding and checking it before removal
@@ -244,8 +244,9 @@ address, so a socket bound to `::` cannot reliably reply to a link-local peer.
 
 ## DNS
 
-`Socket::connect()` uses `DnsResolver::system()` by default. The resolver reads `/etc/hosts` and `/etc/resolv.conf`,
-including search domains, and queries IPv6 and IPv4 addresses concurrently. It retries a truncated UDP reply over TCP.
+`Socket::connect()` uses `HostResolver\Dns::system()` by default. The resolver reads `/etc/hosts` and
+`/etc/resolv.conf`, including search domains, and queries IPv6 and IPv4 addresses concurrently.
+It retries a truncated UDP reply over TCP.
 Internationalized names require ext-intl for conversion to ASCII, including for TLS verification.
 
 The first address family can start connecting while the other lookup is still running. If IPv4 answers first,
@@ -265,15 +266,15 @@ If the caller performing the lookup is cancelled, the lookup fails, or the answe
 To use a different resolver configuration or resolve addresses without opening a socket:
 
 ```php
-use Thesis\Net\DnsResolver;
+use Thesis\Net\HostResolver;
 
-$resolver = DnsResolver::fromFiles('/etc/app/resolv.conf');
+$resolver = HostResolver\Dns::fromFiles('/etc/app/resolv.conf');
 $addresses = $resolver->resolve('db');
 ```
 
 Pass `resolver: $resolver` to `Socket::connect()` to use it for connections. A custom service directory can implement
 `HostResolver`. Its `resolve(string $host): array` method returns a non-empty list of IP addresses in order of
-preference, with IPv6 addresses unbracketed. For early DNS answers, pass `onAddresses` to `DnsResolver::resolve()`.
+preference, with IPv6 addresses unbracketed. For early DNS answers, pass `onAddresses` to `HostResolver\Dns::resolve()`.
 The callback receives a list of addresses for each positive DNS answer. Local and cached results return directly.
 An exception from the callback propagates to the caller. Waiting inside it for the same resolver to look up that
 name again will deadlock.

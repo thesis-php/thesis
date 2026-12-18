@@ -18,7 +18,7 @@ use function Thesis\Io\Internal\lastError;
  *
  * @api
  */
-final class Stream extends ExclusiveReader implements Writer, Closer
+final class Stream extends Reader\Exclusive implements Writer, Closer
 {
     /**
      * Bytes passed to one fwrite() after a partial write: about what a pipe takes at once,

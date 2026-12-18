@@ -68,12 +68,12 @@ final class FakeDns
      * of another test (the same ephemeral range), and listening on it fails with "Address in use".
      * The UDP port may still be taken by a UDP socket, then another port is tried.
      *
-     * @return array{resource, Server, int<1, 65535>}
+     * @return array{resource, SocketListener, int<1, 65535>}
      */
     private static function bind(): array
     {
         for ($attempt = 1;; ++$attempt) {
-            $tcp = Server::listen('127.0.0.1', 0);
+            $tcp = SocketListener::listen('127.0.0.1', 0);
             \assert($tcp->address instanceof InetAddress);
             $port = $tcp->address->port;
             \assert($port > 0);

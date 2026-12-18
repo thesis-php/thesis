@@ -587,7 +587,7 @@ final class TlsTest
      */
     private static function handshake(ServerTls $serverTls, ClientTls $clientTls, string $host = '127.0.0.1'): array
     {
-        $server = Server::listen(str_contains($host, ':') ? '::1' : '127.0.0.1', 0);
+        $server = SocketListener::listen(str_contains($host, ':') ? '::1' : '127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $port = $server->address->port;
 
@@ -684,7 +684,7 @@ final class TlsTest
      */
     private static function acceptTls12(ServerTls $serverTls): Socket
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
         $address = 'tcp://' . $server->address;
 

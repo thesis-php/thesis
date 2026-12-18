@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Thesis\Http\Internal\Http1;
 
 use Thesis\Io\Closer;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 
 /**
  * The reader returns its bytes at most $chunkSize per read. Records the size every read asked for and the number of
  * closes.
  */
-final class ScriptedReader extends ExclusiveReader implements Closer
+final class ScriptedReader extends Reader\Exclusive implements Closer
 {
     /**
      * @var list<positive-int>

@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Middleware\Cors;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Router\Route;
@@ -24,7 +24,7 @@ final readonly class CorsTest
 
     public function __construct()
     {
-        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlPage(), new Dispatcher());
     }
 
     public function wrapsRouter(): void

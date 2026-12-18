@@ -6,7 +6,7 @@ namespace Thesis\Net\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Net\Server;
+use Thesis\Net\SocketListener;
 
 #[Test]
 final class UnixSocketFileTest
@@ -28,7 +28,7 @@ final class UnixSocketFileTest
     public function closeToleratesAnUnlinkedSocket(): void
     {
         $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4));
-        $server = Server::listenUnix($path);
+        $server = SocketListener::listenUnix($path);
         unlink($path);
         $server->close();
         Assert::false(file_exists($path));
@@ -37,7 +37,7 @@ final class UnixSocketFileTest
     public function closePreservesAFileReplacedByAnotherProcess(): void
     {
         $path = sys_get_temp_dir() . '/thesis-net-' . bin2hex(random_bytes(4));
-        $server = Server::listenUnix($path);
+        $server = SocketListener::listenUnix($path);
 
         try {
             file_put_contents($path . '.new', 'keep');
@@ -63,7 +63,7 @@ final class UnixSocketFileTest
             symlink($dir . '/new', $dir . '/next');
             Assert::same(realpath($dir . '/link'), $dir . '/old');
             self::renameInAnotherProcess($dir . '/next', $dir . '/link');
-            $server = Server::listenUnix($dir . '/link/socket');
+            $server = SocketListener::listenUnix($dir . '/link/socket');
             $server->close();
             Assert::false(file_exists($dir . '/new/socket'));
         } finally {

@@ -2,7 +2,7 @@
 
 ## Invariants that must not be broken
 
-- The CLI selects the watcher. Without watched paths, NullWatcher starts no task.
+- The CLI selects `Watcher\Files` for watched paths. Without paths it uses `Watcher\None`, which starts no task.
 - The signal subscription and file watcher belong to the dev session. Take the first snapshot before starting
   the worker. Child exit reporting has its own task so a failed launch leaves reload requests active.
 - File changes and SIGHUP post to the same one-slot channel. After the old worker exits, drain the pending

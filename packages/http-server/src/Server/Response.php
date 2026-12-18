@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server;
 
-use Thesis\Http\Body\Chunks;
-use Thesis\Http\Body\Internal\PendingBody;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Chunks;
+use Thesis\Http\BodyReader\Internal\PendingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\SetCookie;
 use Thesis\Http\Status;

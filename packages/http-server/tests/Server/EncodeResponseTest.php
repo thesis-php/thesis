@@ -8,9 +8,9 @@ use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\ContentCoding\Gzip;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Middleware\EncodeResponse;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Stub\PrefixCoding;
@@ -28,7 +28,7 @@ final readonly class EncodeResponseTest
 
     public function __construct()
     {
-        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlPage(), new Dispatcher());
     }
 
     #[DataSet(['X-PREFIX', 'prefix'])]
@@ -180,7 +180,7 @@ final readonly class EncodeResponseTest
     {
         $request = new Request('GET', '/', ['accept-encoding' => 'gzip']);
         $response = Pipeline::wrap(static fn() => new Response(
-            body: new PrefixedBodyReader(new InMemory('tail')),
+            body: new PrefixedBodyReader(new BodyReader\Bytes('tail')),
         ), [new EncodeResponse([new Gzip()])])($request, $this->context);
 
         Assert::same('!tail', gzdecode(collectBody($response->takeBody())));

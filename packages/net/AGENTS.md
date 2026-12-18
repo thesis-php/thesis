@@ -17,7 +17,7 @@ When fixing `Socket`, check [thesis/io's `Stream`](../io/AGENTS.md) for the same
 - A wait on a stream goes through the owner's `StreamWatcher`. If another task can close the stream,
   call `StreamWatcher::close()` before `fclose()`. The kernel drops a closed descriptor and the waiting fiber
   would never wake up.
-  `Socket` and `Server` take an open stream and clear the stored resource on close.
+  `Socket` and `SocketListener` take an open stream and clear the stored resource on close.
   After any wait, re-read `$this->stream`. Another task may have closed the stream even if the wait returned true.
 - Use `unbuffered: true` for socket read waits and subscriptions. A listener accepts connections, UDP receives
   whole datagrams and connected stream sockets disable PHP read buffering. One buffered read subscription makes PHP 8.6
@@ -31,9 +31,9 @@ When fixing `Socket`, check [thesis/io's `Stream`](../io/AGENTS.md) for the same
 
 - Use named constructors for sockets and listeners. Separate functions would duplicate the same contracts.
 - Keep protocol and file units in the internal objects that represent them. The TTL in
-  `Internal\Dns\Response` and `DnsResolver::MAX_TTL` use seconds as on the wire. The timeout in
+  `Internal\Dns\Response` and `HostResolver\Dns::MAX_TTL` use seconds as on the wire. The timeout in
   `Internal\Dns\SystemConfig` uses seconds as in resolv.conf. Convert to `Duration` on the way out
-  (`sec($ttl)`). Other internal times use integer nanoseconds (`Server` backoff, `TcpRace::ATTEMPT_DELAY`).
+  (`sec($ttl)`). Other internal times use integer nanoseconds (`SocketListener` backoff, `TcpRace::ATTEMPT_DELAY`).
 - Keep `Socket` a final class. Protocol tests use `Socket::pair()` and decorators wrap `Reader` or `Writer`,
   so neither needs a socket interface.
 
@@ -41,9 +41,9 @@ When fixing `Socket`, check [thesis/io's `Stream`](../io/AGENTS.md) for the same
 
 - Real sockets over loopback, real time: keep delays at 10–50 ms. `tests/FakeDns.php` is a name server
   (UDP and TCP on one port) answering from `Zone`s, run in daemons of the test's group.
-- A port is taken with `Server::listen(..., 0)` in the protocol and on the address it is used on, never found free
-  elsewhere and reused: a port the OS picked for UDP or for another address may be held on this one by a TCP
-  connection of another test (the same ephemeral range), and the listen fails with "Address in use" now and then.
+- Use `SocketListener::listen(..., 0)` to bind a free TCP port on the address the test uses.
+  A port the OS picked for UDP or for another address may already serve another test's TCP connection
+  on this address, causing intermittent "Address in use" failures.
   `FakeDns` listens on TCP first and binds UDP to its port, trying another port if a UDP socket holds it.
 - A stale error is planted with `@trigger_error('unrelated', E_USER_WARNING)` right before the call whose
   `error_clear_last()` it tests: a later suspension lets other fibers replace it.

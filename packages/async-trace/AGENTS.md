@@ -30,15 +30,17 @@ Read each applicable topic before changing or reviewing the tools or their tests
 ## Reports and dispatch order
 
 - Send reports through the trace's dispatcher, the second argument of the tool's listener
-  (`onTaskEnded(TaskEnded $event, Dispatcher $dispatcher)`). Use one class per finding under the sealed `Report`.
+  (`onTaskEnded(TaskEnded $event, Dispatcher $dispatcher)`). Use one stringable class per finding.
+  The dispatcher accepts union types, so listeners can select several reports without a shared interface.
   A report holds only formatted values, so its listener may keep it. Serialize errors as class, message, file
   and line. Keep exception objects and stack traces out of reports.
 - A report listener runs inside an `observe()` listener and follows the same rules. One dispatcher per program
   routes reports by type (for example, only `CancelOrigin`). A tool can listen to another tool's reports.
   A report reaches its listeners before listeners registered after the tool receive the event that caused it.
   Rejected: passing a report dispatcher to each tool's constructor. This requires two dispatchers and an extra
-  argument per tool. Rejected: a `callable(Report): void` lacks routing by type and `listens()`.
-- Name a report after the finding with a noun (`CancelOrigin`, `BlockingRun`, `LongWait`).
+  argument per tool. Rejected: a single callback lacks routing by type and `listens()`.
+- Keep reports beside their detectors and tracker in `Thesis\Async\Trace`.
+  Use a noun for the finding (`CancelOrigin`, `BlockingRun`, `LongWait`).
   Events on the same dispatcher use participles (`TaskCancellationRequested`). Name tools by role.
   A `Detector` applies a threshold and the `Tracker` explains every cancelled scope.
   Rejected: `Blocked` means waiting elsewhere (`Thread.State.BLOCKED`, Go's block profile).

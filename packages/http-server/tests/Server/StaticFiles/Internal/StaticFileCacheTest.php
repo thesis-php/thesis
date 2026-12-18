@@ -7,7 +7,7 @@ namespace Thesis\Http\Server\StaticFiles\Internal;
 use Testo\Assert;
 use Testo\Codecov\Covers;
 use Testo\Test;
-use Thesis\Http\Body\Internal\OpenedFile;
+use Thesis\Http\BodyReader\Internal\OpenedFile;
 use function Thesis\exceptionally;
 
 #[Test]

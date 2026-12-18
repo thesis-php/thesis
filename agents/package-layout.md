@@ -19,6 +19,12 @@ Read [manifests](manifests.md) when creating a package or changing its manifest.
 - Public symbols normally live in `Thesis\<Name>\`. A main entry point named after the package may live
   in `Thesis\`, for example `Thesis\Dispatcher` or `Thesis\exceptionally()`. Its test may live there too
   (`Thesis\DispatcherTest`). Keep internals, test helpers and fixtures under the package namespace.
+- If an interface or abstract class defines a class's main role, name the namespace after that base type
+  (`Middleware\FollowRedirects`), even for one implementation (`HostResolver\Dns`). `Socket` stays in `Net`
+  because `Reader` covers only one capability. Group values and events by subject (`InetAddress`, `Event\TaskCreated`).
+- Omit the base type's name as a suffix. If PHP reserves the shorter name, choose another (`Cache\None`).
+- Import clear names directly (`errorHandler: new ProblemDetails()`). Qualify ambiguous or conflicting names
+  with the base type (`new Handler\Stream($output)`, `new Formatter\Json()`).
 - Root function variants must perform the same operation and start with the full entry point name,
   as in `exceptionally()` and `exceptionallyIfReported()`. Check for collisions because all packages share
   `Thesis\`. Independent operations belong in the package namespace, as in `Thesis\Async\`.

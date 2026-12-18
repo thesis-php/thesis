@@ -5,14 +5,14 @@
 - A PSR-3 call reads its PSR-20 clock, casts a Stringable message and interpolates it on the calling fiber.
   Copy the clock's `DateTimeImmutable` before casting the message. Calling its constructor again changes the
   original object, and a subclass can override `format()`. The default `WallClock` returns without suspending.
-- The stream handler borrows its destination and writes the formatted record followed by a newline.
+- `Handler\Stream` borrows its destination and writes the formatted record followed by a newline.
   Guard capture, formatting and output on the calling fiber. Child tasks can log through the same handler.
   Console colors apply only to the level label. Escape ASCII controls in messages.
 
 ## Decisions
 
 - PSR-3 declares only `InvalidArgumentException` on `log()`. PHPStan checks overrides against that list.
-  Document output failures and cancellation in prose on `log()` and name them in `StreamHandler::handle()`.
+  Document output failures and cancellation in prose on `log()` and name them in `Handler\Stream::handle()`.
   Preserve the original failure for the caller.
 - Keep built-in output direct while the policy for diagnosing lost buffered records is undecided.
   The original queue and writer are in `8d2d397:packages/logger/src/Logger.php`.

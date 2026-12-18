@@ -3,7 +3,8 @@
 ## Connections and addresses
 
 - A host name never reaches `stream_socket_client()`/`stream_socket_server()`: PHP resolves it with a blocking
-  `getaddrinfo()`. `Socket::connect()` resolves through a `HostResolver`, `Server::listen()` takes IP addresses only.
+  `getaddrinfo()`. `Socket::connect()` resolves through a `HostResolver`.
+  `SocketListener::listen()` takes IP addresses only.
 - Import only connected plaintext streams without buffered input. The socket owns the stream from then on.
   Keep the transport flag private to `Socket::create()` so callers can pass a TLS host only for TCP and
   a fallback peer path only for Unix.
@@ -27,16 +28,16 @@
 
 ## Servers
 
-- `Server::accept()` never spins: a failed accept after a readiness wake-up backs off (5 ms doubling to 1 s),
-  in a wait that `close()` ends. The timer and close can both fire before the caller resumes. Complete each
+- If an accept fails after a readiness wake-up, `SocketListener::accept()` backs off (5 ms doubling to 1 s).
+  `close()` ends the wait. The timer and close can both fire before the caller resumes. Complete each
   retry's Deferred only once. Rejected: `timeoutOr()` around `awaitClose()`. It would start a child task,
   which a cancelled parent rejects even inside `shield()`.
-- `Server::awaitClose()` wakes on close even when nobody is accepting. A server can stop listening while all
+- `SocketListener::awaitClose()` wakes on close even when nobody is accepting. A server can stop listening while all
   its connection permits are in use.
 - Capture the absolute Unix socket path and its filesystem device and inode at bind time. Before closing the stream,
   compare a fresh `lstat()` to skip a path already replaced. Bind and identity capture are separate operations,
   as are the identity check and unlink. Processes sharing a path must serialize replacement with bind and close.
-- `Server::listen()` leaves `IPV6_V6ONLY` to the OS so `::` accepts IPv4 and IPv6 on Linux by default.
+- `SocketListener::listen()` leaves `IPV6_V6ONLY` to the OS so `::` accepts IPv4 and IPv6 on Linux by default.
   `noDelay` is on by default, and the backlog is 511, as in nginx.
 - Keep the accept budget at 16 per event loop tick. On a Xeon, raising it to 64 admitted
   4088 new connections in 5 s instead of 15 s. During the first 5 s, p99 for eight clients
@@ -74,5 +75,5 @@
   An in-process rename clears PHP's caches.
 - Competing accepts can all wake for one connection. On unshuffled virtual time, the winner accepts it and
   the others wait out the backoff. Repeating this checks the doubling and cap without a wall-clock tolerance.
-- Timing tests against the backoff of `Server::accept()` (5 ms doubling) connect in the middle of a long gap
+- Timing tests against the backoff of `SocketListener::accept()` (5 ms doubling) connect in the middle of a long gap
   between its polls: the start of an accept shifts them by tens of milliseconds.

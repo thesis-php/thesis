@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Body\InMemory;
-use Thesis\Http\Body\Internal\IncomingBody;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Internal\IncomingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\RequestBody as RequestBodyInterface;
@@ -26,7 +25,7 @@ final class RequestBody extends IncomingBody implements RequestBodyInterface
         string|BodyReader $body,
         private readonly Headers $headers,
     ) {
-        parent::__construct(\is_string($body) ? new InMemory($body) : $body);
+        parent::__construct(\is_string($body) ? new BodyReader\Bytes($body) : $body);
     }
 
     public function readUrlEncodedForm(int $limit = DEFAULT_BUFFER_LIMIT): array

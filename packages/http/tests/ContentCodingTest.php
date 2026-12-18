@@ -8,8 +8,7 @@ use Testo\Assert;
 use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\Chunks;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\ContentCoding\Deflate;
 use Thesis\Http\ContentCoding\Gzip;
@@ -53,7 +52,7 @@ final class ContentCodingTest
         foreach ([new Gzip(), new Deflate()] as $coding) {
             $gzip = $coding instanceof Gzip;
             Assert::same($coding->names, $gzip ? ['gzip', 'x-gzip'] : ['deflate']);
-            $reader = $coding->encode(new InMemory($payload, $trailers));
+            $reader = $coding->encode(new BodyReader\Bytes($payload, $trailers));
             Assert::true($reader->isBuffered);
             Assert::true($reader->mayHaveTrailers);
             Assert::null($reader->size);
@@ -90,7 +89,8 @@ final class ContentCodingTest
     {
         $compressed = gzcompress('abc');
         \assert($compressed !== false);
-        $source = new InMemory($compressed, ['x-end' => 'yes', 'repr-digest' => 'old', 'content-digest' => 'old']);
+        $trailers = ['x-end' => 'yes', 'repr-digest' => 'old', 'content-digest' => 'old'];
+        $source = new BodyReader\Bytes($compressed, $trailers);
         $reader = new Deflate()->decode($source, 3);
         Assert::true($reader->isBuffered);
         Assert::true($reader->mayHaveTrailers);
@@ -101,7 +101,7 @@ final class ContentCodingTest
 
     public function decodedTrailersArePendingBeforeEof(): void
     {
-        $reader = new Deflate()->decode(new InMemory('', ['x-end' => 'yes']), 0);
+        $reader = new Deflate()->decode(new BodyReader\Bytes('', ['x-end' => 'yes']), 0);
         Expect::exception(\LogicException::class)->withMessage('Decoded trailers are pending.');
         $reader->trailers();
     }
@@ -109,7 +109,7 @@ final class ContentCodingTest
     #[DataProvider('invalidDeflateStreams')]
     public function rejectsInvalidDeflateStreams(string $compressed, string $message): void
     {
-        $reader = new Deflate()->decode(new InMemory($compressed), 6);
+        $reader = new Deflate()->decode(new BodyReader\Bytes($compressed), 6);
         Expect::exception(DecodingFailed::class)->withMessage($message);
         collectBody($reader);
     }
@@ -132,7 +132,7 @@ final class ContentCodingTest
     {
         $compressed = gzencode('one');
         \assert($compressed !== false);
-        $reader = new Gzip()->decode(new InMemory($compressed . $compressed), 5);
+        $reader = new Gzip()->decode(new BodyReader\Bytes($compressed . $compressed), 5);
         Assert::same($reader->read(3), 'one');
         Expect::exception(DecodingFailed::class)->withMessage('The decoded body exceeds its byte limit.');
         $reader->read(3);
@@ -142,7 +142,7 @@ final class ContentCodingTest
     {
         $compressed = gzencode('abc');
         \assert($compressed !== false);
-        $reader = new Gzip()->decode(new InMemory($compressed), 3);
+        $reader = new Gzip()->decode(new BodyReader\Bytes($compressed), 3);
         Assert::same($reader->read(1), 'a');
         $reader->close();
         Expect::exception(StreamClosed::class);
@@ -175,7 +175,7 @@ final class ContentCodingTest
 
     public function readingAClosedEncoderFailsEvenWithOutputPending(): void
     {
-        $reader = new Gzip()->encode(new InMemory('a'));
+        $reader = new Gzip()->encode(new BodyReader\Bytes('a'));
         $reader->read(1);
         $reader->close();
         Expect::exception(StreamClosed::class);

@@ -224,7 +224,7 @@ CVE-2021-23222 (bytes injected after `S`) is closed by construction: `read(1)` t
 into the TLS handshake, which fails. `TlsInfo::$peerCertificate` for SCRAM-SHA-256-PLUS (`tls-server-end-point`:
 `openssl_x509_fingerprint()` with the algorithm of the signature from `openssl_x509_parse()`).
 `onCancel()` for CancelRequest, `shield()`, `timeout()`, `Backoff`, `Async\Channel` for `Listener`,
-`Buffer::reserve()`/`patchUint32()` for the length of a message, `Server::listen()` for a fake server.
+`Buffer::reserve()`/`patchUint32()` for the length of a message, `SocketListener::listen()` for a fake server.
 
 Missing:
 

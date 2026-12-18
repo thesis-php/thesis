@@ -13,8 +13,8 @@ use Thesis\Async\Deferred;
 use Thesis\Async\Group;
 use Thesis\Async\TaskCancelled;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\Chunks;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Headers;
 use Thesis\Http\Method;
@@ -29,7 +29,6 @@ use Thesis\Io\Buffer;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
-use Thesis\Io\StringReader;
 use Thesis\Io\Writer;
 use Thesis\Net\Socket;
 use Thesis\Testo\VirtualTime;
@@ -70,7 +69,7 @@ final class ConnectionTest
             }
         };
         $connection = new Connection(
-            input: new StringReader($first . $second),
+            input: new Reader\Bytes($first . $second),
             output: $output,
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
@@ -343,7 +342,7 @@ final class ConnectionTest
 
         for ($split = 0; $split <= \strlen($wire); ++$split) {
             $input = new class ($wire, $split) implements Reader {
-                private readonly StringReader $source;
+                private readonly Reader\Bytes $source;
 
                 /**
                  * @param non-negative-int $split zero delivers one byte on every read
@@ -352,7 +351,7 @@ final class ConnectionTest
                     string $wire,
                     private int $split,
                 ) {
-                    $this->source = new StringReader($wire);
+                    $this->source = new Reader\Bytes($wire);
                 }
 
                 public function read(int $max): ?string
@@ -427,7 +426,7 @@ final class ConnectionTest
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n"
             . "1\r\nx\r\n0\r\n\r\n";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
         $connection->run(serverContext(), static function (Request $request) use ($output) {
             $bytes = $request->body->readBytes();
             Assert::same($output->bytes, "HTTP/1.1 100 Continue\r\n\r\n");
@@ -440,7 +439,7 @@ final class ConnectionTest
 
     public function writesBufferedEchoBeforeTheNextRequest(): void
     {
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\none"
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\none"
             . "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\ntwo");
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock'));
@@ -454,7 +453,7 @@ final class ConnectionTest
     public function matchingResponseFieldsCanAcquireTrailers(): void
     {
         $request = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";
-        $input = new StringReader($request . $request);
+        $input = new Reader\Bytes($request . $request);
         $output = new RecordingWriter();
         $requests = 0;
         $connection = new Connection($input, $output, new Config('/test.sock'));
@@ -463,7 +462,7 @@ final class ConnectionTest
                 return new Response(body: 'a');
             }
 
-            return new Response(body: new InMemory('a', new Headers(['X-End' => 'yes'])));
+            return new Response(body: new BodyReader\Bytes('a', new Headers(['X-End' => 'yes'])));
         });
 
         Assert::same($output->writes, 3);
@@ -473,9 +472,9 @@ final class ConnectionTest
 
     public function sendsTheFinalHeadWhenTheFirstBufferedChunkFails(): void
     {
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new Gzip()->encode(new InMemory('content'));
+        $body = new Gzip()->encode(new BodyReader\Bytes('content'));
         $body->close();
         Expect::exception(StreamClosed::class);
 
@@ -519,7 +518,7 @@ final class ConnectionTest
             }
         };
         $connection = new Connection(
-            input: new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\n\r\nx"),
+            input: new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\n\r\nx"),
             output: $output,
             config: new Config('/test.sock'),
             clock: $clock,
@@ -574,7 +573,7 @@ final class ConnectionTest
     #[DataSet([['trailer' => 'X-End'], '', ''])]
     public function headSendsOnlyRepresentationMetadataBeforeTheNextGet(array $headers, string $body, string $metadata): void
     {
-        $input = new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\nGET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("HEAD / HTTP/1.1\r\nHost: local\r\n\r\nGET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn(Request $request) => $request->method === Method::HEAD
@@ -593,7 +592,7 @@ final class ConnectionTest
         $body = str_repeat('a', 65536) . 'tail';
         $output = new RecordingWriter();
         $connection = new Connection(
-            input: new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n"),
+            input: new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n"),
             output: $output,
             config: new Config('/test.sock'),
         );
@@ -603,11 +602,11 @@ final class ConnectionTest
         Assert::same(withoutResponseDate($output->bytes), "HTTP/1.1 200 OK\r\nContent-Length: 65540\r\n\r\n{$body}");
     }
 
-    public function partiallyReadInMemoryBodyCommitsOnlyTheAvailableBytes(): void
+    public function partiallyReadBodyCommitsOnlyTheRemainingBytes(): void
     {
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new InMemory('abc');
+        $body = new BodyReader\Bytes('abc');
         $body->read(1);
         Expect::exception(ReadFailed::class);
 
@@ -621,9 +620,9 @@ final class ConnectionTest
 
     public function http10EndsUnknownLengthResponseAtConnectionClose(): void
     {
-        $input = new StringReader("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\nGET /next HTTP/1.0\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\nGET /next HTTP/1.0\r\n\r\n");
         $output = new RecordingWriter();
-        $body = new PrefixedBodyReader(new InMemory('hello'));
+        $body = new PrefixedBodyReader(new BodyReader\Bytes('hello'));
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => new Response(body: $body));
         Assert::same("HTTP/1.0 200 OK\r\n\r\n!hello", withoutResponseDate($output->bytes));

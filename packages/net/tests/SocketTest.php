@@ -30,7 +30,7 @@ final class SocketTest
 {
     public function takesOwnershipOfAConnectedTcpStream(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         $stream = stream_socket_client('tcp://' . $server->address, context: stream_context_create());
         \assert($stream !== false);
         $socket = Socket::fromTcpStream($stream);

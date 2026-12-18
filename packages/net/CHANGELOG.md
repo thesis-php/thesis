@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Socket::fromTcpStream()` and `Socket::fromUnixStream()` take ownership of connected plaintext PHP streams.
 
-- Open sockets with `Socket::connect()`, `Socket::connectUnix()`, `Socket::pair()`, `Server::listen()`,
-  `Server::listenUnix()` or `UdpSocket::bind()`.
+- Open sockets with `Socket::connect()`, `Socket::connectUnix()`, `Socket::pair()`, `SocketListener::listen()`,
+  `SocketListener::listenUnix()` or `UdpSocket::bind()`.
 
 - `Socket::abort()` closes a socket and requests a TCP reset to discard queued output when available.
 
@@ -36,10 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The task tree controls cancellation.
 - Unix listeners remove their socket file after a working directory change and skip a socket file already replaced at cleanup time.
 - TLS accepts bracketed and unbracketed IPv6 hosts with a matching IP certificate.
-- `Socket::connect()` accepts a custom `HostResolver` for host name lookups.
+- `Socket::connect()` uses `HostResolver\Dns::system()` by default and accepts a custom `HostResolver`.
 - Socket writes and half-closes run in call order. Closing during a TLS handshake raises `SocketClosed`.
 - Concurrent lookups of a name fill one DNS cache entry, bounded by the TTLs of its addresses and CNAMEs.
   If one family times out, its next lookup retries.
 - `Socket::connect()` starts TCP attempts as DNS families answer and reports IPv6 endpoints in brackets on failure.
-- `Server::awaitClose()` waits for listener shutdown without accepting a socket.
+- `SocketListener::awaitClose()` waits for listener shutdown without accepting a socket.
 - `InetAddress::fromString()` parses a numeric IP address with a port.

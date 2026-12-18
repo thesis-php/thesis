@@ -39,7 +39,7 @@ final readonly class RequestIdTest
 
     public function usesTheConfiguredPrefixLengthAndSeparator(): void
     {
-        $generator = new RequestIdGenerator\RandomPrefixed(
+        $generator = new RequestIdGenerator\WithRandomPrefix(
             generator: new RequestIdGenerator\Sequential(),
             bytes: 3,
             separator: '_',

@@ -17,10 +17,10 @@ use Thesis\Http\Server\Context;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Net\Address;
-use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
 use Thesis\Net\SocketClosed;
+use Thesis\Net\SocketListener;
 use Thesis\Net\TlsFailed;
 use Thesis\Net\TlsInfo;
 use Time\Duration;
@@ -76,7 +76,7 @@ final class Listener
      * @param positive-int $maxConnections
      */
     public function __construct(
-        private readonly Server $socketListener,
+        private readonly SocketListener $socketListener,
         private readonly \Closure $handler,
         private readonly Config $config,
         private readonly Codings $decoders,

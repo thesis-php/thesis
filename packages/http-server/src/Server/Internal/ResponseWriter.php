@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Thesis\Http\Server\Internal;
 
 use Psr\Clock\ClockInterface;
-use Thesis\Http\Body\File;
-use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\File;
 use Thesis\Http\Internal\Http1\Framing;
 use Thesis\Http\Method;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
@@ -52,7 +51,7 @@ final class ResponseWriter implements Writer, Closer
         $now = $this->timestamp();
         $ordinary = $request->method !== Method::HEAD && $request->method !== Method::CONNECT;
 
-        if ($this->lastResponseHead !== null && $ordinary && $body instanceof InMemory) {
+        if ($this->lastResponseHead !== null && $ordinary && $body instanceof BodyReader\Bytes) {
             $cached = $this->lastResponseHead;
             $head = $cached[0];
 

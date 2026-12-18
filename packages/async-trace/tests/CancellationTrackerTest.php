@@ -7,7 +7,11 @@ namespace Thesis\Async\Trace;
 use Testo\Assert;
 use Testo\Test;
 use Thesis\Async\Event\CancelCause;
+use Thesis\Async\Event\Outcome;
 use Thesis\Async\Event\TaskBodyEnded;
+use Thesis\Async\Event\TaskCancellationRequested;
+use Thesis\Async\Event\TaskCreated;
+use Thesis\Async\Event\TaskEnded;
 use Thesis\Async\Event\TaskResumed;
 use Thesis\Async\Event\TaskStarted;
 use Thesis\Async\Event\TaskSuspended;
@@ -64,6 +68,70 @@ final class CancellationTrackerTest
 
         ksort($causes);
         Assert::same($causes, [2 => CancelCause::Handle, 3 => CancelCause::DaemonsAfterTasks]);
+    }
+
+    public function describesCancellationsWhenObservationStartsLate(): void
+    {
+        $reports = [];
+        $listener = static function (CancelOrigin $report) use (&$reports) {
+            $reports[] = (string) $report;
+        };
+        $dispatcher = new Dispatcher([new CancellationTracker(), $listener]);
+
+        // The tracker missed the first request and the creation of all these tasks.
+        $dispatcher->dispatch(new TaskEnded(taskId: 1, at: sec(1), outcome: Outcome::Cancelled, error: null));
+        $causes = [
+            2 => CancelCause::Parent,
+            3 => CancelCause::ChildFailure,
+            4 => CancelCause::CancelChildren,
+            5 => CancelCause::DaemonsAfterTasks,
+        ];
+
+        foreach ($causes as $id => $cause) {
+            $dispatcher->dispatch(new TaskCancellationRequested(taskId: $id, at: sec(2), cause: $cause, by: 9));
+            $dispatcher->dispatch(new TaskEnded(taskId: $id, at: sec(3), outcome: Outcome::Cancelled, error: null));
+        }
+
+        Assert::same($reports, [
+            '#2 #2 is cancelled by the cancellation of #9',
+            '#3 #3 is cancelled by the failure of #9',
+            '#4 #4 is cancelled by Group::cancelChildren() in #9',
+            '#5 #5 is cancelled by the end of the tasks of #9',
+        ]);
+    }
+
+    public function onlyInheritedCancellationKeepsTheOriginalRequest(): void
+    {
+        $reports = [];
+        $listener = static function (CancelOrigin $report) use (&$reports) {
+            $reports[$report->scope] = [$report->at, $report->reason];
+        };
+        $dispatcher = new Dispatcher([new CancellationTracker(), $listener]);
+
+        $dispatcher->dispatch(new TaskCreated(
+            taskId: 1,
+            at: sec(0),
+            parent: null,
+            isDaemon: false,
+            label: 'worker',
+            limit: null,
+            location: null,
+        ));
+        $dispatcher->dispatch(new TaskCancellationRequested(
+            taskId: 1,
+            at: sec(1),
+            cause: CancelCause::Handle,
+            by: null,
+        ));
+        $dispatcher->dispatch(new TaskCancellationRequested(taskId: 2, at: sec(2), cause: CancelCause::Parent, by: 1));
+        $dispatcher->dispatch(new TaskCancellationRequested(taskId: 3, at: sec(3), cause: CancelCause::Handle, by: 1));
+        $dispatcher->dispatch(new TaskEnded(taskId: 2, at: sec(4), outcome: Outcome::Cancelled, error: null));
+        $dispatcher->dispatch(new TaskEnded(taskId: 3, at: sec(5), outcome: Outcome::Cancelled, error: null));
+
+        Assert::equals($reports, [
+            2 => [sec(1), 'Task::cancel() in the main program'],
+            3 => [sec(3), "Task::cancel() in task 'worker'"],
+        ]);
     }
 
     public function cleanupFailureTakesPrecedenceOverCancellation(): void

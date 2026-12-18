@@ -14,7 +14,7 @@ use Time\Duration;
  *
  * @api
  */
-final readonly class BlockingRun implements Report
+final readonly class BlockingRun implements \Stringable
 {
     /**
      * @param int $scope the scope whose code has woken up and run

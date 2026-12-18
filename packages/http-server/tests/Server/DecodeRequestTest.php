@@ -11,7 +11,7 @@ use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\RecordingWriter;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use function Thesis\Http\serverContext;
 
 #[Test]
@@ -89,7 +89,7 @@ final class DecodeRequestTest
             . "Content-Length: {$length}\r\nConnection: close\r\n\r\n{$bytes}";
         $output = new RecordingWriter();
         $connection = new Connection(
-            input: new StringReader($wire),
+            input: new Reader\Bytes($wire),
             output: $output,
             config: $config,
         );

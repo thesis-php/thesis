@@ -98,9 +98,9 @@ A `Reader` returns up to the requested number of bytes per read. To decode the s
 reader, use `fill()` before each field. It waits until enough bytes are buffered and keeps any extra for the next read.
 
 ```php
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 
-$reader = new StringReader("\x00\x04ping");
+$reader = new Reader\Bytes("\x00\x04ping");
 $in = new Buffer();
 $in->fill($reader, 2);
 $length = $in->readUint16();
@@ -109,7 +109,7 @@ $in->fill($reader, $length);
 echo $in->read($length); // ping
 ```
 
-`StringReader` reads from memory without suspending. Its `$size` is the total length, including bytes already read.
+`Reader\Bytes` reads from a string without suspending. Its `$size` is the total length, including bytes already read.
 For a file, pipe or connected socket that your process owns, pass the PHP stream resource to `new Stream($resource)`.
 A `Stream` makes the resource non-blocking and waits through [thesis/async](https://thesis-php.dev/async/).
 A wait on the main thread drives the loop. In a task, cancellation interrupts a suspended read or write.
@@ -191,7 +191,7 @@ can interleave with a suspended write.
 
 Different fibers can take turns reading. An overlapping read throws `ConcurrentRead` immediately and leaves the
 pending read running. A duplex stream can still write during a read. To implement a reader that may suspend,
-extend `ExclusiveReader` and implement `protected function doRead(int $max): ?string`. Its final `read()` guards
+extend `Reader\Exclusive` and implement `protected function doRead(int $max): ?string`. Its final `read()` guards
 the whole operation and releases the guard even if `doRead()` throws.
 
 Concurrent writes to a `Stream` never interleave. Only one fiber can flush a given buffer at a time.

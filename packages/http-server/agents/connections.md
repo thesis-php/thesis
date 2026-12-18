@@ -20,7 +20,7 @@
   entered every listener's run loop, where each listener closes its own listening socket on exit.
   It drains active exchanges on shutdown.
 - Each accepted socket occupies one slot until it closes. Shutdown must wake the supervisor even when
-  the accept loop is waiting for a slot. That is why it waits on `Net\Server::awaitClose()`.
+  the accept loop is waiting for a slot. That is why it waits on `Net\SocketListener::awaitClose()`.
 - Each connection closes its own transport. Follow the [event rules](handlers.md#events-and-logging)
   when reporting subscriber failures.
 - The head reader and body decoders share the connection buffer so bytes after a body survive for the next request.
@@ -83,7 +83,7 @@
   response in the kernel send queue, even after idle close. When measuring memory, check the server's
   cgroup socket charge alongside PHP heap. Once all writes complete, no write deadline remains.
   See [slow readers and TCP send queues](../performance.md#slow-readers-and-tcp-send-queues).
-- Rejected: exposing `TCP_NOTSENT_LOWAT` on `TcpEndpoint` and `Net\Server::listen()` for the Arena workload.
+- Rejected: exposing `TCP_NOTSENT_LOWAT` on `TcpEndpoint` and `Net\SocketListener::listen()` for the Arena workload.
   The Linux network namespace setting gave the same reduction in queued bytes. Revisit the API if
   listeners sharing a namespace need different thresholds.
 

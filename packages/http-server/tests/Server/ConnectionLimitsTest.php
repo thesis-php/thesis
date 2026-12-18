@@ -11,7 +11,7 @@ use Thesis\Dispatcher;
 use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\TimedReader;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use Thesis\Io\WriteFailed;
 use Thesis\Testo\RandomizeSchedule;
 use Thesis\Testo\VirtualTime;
@@ -36,9 +36,10 @@ final class ConnectionLimitsTest
             $onEnd = static function (Event\RequestEnded $event) use (&$ended) {
                 $ended = $event;
             };
+            $head = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\nExpect: {$expect}\r\n\r\n";
             $output = new RecordingWriter();
             $connection = new Connection(
-                input: new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\nExpect: {$expect}\r\n\r\n"),
+                input: new Reader\Bytes($head),
                 output: $output,
                 config: new Config('/test.sock', maxBodyBytes: $status === 413 ? 1 : 2),
                 requestStarted: new Dispatcher([$onStart]),
@@ -180,12 +181,12 @@ final class ConnectionLimitsTest
         $head = "GET / HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n";
         $config = new Config('/test.sock', writeTimeout: sec(0));
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($head), $output, $config);
+        $connection = new Connection(new Reader\Bytes($head), $output, $config);
         $connection->run(serverContext(), static fn() => new Response());
         Assert::string($output->bytes)->startsWith('HTTP/1.1 200 ');
 
         $start = now();
-        $connection = new Connection(new StringReader($head), new RecordingWriter(sec(1)), $config);
+        $connection = new Connection(new Reader\Bytes($head), new RecordingWriter(sec(1)), $config);
 
         $error = thrown(static fn() => $connection->run(serverContext(), static fn() => new Response()));
         Assert::instanceOf($error, WriteFailed::class);
@@ -196,7 +197,7 @@ final class ConnectionLimitsTest
     #[VirtualTime, RandomizeSchedule]
     public function slowResponseWriteFails(): void
     {
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $output = new RecordingWriter(sec(2));
 
         Expect::exception(WriteFailed::class)->withMessage('The response write did not complete in time.');
@@ -226,7 +227,7 @@ final class ConnectionLimitsTest
     {
         $output = new RecordingWriter();
         $connection = new Connection(
-            input: new StringReader(str_repeat('A', 128)),
+            input: new Reader\Bytes(str_repeat('A', 128)),
             output: $output,
             config: new Config('/test.sock', maxHeadBytes: 64),
         );
@@ -246,7 +247,7 @@ final class ConnectionLimitsTest
             $output = new RecordingWriter();
 
             $connection = new Connection(
-                input: new StringReader($head),
+                input: new Reader\Bytes($head),
                 output: $output,
                 config: new Config('/test.sock', maxHeadBytes: $limit),
             );
@@ -265,7 +266,7 @@ final class ConnectionLimitsTest
             $output = new RecordingWriter();
 
             $connection = new Connection(
-                input: new StringReader($wire),
+                input: new Reader\Bytes($wire),
                 output: $output,
                 config: new Config('/test.sock', maxBodyBytes: $limit),
             );
@@ -291,7 +292,7 @@ final class ConnectionLimitsTest
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 2\r\nExpect: 100-continue\r\n\r\n";
         $output = new RecordingWriter();
 
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock', maxBodyBytes: 1));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock', maxBodyBytes: 1));
         $connection->run(
             context: serverContext(),
             handler: static fn() => throw new \LogicException('An oversized body must not reach the handler.'),
@@ -307,7 +308,7 @@ final class ConnectionLimitsTest
         foreach ([1 => 413, 2 => 200] as $limit => $status) {
             $output = new RecordingWriter();
             $config = new Config('/test.sock', maxBodyBytes: $limit);
-            $connection = new Connection(new StringReader($wire), $output, $config);
+            $connection = new Connection(new Reader\Bytes($wire), $output, $config);
             $connection->run(serverContext(), static fn(Request $request) => new Response(
                 body: $request->body->readBytes(limit: 2),
             ));
@@ -316,7 +317,7 @@ final class ConnectionLimitsTest
         }
 
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
         $connection->run(serverContext(), static function (Request $request) {
             Assert::instanceOf(thrown(static fn() => $request->body->readBytes(limit: 1)), \OverflowException::class);
             Assert::instanceOf(thrown(static fn() => $request->body->readBytes()), \LogicException::class);
@@ -332,7 +333,7 @@ final class ConnectionLimitsTest
         $wire = "GET / HTTP/1.1\r\nHost: local\r\n\r\n";
         $output = new RecordingWriter();
 
-        $connection = new Connection(new StringReader(str_repeat($wire, 1001)), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes(str_repeat($wire, 1001)), $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => new Response());
 
         Assert::same(substr_count($output->bytes, 'HTTP/1.1 200 OK'), 1001);
@@ -345,7 +346,7 @@ final class ConnectionLimitsTest
         $output = new RecordingWriter();
 
         $connection = new Connection(
-            input: new StringReader(str_repeat($wire, 3)),
+            input: new Reader\Bytes(str_repeat($wire, 3)),
             output: $output,
             config: new Config('/test.sock', maxRequestsPerConnection: 2),
         );

@@ -30,7 +30,7 @@ final class SupervisorTest
         $reload = new Channel(1);
         $ready = exceptionally(static fn() => tempnam(sys_get_temp_dir(), 'ready-'));
         $script = 'file_put_contents($argv[1], (string) getmypid()); sleep(20);';
-        $supervisor = new Supervisor([PHP_BINARY, '-r', $script, '--', $ready], $reload, new NullWatcher(), $log);
+        $supervisor = new Supervisor([PHP_BINARY, '-r', $script, '--', $ready], $reload, new Watcher\None(), $log);
 
         try {
             async(static function (Group $group) use ($ready, $supervisor) {
@@ -76,7 +76,7 @@ final class SupervisorTest
             file_put_contents($argv[1], 'ready');
             sleep(20);
             WORKER;
-        $supervisor = new Supervisor([PHP_BINARY, '-r', $script, '--', $file], $reload, new NullWatcher(), $log);
+        $supervisor = new Supervisor([PHP_BINARY, '-r', $script, '--', $file], $reload, new Watcher\None(), $log);
         $error = new \RuntimeException('Reload failed.');
 
         Expect::exception($error, same: true);

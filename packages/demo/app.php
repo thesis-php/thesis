@@ -5,19 +5,15 @@ declare(strict_types=1);
 use Thesis\Async\Group;
 use Thesis\Dispatcher;
 use Thesis\Http\Server;
-use Thesis\Http\Server\AccessLog;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\Log;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Router;
 use Thesis\Http\Server\Router\Route;
 use Thesis\Http\Server\StaticFiles;
 use Thesis\Logger;
-use Thesis\Logger\Formatter\Console;
-use Thesis\Logger\StreamHandler;
 use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
 use Thesis\Net\ServerTls;
@@ -34,7 +30,12 @@ if ((@include __DIR__ . '/vendor/autoload.php') === false) {
     require dirname(__DIR__, 2) . '/vendor/autoload.php';
 }
 
-$logger = new Logger(new StreamHandler(stderr(), new Console()));
+$logger = new Logger(
+    new Logger\Handler\Stream(
+        output: stderr(),
+        formatter: new Logger\Formatter\Console(),
+    ),
+);
 $server = new Server(
     config: new Config(endpoints: [
         new TcpEndpoint(new InetAddress('0.0.0.0', 18080)),
@@ -60,7 +61,10 @@ $server = new Server(
         }),
         Route::get('/error', static fn() => throw new Exception('Demo handler failed.')),
     ]),
-    dispatcher: new Dispatcher([new Log($logger), new AccessLog($logger)]),
+    dispatcher: new Dispatcher([
+        new Server\ServerLog($logger),
+        new Server\AccessLog($logger),
+    ]),
 );
 
 startTracing();

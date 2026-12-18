@@ -47,7 +47,7 @@ toxiproxy in `compose.yaml` in front of RabbitMQ:
 - `Dns\Message::parse()`: fuzzing with the invariant "only `Response`, `null` or `DnsFailed`". Cases worth seeding:
   a compression pointer at the very end, `answers = 65535` in a short response, an `rdlength` past the end.
 - `Dns\SystemConfig`: fuzzing on garbage `resolv.conf` and hosts files, the parser never fails on a strange line.
-- DNS spoofing: the id is random (`random_int()`). Pin by tests, if `DnsResolverTest` does not have them yet,
+- DNS spoofing: the id is random (`random_int()`). Pin by tests, if `HostResolver\DnsTest` does not have them yet,
   that a response with the right id but another question is ignored and that a truncated one falls back to TCP.
 
 ## Secrets

@@ -7,9 +7,9 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\File;
-use Thesis\Http\Body\Internal\FileReader;
-use Thesis\Http\Body\Internal\OpenedFile;
+use Thesis\Http\BodyReader\File;
+use Thesis\Http\BodyReader\Internal\FileReader;
+use Thesis\Http\BodyReader\Internal\OpenedFile;
 use Thesis\Io\ReadFailed;
 use function Thesis\Async\checkpoint;
 

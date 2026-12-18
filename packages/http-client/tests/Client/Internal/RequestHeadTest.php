@@ -8,7 +8,7 @@ use Testo\Assert;
 use Testo\Data\DataProvider;
 use Testo\Expect;
 use Testo\Test;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Client\Request;
 
 #[Test]
@@ -53,7 +53,7 @@ final class RequestHeadTest
             "GET /a%2Fb?x=%2F HTTP/1.1\r\nHost: example.test:65535\r\nContent-Length: 1",
         ];
         yield 'known size with trailers' => [
-            new Request('PUT', 'http://example.test/', body: new InMemory('ab', ['x-end' => 'yes'])),
+            new Request('PUT', 'http://example.test/', body: new BodyReader\Bytes('ab', ['x-end' => 'yes'])),
             "PUT / HTTP/1.1\r\nHost: example.test\r\nTransfer-Encoding: chunked",
         ];
     }

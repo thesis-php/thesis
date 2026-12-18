@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Stub;
 
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Time\Duration;
 use function Thesis\Async\delay;
 
-final class TimedReader extends ExclusiveReader
+final class TimedReader extends Reader\Exclusive
 {
     /**
      * @param list<array{?Duration, non-empty-string}> $parts delay before each part and the bytes to deliver

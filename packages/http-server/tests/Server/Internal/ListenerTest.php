@@ -16,16 +16,16 @@ use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\Server;
 use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Event;
 use Thesis\Http\Server\RequestIdGenerator\FromHeader;
 use Thesis\Http\Server\Response;
 use Thesis\Io\Buffer;
 use Thesis\Net\Certificate;
 use Thesis\Net\InetAddress;
-use Thesis\Net\Server as SocketListener;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
+use Thesis\Net\SocketListener;
 use Thesis\Net\TlsFailed;
 use Thesis\Testo\VirtualTime;
 use Thesis\Time\WallClock;
@@ -437,7 +437,7 @@ final class ListenerTest
             decoders: new Codings([]),
             tls: $tls,
             maxConnections: 1,
-            context: new Context(new HtmlErrorHandler(), $dispatcher),
+            context: new Context(new HtmlPage(), $dispatcher),
             clock: new WallClock(),
             requestIdGenerator: new FromHeader(),
         );

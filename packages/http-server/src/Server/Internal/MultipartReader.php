@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Body\Internal\IncomingBody;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Internal\IncomingBody;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\Fields;
 use Thesis\Http\Internal\Http1\MalformedMessage;

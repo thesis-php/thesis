@@ -8,7 +8,7 @@ use Thesis\Async\Mutex;
 use Thesis\Async\Pacer;
 use Thesis\Async\StreamWatcher;
 use Thesis\Io\Closer;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Io\WriteFailed;
@@ -29,7 +29,7 @@ use Thesis\Io\Writer;
  *
  * @internal
  */
-final class SharedStream extends ExclusiveReader implements Writer, Closer
+final class SharedStream extends Reader\Exclusive implements Writer, Closer
 {
     private const int PIPE_BUF = 4096;
 

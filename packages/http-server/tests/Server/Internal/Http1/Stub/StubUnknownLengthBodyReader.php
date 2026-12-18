@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal\Http1\Stub;
 
-use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 
@@ -22,11 +21,11 @@ final class StubUnknownLengthBodyReader implements BodyReader
         get => $this->body->mayHaveTrailers;
     }
 
-    private readonly InMemory $body;
+    private readonly BodyReader\Bytes $body;
 
     public function __construct(string $bytes)
     {
-        $this->body = new InMemory($bytes);
+        $this->body = new BodyReader\Bytes($bytes);
     }
 
     public function read(int $max): ?string

@@ -12,8 +12,8 @@ use Testo\Test;
 use Thesis\Http\Internal\Http1\Framing;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Io\Buffer;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
-use Thesis\Io\StringReader;
 
 #[Test]
 final class ResponseHeadTest
@@ -21,7 +21,7 @@ final class ResponseHeadTest
     public function anEmptyConnectionIsDistinguishedFromATruncatedHead(): void
     {
         Expect::exception(ReadFailed::class)->withMessage('The peer closed the connection before sending a response.');
-        ResponseHead::read(new Buffer(), new StringReader(''), 'GET', 128);
+        ResponseHead::read(new Buffer(), new Reader\Bytes(''), 'GET', 128);
     }
 
     #[DataSet(['HTTP/1.'])]
@@ -29,7 +29,7 @@ final class ResponseHeadTest
     public function requiresAFinalCompleteHead(string $wire): void
     {
         Expect::exception(MalformedMessage::class)->withMessage('The connection ended in a response head.');
-        ResponseHead::read(new Buffer(), new StringReader($wire), 'GET', 128);
+        ResponseHead::read(new Buffer(), new Reader\Bytes($wire), 'GET', 128);
     }
 
     #[DataSet(['HTTP/1.2 200'])]
@@ -56,7 +56,7 @@ final class ResponseHeadTest
         $head = "HTTP/1.1 103\r\n\r\n";
         $limit = \strlen($head);
         Expect::exception(MalformedMessage::class)->withMessage("The response heads exceed {$limit} bytes.");
-        ResponseHead::read(new Buffer(), new StringReader($head), 'GET', $limit);
+        ResponseHead::read(new Buffer(), new Reader\Bytes($head), 'GET', $limit);
     }
 
     /**
@@ -96,11 +96,11 @@ final class ResponseHeadTest
     public function sharesOneByteBudgetAcrossInformationalAndFinalHeads(): void
     {
         $heads = "HTTP/1.1 103\r\n\r\nHTTP/1.1 101\r\n\r\n";
-        $parsed = ResponseHead::read(new Buffer(), new StringReader($heads), 'GET', \strlen($heads));
+        $parsed = ResponseHead::read(new Buffer(), new Reader\Bytes($heads), 'GET', \strlen($heads));
         Assert::same($parsed->status, 101);
 
         $limit = \strlen($heads) - 1;
         Expect::exception(MalformedMessage::class)->withMessage("The response heads exceed {$limit} bytes.");
-        ResponseHead::read(new Buffer(), new StringReader($heads), 'GET', $limit);
+        ResponseHead::read(new Buffer(), new Reader\Bytes($heads), 'GET', $limit);
     }
 }

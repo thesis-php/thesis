@@ -1,6 +1,6 @@
 # Static files
 
-File bodies and static responses share the open file and reader in `Body\Internal`.
+File bodies and static responses share the open file and reader in `BodyReader\Internal`.
 Cache entries, byte ranges and preconditions belong to `Server\StaticFiles\Internal`.
 
 ## File and cache lifetime

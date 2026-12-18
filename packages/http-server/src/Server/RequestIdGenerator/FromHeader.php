@@ -24,7 +24,7 @@ final readonly class FromHeader implements RequestIdGenerator
      */
     public function __construct(
         private string $name = 'X-Request-Id',
-        private RequestIdGenerator $fallback = new RandomPrefixed(new Sequential()),
+        private RequestIdGenerator $fallback = new WithRandomPrefix(new Sequential()),
     ) {
         if (!isToken($name)) {
             throw new \ValueError(\sprintf('A header name must be a token, got %s.', quote($name)));

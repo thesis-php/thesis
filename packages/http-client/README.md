@@ -131,9 +131,12 @@ including the first one. A string supplies this factory automatically. Passing a
 single-use. If a redirect requires resending it, the middleware returns the response with its body readable.
 
 ```php
-use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader;
 
-$open = static fn() => new Chunks(['part one', 'part two']);
+$open = static fn(): BodyReader => new BodyReader\Chunks([
+    'part one',
+    'part two',
+]);
 $request = new Request('PUT', $uri, body: $open);
 ```
 

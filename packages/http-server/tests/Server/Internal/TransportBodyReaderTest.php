@@ -11,7 +11,7 @@ use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use function Thesis\Http\thrown;
 
 #[Test]
@@ -21,7 +21,7 @@ final class TransportBodyReaderTest
     public function collectsBufferedChunksWithinTheRemainingBodyBudget(): void
     {
         $buffer = new Buffer(bytes: "2\r\nab\r\n0\r\n\r\n");
-        $chunks = new ChunkedReader($buffer, new StringReader(''));
+        $chunks = new ChunkedReader($buffer, new Reader\Bytes(''));
         $body = new TransportBodyReader($chunks, continue: null, remaining: 2);
 
         Assert::null($body->tryReadBufferedBody(1));
@@ -32,7 +32,7 @@ final class TransportBodyReaderTest
     public function consumesOnlyOneBytePastTheBodyLimit(): void
     {
         $buffer = new Buffer(bytes: "4\r\nabcd\r\n0\r\n\r\n");
-        $chunks = new ChunkedReader($buffer, new StringReader(''));
+        $chunks = new ChunkedReader($buffer, new Reader\Bytes(''));
         $body = new TransportBodyReader($chunks, continue: null, remaining: 2);
 
         Assert::same($body->read(8192), 'ab');

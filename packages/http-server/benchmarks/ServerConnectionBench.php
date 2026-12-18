@@ -13,7 +13,7 @@ use Thesis\Http\Server\Internal\Connection;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Stub\RecordingWriter;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use function Thesis\Async\async;
 use function Thesis\Http\serverContext;
 
@@ -37,7 +37,7 @@ final class ServerConnectionBench
     #[Linear('count')]
     public function benchPlaintext(int $count): void
     {
-        $input = new StringReader(str_repeat("GET /plaintext HTTP/1.1\r\nHost: localhost\r\n\r\n", $count));
+        $input = new Reader\Bytes(str_repeat("GET /plaintext HTTP/1.1\r\nHost: localhost\r\n\r\n", $count));
         $output = new RecordingWriter();
 
         async(static function () use ($input, $output, $count) {
@@ -61,7 +61,7 @@ final class ServerConnectionBench
     public function benchChunkedPost(int $count): void
     {
         $wire = "POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n20\r\n0\r\n\r\n";
-        $input = new StringReader(str_repeat($wire, $count));
+        $input = new Reader\Bytes(str_repeat($wire, $count));
         $output = new RecordingWriter();
 
         async(static function () use ($input, $output, $count) {

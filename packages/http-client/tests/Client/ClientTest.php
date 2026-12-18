@@ -9,8 +9,8 @@ use Testo\Data\DataSet;
 use Testo\Test;
 use Thesis\Async\Group;
 use Thesis\Async\TimedOut;
-use Thesis\Http\Body\Chunks;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\Client;
 use Thesis\Http\Client\Middleware\FollowRedirects;
 use Thesis\Http\Client\Middleware\Pipeline;
@@ -23,9 +23,9 @@ use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Certificate;
 use Thesis\Net\ClientTls;
-use Thesis\Net\Server;
 use Thesis\Net\ServerTls;
 use Thesis\Net\Socket;
+use Thesis\Net\SocketListener;
 use Time\Duration;
 use Uri\Rfc3986\Uri;
 use function Thesis\Async\async;
@@ -85,7 +85,7 @@ final class ClientTest
 
     public function collectsTheResponseOnceEvenWhenItFails(): void
     {
-        $response = new Response(200, body: new InMemory('{"n":2}'));
+        $response = new Response(200, body: new BodyReader\Bytes('{"n":2}'));
         Assert::same($response->body->readJson(limit: 7), ['n' => 2]);
         Assert::instanceOf(self::thrown($response->body->readBytes(...)), \LogicException::class);
         $empty = new Response(204);
@@ -98,7 +98,7 @@ final class ClientTest
         Assert::instanceOf(self::thrown(static fn() => $large->body->readBytes(3)), \OverflowException::class);
         Assert::instanceOf(self::thrown(static fn() => $source->read(1)), StreamClosed::class);
         Assert::instanceOf(self::thrown($large->body->getIterator(...)), \LogicException::class);
-        $invalid = new Response(200, body: new InMemory('{'));
+        $invalid = new Response(200, body: new BodyReader\Bytes('{'));
         Assert::instanceOf(self::thrown($invalid->body->readJson(...)), \JsonException::class);
         Assert::true($invalid->body->isClaimed);
         Assert::instanceOf(self::thrown($invalid->body->readBytes(...)), \LogicException::class);
@@ -107,7 +107,7 @@ final class ClientTest
     public function iteratingTheResponseBodyKeepsTrailersForEveryCopy(): void
     {
         $first = str_repeat('a', 8192);
-        $response = new Response(200, body: new InMemory($first . 'b', ['x-end' => 'yes']));
+        $response = new Response(200, body: new BodyReader\Bytes($first . 'b', ['x-end' => 'yes']));
         $copy = clone $response;
         Assert::same($copy->body, $response->body);
         Assert::false(new \ReflectionClass($response->body)->isCloneable());
@@ -139,7 +139,7 @@ final class ClientTest
 
     public function openingChunksClaimsTheResponseImmediately(): void
     {
-        $response = new Response(200, body: new InMemory('abc', ['x-end' => 'yes']));
+        $response = new Response(200, body: new BodyReader\Bytes('abc', ['x-end' => 'yes']));
         Assert::false($response->body->isClaimed);
         $chunks = $response->body->getIterator(chunkSize: 2);
         Assert::true($response->body->isClaimed);
@@ -291,7 +291,7 @@ final class ClientTest
                 \Fiber::suspend();
             }
 
-            return new InMemory('abc');
+            return new BodyReader\Bytes('abc');
         });
         $copy = $request->withHeader('x-copy', 'yes');
         $take = new \Fiber($request->takeBody(...));
@@ -305,7 +305,7 @@ final class ClientTest
         Assert::same($replay->takeBody()->read(3), 'abc');
         $take->resume();
         $first = $take->getReturn();
-        \assert($first instanceof InMemory);
+        \assert($first instanceof BodyReader\Bytes);
         Assert::same($first->read(3), 'abc');
         Assert::same($calls, 2);
     }
@@ -316,7 +316,7 @@ final class ClientTest
         $bodyFactory = static function () use (&$opened) {
             ++$opened;
 
-            return new InMemory('payload');
+            return new BodyReader\Bytes('payload');
         };
         $endpoint = new CallbackMiddleware(static function (Request $request) use (&$opened) {
             $body = $request->takeBody();
@@ -345,7 +345,7 @@ final class ClientTest
         $request = new Request('PUT', 'https://example.test', body: $bodyFactory);
         Assert::same($opened, 0);
         Assert::same($client->send($request)->status, 204);
-        Assert::null($request->withBody(new InMemory('different'))->tryReplay());
+        Assert::null($request->withBody(new BodyReader\Bytes('different'))->tryReplay());
     }
 
     public function aBodyFactoryFailureReleasesTheIntermediateResponse(): void
@@ -361,7 +361,7 @@ final class ClientTest
         $opened = 0;
         $request = new Request('POST', 'https://example.test', body: static function () use (&$opened, $error) {
             if (++$opened === 1) {
-                return new InMemory('payload');
+                return new BodyReader\Bytes('payload');
             }
 
             throw $error;
@@ -376,7 +376,7 @@ final class ClientTest
     {
         $exchange = new CallbackMiddleware(static function (Request $request) {
             if ($request->uri->getRawHost() === 'first.test') {
-                return new Response(307, ['Location' => 'https://second.test/'], new InMemory('redirect'));
+                return new Response(307, ['Location' => 'https://second.test/'], new BodyReader\Bytes('redirect'));
             }
 
             Assert::same($request->headers->isEmpty, true);
@@ -473,7 +473,7 @@ final class ClientTest
         $exchange = new CallbackMiddleware(static fn(Request $request) => new Response(
             status: 302,
             headers: ['Location' => $request->uri->getRawPath() . '/next'],
-            body: new InMemory($request->uri->getRawPath()),
+            body: new BodyReader\Bytes($request->uri->getRawPath()),
         ));
         $client = new Client(middleware: [new FollowRedirects(limit: 1), $exchange]);
         Assert::same($client->send(new Request('GET', 'https://example.test/start'))->body->readBytes(), '/start/next');
@@ -626,7 +626,7 @@ final class ClientTest
     public function reusesTheConnectionAfterEachMessageBoundary(): void
     {
         timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
-            $listener = Server::listen('127.0.0.1', 0);
+            $listener = SocketListener::listen('127.0.0.1', 0);
             $group->task(static function () use ($listener) {
                 $peer = $listener->accept() ?? throw new \LogicException();
 
@@ -716,7 +716,7 @@ final class ClientTest
     public function keepsAnUnreadBodyExclusiveAndReplacesAnIdleConnectionClosedByThePeer(): void
     {
         timeout(Duration::fromSeconds(3), static fn() => async(static function (Group $group) {
-            $listener = Server::listen('127.0.0.1', 0);
+            $listener = SocketListener::listen('127.0.0.1', 0);
             $group->task(static function () use ($listener) {
                 $first = $listener->accept() ?? throw new \LogicException();
                 new Buffer()->fillUntil($first, "\r\n\r\n");
@@ -837,7 +837,7 @@ final class ClientTest
         try {
             self::writeCertificate($file);
             timeout(Duration::fromSeconds(2), static fn() => async(static function (Group $group) use ($file, $protocols) {
-                $listener = Server::listen('127.0.0.1', 0);
+                $listener = SocketListener::listen('127.0.0.1', 0);
                 $group->task(static function () use ($listener, $file, $protocols) {
                     $socket = $listener->accept() ?? throw new \LogicException();
                     $socket->enableTls(new ServerTls(certificate: new Certificate($file), alpnProtocols: $protocols));

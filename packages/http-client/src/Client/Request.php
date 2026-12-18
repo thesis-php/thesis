@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Client;
 
-use Thesis\Http\Body\Internal\PendingBody;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Internal\PendingBody;
 use Thesis\Http\Headers;
 use Uri\InvalidUriException;
 use Uri\Rfc3986\Uri;

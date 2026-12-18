@@ -19,14 +19,14 @@ use Thesis\Http\Server\Config\TcpEndpoint;
 use Thesis\Http\Server\Config\UnixEndpoint;
 use Thesis\Http\Server\Context;
 use Thesis\Http\Server\ErrorHandler;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Internal\Listener;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\RequestIdGenerator;
 use Thesis\Http\Server\Response;
 use Thesis\Net\Address;
 use Thesis\Net\ListenFailed;
-use Thesis\Net\Server as SocketListener;
+use Thesis\Net\SocketListener;
 use Thesis\Time\WallClock;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -97,7 +97,7 @@ final class Server implements Service
         public readonly Config $config,
         callable $handler,
         Dispatcher $dispatcher = new Dispatcher(),
-        ErrorHandler $errorHandler = new HtmlErrorHandler(),
+        ErrorHandler $errorHandler = new HtmlPage(),
         private readonly ClockInterface $clock = new WallClock(),
         ?iterable $decoders = null,
         private readonly RequestIdGenerator $requestIdGenerator = new RequestIdGenerator\FromHeader(),

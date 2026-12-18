@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Headers::from()` builds headers from an array or returns the existing `Headers` object unchanged.
 - Append field lines from an array or another header collection with `Headers::withAddedHeaders()`.
-- Implement streaming bodies with `Thesis\Http\BodyReader`, or use `Body\InMemory`, `Body\File` and `Body\Chunks`.
+- Implement streaming bodies with `Thesis\Http\BodyReader`, or use `BodyReader\Bytes`, `BodyReader\File`
+  and `BodyReader\Chunks`.
 - Add `Headers::withVary()` to merge field names when composing middleware.
 - Append field lines with `Response::withAddedHeaders()`.
 - Share immutable headers, HTTP methods and status codes across roles. Import the PHPStan type `StatusCode` from `Status`.

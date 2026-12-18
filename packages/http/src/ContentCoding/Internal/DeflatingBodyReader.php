@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Thesis\Http\ContentCoding\Internal;
 
-use Thesis\Http\Body\InMemory;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
-use Thesis\Io\ExclusiveReader;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\StreamClosed;
 
 /**
  * @internal
  */
-final class DeflatingBodyReader extends ExclusiveReader implements BodyReader
+final class DeflatingBodyReader extends Reader\Exclusive implements BodyReader
 {
     private const int READ_SIZE = 8192;
 
@@ -74,7 +73,7 @@ final class DeflatingBodyReader extends ExclusiveReader implements BodyReader
             }
 
             $this->finished = $bytes === null
-                || ($this->body instanceof InMemory && \strlen($bytes) < self::READ_SIZE);
+                || ($this->body instanceof BodyReader\Bytes && \strlen($bytes) < self::READ_SIZE);
             $output = deflate_add($this->context, $bytes ?? '', $this->finished ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
 
             if ($output === false) {

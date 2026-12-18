@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Internal\Http1;
 
-use Thesis\Http\Body\Internal\BufferedBodyReader;
+use Thesis\Http\BodyReader\Internal\BufferedBodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
@@ -24,7 +23,7 @@ use const Thesis\Http\Internal\TOKEN_CHARS;
  *
  * @internal
  */
-final class ChunkedReader extends ExclusiveReader implements BufferedBodyReader
+final class ChunkedReader extends Reader\Exclusive implements BufferedBodyReader
 {
     public ?int $size {
         get => null;

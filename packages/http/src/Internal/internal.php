@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Internal;
 
-use Thesis\Http\Body\InMemory;
-use Thesis\Http\Body\Internal\BufferedBodyReader;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Internal\BufferedBodyReader;
 use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Io\ConcurrentRead;
 use Thesis\Io\IoException;
@@ -85,7 +84,7 @@ function collectBody(BodyReader $body, int $limit = DEFAULT_BUFFER_LIMIT): strin
         return $body->read(max(1, $body->remaining)) ?? '';
     }
 
-    $chunkSize = $body instanceof InMemory ? max(1, $limit) : 8192;
+    $chunkSize = $body instanceof BodyReader\Bytes ? max(1, $limit) : 8192;
     $remaining = $limit;
     $bytes = '';
 

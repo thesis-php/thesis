@@ -21,7 +21,7 @@ final class PeerConnectionTest
 {
     public function connectsToTheSelectedPeerAfterCloseAndKeepsTheTlsName(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
         try {
@@ -55,7 +55,7 @@ final class PeerConnectionTest
     public function opensAnotherConnectionToAUnixListener(): void
     {
         $path = sys_get_temp_dir() . '/thesis-peer-' . bin2hex(random_bytes(4)) . '.sock';
-        $server = Server::listenUnix($path);
+        $server = SocketListener::listenUnix($path);
 
         try {
             $first = Socket::connectUnix($path);
@@ -87,7 +87,7 @@ final class PeerConnectionTest
 
         try {
             Assert::true(chdir($dir));
-            $server = Server::listenUnix($name);
+            $server = SocketListener::listenUnix($name);
             $first = Socket::connectUnix($name);
             $server->accept()?->close();
             $absolute = Socket::connectUnix($dir . '/' . $name);
@@ -108,7 +108,7 @@ final class PeerConnectionTest
     public function reconnectsToTheBoundUnixAddressAfterADialAliasIsRemoved(): void
     {
         $path = sys_get_temp_dir() . '/thesis-peer-' . bin2hex(random_bytes(4)) . '.sock';
-        $server = Server::listenUnix($path);
+        $server = SocketListener::listenUnix($path);
         $alias = $path . '-alias';
         symlink($path, $alias);
 
@@ -128,7 +128,7 @@ final class PeerConnectionTest
     public function reportsAUnixPeerThatNoLongerListens(): void
     {
         $path = sys_get_temp_dir() . '/thesis-peer-' . bin2hex(random_bytes(4)) . '.sock';
-        $server = Server::listenUnix($path);
+        $server = SocketListener::listenUnix($path);
         $first = Socket::connectUnix($path);
         $server->close();
         Expect::exception(ConnectFailed::class)->withMessageContaining($path);
@@ -137,7 +137,7 @@ final class PeerConnectionTest
 
     public function reportsTheAddressAndReasonWhenTheConnectFails(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         $address = $server->address;
         \assert($address instanceof InetAddress);
         $first = Socket::connect($address->ip, $address->port);
@@ -151,7 +151,7 @@ final class PeerConnectionTest
 
     public function aLoopFailureClosesOnlyTheNewAttempt(): void
     {
-        $server = Server::listen('127.0.0.1', 0);
+        $server = SocketListener::listen('127.0.0.1', 0);
         \assert($server->address instanceof InetAddress);
 
         try {
@@ -169,7 +169,7 @@ final class PeerConnectionTest
 
     public function aShieldDeadlineClosesTheConnectingStreamAndLeavesTheOriginalOpen(): void
     {
-        $server = Server::listen('127.0.0.1', 0, backlog: 1);
+        $server = SocketListener::listen('127.0.0.1', 0, backlog: 1);
         \assert($server->address instanceof InetAddress);
 
         try {

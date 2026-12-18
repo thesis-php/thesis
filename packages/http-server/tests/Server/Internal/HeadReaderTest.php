@@ -14,7 +14,7 @@ use Thesis\Http\Server\Config;
 use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use Thesis\Net\Socket;
 use function Thesis\Async\async;
 use function Thesis\Async\checkpoint;
@@ -29,7 +29,7 @@ final class HeadReaderTest
         $wire = "GET /next HTTP/1.1\r\nHost: example.test\r\n\r\n";
         $buffer = new Buffer();
         $buffer->write($wire);
-        $reader = new HeadReader($buffer, new StringReader(''), new Config(0), 'http', null);
+        $reader = new HeadReader($buffer, new Reader\Bytes(''), new Config(0), 'http', null);
         $reading = new \Fiber(static fn() => $reader->read(true));
 
         $reading->start();
@@ -89,7 +89,7 @@ final class HeadReaderTest
         $wire = "GET / HTTP/1.1\r\nHost: example.test\r\n\r\n";
         $buffer = new Buffer();
         $buffer->write($wire . $wire);
-        $source = new StringReader('');
+        $source = new Reader\Bytes('');
         $limit = \strlen($wire);
         $reader = new HeadReader($buffer, $source, new Config(0, maxHeadBytes: $limit), 'http', null);
         Assert::notNull($reader->read(false));
@@ -104,7 +104,7 @@ final class HeadReaderTest
         $limit = 64;
         $buffer = new Buffer();
         $buffer->write(str_repeat('M', $limit) . " / HTTP/1.1\r\nHost: local\r\n\r\n");
-        $source = new StringReader('');
+        $source = new Reader\Bytes('');
         $reader = new HeadReader($buffer, $source, new Config(0, maxHeadBytes: $limit), 'http', null);
 
         $error = thrown(static fn() => $reader->read(true));
@@ -119,7 +119,7 @@ final class HeadReaderTest
         $wire = "GET /next HTTP/1.1\r\nHost: example.test\r\n\r\n";
         $buffer = new Buffer();
         $buffer->write($wire . $wire);
-        $reader = new HeadReader($buffer, new StringReader(''), new Config(0), 'http', null);
+        $reader = new HeadReader($buffer, new Reader\Bytes(''), new Config(0), 'http', null);
 
         $first = $reader->read(false);
 
@@ -136,7 +136,7 @@ final class HeadReaderTest
     public function boundsTheInitialKeepAliveRead(int $limit, int $readSize): void
     {
         $wire = "GET / HTTP/1.1\r\nHost: example.test\r\n\r\n";
-        $source = new StringReader($wire . str_repeat('x', 20 * 1024));
+        $source = new Reader\Bytes($wire . str_repeat('x', 20 * 1024));
         $buffer = new Buffer();
         $reader = new HeadReader($buffer, $source, new Config(0, maxHeadBytes: $limit), 'http', null);
 
@@ -146,7 +146,7 @@ final class HeadReaderTest
 
     public function aCleanEofBeforeAnyHeadReturnsNull(): void
     {
-        $reader = new HeadReader(new Buffer(), new StringReader(''), new Config(0), 'http', null);
+        $reader = new HeadReader(new Buffer(), new Reader\Bytes(''), new Config(0), 'http', null);
 
         Assert::null($reader->read(false));
     }
@@ -187,7 +187,7 @@ final class HeadReaderTest
         $buffer->write($head . $end);
         $reader = new HeadReader(
             $buffer,
-            new StringReader($head . $end . $large . $end . $large . $end . $head . $end),
+            new Reader\Bytes($head . $end . $large . $end . $large . $end . $head . $end),
             new Config(0),
             'https',
             null,

@@ -9,15 +9,15 @@ use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Internal\Http1\FixedLengthReader;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\IoException;
+use Thesis\Io\Reader;
 use Thesis\Io\StreamClosed;
 use Thesis\Net\Socket;
 
 /**
  * @internal
  */
-final class TransportBodyReader extends ExclusiveReader implements BodyReader
+final class TransportBodyReader extends Reader\Exclusive implements BodyReader
 {
     #[\Override]
     public ?int $size {

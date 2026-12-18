@@ -9,7 +9,7 @@ use Tally\Attribute\DataProvider;
 use Tally\Attribute\Warmup;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Middleware\Pipeline;
 use Thesis\Http\Server\Request;
 use Thesis\Http\Server\Response;
@@ -34,7 +34,7 @@ final class ServerPipelineBench
 
     public function __construct()
     {
-        $this->context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $this->context = new Context(new HtmlPage(), new Dispatcher());
         $this->request = new Request('GET', new Uri('/'));
     }
 

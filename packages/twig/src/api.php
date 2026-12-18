@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Twig;
 
-use Thesis\Http\Body\Chunks;
+use Thesis\Http\BodyReader\Chunks;
 use Twig\TemplateWrapper;
 
 /**

@@ -7,7 +7,6 @@ namespace Thesis\Http\Internal\Http1;
 use Thesis\Http\BodyReader;
 use Thesis\Http\Headers;
 use Thesis\Io\Buffer;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
 use Thesis\Io\UnexpectedEof;
@@ -19,7 +18,7 @@ use const Thesis\Http\EMPTY_HEADERS;
  *
  * @internal
  */
-final class FixedLengthReader extends ExclusiveReader implements BodyReader
+final class FixedLengthReader extends Reader\Exclusive implements BodyReader
 {
     public bool $isBuffered {
         get => false;

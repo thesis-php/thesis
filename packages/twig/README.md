@@ -116,7 +116,7 @@ A single fragment can exceed the threshold. The HTTP reader can split it across 
 Closing the body early discards the remaining output without rendering the rest of the page.
 
 If you only need the body, the standalone `Thesis\Twig\stream()` function takes a loaded template
-and returns `Thesis\Http\Body\Chunks`.
+and returns `Thesis\Http\BodyReader\Chunks`.
 
 ```php
 use function Thesis\Twig\stream;

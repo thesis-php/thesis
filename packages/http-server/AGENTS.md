@@ -7,8 +7,8 @@ Shared header syntax lives in `Thesis\Http\Internal`. Content-Length and chunk s
 - A message carries the meaning of HTTP. Protocol version, reason phrase and framing belong to the codec.
   The codec uses the server message types. Messages use no codec types.
 - Each request has one identity and one body handoff. All metadata copies of a response share one handoff.
-  The shared streaming interface is `Thesis\Http\BodyReader`. Its implementations and specialized contracts
-  live in `Thesis\Http\Body`.
+  The shared streaming interface `Thesis\Http\BodyReader` gives its namespace to the built-in readers
+  `BodyReader\Bytes`, `BodyReader\File` and `BodyReader\Chunks`.
 - Each connection owns its transport and buffer. Each accepted request runs in a fresh exchange.
   Finish writing the response before deciding whether to reuse the connection.
 

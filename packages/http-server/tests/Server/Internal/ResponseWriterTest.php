@@ -9,14 +9,14 @@ use Testo\Codecov\Covers;
 use Testo\Data\DataProvider;
 use Testo\Data\DataSet;
 use Testo\Test;
-use Thesis\Http\Body\File;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\File;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Response;
 use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Status;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use Thesis\Io\WriteFailed;
 use Thesis\Net\Socket;
 use Thesis\Time\FrozenClock;
@@ -49,7 +49,7 @@ final class ResponseWriterTest
     #[DataSet([8192, 8193, 3])]
     public function combinesAShortChunkWithAShortHead(int $headSize, int $firstSize, int $writes): void
     {
-        $body = new StubBodyReader(new StringReader(''), null);
+        $body = new StubBodyReader(new Reader\Bytes(''), null);
         $output = new RecordingWriter();
         $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
         $request = requestHead('GET / HTTP/1.1');
@@ -66,12 +66,12 @@ final class ResponseWriterTest
     public function limitsEachReadByTheSourceAndTheRemainingLength(): void
     {
         $payload = str_repeat('x', 65_537);
-        $body = new StubBodyReader(new StringReader($payload), null);
+        $body = new StubBodyReader(new Reader\Bytes($payload), null);
         Assert::same(\strlen(ResponseWriter::readBody($body, null)), 65_536);
         Assert::same(ResponseWriter::readBody($body, null), 'x');
         Assert::same(ResponseWriter::readBody($body, null), '');
 
-        $body = new StubBodyReader(new StringReader($payload), null);
+        $body = new StubBodyReader(new Reader\Bytes($payload), null);
         $body->isBuffered = false;
         Assert::same(\strlen(ResponseWriter::readBody($body, null)), 8192);
         Assert::same(ResponseWriter::readBody($body, remaining: 3, max: 4), 'xxx');
@@ -81,7 +81,7 @@ final class ResponseWriterTest
     public function combinesTheHeadWithAtMostEightKibibytesOfAChunkedBody(): void
     {
         $payload = str_repeat('x', 8192);
-        $body = new StubBodyReader(new StringReader($payload . 'y'), null);
+        $body = new StubBodyReader(new Reader\Bytes($payload . 'y'), null);
         $output = new RecordingWriter();
         $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
         [$head, $bytes] = $writer->encodeHead(new Response(), $body, requestHead('GET / HTTP/1.1'), isPersistent: true);
@@ -95,7 +95,7 @@ final class ResponseWriterTest
     {
         $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
         $request = requestHead('GET / HTTP/1.1');
-        $body = new InMemory('a');
+        $body = new BodyReader\Bytes('a');
         $response = new Response(headers: ['X-Pad' => '']);
         [, $bytes] = $writer->encodeHead($response, $body, $request, true);
         $pad = str_repeat('x', 1024 - \strlen($bytes));
@@ -125,7 +125,7 @@ final class ResponseWriterTest
     public function encodesAConnectResponseWithoutReplacingTheCachedGetHead(): void
     {
         $writer = new ResponseWriter(new RecordingWriter(), sec(1), null, new FrozenClock());
-        $body = new InMemory('abc');
+        $body = new BodyReader\Bytes('abc');
         $get = requestHead('GET / HTTP/1.1');
         $connect = RequestHead::parse("CONNECT example.test:443 HTTP/1.1\r\nHost: example.test:443");
         $response = new Response(Status::MULTIPLE_CHOICES);
@@ -179,7 +179,7 @@ final class ResponseWriterTest
     public function combinesOnlySmallBufferedBodiesWithTheHead(int $size, bool $buffered, int $writes): void
     {
         $payload = str_repeat('x', $size);
-        $body = new StubBodyReader(new StringReader($payload), $size);
+        $body = new StubBodyReader(new Reader\Bytes($payload), $size);
         $body->isBuffered = $buffered;
         $output = new RecordingWriter();
         $writer = new ResponseWriter($output, sec(1), null, new FrozenClock());
@@ -219,7 +219,7 @@ final class ResponseWriterTest
         yield 'status' => [new Response(201, body: 'xyz'), $get, true, 0];
         yield 'size' => [new Response(body: 'abcd'), $get, true, 0];
         yield 'headers' => [new Response(headers: ['vary' => 'origin'], body: 'abc'), $get, true, 0];
-        yield 'trailers' => [new Response(body: new InMemory('abc', ['x-end' => 'y'])), $get, true, 0];
+        yield 'trailers' => [new Response(body: new BodyReader\Bytes('abc', ['x-end' => 'y'])), $get, true, 0];
         yield 'response requests closure' => [new Response(body: 'abc'), $get, false, 0];
         yield 'request requests closure' => [new Response(body: 'abc'), requestHead('GET / HTTP/1.1', 'Connection: close'), true, 0];
         yield 'different version' => [new Response(body: 'abc'), requestHead('GET / HTTP/1.0', 'Connection: keep-alive'), true, 0];

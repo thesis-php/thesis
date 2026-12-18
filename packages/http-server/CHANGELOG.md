@@ -53,6 +53,8 @@ Install `thesis/http-server` to use the server.
 - Accept a request ID string or a lazy generator on each request and include it in both access log records.
   Add `AddRequestIdToResponse` to send the same ID in a configurable response header.
 
+- Use `RequestIdGenerator\WithRandomPrefix` to prepend one random prefix to the IDs from another generator.
+
 - Set the minimum incoming transport rate with `Config::$minBodyBytesPerSecond`.
 
 - Add `Server\Middleware\Cors` middleware for a router or individual handler, with credentials, exposed response headers
@@ -64,7 +66,8 @@ Install `thesis/http-server` to use the server.
 
 - Read request cookies through `$request->cookies` and append `Set-Cookie` fields with `Response::withAddedCookie()`.
 
-- Stream responses from an iterable of strings or a generator factory with `Chunks`. Generators can return trailer fields.
+- Stream responses from an iterable of strings or a generator factory with `BodyReader\Chunks`.
+  Generators can return trailer fields.
   Use `Response::eventStream()` to stream formatted server-sent events with `Cache-Control: no-cache`.
 
 - Accept a PSR-20 clock in `Server` to set the time used for the HTTP Date header.
@@ -99,7 +102,8 @@ Install `thesis/http-server` to use the server.
 - Use `Router::$list` to read the original routes in registration order.
 - Cancel the active server exchange when the peer disconnects after sending the request body.
 
-- Subscribe to server events with `Server\Log` and request events with `Server\AccessLog`. The access log records arrival at debug and completion at info.
+- Subscribe to server events with `Server\ServerLog` and request events with `Server\AccessLog`.
+  The access log records arrival at debug and completion at info.
 - Observe server, connection, request and routing events through a dispatcher in place of the server error callback.
   A failing connection subscriber leaves other connections serving. A failure while reporting it goes to PHP’s error log.
 - `ServerStarted::$isTlsEnabled` reports whether the listener uses TLS.
@@ -109,8 +113,8 @@ Install `thesis/http-server` to use the server.
 - Handlers and middleware can publish application events through `Context::$dispatcher`.
 
 - Server middleware receives the server context as the second argument of `handle()`, before `$pipeline`.
-- Format routing errors and server-generated 500 responses with `Server\ErrorHandler\HtmlErrorHandler` by default
-  or select `Server\ErrorHandler\JsonErrorHandler` for RFC 9457 Problem Details.
+- Format routing errors and server-generated 500 responses with `Server\ErrorHandler\HtmlPage` by default
+  or select `Server\ErrorHandler\ProblemDetails` for RFC 9457 responses.
 - Customize routing errors and server-generated 500 responses with `Server\ErrorHandler`.
   Access it through `Context::$errorHandler`. Creating a context requires both the error handler and the dispatcher.
 - Define typed defaults with `ContextKey`, check explicit bindings with `Context::has()` and pass a derived context to downstream middleware with `$pipeline->proceed($context)`.

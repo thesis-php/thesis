@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\StaticFiles\Internal;
 
-use Thesis\Http\Body\InMemory;
-use Thesis\Http\Body\Internal\OpenedFile;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Internal\OpenedFile;
 
 /**
  * @internal
@@ -26,6 +25,6 @@ final readonly class FileVersion
     {
         return $this->buffer === null
             ? new FileSlice($this->file, $offset, $length)
-            : new InMemory(substr($this->buffer, $offset, $length));
+            : new BodyReader\Bytes(substr($this->buffer, $offset, $length));
     }
 }

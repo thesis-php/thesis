@@ -8,7 +8,7 @@ use Thesis\Async\Cancelled;
 use Thesis\Async\TaskCancelled;
 use Time\TimeException;
 
-function resolutionExceptions(HostResolver $resolver, DnsResolver $dns): void
+function resolutionExceptions(HostResolver $resolver, HostResolver\Dns $dns): void
 {
     try {
         $resolver->resolve('db.test');

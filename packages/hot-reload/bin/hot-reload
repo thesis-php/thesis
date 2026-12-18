@@ -5,9 +5,8 @@ declare(strict_types=1);
 
 use Thesis\Async\Channel;
 use Thesis\Async\Group;
-use Thesis\HotReload\Internal\FileWatcher;
-use Thesis\HotReload\Internal\NullWatcher;
 use Thesis\HotReload\Internal\Supervisor;
+use Thesis\HotReload\Internal\Watcher;
 use Time\TimeException;
 use function Thesis\Async\async;
 use function Thesis\Async\trapSignals;
@@ -18,6 +17,7 @@ use function Thesis\Time\parseDuration;
 $command = array_slice($argv ?? [], 1);
 $paths = [];
 $debounceText = null;
+
 while (($option = $command[0] ?? null) !== null) {
     if ($option === '--') {
         array_shift($command);
@@ -26,12 +26,14 @@ while (($option = $command[0] ?? null) !== null) {
 
     $parts = explode('=', $option, 2);
     $name = $parts[0];
+
     if ($name !== '--watch' && $name !== '--debounce') {
         break;
     }
 
     array_shift($command);
     $value = $parts[1] ?? array_shift($command);
+
     if ($value === null || $value === '--') {
         fwrite(STDERR, "Expected a value for {$name}.\n");
 
@@ -40,6 +42,7 @@ while (($option = $command[0] ?? null) !== null) {
 
     if ($name === '--debounce') {
         $debounceText = $value;
+
         continue;
     }
 
@@ -74,16 +77,23 @@ if ($debounce->negative) {
     exit(2);
 }
 
-/** @var Channel<true> $reload */
+/** @var Channel<true> */
 $reload = new Channel(capacity: 1);
-$watcher = $paths === [] ? new NullWatcher() : new FileWatcher($paths, $debounce, $reload);
-$supervisor = new Supervisor($command, $reload, $watcher, stderr());
+
+$supervisor = new Supervisor(
+    command: $command,
+    reload: $reload,
+    watcher: $paths === [] ? new Watcher\None() : new Watcher\Files($paths, $debounce, $reload),
+    log: stderr(),
+);
+
 trapSignals([SIGHUP, SIGINT, SIGTERM, SIGQUIT], static function (iterable $signals) use ($supervisor) {
     async(static function (Group $group) use ($signals, $supervisor) {
         $group->daemon(static function () use ($signals, $supervisor) {
             foreach ($signals as $signal) {
                 if ($signal === SIGHUP) {
                     $supervisor->reload();
+
                     continue;
                 }
 

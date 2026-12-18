@@ -10,7 +10,6 @@ use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\Reader;
 use Thesis\Io\UnexpectedEof;
 use Thesis\Net\Socket;
@@ -26,7 +25,7 @@ use const Thesis\Time\ZERO_DURATION;
  *
  * @internal
  */
-final class BodyInput extends ExclusiveReader
+final class BodyInput extends Reader\Exclusive
 {
     private float $credit = 1.0;
 

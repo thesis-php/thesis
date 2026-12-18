@@ -11,7 +11,7 @@ use Testo\Test;
 use Thesis\Dispatcher;
 use Thesis\Http\ContentCoding\Gzip;
 use Thesis\Http\Method;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Internal\Http1\RequestHead;
 use Thesis\Http\Server\Internal\Http1\ResponseHead;
 use Thesis\Http\Server\Middleware\EncodeResponse;
@@ -64,7 +64,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'static-');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path), cacheBytes: 0);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
         $uri = '/' . basename($path);
 
         try {
@@ -161,7 +161,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'leap-');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path));
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
         $uri = '/' . basename($path);
         $date = 'Sat, 31 Dec 2016 23:59:60 GMT';
 
@@ -188,7 +188,7 @@ final class StaticFilesTest
     {
         $files = new StaticFiles(__DIR__);
         $gzip = new EncodeResponse([new Gzip()]);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
         $headers = ['Range' => 'bytes=0-0', 'Accept-Encoding' => 'gzip, identity;q=0'];
 
@@ -204,7 +204,7 @@ final class StaticFilesTest
     {
         $directory = sys_get_temp_dir() . '/static-' . bin2hex(random_bytes(8));
         mkdir($directory);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         try {
             file_put_contents($directory . '/home.CSS', 'first');
@@ -254,7 +254,7 @@ final class StaticFilesTest
         $size = exceptionally(static fn() => filesize(__FILE__));
         $path = implode('/', array_map(rawurlencode(...), explode('/', __FILE__)));
         $files = new StaticFiles('/');
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         $response = $files(new Request(Method::HEAD, $path), $context);
 
@@ -265,7 +265,7 @@ final class StaticFilesTest
     public static function checksStrongConditionsBeforeCacheAndRangeConditions(): void
     {
         $files = new StaticFiles(__DIR__);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
         $uri = '/' . basename(__FILE__);
         $head = $files(new Request(Method::HEAD, $uri), $context);
         $etag = $head->headers->get('etag');
@@ -302,7 +302,7 @@ final class StaticFilesTest
         $path = tempnam(sys_get_temp_dir(), 'ranges');
         \assert($path !== false);
         $files = new StaticFiles(\dirname($path), mimeTypes: ['' => 'text/plain; charset=utf-8'], cacheBytes: 0);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
         $uri = '/' . basename($path);
 
         try {
@@ -355,7 +355,7 @@ final class StaticFilesTest
         \assert($path !== false);
         $uri = '/' . basename($path);
         $directory = \dirname($path);
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         try {
             file_put_contents($path, str_repeat('0123456789', 8192));
@@ -387,7 +387,7 @@ final class StaticFilesTest
         mkdir($directory);
         mkdir($directory . '/first');
         mkdir($directory . '/second');
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         try {
             file_put_contents($directory . '/first/message', 'old');
@@ -426,7 +426,7 @@ final class StaticFilesTest
         $directory = sys_get_temp_dir() . '/document-root-' . bin2hex(random_bytes(8));
         mkdir($directory);
         mkdir($directory . '/public');
-        $context = new Context(new HtmlErrorHandler(), new Dispatcher());
+        $context = new Context(new HtmlPage(), new Dispatcher());
 
         $types = [
             'css' => 'text/css',

@@ -13,7 +13,6 @@ use Thesis\Io\IoException;
 use Thesis\Io\Writer;
 use Thesis\Logger\Handler;
 use Thesis\Logger\Internal\RecordFactory;
-use Thesis\Logger\StreamHandler;
 use Thesis\Time\WallClock;
 
 /**
@@ -50,7 +49,7 @@ final class Logger extends AbstractLogger
         string $minLevel = LogLevel::INFO,
         private readonly ClockInterface $clock = new WallClock(),
     ) {
-        $this->handler = $output instanceof Handler ? $output : new StreamHandler($output);
+        $this->handler = $output instanceof Handler ? $output : new Handler\Stream($output);
         $this->minPriority = self::PRIORITIES[self::checkedLevel($minLevel)];
     }
 

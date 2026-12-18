@@ -7,13 +7,13 @@ namespace Thesis\Http;
 use Testo\Assert;
 use Thesis\Dispatcher;
 use Thesis\Http\Server\Context;
-use Thesis\Http\Server\ErrorHandler\HtmlErrorHandler;
+use Thesis\Http\Server\ErrorHandler\HtmlPage;
 use Thesis\Http\Server\Request;
 use Uri\Rfc3986\Uri;
 
 function serverContext(): Context
 {
-    return new Context(new HtmlErrorHandler(), new Dispatcher());
+    return new Context(new HtmlPage(), new Dispatcher());
 }
 
 function getRequest(string|Uri $uri): Request

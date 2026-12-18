@@ -6,7 +6,7 @@ namespace Thesis\Http\Client\Internal;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Http\Body\InMemory;
+use Thesis\Http\BodyReader;
 use Thesis\Http\Client\Middleware\Pipeline;
 use Thesis\Http\Client\Request;
 use Thesis\Http\Client\Response;
@@ -29,7 +29,7 @@ final class DecodeResponseTest
         \assert($compressed !== false);
         $response = new Response(201, [
             'Content-Encoding' => 'X-GZip', 'Content-Length' => (string) \strlen($compressed), 'X-Tag' => 'a',
-        ], new InMemory($compressed));
+        ], new BodyReader\Bytes($compressed));
         $pipeline = Pipeline::wrap(static function (Request $request) use ($response) {
             Assert::same($request->headers->get('accept-encoding'), 'gzip, deflate');
 

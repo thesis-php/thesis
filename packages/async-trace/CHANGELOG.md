@@ -33,6 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Trace Studio follows the system colour scheme by default and remembers an explicit day or night theme.
 - `JsonWriter` writes each task event from `Thesis\Async\observe()` as a JSON line in format version 0.1.0. Failed writes count as lost lines even when the application throws on stream warnings. Each event carries its task ID in `taskId`. Nanosecond timestamps and timeout limits are decimal strings. Body completion and final task outcome have separate records.
 - `TextLog` stores each event as a text line for tests on virtual time, including task labels, join targets and final outcomes. Replaying a recorded failure shows its original exception class.
-- `CancellationTracker` reports the request that cancelled a task or its ancestor in a `CancelOrigin`.
-- `BlockingDetector` reports code that blocks the event loop past a threshold and records the surrounding waits.
-- `LongWaitDetector` reports a wait when it reaches a threshold, while the wait is still pending and its dispatcher is being observed.
+- `CancellationTracker` emits `CancelOrigin` with the request that cancelled a task or its ancestor.
+- `BlockingDetector` emits `BlockingRun` with the waits around code that blocks the event loop past a threshold.
+- `LongWaitDetector` emits `LongWait` when a pending wait reaches a threshold while its dispatcher is observed.

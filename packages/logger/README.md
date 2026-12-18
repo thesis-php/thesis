@@ -49,13 +49,14 @@ composer require thesis/logger
 
 ## Output formats
 
-For terminal output, use `Console`:
+For terminal output, pass `Formatter\Console` to `Handler\Stream`.
 
 ```php
-use Thesis\Logger\Formatter\Console;
-use Thesis\Logger\StreamHandler;
+use Thesis\Logger\Formatter;
+use Thesis\Logger\Handler;
 
-$logger = new Logger(new StreamHandler(stderr(), new Console()));
+$handler = new Handler\Stream(stderr(), new Formatter\Console());
+$logger = new Logger($handler);
 $logger->info('Worker {worker} is ready', ['worker' => 3]);
 ```
 
@@ -63,8 +64,8 @@ $logger->info('Worker {worker} is ready', ['worker' => 3]);
 [2026-12-09T12:00:00.123456+03:00] INFO Worker 3 is ready
 ```
 
-Pass `colors: false` to `Console` for plain text or `removeUsedContextFields: false` to print every field.
-For a custom format, implement `Thesis\Logger\Formatter` and pass it to `StreamHandler`. Return one formatted record
+Pass `colors: false` to `Formatter\Console` for plain text or `removeUsedContextFields: false` to print every field.
+For a custom format, implement `Thesis\Logger\Formatter` and pass it to `Handler\Stream`. Return one formatted record
 from `format()`. The handler appends the newline.
 
 ## Log levels

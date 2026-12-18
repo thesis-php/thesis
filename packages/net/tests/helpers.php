@@ -76,7 +76,7 @@ function certificate(string $name): Certificate
  */
 function tcpPair(string $host = '127.0.0.1'): array
 {
-    $server = Server::listen($host, 0);
+    $server = SocketListener::listen($host, 0);
 
     try {
         return async(static function (Group $group) use ($server) {

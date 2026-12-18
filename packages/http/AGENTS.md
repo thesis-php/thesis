@@ -7,7 +7,9 @@ before changing or reviewing field syntax, head codecs, framing, trailers, `Fixe
 
 ## Body ownership and streaming
 
-- Server request bodies and client response bodies extend `Body\Internal\IncomingBody`.
+- Keep `Bytes`, `File` and `Chunks` under `Thesis\Http\BodyReader` so one import covers the interface
+  and its implementations. Incoming messages expose a body that transfers the reader through `takeReader()`.
+- Server request bodies and client response bodies extend `BodyReader\Internal\IncomingBody`.
   Each message gives its decoded reader to one consumer, even for an empty body. Claim it before any wait.
   Only the reader can continue from a partial read. Save trailers before closing after EOF.
   After a transfer the caller owns the reader and trailers.
@@ -26,7 +28,7 @@ before changing or reviewing field syntax, head codecs, framing, trailers, `Fixe
   per body and duplicate forwarding methods. Each sealed interface exposes `takeReader()` for direct access
   to the decoded stream. The server adds form parsing. The client can release an unread download without
   waiting. Defer a shared public interface until a caller needs both kinds of body.
-- `InMemory::$size` reads the string length through a hook. In a PHP 8.6 microbenchmark, storing the length
+- `BodyReader\Bytes::$size` reads the string length through a hook. In a PHP 8.6 microbenchmark, storing the length
   made construction with one size read 3% faster and with two reads 12% faster. Construction alone cost 13% more.
   Storing both size and trailer presence did not give a repeatable gain on the tracing-JIT Arena mix.
   In five alternating pairs before the time limit, the candidate lost three. The median paired change was −9.5%.

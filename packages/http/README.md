@@ -36,8 +36,8 @@ For incoming requests use [thesis/http-server](https://github.com/thesis-php/htt
 ## Bodies
 
 Read a `Thesis\Http\BodyReader` with `read($max)` until it returns null, then call `trailers()` for the final fields.
-Close the reader to release its resources. Use `Body\InMemory` for bytes, `Body\File` for a file,
-and `Body\Chunks` for an iterable of strings.
+Close the reader to release its resources. Use `BodyReader\Bytes` for a string, `BodyReader\File` for a file,
+and `BodyReader\Chunks` for an iterable of strings.
 
 ## Cookies
 

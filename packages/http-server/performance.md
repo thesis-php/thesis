@@ -324,7 +324,7 @@ Use an independent client at fixed rate to check fairness.
 
 ### Gzip responses
 
-- Finish gzip on a short `InMemory` read. A full 8192-byte read or a short read from another
+- Finish gzip on a short `BodyReader\Bytes` read. A full 8192-byte read or a short read from another
   source still needs an EOF check. This saved 4.64% CPU on seven JSON templates in memory.
   Join a ready first chunk to its head when each fits in 8 KiB. If the writer re-encodes a
   chunked head to close the connection, discard the earlier buffering decision. Encoding can

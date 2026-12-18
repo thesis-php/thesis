@@ -3,7 +3,7 @@
 ## Request identity and URI
 
 - `Request` initializes either its ID or its generator. The first read of a generated ID caches it for all observers.
-  `RandomPrefixed` generates its prefix on first use per instance. Only calls to `Sequential` advance its counter.
+  `WithRandomPrefix` generates its prefix on first use per instance. Only calls to `Sequential` advance its counter.
   Reject an invalid incoming ID as a whole because removing bytes could merge unrelated IDs.
 - The request carries the socket addresses, TLS and resolved client IP.
 - Use `Uri\Rfc3986\Uri` because HTTP is defined in terms of RFC 3986. Routers, proxies and request signatures
@@ -44,7 +44,7 @@
   Dropping the last copy closes an unclaimed body. After handoff the recipient owns its cleanup.
   Replacing the response payload replaces its trailers as well.
 - Rejected: passing raw response strings to the HTTP/1 writer through `takePayload()`.
-  Avoiding one `InMemory` allocation per short response improved throughput in the HTTP Arena baseline,
+  Avoiding one `BodyReader\Bytes` allocation per short response improved throughput in the HTTP Arena baseline,
   but required separate string and reader paths for framing, writing and cleanup.
   Keep one `BodyReader` path in the server.
   See [the measurements](../performance.md#http-arena-h1-baseline).

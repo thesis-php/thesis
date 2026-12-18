@@ -38,9 +38,10 @@ Handlers receive a `Request` and return a `Response`. Each exchange has one requ
 For `?tag[]=a&tag[]=b`, `$request->query['tag']` is `['a', 'b']`. For `?tag=a&tag=b`, it is `'b'`.
 Use `$request->uri->getRawQuery()` for the original query string.
 
-The streaming contract is `Thesis\Http\BodyReader`. Import `InMemory`, `File` and `Chunks` from the `Thesis\Http\Body` namespace.
+Import `Thesis\Http\BodyReader` for the streaming interface and its built-in readers
+`BodyReader\Bytes`, `BodyReader\File` and `BodyReader\Chunks`.
 
-Message constructors, `withHeaders()` and `InMemory` trailers accept a `Headers` object or an array
+Message constructors, `withHeaders()` and `BodyReader\Bytes` trailers accept a `Headers` object or an array
 mapping each field name to a string or list of strings.
 
 Requests and responses default to `Thesis\Http\EMPTY_BODY`, a reusable empty body with empty trailers.
@@ -75,12 +76,12 @@ Dropping the last response copy closes an unclaimed body.
 Read the transferred body with `$body->read(8192)` until it returns `null`, then call `$body->trailers()`.
 Close the reader when done.
 
-Supply ready trailer fields with `new InMemory($bytes, $trailers)`. A streaming response can determine
+Supply ready trailer fields with `new BodyReader\Bytes($bytes, $trailers)`. A streaming response can determine
 its fields while reading. Read the response body to EOF before asking for the final fields.
 
 For server-sent events, pass an iterable of formatted SSE chunks or a closure returning a generator to
 `Response::eventStream()`. It sets `Content-Type: text/event-stream` and `Cache-Control: no-cache`
-and streams the chunks through `Chunks`. The constructor calls
+and streams the chunks through `BodyReader\Chunks`. The constructor calls
 the closure. The first read starts iteration. A generator can return a `Headers` object with its final trailers. A generator that returns
 no value supplies empty trailers. For generators and factories, `trailers()` becomes available at EOF.
 Each non-empty chunk is available before the body asks for the next one.
@@ -96,7 +97,7 @@ return Response::eventStream(static function () use ($events) {
 Use `Response::json($value, status: Status::CREATED)` to encode a PHP value as `application/json`.
 Use `Response::html($body)` for a UTF-8 HTML string or stream.
 Use `Response::text($body)` for a UTF-8 plain text string or stream (`text/plain; charset=utf-8`).
-For a local file, use `Response::html(new File($path))` with `Thesis\Http\Body\File`.
+For a local file, use `Response::html(new BodyReader\File($path))`.
 The body opens the file and gets its size from the same handle. All three response factories default to status 200.
 Use `withAddedHeaders()` to append field lines to the response, or `withHeader()` to replace its `Content-Type`.
 
@@ -223,13 +224,24 @@ The router answers the former with 204 and the latter with 501.
 Percent escapes are decoded once. An invalid escape, an encoded slash or a NUL yields 400.
 For example, `/users/a%252Fb` passes `a%2Fb` to the handler.
 
-The default `Server\ErrorHandler\HtmlErrorHandler` returns an HTML page for routing errors and server-generated
-500 responses. For an API, pass `errorHandler: new Server\ErrorHandler\JsonErrorHandler()` to the server.
-It returns [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457.html) with
+The server uses `Server\ErrorHandler\HtmlPage` by default for routing errors and server-generated 500 responses.
+For an API, pass `ProblemDetails` when creating the server.
+
+```php
+use Thesis\Http\Server\ErrorHandler\ProblemDetails;
+
+$server = new Server(
+    config: new Config(8080),
+    handler: $router,
+    errorHandler: new ProblemDetails(),
+);
+```
+
+`ProblemDetails` returns [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457.html) with
 `Content-Type: application/problem+json`. For example, a missing route produces
 `{"status":404,"title":"Not Found"}`. The handler omits `title` when the reason phrase is unknown.
 
-Pass an optional `Server\ErrorHandler` to the server to customize routing errors and 500 responses:
+To customize the response, implement `Server\ErrorHandler`.
 
 ```php
 use Thesis\Http\Server\ErrorHandler;
@@ -239,11 +251,15 @@ use Thesis\Http\Server\Response;
 $errorHandler = new class implements ErrorHandler {
     public function handleError(int $status, Request $request): Response
     {
-        return Response::text("Request failed ($status)", status: $status);
+        return Response::text("Error $status", status: $status);
     }
 };
 
-$server = new Server(new Config(8080), new Router($routes), errorHandler: $errorHandler);
+$server = new Server(
+    config: new Config(8080),
+    handler: $router,
+    errorHandler: $errorHandler,
+);
 ```
 
 Return the supplied status. The router sets `Allow` on a 405. Protocol rejections still have an empty body.
@@ -556,10 +572,10 @@ Pass a header name to its constructor to use another response header.
 For a custom ID, the middleware throws `ValueError` if the header would trim spaces or tabs or reject the value.
 
 By default the server accepts a single `X-Request-Id` of 1 to 128 ASCII letters, digits, dots, underscores or hyphens.
-For a missing, repeated or invalid field, its fallback is `new RandomPrefixed(new Sequential())`.
+For a missing, repeated or invalid field, its fallback is `new WithRandomPrefix(new Sequential())`.
 `Sequential` returns `1`, `2` and so on. Pass `first` to select a non-negative starting value.
 Calling `next()` after `PHP_INT_MAX` raises `TypeError`.
-`RandomPrefixed` adds the same random prefix to each ID. The `separator` defaults to `'-'`.
+`WithRandomPrefix` adds the same random prefix to each ID. The `separator` defaults to `'-'`.
 Pass `''` to join the prefix and ID directly.
 Its `bytes` parameter defaults to 16. Each byte contributes two hexadecimal digits.
 Pass a `Server\RequestIdGenerator` to the server constructor to choose how IDs are generated.
@@ -578,11 +594,11 @@ $server = new Server(
 
 ### Server logging
 
-Pass a PSR-3 logger to `Server\Log`. It logs startup and shutdown at info, HTTP failures at error,
+Pass a PSR-3 logger to `ServerLog`. It logs startup and shutdown at info, HTTP failures at error,
 and TLS failures and rejected request heads at debug. The TCP startup message includes a URL with the bound port.
 Wildcard listeners use a loopback URL and keep the bound address in the log context.
 
-Register `Server\AccessLog` to log requests. Each `RequestStarted` produces a debug record with its
+Register `AccessLog` to log requests. Each `RequestStarted` produces a debug record with its
 method and path.
 The info record at completion adds the status, write outcome and duration in milliseconds. Both records omit the query string.
 
@@ -590,9 +606,13 @@ The info record at completion adds the status, write outcome and duration in mil
 use Thesis\Dispatcher;
 use Thesis\Http\Server;
 use Thesis\Http\Server\AccessLog;
-use Thesis\Http\Server\Log;
+use Thesis\Http\Server\ServerLog;
 
-$server = new Server($config, $handler, dispatcher: new Dispatcher([new Log($logger), new AccessLog($logger)]));
+$dispatcher = new Dispatcher([
+    new ServerLog($logger),
+    new AccessLog($logger),
+]);
+$server = new Server($config, $handler, dispatcher: $dispatcher);
 ```
 
 ### Behind Nginx

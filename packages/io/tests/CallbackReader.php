@@ -8,7 +8,7 @@ namespace Thesis\Io;
  * Calls $meanwhile before the first read: what another fiber does while a read waits.
  * Returns at most $chunkSize bytes per read.
  */
-final class CallbackReader extends ExclusiveReader
+final class CallbackReader extends Reader\Exclusive
 {
     /**
      * @param ?\Closure(): void $meanwhile

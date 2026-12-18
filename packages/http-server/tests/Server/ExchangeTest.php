@@ -10,8 +10,8 @@ use Testo\Expect;
 use Testo\Test;
 use Thesis\Async\Cancelled;
 use Thesis\Dispatcher;
-use Thesis\Http\Body\Chunks;
 use Thesis\Http\BodyReader;
+use Thesis\Http\BodyReader\Chunks;
 use Thesis\Http\ContentCoding\DecodingFailed;
 use Thesis\Http\ContentCoding\Internal\Codings;
 use Thesis\Http\ContentDecoder;
@@ -25,8 +25,8 @@ use Thesis\Http\Server\Stub\RecordingWriter;
 use Thesis\Http\Server\Stub\StubBodyReader;
 use Thesis\Http\Server\Stub\TextErrorHandler;
 use Thesis\Http\Status;
+use Thesis\Io\Reader;
 use Thesis\Io\ReadFailed;
-use Thesis\Io\StringReader;
 use Thesis\Io\WriteFailed;
 use Thesis\Suppressed;
 use function Thesis\Http\serverContext;
@@ -38,7 +38,7 @@ final class ExchangeTest
 {
     public function sendsMultipleChoicesWithABodyForConnect(): void
     {
-        $input = new StringReader("CONNECT example.test:443 HTTP/1.1\r\nHost: example.test:443\r\n\r\n");
+        $input = new Reader\Bytes("CONNECT example.test:443 HTTP/1.1\r\nHost: example.test:443\r\n\r\n");
         $output = new RecordingWriter();
         $connection = new Connection($input, $output, new Config('/test.sock', maxRequestsPerConnection: 1));
         $connection->run(serverContext(), static fn() => new Response(Status::MULTIPLE_CHOICES, body: 'choices'));
@@ -92,7 +92,7 @@ final class ExchangeTest
 
     public function rejectsABrokenEchoBeforeSendingItsFinalHead(): void
     {
-        $input = new StringReader(
+        $input = new Reader\Bytes(
             bytes: "POST / HTTP/1.1\r\nHost: local\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n"
                 . "z\r\n0\r\n\r\n",
         );
@@ -110,7 +110,7 @@ final class ExchangeTest
 
     public function keepsACommittedErrorResponseFromAcceptingTheRequestBody(): void
     {
-        $input = new StringReader(
+        $input = new Reader\Bytes(
             bytes: "POST / HTTP/1.1\r\nHost: local\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\nabc",
         );
         $output = new RecordingWriter();
@@ -155,7 +155,7 @@ final class ExchangeTest
     public function ignoresContinueInHttp10(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\nabc");
+        $input = new Reader\Bytes("POST / HTTP/1.0\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\nabc");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn(Request $request) => $request->echo());
@@ -173,7 +173,7 @@ final class ExchangeTest
             "Transfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n",
         ] as $body) {
             $output = new RecordingWriter();
-            $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\n{$body}");
+            $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\n{$body}");
             $connection = new Connection($input, $output, new Config('/test.sock'));
             $connection->run(serverContext(), static fn() => new Response());
 
@@ -187,7 +187,7 @@ final class ExchangeTest
     public function skipsOnlyTheUnclaimedBufferedBodyBeforeTheNextRequest(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader(
+        $input = new Reader\Bytes(
             bytes: "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
                 . "GET /next HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
         );
@@ -214,7 +214,7 @@ final class ExchangeTest
     public function advertisesClosureWhenOnlyPartOfTheUnreadBodyIsBuffered(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => new Response());
@@ -228,7 +228,7 @@ final class ExchangeTest
     public function leavesBufferedInputForAStreamingResponse(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader(
+        $input = new Reader\Bytes(
             bytes: "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
                 . "GET /next HTTP/1.1\r\nHost: local\r\nConnection: close\r\n\r\n",
         );
@@ -250,7 +250,7 @@ final class ExchangeTest
     public function rejectsAnUnsupportedExpectationWithoutCallingTheHandler(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nExpect: custom\r\nContent-Length: 3\r\n\r\n");
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nExpect: custom\r\nContent-Length: 3\r\n\r\n");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => throw new \LogicException('Unexpected request.'));
@@ -270,7 +270,7 @@ final class ExchangeTest
             $bytes = $event->request->body->readBytes();
         };
         $connection = new Connection(
-            input: new StringReader($wire),
+            input: new Reader\Bytes($wire),
             output: $output,
             config: new Config('/test.sock'),
             requestStarted: new Dispatcher([$started]),
@@ -293,8 +293,8 @@ final class ExchangeTest
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: inner, outer\r\nContent-Length: 3\r\n\r\nabc";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
-        $body = new StubBodyReader(new StringReader('abc'), size: 3);
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
+        $body = new StubBodyReader(new Reader\Bytes('abc'), size: 3);
         $failure = $badContent ? new DecodingFailed('Decoded body is too large.', Status::CONTENT_TOO_LARGE)
             : new ReadFailed('Decoder failed.');
         $decoders = new Codings([
@@ -323,7 +323,7 @@ final class ExchangeTest
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
 
         $connection->run(serverContext(), static function (Request $request) {
             $body = $request->body->takeReader();
@@ -339,8 +339,8 @@ final class ExchangeTest
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
-        $body = new StubBodyReader(new StringReader('x'), size: 1);
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
+        $body = new StubBodyReader(new Reader\Bytes('x'), size: 1);
         $body->isBuffered = false;
 
         $connection->run(serverContext(), static fn() => new Response(body: $body));
@@ -353,7 +353,7 @@ final class ExchangeTest
     {
         $wire = "GET /first HTTP/1.1\r\nHost: local\r\n\r\nGET /next HTTP/1.1\r\nHost: local\r\n\r\n";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
 
         $connection->run(serverContext(), static fn(Request $request) => $request->uri->getRawPath() === '/first'
             ? throw new MalformedMessage('Malformed request body.')
@@ -374,7 +374,7 @@ final class ExchangeTest
     {
         $wire = "{$target} HTTP/1.1\r\nHost: example.test:443\r\n\r\n";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
 
         $error = thrown(static fn() => $connection->run(serverContext(), static fn() => new Response($status)));
 
@@ -386,7 +386,7 @@ final class ExchangeTest
     public function closesAfterAHandlerStopsReadingChunks(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\nabc"
             . "GET /next HTTP/1.1\r\nHost: local\r\n\r\n");
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static function (Request $request) {
@@ -405,7 +405,7 @@ final class ExchangeTest
     public function rejectsATruncatedBodyBeforeTheFinalHead(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static function (Request $request) {
@@ -423,7 +423,7 @@ final class ExchangeTest
     public function stopsWritingWhenTheEchoFailsAfterTheFinalHead(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
+        $input = new Reader\Bytes("POST / HTTP/1.1\r\nHost: local\r\nContent-Length: 3\r\n\r\na");
         Expect::exception(ReadFailed::class);
 
         try {
@@ -440,7 +440,7 @@ final class ExchangeTest
     public function reportsAnUnsupportedVersionWithoutCallingTheHandler(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("GET / HTTP/7.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/7.1\r\nHost: local\r\n\r\n");
 
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $connection->run(serverContext(), static fn() => throw new \LogicException('Unexpected request.'));
@@ -454,7 +454,7 @@ final class ExchangeTest
     public function rejectsAResponseWhoseBodyWasAlreadySent(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader(str_repeat("GET / HTTP/1.1\r\nHost: local\r\n\r\n", 2));
+        $input = new Reader\Bytes(str_repeat("GET / HTTP/1.1\r\nHost: local\r\n\r\n", 2));
         $response = new Response(body: 'ok');
         Expect::exception(\LogicException::class);
 
@@ -484,7 +484,7 @@ final class ExchangeTest
     {
         $write = new WriteFailed('Write failed.');
         $output = new RecordingWriter(failure: $write);
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $error = new \RuntimeException('Handler failed.');
         $render = new \RuntimeException('Rendering failed.');
@@ -505,7 +505,7 @@ final class ExchangeTest
         $write = $writeFails ? new WriteFailed('Write failed.') : null;
         $output = new RecordingWriter(failure: $write);
         $connection = new Connection(
-            input: new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\n"),
+            input: new Reader\Bytes("HEAD / HTTP/1.1\r\nHost: local\r\n\r\n"),
             output: $output,
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
@@ -537,9 +537,9 @@ final class ExchangeTest
     public function closesTheResponseBodyEvenWhenTheRequestIsHead(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("HEAD / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("HEAD / HTTP/1.1\r\nHost: local\r\n\r\n");
         $connection = new Connection($input, $output, new Config('/test.sock'));
-        $body = new StubBodyReader(new StringReader('body'), size: 4);
+        $body = new StubBodyReader(new Reader\Bytes('body'), size: 4);
 
         $connection->run(serverContext(), static fn() => new Response(body: $body));
 
@@ -555,12 +555,12 @@ final class ExchangeTest
             $ended = $event;
         };
         $connection = new Connection(
-            input: new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n"),
+            input: new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n"),
             output: $output,
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
         );
-        $body = new StubBodyReader(new StringReader('body'), size: 4);
+        $body = new StubBodyReader(new Reader\Bytes('body'), size: 4);
         $handler = new CallbackErrorHandler(static fn(int $status) => new Response(
             status: $status,
             headers: ['transfer-encoding' => 'chunked'],
@@ -583,7 +583,7 @@ final class ExchangeTest
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\nabc";
         $output = new RecordingWriter();
-        $connection = new Connection(new StringReader($wire), $output, new Config('/test.sock'));
+        $connection = new Connection(new Reader\Bytes($wire), $output, new Config('/test.sock'));
         $handler = new CallbackErrorHandler(static function (int $status, Request $request) {
             $request->body->readBytes();
 
@@ -604,7 +604,7 @@ final class ExchangeTest
     public function propagatesCancellationWithoutWritingAnErrorResponse(bool $duringErrorHandling): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         $connection = new Connection($input, $output, new Config('/test.sock'));
         $cancellation = new Cancelled();
         $failure = $duringErrorHandling ? new \RuntimeException('Handler failed.') : $cancellation;
@@ -622,13 +622,13 @@ final class ExchangeTest
     public function closesTheDecodedBodyBeforeDispatchingRequestEnded(bool $takeReader): void
     {
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: custom\r\nContent-Length: 1\r\n\r\nx";
-        $body = new StubBodyReader(new StringReader('x'), size: 1);
+        $body = new StubBodyReader(new Reader\Bytes('x'), size: 1);
         $closedAtEnd = null;
         $onEnd = static function (Event\RequestEnded $event) use ($body, &$closedAtEnd) {
             $closedAtEnd = $body->isClosed;
         };
         $connection = new Connection(
-            input: new StringReader($wire),
+            input: new Reader\Bytes($wire),
             output: new RecordingWriter(),
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
@@ -658,7 +658,7 @@ final class ExchangeTest
         };
         $wire = "POST / HTTP/1.1\r\nHost: local\r\nContent-Encoding: custom\r\nContent-Length: 1\r\n\r\nx";
         $connection = new Connection(
-            input: new StringReader($wire),
+            input: new Reader\Bytes($wire),
             output: new RecordingWriter(),
             config: new Config('/test.sock'),
             requestEnded: new Dispatcher([$onEnd]),
@@ -701,7 +701,7 @@ final class ExchangeTest
     public function formatsThe500AndPropagatesTheHandlerError(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         Expect::exception(\RuntimeException::class)->withMessage('Private details');
 
         try {
@@ -719,7 +719,7 @@ final class ExchangeTest
     public function sendsAnHtml500AndPropagatesTheHandlerError(): void
     {
         $output = new RecordingWriter();
-        $input = new StringReader("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
+        $input = new Reader\Bytes("GET / HTTP/1.1\r\nHost: local\r\n\r\n");
         Expect::exception(\RuntimeException::class)->withMessage('Private details');
 
         try {

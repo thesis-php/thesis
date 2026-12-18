@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Thesis\Http\Server\Internal;
 
-use Thesis\Http\Body\Internal\BufferedBodyReader;
+use Thesis\Http\BodyReader\Internal\BufferedBodyReader;
 use Thesis\Http\Headers;
 use Thesis\Http\Internal\Http1\ChunkedReader;
 use Thesis\Http\Internal\Http1\FixedLengthReader;
 use Thesis\Http\Internal\Http1\MalformedMessage;
 use Thesis\Http\Status;
-use Thesis\Io\ExclusiveReader;
 use Thesis\Io\IoException;
+use Thesis\Io\Reader;
 
 /**
  * @internal
  */
-final class TransportBodyReader extends ExclusiveReader implements BufferedBodyReader
+final class TransportBodyReader extends Reader\Exclusive implements BufferedBodyReader
 {
     public ?int $size {
         get => $this->body->size;

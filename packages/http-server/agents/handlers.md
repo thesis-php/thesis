@@ -29,7 +29,7 @@
   with `Dispatcher::for()`. Dispatch error events directly when the error occurs.
   The router checks for listeners before creating `RouteMatched`.
   `RequestStarted`, `RouteMatched` and `RequestEnded` carry the same request object.
-- `Server\Log` and `Server\AccessLog` subscribe independently to server events and request events respectively.
+- `ServerLog` and `AccessLog` subscribe independently to server events and request events respectively.
 - `RequestEnded` exposes the response selected for writing even if the write fails.
   Cancellation before selection leaves it null. Close the decoded request body before dispatching the event,
   even after an echo. Dispatch the event even if closing either body throws after the write.

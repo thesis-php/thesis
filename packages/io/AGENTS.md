@@ -1,7 +1,7 @@
 # thesis/io
 
 `Buffer` supports typed big-endian and little-endian encoding and varints. The package defines `Reader`,
-`Writer` and `Closer` interfaces. `StringReader` reads a string in memory. `Stream` wraps a
+`Writer` and `Closer` interfaces. `Reader\Bytes` reads a string in memory. `Stream` wraps a
 non-blocking PHP resource, while `stdin()`, `stdout()` and `stderr()` expose the standard streams.
 See the [README](README.md) for the APIs and their design decisions.
 
@@ -31,8 +31,8 @@ When fixing `Stream`, check [thesis/net's `Socket`](../net/AGENTS.md) for the sa
 - At most one `read()` per reader may be in progress. Different fibers may take turns. Every reader rejects an
   overlapping call immediately with `ConcurrentRead` and leaves the pending read in progress. A reader that can
   suspend or call user code guards the read before it can yield or be reentered. The write and close contracts
-  apply during a pending read. Extend `ExclusiveReader` to share this guard across implementations.
-- `StringReader::$size` is the total size in bytes, including bytes already read. `StringReader` advances an
+  apply during a pending read. Extend `Reader\Exclusive` to share this guard across implementations.
+- `Reader\Bytes::$size` is the total size in bytes, including bytes already read. `Reader\Bytes` advances an
   offset into the original string and reads without suspending the fiber.
 - A read that throws, including `Cancelled`, consumes nothing. `Buffer::fill()` relies on this to avoid losing bytes.
   A decorator updates its state only after the inner read returns.

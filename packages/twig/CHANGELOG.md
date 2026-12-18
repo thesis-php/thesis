@@ -10,5 +10,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Renderer::render()` and `Renderer::stream()` set the response `Content-Type` from the template name.
-- `stream()` renders a Twig template on demand and batches fragments into an HTTP body.
+- `stream()` renders a Twig template on demand and returns the batched fragments as `Thesis\Http\BodyReader\Chunks`.
 - With `use_yield` enabled, Twig's `{% flush %}` tag ends a chunk early.

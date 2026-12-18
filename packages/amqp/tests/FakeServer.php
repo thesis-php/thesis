@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Amqp;
 
 use Thesis\Net\InetAddress;
-use Thesis\Net\Server;
+use Thesis\Net\SocketListener;
 use Time\Duration;
 use const Thesis\Time\ZERO_DURATION;
 
@@ -16,16 +16,16 @@ final readonly class FakeServer
 {
     public static function listen(): self
     {
-        return new self(Server::listen('127.0.0.1', 0));
+        return new self(SocketListener::listen('127.0.0.1', 0));
     }
 
     private function __construct(
-        private Server $server,
+        private SocketListener $listener,
     ) {}
 
     public function config(bool $reconnect = false, Duration $heartbeat = ZERO_DURATION): Config
     {
-        $address = $this->server->address;
+        $address = $this->listener->address;
         \assert($address instanceof InetAddress);
 
         return new Config(
@@ -37,7 +37,7 @@ final readonly class FakeServer
 
     public function accept(): FakePeer
     {
-        $socket = $this->server->accept();
+        $socket = $this->listener->accept();
         \assert($socket !== null);
 
         return new FakePeer($socket);
@@ -45,6 +45,6 @@ final readonly class FakeServer
 
     public function close(): void
     {
-        $this->server->close();
+        $this->listener->close();
     }
 }

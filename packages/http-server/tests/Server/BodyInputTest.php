@@ -20,7 +20,7 @@ use Thesis\Http\Server\Stub\CallbackReader;
 use Thesis\Http\Server\Stub\TimedReader;
 use Thesis\Http\Status;
 use Thesis\Io\Buffer;
-use Thesis\Io\StringReader;
+use Thesis\Io\Reader;
 use Thesis\Net\Socket;
 use Thesis\Testo\VirtualTime;
 use function Thesis\Async\async;
@@ -55,7 +55,7 @@ final class BodyInputTest
 
     public function selectsTheReaderFromTheMessageLength(): void
     {
-        $input = new BodyInput(new Buffer(), new StringReader('abc'), sec(1), 10);
+        $input = new BodyInput(new Buffer(), new Reader\Bytes('abc'), sec(1), 10);
         Assert::null($input->decode(0));
         Assert::instanceOf($input->decode(null), ChunkedReader::class);
         $reader = $input->decode(3);
