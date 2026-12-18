@@ -1,5 +1,11 @@
 # Candidates for automated code checks
 
+## Package binaries
+
+Derive PHP entry points without extensions from `Manifest::$bin` for PHPStan, Rector and PHP CS Fixer.
+Directory scans miss these files. Replace the hardcoded `hot-reload` paths in the tool configs and Makefile.
+Check both full runs and `P=<name>` runs, since command-line paths replace configured paths in PHPStan and Rector.
+
 ## Line length
 
 - **Report long PHP lines (PHPStan).** Count UTF-8 characters including indentation. Check comments and tests too.

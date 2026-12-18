@@ -21,7 +21,10 @@ return new Config()
             ->in([__DIR__ . '/tools', __DIR__ . '/packages'])
             ->filter(static fn(SplFileInfo $file) => !in_array($file->getPathname(), $skipped, true))
             ->append(Finder::create()->in(__DIR__)->depth(0)->ignoreDotFiles(false))
-            ->append([__DIR__ . '/bin/monorepo']),
+            ->append([
+                __DIR__ . '/bin/monorepo',
+                __DIR__ . '/packages/hot-reload/bin/hot-reload',
+            ]),
     )
     ->setParallelConfig(ParallelConfigFactory::detect())
     ->setCacheFile(__DIR__ . '/var/php-cs-fixer.cache')

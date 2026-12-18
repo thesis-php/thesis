@@ -11,6 +11,7 @@ parameters:
         Thesis\Async\Internal\LOOP: Thesis\Async\Internal\Loop
     paths:
         - bin/monorepo
+        - packages/hot-reload/bin/hot-reload
         - .php-cs-fixer.php
         - composer-dependency-analyser.php
         - monorepo.php

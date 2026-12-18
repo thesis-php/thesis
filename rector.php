@@ -16,6 +16,7 @@ return RectorConfig
     ::configure()
     ->withPaths([
         __DIR__ . '/bin/monorepo',
+        __DIR__ . '/packages/hot-reload/bin/hot-reload',
         __DIR__ . '/tools',
         __DIR__ . '/packages',
     ])

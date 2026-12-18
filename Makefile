@@ -10,6 +10,9 @@ COMPOSER ?= $(RUN) composer
 # (P=<name> narrows the quality tools and the tests to packages/<name>)
 P ?=
 PATHS = $(if $(P),packages/$(P))
+ifeq ($(P),hot-reload)
+phpstan rector rector-check: PATHS += packages/hot-reload/bin/hot-reload
+endif
 
 # Container
 
