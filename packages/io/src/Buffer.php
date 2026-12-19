@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Keep \pack() and \unpack() fully qualified to avoid namespace lookup on every value.
+// Use fully qualified functions to avoid namespace lookups on the hot path.
 /** @php-cs-fixer-ignore native_function_invocation */
 
 namespace Thesis\Io;
@@ -20,10 +20,29 @@ namespace Thesis\Io;
  */
 final class Buffer implements \Countable
 {
+    // PHP 8.6 writes one or two bytes faster by indexing this string than by calling chr() or pack().
+    private const string BYTE = "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F"
+        . "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F"
+        . "\x20\x21\x22\x23\x24\x25\x26\x27\x28\x29\x2A\x2B\x2C\x2D\x2E\x2F"
+        . "\x30\x31\x32\x33\x34\x35\x36\x37\x38\x39\x3A\x3B\x3C\x3D\x3E\x3F"
+        . "\x40\x41\x42\x43\x44\x45\x46\x47\x48\x49\x4A\x4B\x4C\x4D\x4E\x4F"
+        . "\x50\x51\x52\x53\x54\x55\x56\x57\x58\x59\x5A\x5B\x5C\x5D\x5E\x5F"
+        . "\x60\x61\x62\x63\x64\x65\x66\x67\x68\x69\x6A\x6B\x6C\x6D\x6E\x6F"
+        . "\x70\x71\x72\x73\x74\x75\x76\x77\x78\x79\x7A\x7B\x7C\x7D\x7E\x7F"
+        . "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8A\x8B\x8C\x8D\x8E\x8F"
+        . "\x90\x91\x92\x93\x94\x95\x96\x97\x98\x99\x9A\x9B\x9C\x9D\x9E\x9F"
+        . "\xA0\xA1\xA2\xA3\xA4\xA5\xA6\xA7\xA8\xA9\xAA\xAB\xAC\xAD\xAE\xAF"
+        . "\xB0\xB1\xB2\xB3\xB4\xB5\xB6\xB7\xB8\xB9\xBA\xBB\xBC\xBD\xBE\xBF"
+        . "\xC0\xC1\xC2\xC3\xC4\xC5\xC6\xC7\xC8\xC9\xCA\xCB\xCC\xCD\xCE\xCF"
+        . "\xD0\xD1\xD2\xD3\xD4\xD5\xD6\xD7\xD8\xD9\xDA\xDB\xDC\xDD\xDE\xDF"
+        . "\xE0\xE1\xE2\xE3\xE4\xE5\xE6\xE7\xE8\xE9\xEA\xEB\xEC\xED\xEE\xEF"
+        . "\xF0\xF1\xF2\xF3\xF4\xF5\xF6\xF7\xF8\xF9\xFA\xFB\xFC\xFD\xFE\xFF";
+
     /**
      * Consumed bytes are discarded on {@see fill()} once their amount reaches this value.
      */
     private const int COMPACT_THRESHOLD = 64 * 1024;
+    private const string VARINT_EOF = 'Unexpected end of varint.';
 
     private int $offset = 0;
 
@@ -70,14 +89,15 @@ final class Buffer implements \Countable
     public function read(int $length): string
     {
         $offset = $this->offset;
+        $end = $offset + $length;
 
-        if (\strlen($this->bytes) - $offset < $length) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof($length);
         }
 
-        $this->offset = $offset + $length;
+        $this->offset = $end;
 
-        return substr($this->bytes, $offset, $length);
+        return \substr($this->bytes, $offset, $length);
     }
 
     /**
@@ -86,11 +106,13 @@ final class Buffer implements \Countable
      */
     public function skip(int $length): void
     {
-        if (\strlen($this->bytes) - $this->offset < $length) {
+        $end = $this->offset + $length;
+
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof($length);
         }
 
-        $this->offset += $length;
+        $this->offset = $end;
     }
 
     /**
@@ -98,10 +120,15 @@ final class Buffer implements \Countable
      */
     public function drain(): string
     {
-        // substr() of the whole string returns it without a copy
-        $bytes = substr($this->bytes, $this->offset);
+        $bytes = $this->bytes;
         $this->bytes = '';
-        $this->offset = 0;
+
+        // An offset of -1 is impossible. Calling substr() at zero would only slow down a full drain.
+        // @infection-ignore DecrementInteger
+        if ($this->offset !== 0) {
+            $bytes = \substr($bytes, $this->offset);
+            $this->offset = 0;
+        }
 
         return $bytes;
     }
@@ -119,7 +146,7 @@ final class Buffer implements \Countable
             throw $this->eof($offset + $length);
         }
 
-        return substr($this->bytes, $this->offset + $offset, $length);
+        return \substr($this->bytes, $this->offset + $offset, $length);
     }
 
     /**
@@ -132,14 +159,15 @@ final class Buffer implements \Countable
     public function slice(int $length): self
     {
         $offset = $this->offset;
+        $end = $offset + $length;
 
-        if (\strlen($this->bytes) - $offset < $length) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof($length);
         }
 
         // clone skips the constructor
         $slice = clone $this;
-        $slice->bytes = substr($this->bytes, $offset, $length);
+        $slice->bytes = \substr($this->bytes, $offset, $length);
         $slice->offset = 0;
 
         // A buffer is sliced during a flush only by another fiber: the check is cheaper than a write on every slice.
@@ -147,7 +175,7 @@ final class Buffer implements \Countable
             $slice->flushing = false;
         }
 
-        $this->offset = $offset + $length;
+        $this->offset = $end;
 
         return $slice;
     }
@@ -160,13 +188,14 @@ final class Buffer implements \Countable
      */
     public function readUntil(string $delimiter): ?string
     {
-        $pos = strpos($this->bytes, $delimiter, $this->offset);
+        $offset = $this->offset;
+        $pos = \strpos($this->bytes, $delimiter, $offset);
 
         if ($pos === false) {
             return null;
         }
 
-        $bytes = substr($this->bytes, $this->offset, $pos - $this->offset);
+        $bytes = \substr($this->bytes, $offset, $pos - $offset);
         $this->offset = $pos + \strlen($delimiter);
 
         return $bytes;
@@ -178,7 +207,7 @@ final class Buffer implements \Countable
     public function readInt8(): int
     {
         $offset = $this->offset;
-        $byte = \ord(($this->bytes[$offset] ?? throw $this->eof(1))[0]);
+        $byte = \ord($this->bytes[$offset] ?? throw $this->eof(1));
         $this->offset = $offset + 1;
 
         // sign extension: 0x80..0xFF become -128..-1, faster than a comparison
@@ -192,7 +221,7 @@ final class Buffer implements \Countable
     public function readUint8(): int
     {
         $offset = $this->offset;
-        $byte = \ord(($this->bytes[$offset] ?? throw $this->eof(1))[0]);
+        $byte = \ord($this->bytes[$offset] ?? throw $this->eof(1));
         $this->offset = $offset + 1;
 
         return $byte;
@@ -205,7 +234,7 @@ final class Buffer implements \Countable
     {
         $offset = $this->offset;
         // the bounds check is folded into the fetch of the last byte
-        $byte = \ord(($this->bytes[$offset + 1] ?? throw $this->eof(2))[0]);
+        $byte = \ord($this->bytes[$offset + 1] ?? throw $this->eof(2));
         $this->offset = $offset + 2;
 
         // sign extension, as in readInt8()
@@ -222,7 +251,7 @@ final class Buffer implements \Countable
     {
         $offset = $this->offset;
         // the bounds check is folded into the fetch of the last byte
-        $byte = \ord(($this->bytes[$offset + 1] ?? throw $this->eof(2))[0]);
+        $byte = \ord($this->bytes[$offset + 1] ?? throw $this->eof(2));
         $this->offset = $offset + 2;
 
         return $this->big
@@ -236,12 +265,13 @@ final class Buffer implements \Countable
     public function readInt32(): int
     {
         $offset = $this->offset;
+        $end = $offset + 4;
 
-        if (\strlen($this->bytes) - $offset < 4) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(4);
         }
 
-        $this->offset = $offset + 4;
+        $this->offset = $end;
 
         /** @var array{1: int} */
         $value = \unpack($this->big ? 'l>' : 'l<', $this->bytes, $offset);
@@ -256,12 +286,13 @@ final class Buffer implements \Countable
     public function readUint32(): int
     {
         $offset = $this->offset;
+        $end = $offset + 4;
 
-        if (\strlen($this->bytes) - $offset < 4) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(4);
         }
 
-        $this->offset = $offset + 4;
+        $this->offset = $end;
 
         /** @var array{1: int<0, 4294967295>} */
         $value = \unpack($this->big ? 'L>' : 'L<', $this->bytes, $offset);
@@ -275,12 +306,14 @@ final class Buffer implements \Countable
     public function readInt64(): int
     {
         $offset = $this->offset;
+        $end = $offset + 8;
 
-        if (\strlen($this->bytes) - $offset < 8) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(8);
         }
 
-        $this->offset = $offset + 8;
+        $this->offset = $end;
+
         /** @var array{1: int} */
         $value = \unpack($this->big ? 'q>' : 'q<', $this->bytes, $offset);
 
@@ -295,8 +328,9 @@ final class Buffer implements \Countable
     public function readUint64(): int
     {
         $offset = $this->offset;
+        $end = $offset + 8;
 
-        if (\strlen($this->bytes) - $offset < 8) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(8);
         }
 
@@ -307,7 +341,7 @@ final class Buffer implements \Countable
             throw new \OverflowException('Uint64 value exceeds PHP_INT_MAX.');
         }
 
-        $this->offset = $offset + 8;
+        $this->offset = $end;
 
         return $value[1];
     }
@@ -318,12 +352,13 @@ final class Buffer implements \Countable
     public function readFloat(): float
     {
         $offset = $this->offset;
+        $end = $offset + 4;
 
-        if (\strlen($this->bytes) - $offset < 4) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(4);
         }
 
-        $this->offset = $offset + 4;
+        $this->offset = $end;
 
         /** @var array{1: float} */
         $value = \unpack($this->big ? 'f>' : 'f<', $this->bytes, $offset);
@@ -337,12 +372,13 @@ final class Buffer implements \Countable
     public function readDouble(): float
     {
         $offset = $this->offset;
+        $end = $offset + 8;
 
-        if (\strlen($this->bytes) - $offset < 8) {
+        if ($end > \strlen($this->bytes)) {
             throw $this->eof(8);
         }
 
-        $this->offset = $offset + 8;
+        $this->offset = $end;
 
         /** @var array{1: float} */
         $value = \unpack($this->big ? 'd>' : 'd<', $this->bytes, $offset);
@@ -360,9 +396,9 @@ final class Buffer implements \Countable
     public function readUvarint(): int
     {
         $offset = $this->offset;
-        $byte = \ord(($this->bytes[$offset] ?? throw new UnexpectedEof('Unexpected end of varint.'))[0]);
+        $byte = \ord($this->bytes[$offset] ?? throw new UnexpectedEof(self::VARINT_EOF));
 
-        // a single byte is the most common case for tags and lengths
+        // Most tags and lengths take one or two bytes.
         if ($byte < 0x80) {
             $this->offset = $offset + 1;
 
@@ -370,25 +406,38 @@ final class Buffer implements \Countable
         }
 
         $value = $byte & 0x7F;
+        $byte = \ord($this->bytes[++$offset] ?? throw new UnexpectedEof(self::VARINT_EOF));
 
-        // the shift grows by 7 and never equals 64, so < 64 and <= 64 stop at the same step
-        for ($shift = 7; /* @infection-ignore LessThan */ $shift < 64; $shift += 7) {
-            $byte = \ord(($this->bytes[++$offset] ?? throw new UnexpectedEof('Unexpected end of varint.'))[0]);
-            $value |= ($byte & 0x7F) << $shift;
+        if ($byte < 0x80) {
+            $this->offset = $offset + 1;
 
-            if ($byte < 0x80) {
-                // the 10th byte may only hold bit 63
-                if ($shift === 63 && $byte > 1) {
-                    throw new \OverflowException('Varint overflows 64 bits.');
-                }
-
-                $this->offset = $offset + 1;
-
-                return $value;
-            }
+            return $value | $byte << 7;
         }
 
-        throw new \OverflowException('Varint overflows 64 bits.');
+        $value |= ($byte & 0x7F) << 7;
+
+        for ($shift = 14; $shift < 63; $shift += 7) {
+            $byte = \ord($this->bytes[++$offset] ?? throw new UnexpectedEof(self::VARINT_EOF));
+
+            if ($byte < 0x80) {
+                $this->offset = $offset + 1;
+
+                return $value | $byte << $shift;
+            }
+
+            $value |= ($byte & 0x7F) << $shift;
+        }
+
+        // Only bit 63 fits in the tenth byte. A continuation bit here also means overflow.
+        $byte = \ord($this->bytes[++$offset] ?? throw new UnexpectedEof(self::VARINT_EOF));
+
+        if ($byte > 1) {
+            throw new \OverflowException('Varint overflows 64 bits.');
+        }
+
+        $this->offset = $offset + 1;
+
+        return $value | $byte << 63;
     }
 
     /**
@@ -417,7 +466,7 @@ final class Buffer implements \Countable
     public function writeInt8(int $value): self
     {
         \assert($value >= -0x80 && $value <= 0x7F, \sprintf('Expected an int8 value, got %d.', $value));
-        $this->bytes .= \chr($value & 0xFF);
+        $this->bytes .= self::BYTE[$value & 0xFF];
 
         return $this;
     }
@@ -425,7 +474,7 @@ final class Buffer implements \Countable
     public function writeUint8(int $value): self
     {
         \assert($value >= 0 && $value <= 0xFF, \sprintf('Expected a uint8 value, got %d.', $value));
-        $this->bytes .= \chr($value);
+        $this->bytes .= self::BYTE[$value];
 
         return $this;
     }
@@ -433,10 +482,10 @@ final class Buffer implements \Countable
     public function writeInt16(int $value): self
     {
         \assert($value >= -0x8000 && $value <= 0x7FFF, \sprintf('Expected an int16 value, got %d.', $value));
-        // chr() is faster than pack() for 2 bytes
+
         $this->bytes .= $this->big
-            ? \chr($value >> 8 & 0xFF) . \chr($value & 0xFF)
-            : \chr($value & 0xFF) . \chr($value >> 8 & 0xFF);
+            ? self::BYTE[$value >> 8 & 0xFF] . self::BYTE[$value & 0xFF]
+            : self::BYTE[$value & 0xFF] . self::BYTE[$value >> 8 & 0xFF];
 
         return $this;
     }
@@ -444,10 +493,10 @@ final class Buffer implements \Countable
     public function writeUint16(int $value): self
     {
         \assert($value >= 0 && $value <= 0xFFFF, \sprintf('Expected a uint16 value, got %d.', $value));
-        // chr() is faster than pack() for 2 bytes
+
         $this->bytes .= $this->big
-            ? \chr($value >> 8 & 0xFF) . \chr($value & 0xFF)
-            : \chr($value & 0xFF) . \chr($value >> 8 & 0xFF);
+            ? self::BYTE[$value >> 8] . self::BYTE[$value & 0xFF]
+            : self::BYTE[$value & 0xFF] . self::BYTE[$value >> 8];
 
         return $this;
     }
@@ -458,7 +507,7 @@ final class Buffer implements \Countable
             assertion: $value >= -0x80_00_00_00 && $value <= 0x7F_FF_FF_FF,
             description: \sprintf('Expected an int32 value, got %d.', $value),
         );
-        $this->bytes .= \pack($this->big ? 'l>' : 'l<', $value);
+        $this->bytes .= $this->big ? \pack('l>', $value) : \pack('l<', $value);
 
         return $this;
     }
@@ -466,14 +515,14 @@ final class Buffer implements \Countable
     public function writeUint32(int $value): self
     {
         \assert($value >= 0 && $value <= 0xFF_FF_FF_FF, \sprintf('Expected a uint32 value, got %d.', $value));
-        $this->bytes .= \pack($this->big ? 'L>' : 'L<', $value);
+        $this->bytes .= $this->big ? \pack('L>', $value) : \pack('L<', $value);
 
         return $this;
     }
 
     public function writeInt64(int $value): self
     {
-        $this->bytes .= \pack($this->big ? 'q>' : 'q<', $value);
+        $this->bytes .= $this->big ? \pack('q>', $value) : \pack('q<', $value);
 
         return $this;
     }
@@ -483,21 +532,21 @@ final class Buffer implements \Countable
      */
     public function writeUint64(int $value): self
     {
-        $this->bytes .= \pack($this->big ? 'Q>' : 'Q<', $value);
+        $this->bytes .= $this->big ? \pack('Q>', $value) : \pack('Q<', $value);
 
         return $this;
     }
 
     public function writeFloat(float $value): self
     {
-        $this->bytes .= \pack($this->big ? 'f>' : 'f<', $value);
+        $this->bytes .= $this->big ? \pack('f>', $value) : \pack('f<', $value);
 
         return $this;
     }
 
     public function writeDouble(float $value): self
     {
-        $this->bytes .= \pack($this->big ? 'd>' : 'd<', $value);
+        $this->bytes .= $this->big ? \pack('d>', $value) : \pack('d<', $value);
 
         return $this;
     }
@@ -508,29 +557,38 @@ final class Buffer implements \Countable
      */
     public function writeUvarint(int $value): self
     {
-        if ($value >= 0) {
-            if ($value < 0x80) {
-                $this->bytes .= \chr($value);
+        if ($value < 0) {
+            // Negative patterns always take ten bytes. C keeps the low byte of each argument.
+            // The sign bit already sets the continuation bit of the ninth byte.
+            $this->bytes .= \pack(
+                'C10',
+                $value | 0x80,
+                $value >> 7 | 0x80,
+                $value >> 14 | 0x80,
+                $value >> 21 | 0x80,
+                $value >> 28 | 0x80,
+                $value >> 35 | 0x80,
+                $value >> 42 | 0x80,
+                $value >> 49 | 0x80,
+                $value >> 56,
+                1,
+            );
+        } elseif ($value < 0x80) {
+            $this->bytes .= self::BYTE[$value];
+        } elseif ($value < 0x4000) {
+            $this->bytes .= self::BYTE[$value & 0x7F | 0x80] . self::BYTE[$value >> 7];
+        } else {
+            // Both leading bytes have a continuation bit.
+            $bytes = self::BYTE[$value & 0x7F | 0x80] . self::BYTE[$value >> 7 & 0x7F | 0x80];
+            $value >>= 14;
 
-                return $this;
+            while ($value >= 0x80) {
+                $bytes .= self::BYTE[$value & 0x7F | 0x80];
+                $value >>= 7;
             }
 
-            if ($value < 0x4000) {
-                $this->bytes .= \chr($value & 0x7F | 0x80) . \chr($value >> 7);
-
-                return $this;
-            }
+            $this->bytes .= $bytes . self::BYTE[$value];
         }
-
-        $bytes = '';
-
-        do {
-            $bytes .= \chr($value & 0x7F | 0x80);
-            // logical shift right: clear the sign bits spread by the arithmetic shift
-            $value = $value >> 7 & 0x01_FF_FF_FF_FF_FF_FF_FF;
-        } while ($value >= 0x80);
-
-        $this->bytes .= $bytes . \chr($value);
 
         return $this;
     }
@@ -564,7 +622,8 @@ final class Buffer implements \Countable
     public function reserve(int $length): int
     {
         $mark = \strlen($this->bytes);
-        $this->bytes .= str_repeat("\0", $length);
+        // AMQP frames and field tables reserve a four-byte length before writing the payload.
+        $this->bytes .= $length === 4 ? "\0\0\0\0" : \str_repeat("\0", $length);
 
         return $mark;
     }
@@ -590,7 +649,7 @@ final class Buffer implements \Countable
     {
         \assert($value >= 0 && $value <= 0xFF, \sprintf('Expected a uint8 value, got %d.', $value));
         \assert($mark + 1 <= \strlen($this->bytes), 'Invalid mark.');
-        $this->bytes[$mark] = \chr($value);
+        $this->bytes[$mark] = self::BYTE[$value];
     }
 
     /**
@@ -602,11 +661,11 @@ final class Buffer implements \Countable
         \assert($mark + 2 <= \strlen($this->bytes), 'Invalid mark.');
 
         if ($this->big) {
-            $this->bytes[$mark] = \chr($value >> 8 & 0xFF);
-            $this->bytes[$mark + 1] = \chr($value & 0xFF);
+            $this->bytes[$mark] = self::BYTE[$value >> 8];
+            $this->bytes[$mark + 1] = self::BYTE[$value & 0xFF];
         } else {
-            $this->bytes[$mark] = \chr($value & 0xFF);
-            $this->bytes[$mark + 1] = \chr($value >> 8 & 0xFF);
+            $this->bytes[$mark] = self::BYTE[$value & 0xFF];
+            $this->bytes[$mark + 1] = self::BYTE[$value >> 8];
         }
     }
 
@@ -618,17 +677,17 @@ final class Buffer implements \Countable
         \assert($value >= 0 && $value <= 0xFF_FF_FF_FF, \sprintf('Expected a uint32 value, got %d.', $value));
         \assert($mark + 4 <= \strlen($this->bytes), 'Invalid mark.');
 
-        // string offset assignment overwrites in place (no copy while the string is not shared)
+        // String offset assignment overwrites in place while the string is not shared.
         if ($this->big) {
-            $this->bytes[$mark] = \chr($value >> 24 & 0xFF);
-            $this->bytes[$mark + 1] = \chr($value >> 16 & 0xFF);
-            $this->bytes[$mark + 2] = \chr($value >> 8 & 0xFF);
-            $this->bytes[$mark + 3] = \chr($value & 0xFF);
+            $this->bytes[$mark] = self::BYTE[$value >> 24];
+            $this->bytes[$mark + 1] = self::BYTE[$value >> 16 & 0xFF];
+            $this->bytes[$mark + 2] = self::BYTE[$value >> 8 & 0xFF];
+            $this->bytes[$mark + 3] = self::BYTE[$value & 0xFF];
         } else {
-            $this->bytes[$mark] = \chr($value & 0xFF);
-            $this->bytes[$mark + 1] = \chr($value >> 8 & 0xFF);
-            $this->bytes[$mark + 2] = \chr($value >> 16 & 0xFF);
-            $this->bytes[$mark + 3] = \chr($value >> 24 & 0xFF);
+            $this->bytes[$mark] = self::BYTE[$value & 0xFF];
+            $this->bytes[$mark + 1] = self::BYTE[$value >> 8 & 0xFF];
+            $this->bytes[$mark + 2] = self::BYTE[$value >> 16 & 0xFF];
+            $this->bytes[$mark + 3] = self::BYTE[$value >> 24];
         }
     }
 
@@ -639,7 +698,7 @@ final class Buffer implements \Countable
     public function patchUint64(int $mark, int $value): void
     {
         \assert($mark + 8 <= \strlen($this->bytes), 'Invalid mark.');
-        $bytes = \pack($this->big ? 'Q>' : 'Q<', $value);
+        $bytes = $this->big ? \pack('Q>', $value) : \pack('Q<', $value);
 
         for ($i = 0; $i < 8; ++$i) {
             $this->bytes[$mark + $i] = $bytes[$i];
@@ -670,7 +729,7 @@ final class Buffer implements \Countable
         $this->compact();
 
         do {
-            $this->bytes .= $reader->read(max($missing, $this->chunkSize)) ?? throw new UnexpectedEof();
+            $this->bytes .= $reader->read(\max($missing, $this->chunkSize)) ?? throw new UnexpectedEof();
             // Counted again: another fiber may have read from the buffer while the read waited.
             $missing = $length - \strlen($this->bytes) + $this->offset;
         } while ($missing > 0);
@@ -696,7 +755,7 @@ final class Buffer implements \Countable
         $scanned = 0;
 
         while (true) {
-            $pos = strpos($this->bytes, $delimiter, $this->offset + $scanned);
+            $pos = \strpos($this->bytes, $delimiter, $this->offset + $scanned);
 
             if ($pos !== false) {
                 if ($pos + \strlen($delimiter) - $this->offset > $maxLength) {
@@ -715,7 +774,7 @@ final class Buffer implements \Countable
             // keep a tail for a delimiter split between chunks
             // A longer tail only searches longer: the delimiter is found anyway.
             // @infection-ignore Plus, DecrementInteger
-            $scanned = max(0, $available - \strlen($delimiter) + 1);
+            $scanned = \max(0, $available - \strlen($delimiter) + 1);
             // Compaction only frees the memory of the bytes read: the unread bytes are the same with it and without.
             // @infection-ignore MethodCallRemoval
             $this->compact();
@@ -723,7 +782,7 @@ final class Buffer implements \Countable
             $missing = $maxLength - $available;
             $searched = $this->bytes;
             $offset = $this->offset;
-            $bytes = $reader->read(min($this->chunkSize, $missing)) ?? throw new UnexpectedEof();
+            $bytes = $reader->read(\min($this->chunkSize, $missing)) ?? throw new UnexpectedEof();
 
             // Another fiber may have changed the buffer while the read waited: then everything is searched again.
             // The string is compared by identity first, so it costs nothing while no one has touched it.
@@ -764,7 +823,7 @@ final class Buffer implements \Countable
         try {
             $writer->write($bytes);
         } catch (\Throwable $error) {
-            $this->bytes = $bytes . substr($this->bytes, $this->offset);
+            $this->bytes = $bytes . \substr($this->bytes, $this->offset);
             $this->offset = 0;
 
             throw $error;
@@ -797,7 +856,7 @@ final class Buffer implements \Countable
             // @infection-ignore GreaterThanOrEqualTo, GreaterThanOrEqualToNegotiation
             $this->offset >= self::COMPACT_THRESHOLD
         ) {
-            $this->bytes = substr($this->bytes, $this->offset);
+            $this->bytes = \substr($this->bytes, $this->offset);
             $this->offset = 0;
         }
     }

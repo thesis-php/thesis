@@ -68,6 +68,7 @@ return new Config(
     autoloadDev: [
         'Thesis\Async\Benchmarks\\' => 'packages/async/benchmarks/',
         'Thesis\Http\Benchmarks\\' => 'packages/http-server/benchmarks/',
+        'Thesis\Io\Benchmarks\\' => 'packages/io/benchmarks/',
         'Thesis\Kafka\Benchmarks\\' => 'packages/kafka/benchmarks/',
         'Thesis\Kafka\Generator\\' => 'packages/kafka/codegen/',
         'Thesis\Monorepo\\' => 'tools/monorepo/src/',

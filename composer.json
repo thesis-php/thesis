@@ -223,6 +223,7 @@
             ],
             "Thesis\\Http\\Benchmarks\\": "packages/http-server/benchmarks/",
             "Thesis\\Io\\": "packages/io/tests/",
+            "Thesis\\Io\\Benchmarks\\": "packages/io/benchmarks/",
             "Thesis\\Kafka\\": "packages/kafka/tests/",
             "Thesis\\Kafka\\Benchmarks\\": "packages/kafka/benchmarks/",
             "Thesis\\Kafka\\Generator\\": "packages/kafka/codegen/",

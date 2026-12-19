@@ -15,6 +15,19 @@ use Testo\Test;
 #[Covers(Buffer::class)]
 final class BufferEncodingTest
 {
+    public function writesEveryByte(): void
+    {
+        $buffer = new Buffer();
+        $expected = '';
+
+        for ($value = 0; $value <= 0xFF; ++$value) {
+            $buffer->writeUint8($value);
+            $expected .= \chr($value);
+        }
+
+        Assert::same($buffer->drain(), $expected);
+    }
+
     /**
      * @return iterable<string, array{
      *     \Closure(Buffer): Buffer,

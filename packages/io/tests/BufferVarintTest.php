@@ -30,9 +30,12 @@ final class BufferVarintTest
         yield '16384' => [16_384, '808001'];
         yield '2^21 - 1' => [2_097_151, 'ffff7f'];
         yield '2^21' => [2_097_152, '80808001'];
+        yield '2^28 - 1' => [268_435_455, 'ffffff7f'];
+        yield '2^28' => [268_435_456, '8080808001'];
         yield 'uint32 max' => [4_294_967_295, 'ffffffff0f'];
         yield 'PHP_INT_MAX' => [PHP_INT_MAX, 'ffffffffffffffff7f'];
         yield '-1 as uint64 max' => [-1, 'ffffffffffffffffff01'];
+        yield '-2 as uint64 max - 1' => [-2, 'feffffffffffffffff01'];
         yield 'PHP_INT_MIN as 2^63' => [PHP_INT_MIN, '80808080808080808001'];
     }
 
@@ -171,6 +174,14 @@ final class BufferVarintTest
         $buffer->skip(1);
 
         Assert::same($buffer->readUvarint(), 300);
+        Assert::same($buffer->readUvarint(), 5);
+    }
+
+    public function readsZeroExtendedUvarintAtFullWidth(): void
+    {
+        $buffer = new Buffer(bytes: str_repeat("\x80", 9) . "\x00\x05");
+
+        Assert::same($buffer->readUvarint(), 0);
         Assert::same($buffer->readUvarint(), 5);
     }
 }

@@ -7,6 +7,7 @@ use Rector\CodeQuality\Rector\FuncCall\SortCallLikeNamedArgsRector;
 use Rector\Config\RectorConfig;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
 use Rector\Php80\Rector\Class_\StringableForToStringRector;
+use Rector\Php85\Rector\FuncCall\OrdSingleByteRector;
 use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRector;
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Internal\Tools;
@@ -40,6 +41,8 @@ return RectorConfig
         ClassPropertyAssignToConstructorPromotionRector::class,
         StringableForToStringRector::class,
         AddOverrideAttributeToOverriddenPropertiesRector::class,
+        // Adding [0] can hide invalid input to ord() and repeats the lookup in ord($bytes[$offset] ?? throw ...).
+        OrdSingleByteRector::class,
         // The fixtures call functions with named arguments out of order on purpose.
         SortCallLikeNamedArgsRector::class => [__DIR__ . '/packages/phpstan/types'],
         ...Tools::of(Monorepo::load(__DIR__))->rectorSkips,

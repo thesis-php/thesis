@@ -14,15 +14,23 @@ When fixing `Stream`, check [thesis/net's `Socket`](../net/AGENTS.md) for the sa
 
 - `Buffer` is the hot path of every binary protocol. Justify changes with a benchmark.
   Keep the measured optimizations and their comments (properties with defaults instead of `readonly`, bounds
-  checks folded into the byte fetch, `chr()` instead of `pack()` for 1–2 bytes, `clone` in `slice()`).
+  checks folded into the byte fetch, the byte lookup string for 1–2 bytes, `clone` in `slice()`).
   Use `clone $this` and assignments in `slice()`. The array in `clone($this, [...])` makes it 33–43% slower.
 - PHP 8.6's `<` and `>` modifiers let `\unpack()` decode signed integers directly. Use fully qualified
   `\pack()` and `\unpack()` and select the format at the call site to avoid initializing six properties.
-  Keep the 16-bit byte operations. On PHP 8.6.0, `s<` and `s>` took 33–35% longer to read and 13–14% longer to write.
+  Separate `\pack()` calls with literal formats helped most with OPcache off. Measure both modes on PHP upgrades.
+  On PHP 8.6.0, `s<` and `s>` took 33–35% longer to read than byte operations and 13–14% longer to write than `chr()`.
+- Keep `ord($bytes[$offset] ?? throw ...)` to a single lookup. A second `[0]` costs about 10% on byte reads.
+- `BYTE` is shared by all buffers. A 256-element PHP array was faster with OPcache but slower without it.
+  The string speeds up small writes in both modes. Test all 256 entries against `chr()`.
+- [BufferBench](benchmarks/BufferBench.php) checks linear work for frame and varint batches and constant work
+  to skip a length-prefixed payload. Compare the same cases on the same PHP build for changes within those bounds.
 - Reads take O(1) by advancing the cursor. Only `fill()` discards consumed bytes.
 - An exact buffer read past the end throws `UnexpectedEof` and leaves the cursor where it was.
 - Use only `assert()` for range checks on writes. A runtime `if` would cost time in production.
 - `readUint64()` throws `\OverflowException` above `PHP_INT_MAX`. Varints keep the raw 64-bit pattern.
+- A negative raw varint always takes ten bytes. Writing them together with `C10` took about half the
+  time of a loop on PHP 8.6.0. On read, reject a tenth byte above 1 before committing the cursor.
 - Marks of `reserve()` are absolute positions, invalidated by `fill()`, `flush()` and `drain()`.
 
 ### Readers, writers and closers
