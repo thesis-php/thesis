@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Keep \pack() and \unpack() fully qualified to avoid namespace lookup on every value.
+/** @php-cs-fixer-ignore native_function_invocation */
+
 namespace Thesis\Io;
 
 /**
@@ -24,19 +27,9 @@ final class Buffer implements \Countable
 
     private int $offset = 0;
 
-    // Not readonly: a readonly property cannot have a default value, and assigning all of them
-    // in the constructor makes Kafka/protobuf decoding 5-9% slower. Big endian is the default,
-    // so the constructor assigns them only for little endian.
-
+    // Assigning all formats in every constructor slowed Kafka/protobuf decoding by 5-9%.
+    // Keep the big-endian default here and select each format only when needed.
     private bool $big = true;
-
-    private string $u32 = 'N';
-
-    private string $u64 = 'J';
-
-    private string $f32 = 'G';
-
-    private string $f64 = 'E';
 
     /**
      * Whether a {@see flush()} waits for its writer: a second one would put its bytes back before those of the first.
@@ -53,10 +46,6 @@ final class Buffer implements \Countable
     ) {
         if ($order === Order::Little) {
             $this->big = false;
-            $this->u32 = 'V';
-            $this->u64 = 'P';
-            $this->f32 = 'g';
-            $this->f64 = 'e';
         }
     }
 
@@ -254,11 +243,10 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 4;
 
-        /** @var array{1: non-negative-int} */
-        $value = unpack($this->u32, $this->bytes, $offset);
+        /** @var array{1: int} */
+        $value = \unpack($this->big ? 'l>' : 'l<', $this->bytes, $offset);
 
-        // sign extension, as in readInt8()
-        return ($value[1] ^ 0x80_00_00_00) - 0x80_00_00_00;
+        return $value[1];
     }
 
     /**
@@ -276,7 +264,7 @@ final class Buffer implements \Countable
         $this->offset = $offset + 4;
 
         /** @var array{1: int<0, 4294967295>} */
-        $value = unpack($this->u32, $this->bytes, $offset);
+        $value = \unpack($this->big ? 'L>' : 'L<', $this->bytes, $offset);
 
         return $value[1];
     }
@@ -294,7 +282,7 @@ final class Buffer implements \Countable
 
         $this->offset = $offset + 8;
         /** @var array{1: int} */
-        $value = unpack($this->u64, $this->bytes, $offset);
+        $value = \unpack($this->big ? 'q>' : 'q<', $this->bytes, $offset);
 
         return $value[1];
     }
@@ -313,7 +301,7 @@ final class Buffer implements \Countable
         }
 
         /** @var array{1: int} */
-        $value = unpack($this->u64, $this->bytes, $offset);
+        $value = \unpack($this->big ? 'Q>' : 'Q<', $this->bytes, $offset);
 
         if ($value[1] < 0) {
             throw new \OverflowException('Uint64 value exceeds PHP_INT_MAX.');
@@ -338,7 +326,7 @@ final class Buffer implements \Countable
         $this->offset = $offset + 4;
 
         /** @var array{1: float} */
-        $value = unpack($this->f32, $this->bytes, $offset);
+        $value = \unpack($this->big ? 'f>' : 'f<', $this->bytes, $offset);
 
         return $value[1];
     }
@@ -357,7 +345,7 @@ final class Buffer implements \Countable
         $this->offset = $offset + 8;
 
         /** @var array{1: float} */
-        $value = unpack($this->f64, $this->bytes, $offset);
+        $value = \unpack($this->big ? 'd>' : 'd<', $this->bytes, $offset);
 
         return $value[1];
     }
@@ -470,8 +458,7 @@ final class Buffer implements \Countable
             assertion: $value >= -0x80_00_00_00 && $value <= 0x7F_FF_FF_FF,
             description: \sprintf('Expected an int32 value, got %d.', $value),
         );
-        // pack() truncates negatives to two's complement
-        $this->bytes .= pack($this->u32, $value);
+        $this->bytes .= \pack($this->big ? 'l>' : 'l<', $value);
 
         return $this;
     }
@@ -479,14 +466,14 @@ final class Buffer implements \Countable
     public function writeUint32(int $value): self
     {
         \assert($value >= 0 && $value <= 0xFF_FF_FF_FF, \sprintf('Expected a uint32 value, got %d.', $value));
-        $this->bytes .= pack($this->u32, $value);
+        $this->bytes .= \pack($this->big ? 'L>' : 'L<', $value);
 
         return $this;
     }
 
     public function writeInt64(int $value): self
     {
-        $this->bytes .= pack($this->u64, $value);
+        $this->bytes .= \pack($this->big ? 'q>' : 'q<', $value);
 
         return $this;
     }
@@ -496,21 +483,21 @@ final class Buffer implements \Countable
      */
     public function writeUint64(int $value): self
     {
-        $this->bytes .= pack($this->u64, $value);
+        $this->bytes .= \pack($this->big ? 'Q>' : 'Q<', $value);
 
         return $this;
     }
 
     public function writeFloat(float $value): self
     {
-        $this->bytes .= pack($this->f32, $value);
+        $this->bytes .= \pack($this->big ? 'f>' : 'f<', $value);
 
         return $this;
     }
 
     public function writeDouble(float $value): self
     {
-        $this->bytes .= pack($this->f64, $value);
+        $this->bytes .= \pack($this->big ? 'd>' : 'd<', $value);
 
         return $this;
     }
@@ -652,7 +639,7 @@ final class Buffer implements \Countable
     public function patchUint64(int $mark, int $value): void
     {
         \assert($mark + 8 <= \strlen($this->bytes), 'Invalid mark.');
-        $bytes = pack($this->u64, $value);
+        $bytes = \pack($this->big ? 'Q>' : 'Q<', $value);
 
         for ($i = 0; $i < 8; ++$i) {
             $this->bytes[$mark + $i] = $bytes[$i];

@@ -16,6 +16,9 @@ When fixing `Stream`, check [thesis/net's `Socket`](../net/AGENTS.md) for the sa
   Keep the measured optimizations and their comments (properties with defaults instead of `readonly`, bounds
   checks folded into the byte fetch, `chr()` instead of `pack()` for 1–2 bytes, `clone` in `slice()`).
   Use `clone $this` and assignments in `slice()`. The array in `clone($this, [...])` makes it 33–43% slower.
+- PHP 8.6's `<` and `>` modifiers let `\unpack()` decode signed integers directly. Use fully qualified
+  `\pack()` and `\unpack()` and select the format at the call site to avoid initializing six properties.
+  Keep the 16-bit byte operations. On PHP 8.6.0, `s<` and `s>` took 33–35% longer to read and 13–14% longer to write.
 - Reads take O(1) by advancing the cursor. Only `fill()` discards consumed bytes.
 - An exact buffer read past the end throws `UnexpectedEof` and leaves the cursor where it was.
 - Use only `assert()` for range checks on writes. A runtime `if` would cost time in production.
