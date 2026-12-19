@@ -11,6 +11,7 @@ use Rector\Php85\Rector\Property\AddOverrideAttributeToOverriddenPropertiesRecto
 use Thesis\Monorepo\Internal\Monorepo;
 use Thesis\Monorepo\Internal\Tools;
 use Thesis\Rector\ApiPromotionRector;
+use Thesis\Rector\RemoveRedundantStringableRector;
 
 return RectorConfig
     ::configure()
@@ -30,6 +31,7 @@ return RectorConfig
     ->withPhpSets(php85: true)
     ->withRules([
         ApiPromotionRector::class,
+        RemoveRedundantStringableRector::class,
         SortCallLikeNamedArgsRector::class,
         SortAttributeNamedArgsRector::class,
     ])
