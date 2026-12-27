@@ -12,7 +12,6 @@ They identify tasks across the move. The transaction tasks build on each other i
 | Task | What to check |
 | --- | --- |
 | [037 Mutation testing](#037-mutation-testing-on-clean-brokers) | Timed-out mutants leave topics behind and distort the mutation score. |
-| [024 Compression](#024-compression-codecs) | Snappy and LZ4 framing, compatibility tests and a decompression limit. |
 
 ## Performance
 
@@ -22,9 +21,6 @@ They identify tasks across the move. The transaction tasks build on each other i
   broker into a single request per linger interval.
 
 ## Features
-
-[Compression codecs](#024-compression-codecs) need interoperability with the Java client and a configurable
-limit for decompressed batches.
 
 For exactly-once processing, implement the following steps in order. Each builds on the previous steps.
 
@@ -144,124 +140,6 @@ Finished tasks wrote these down and fixed none of them. None was seen on a broke
   slow. They end with the consumer or with their own time limits.
 - `Consumer\Internal\Protocol\RecordBatch::decode()` does not check the batch length. The task about fetch errors
   did not plan it: no test could show it, because the kit had no broker that answers a Fetch with garbage.
-
-## 024 Compression codecs
-
-The client must read and write Snappy, LZ4 and Zstd batches in the formats that
-Kafka and the Java client use, and tests must prove it on a broker. A consumer can limit the size of
-a decompressed batch. The decisions were agreed with the developer in the older repository.
-
-### Findings
-
-- **Snappy cannot read batches of Java clients.** `Compressor\Snappy::decompress()` calls `snappy_uncompress()`,
-  which reads one raw Snappy block. The Java client and the broker write the xerial framing. Confidence: high on
-  the format, not run.
-- **LZ4 uses the block format.** `Compressor\Lz4` calls `lz4_compress()` and `lz4_uncompress()`. Kafka needs the
-  LZ4 frame format. Confidence: medium-high, not run.
-- **No size limit on decompression.** A small compressed batch can take any amount of memory.
-- **A failed codec gives a `TypeError`.** The helpers `Compressor\compress()` and `Compressor\decompress()`
-  (`src/Compressor/api.php`) check only for an empty string. When the function of the extension returns `false`
-  without a warning, the helper returns `false` from a function with the return type `string`.
-- **No test runs these codecs.** The `php` image has `zlib` and no `snappy`, `lz4` or `zstd` extension. The only
-  codec tests are `tests/Compressor/NoneTest.php` and `RegistryTest.php`. `FetchFailureTest` uses `Gzip`.
-  `Lz4.php` has two `@phpstan-ignore function.notFound` comments because of the missing extension.
-- Unverified: a Java producer writes Zstd frames in a stream, so the frame header has no content size. Old
-  versions of the extension reject such frames. Nobody checked whether `zstd_uncompress()` reads one.
-
-### Context
-
-- Each codec implements the `@api` interface `Thesis\Kafka\Compressor`: `codec()`, `compress(string $data): string`,
-  `decompress(string $data): string`.
-- The xerial framing: a header (the magic bytes `\x82SNAPPY\x00`, a version and a compatible version, 4 bytes
-  each), then blocks. Each block is a 4-byte big-endian length and a raw Snappy block. Other clients (librdkafka,
-  the Go clients) write one raw block, and the Java client reads it.
-  See [snappy-java](https://github.com/xerial/snappy-java).
-- Kafka uses the [LZ4 frame format](https://github.com/lz4/lz4/blob/dev/doc/lz4_Frame_format.md) for record batches
-  of the current format (magic 2). The extension `kjdev/php-ext-lz4` has `lz4_compress_frame()` and
-  `lz4_uncompress_frame()`. `lz4_uncompress_frame()` has no size limit.
-- The extension `kjdev/php-ext-zstd` also has an incremental API: `zstd_uncompress_init()` and
-  `zstd_uncompress_add()`.
-- A consumer decompresses in `Consumer\Internal\Protocol\RecordBatch::decode()` with the codec from
-  `Consumer\Config::$decompressors`. A producer compresses in `Producer\Internal\Protocol\RecordBatch` with
-  `Producer\Config::$compressor`. An exception of the decoding stops the consumer: `consume()` throws it, and the
-  consumer is closed.
-- The broker can play a Java client in a test. A topic has the config `compression.type`. With `snappy`, `lz4` or
-  `zstd` the broker writes every batch again with its own (Java) codec, so a consumer gets the format of Java.
-  When the topic's codec differs from the producer's codec, the broker must first read the producer's batch with
-  its own codec, so a wrong format of the producer fails. The test kit creates such a topic:
-  `$kafka->topic(configs: ['compression.type' => 'lz4'])`.
-- The record batch in the [Kafka protocol guide](https://kafka.apache.org/documentation/#recordbatch).
-
-### Decisions
-
-- The tests get a PHP image with the three extensions: one image for the tests, PHPStan, the other tools and CI.
-  In the older repository this was a `Dockerfile` that starts from `ghcr.io/phpyh/php` and installs `snappy`,
-  `lz4` and `zstd` with `install-php-extensions`, built by the `php` service of `compose.yaml`. Decide again for
-  the monorepo: its `php` service is shared by every package and runs each supported PHP version.
-- Remove the two `@phpstan-ignore` comments from `Lz4.php`. Add no new ignore.
-- Snappy: the producer writes one raw Snappy block, as today. The consumer reads both forms: data that starts
-  with the xerial header is read block by block, everything else is read as one raw block.
-- LZ4: the producer writes the LZ4 frame format and the consumer reads it. `Lz4::supported()` returns true only
-  when the extension has the frame functions. When it does not, the constructor throws
-  `Exception\MissingExtension`, as for a missing extension.
-- Zstd: the consumer reads a frame without a content size. If the plain function of the extension cannot read it,
-  use the incremental API.
-- Gzip keeps its format.
-- A function of an extension that fails in any way (a warning, `false`, an empty result) gives
-  `Exception\CompressionFailed`. No `\TypeError` reaches the user.
-- The limit is a new public property `Consumer\Config::$maxDecompressedBytes` (`?positive-int`, a constructor
-  parameter with the same name). The default is `null`: no limit, as today and as in the Java client.
-- `Compressor::decompress()` changes to `decompress(string $data, ?int $maxBytes = null): string`, with
-  `@param ?positive-int $maxBytes` (null means no limit). This change of an `@api` interface is agreed. Every
-  codec of the library follows it, also `None`. The `@api` helper `Compressor\decompress()` may change in the
-  same way.
-- A new `@api` class `Thesis\Kafka\Exception\DecompressedSizeExceeded` extends `Thesis\Kafka\Exception`. Its
-  public readonly properties: `codec` (`Thesis\Kafka\Compressor\Codec`) and `limit` (`positive-int`).
-- A batch whose decompressed size is over the limit throws `DecompressedSizeExceeded`. A batch of exactly the
-  limit is read. For a consumer this is a fatal error, as every exception of the decoding.
-- How strict the limit is:
-  - Gzip, Snappy and Zstd must stop before or while they decompress. They must not build the whole output first.
-    `gzdecode()` has a length parameter, a Snappy block starts with its length, Zstd has the incremental API.
-  - LZ4: the extension cannot stop early, so a check after the decompression is accepted. Use the content size of
-    the frame header when the frame has one. The doc of the config property states this difference.
-- The limit is for the consumer only. `Producer\Config` and `Compressor::compress()` do not change.
-- The manifest gets no new requirement. The extensions stay optional.
-- `README.md` gets a section about compression: the codecs, the extension each one needs, and the limit.
-  `examples/` gets a runnable script that produces and consumes with a codec. The instructions for agents say
-  which extensions the `php` image has.
-
-### Tests
-
-Run each scenario for Snappy, LZ4 and Zstd, with a data provider. Gzip joins where the scenario says
-"every codec".
-
-- Reads the format of Java: a topic with `compression.type` of the codec. A producer without compression sends
-  records. A consumer reads them with the same values. A raw Fetch is not needed: the broker config does the work.
-- Writes a format that Java reads: a topic with `compression.type=gzip`. A producer with the codec sends records.
-  The produce succeeds, and a consumer reads the same values. The broker has read the batch with its own codec to
-  write it again.
-- Round trip without the broker's help: a topic with the default `compression.type` (`producer`). A producer with
-  the codec sends records, a consumer reads the same values. Every codec.
-- Large batch: the same as "Reads the format of Java" with a batch of several megabytes of data that compresses
-  well, so the frame has many blocks. Every record is read.
-- Snappy reads both forms: one consumer reads a topic with `compression.type=producer` that has a batch written
-  by the broker (xerial) and a batch written by our producer (raw block).
-- Limit stops the consumer: a batch that is larger than `maxDecompressedBytes` after decompression. `consume()`
-  throws `DecompressedSizeExceeded` with the codec and the limit. The next `consume()` throws `ConsumerClosed`.
-  Every codec.
-- Limit lets a smaller batch pass: the same records with a limit above their size are read. Every codec.
-- No limit by default: a consumer with the default config reads the large batch.
-- Missing codec: the existing `FetchFailureTest` passes.
-- The other existing tests pass. `tests/Compressor/RegistryTest.php` may change where it depends on which
-  extensions the image has.
-
-### Out of scope
-
-- The old message formats (magic 0 and 1) and the old LZ4 framing of Kafka for them. The client does not read
-  these formats.
-- Compression levels and other options of the codecs. A limit for the producer.
-- A way to skip a batch that is over the limit (task 034).
-- The length check of `RecordBatch::decode()`: see [consumer findings](#findings-without-a-task).
 
 ## Performance investigation
 

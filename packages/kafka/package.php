@@ -26,7 +26,10 @@ return new Manifest(
         new Dependency('thesis/time'),
     ],
     requireDev: [
+        new Dependency('ext-lz4'),
+        new Dependency('ext-snappy'),
         new Dependency('ext-zlib'),
+        new Dependency('ext-zstd'),
         new Dependency('colinodell/json5', '^3.0'),
         new Dependency('cuyz/valinor', '^2.4'),
         new Dependency('nette/php-generator', '^4.2.1'),
@@ -48,7 +51,7 @@ return new Manifest(
         'ext-snappy' => 'For Snappy compression',
         'ext-zstd' => 'For Zstandard compression',
     ],
-    optional: ['ext-zlib'],
+    optional: ['ext-lz4', 'ext-snappy', 'ext-zlib', 'ext-zstd'],
     // Its tests need the Kafka brokers of compose.yaml, which make infect does not start.
     mutationTesting: false,
 );

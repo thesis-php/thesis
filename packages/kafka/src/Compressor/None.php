@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Kafka\Compressor;
 
 use Thesis\Kafka\Compressor;
+use Thesis\Kafka\Exception\DecompressedSizeExceeded;
 
 /**
  * @api
@@ -23,8 +24,12 @@ enum None implements Compressor
         return $data;
     }
 
-    public function decompress(string $data): string
+    public function decompress(string $data, ?int $maxBytes = null): string
     {
+        if ($maxBytes !== null && \strlen($data) > $maxBytes) {
+            throw new DecompressedSizeExceeded($this->codec(), $maxBytes);
+        }
+
         return $data;
     }
 }

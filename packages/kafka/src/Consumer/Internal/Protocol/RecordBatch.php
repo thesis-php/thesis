@@ -9,6 +9,7 @@ use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Crc32;
 use Thesis\Kafka\Exception\CompressionFailed;
 use Thesis\Kafka\Exception\CorruptRecordBatch;
+use Thesis\Kafka\Exception\DecompressedSizeExceeded;
 use Thesis\Kafka\Exception\UnexpectedEof;
 use Thesis\Kafka\Exception\UnsupportedCodec;
 use Thesis\Kafka\Exception\UnsupportedMessageFormat;
@@ -21,9 +22,13 @@ use Thesis\Kafka\RecordHeader;
  */
 final readonly class RecordBatch
 {
+    /**
+     * @param ?positive-int $maxDecompressedBytes
+     */
     public function __construct(
         private Compressor\Registry $decompressors,
         private Crc32 $crc32c,
+        private ?int $maxDecompressedBytes,
     ) {}
 
     /**
@@ -36,6 +41,7 @@ final readonly class RecordBatch
      * @throws UnsupportedCodec a batch's codec has no decompressor
      * @throws UnexpectedEof
      * @throws CompressionFailed
+     * @throws DecompressedSizeExceeded
      */
     public function decode(
         string $blob,
@@ -80,6 +86,7 @@ final readonly class RecordBatch
      * @throws UnsupportedCodec
      * @throws UnexpectedEof
      * @throws CompressionFailed
+     * @throws DecompressedSizeExceeded
      */
     private function decodeRecords(
         string $bytes,
@@ -142,7 +149,7 @@ final readonly class RecordBatch
             $bytes = $reader->read($reader->remaining());
 
             $decompressor = $this->decompressors->for($attributes->compression);
-            $bytes = $decompressor->decompress($bytes);
+            $bytes = $decompressor->decompress($bytes, $this->maxDecompressedBytes);
 
             $reader = new Reader($bytes);
 

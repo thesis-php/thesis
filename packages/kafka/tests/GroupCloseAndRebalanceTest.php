@@ -322,7 +322,8 @@ final readonly class GroupCloseAndRebalanceTest
             $log,
         ): void {
             $topic = $kafka->topic(partitions: 2);
-            self::produceBatches($kafka->producer(), $topic, partition: 0, count: 1);
+            $producer = $kafka->producer();
+            self::produceBatches($producer, $topic, partition: 0, count: 1);
 
             [$proxy, $client] = $kafka->proxiedClient(requestTimeout: sec(1));
             $groupId = $kafka->groupId();
@@ -339,6 +340,9 @@ final readonly class GroupCloseAndRebalanceTest
             );
 
             Assert::same(self::values($kafka->consume($first, count: 1)), ['p0-0']);
+
+            // Range sorts dynamic members by ID. The second member can get either partition.
+            self::produceBatches($producer, $topic, partition: 1, count: 1);
 
             // The open connections stay open and never answer. New connections work.
             $proxy->stall();

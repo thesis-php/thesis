@@ -20,6 +20,8 @@ The API of the branch `0.1.x` is gone, see `README.md`.
 - `Producer` with batches per partition, linger, retries, compression and an idempotent mode:
   `produce()` returns an `Awaitable` of the result of each record, `produceSync()` waits for the results,
   `flush()`, `close()`.
+- Gzip, Snappy, LZ4 and Zstd batches with an optional `Consumer\Config::$maxDecompressedBytes` limit.
+  Custom codecs receive the limit as the second argument of `Compressor::decompress()`.
 - Idempotent producers wrap partition sequences at the 32-bit limit and obtain a new producer ID
   when they exhaust the epoch.
 - `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,

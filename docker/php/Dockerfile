@@ -9,6 +9,20 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libicu-dev libonig-dev \
     && docker-php-ext-install -j"$(nproc)" bcmath mbstring sockets intl
 
+# The Kafka test suite exercises the same optional codecs as the brokers.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libsnappy-dev liblz4-dev libzstd-dev \
+    && for spec in snappy:0.2.3 lz4:0.8.2 zstd:0.19.1; do \
+        ext=${spec%:*}; \
+        curl -fsSL --retry 3 "https://codeload.github.com/kjdev/php-ext-$ext/tar.gz/${spec#*:}" -o /tmp/ext.tar.gz \
+        && mkdir -p "/usr/src/php/ext/$ext" \
+        && tar -xzf /tmp/ext.tar.gz -C "/usr/src/php/ext/$ext" --strip-components=1 || exit 1; \
+    done \
+    && docker-php-ext-configure snappy --with-snappy-includedir=/usr \
+    && docker-php-ext-configure lz4 --with-lz4-includedir=/usr \
+    && docker-php-ext-configure zstd --with-libzstd \
+    && docker-php-ext-install -j"$(nproc)" snappy lz4 zstd
+
 # The PHP 8.6 image has no PECL. Build Xdebug with the same tools as the bundled extensions.
 RUN curl -fsSL --retry 3 https://codeload.github.com/xdebug/xdebug/tar.gz/3.6.0alpha1 -o /tmp/xdebug.tar.gz \
     && mkdir -p /usr/src/php/ext/xdebug \
@@ -57,7 +71,7 @@ USER 1000:1000
 FROM base AS dev
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu76 \
+    && apt-get install -y --no-install-recommends libicu76 libsnappy1v5 liblz4-1 libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=dev-build /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/

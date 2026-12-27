@@ -26,6 +26,9 @@ if [ "$version" = dev ]; then
         php --ri intl
         php --ri mbstring
         php --ri sockets
+        php --ri snappy
+        php --ri lz4
+        php --ri zstd
         php --ri xdebug
         php -r 'exit(PHP_ZTS || xdebug_info("mode") !== [] ? 1 : 0);'
 SH

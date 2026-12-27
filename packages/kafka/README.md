@@ -269,6 +269,49 @@ timeout(sec(5), $producer->close(...));
 Use `flush()` to wait for the records and keep the producer open.
 See [examples/produce-close.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-close.php).
 
+## Compression
+
+A producer sends uncompressed batches by default. Choose a compressor for all batches of a producer.
+A consumer reads the codec from each batch and uses the installed extensions automatically.
+
+```php
+use Thesis\Kafka\Compressor\Zstd;
+use Thesis\Kafka\Consumer;
+use Thesis\Kafka\Producer;
+
+$producer = $client->createProducer(new Producer\Config(compressor: new Zstd()));
+$consumer = $client->createConsumer('events', new Consumer\Config(maxDecompressedBytes: 8 << 20));
+```
+
+| Compressor | PHP extension | Format |
+| --- | --- | --- |
+| `Compressor\Gzip` | `zlib` | Gzip |
+| `Compressor\Snappy` | `snappy` | Writes a raw block and reads both raw blocks and Java's xerial streams |
+| `Compressor\Lz4` | `lz4` with `lz4_compress_frame` and `lz4_uncompress_frame` | LZ4 frames |
+| `Compressor\Zstd` | `zstd` | Zstandard frames, including streams without a content size |
+
+Each extension is optional. If the consumer lacks a codec, it throws `Exception\UnsupportedCodec`.
+A decompression limit with Zstd requires `zstd_uncompress_init` and `zstd_uncompress_add`.
+
+To run [the compression example](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/compression.php)
+from the monorepo, create the topic once in the local test cluster.
+
+```shell
+make up
+docker compose exec kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 \
+    --create --topic events --if-not-exists
+make run CMD="php packages/kafka/examples/compression.php"
+```
+
+`maxDecompressedBytes` limits the encoded records of one batch after decompression, including record
+headers and framing. It also applies to uncompressed batches. The default is `null` (no limit).
+A batch exactly at the limit passes. A larger batch closes the consumer and `consume()` throws
+`Exception\DecompressedSizeExceeded` with the `codec` and the `limit` in bytes.
+
+This limit does not bound peak memory. Snappy checks the size before decoding each block.
+Gzip and Zstd check as they decompress. LZ4 checks the frame's content size when present.
+Without it, the extension decompresses the whole frame before the client can check the size.
+
 ## Consumer
 
 `Consumer\Record::$timestamp` is a Unix timestamp in milliseconds. Check `$record->timestampType` to see

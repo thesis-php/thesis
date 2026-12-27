@@ -48,6 +48,7 @@ final class AssignmentConsumer
         $this->batch = new Protocol\RecordBatch(
             decompressors: $config->decompressors,
             crc32c: $config->crc32,
+            maxDecompressedBytes: $config->maxDecompressedBytes,
         );
     }
 

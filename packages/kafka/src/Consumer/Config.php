@@ -32,6 +32,8 @@ final readonly class Config
      * @param positive-int $maxBytes
      * @param positive-int $maxPartitionBytes
      * @param non-negative-int $prefetchBufferSize how many batches wait for the reader before the fetch waits
+     * @param ?positive-int $maxDecompressedBytes maximum bytes of decoded records per batch, or null for no limit.
+     *        LZ4 frames without a content size are checked after decompression.
      */
     public function __construct(
         ?Compressor\Registry $decompressors = null,
@@ -45,6 +47,7 @@ final readonly class Config
         public IsolationLevel $isolationLevel = IsolationLevel::ReadUncommitted,
         public int $prefetchBufferSize = self::DEFAULT_PREFETCH_BUFFER_SIZE,
         public ?GroupConfig $group = null,
+        public ?int $maxDecompressedBytes = null,
     ) {
         $this->decompressors = $decompressors ?? Compressor\Registry::available();
         $this->maxWait = $maxWait ?? sec(5);

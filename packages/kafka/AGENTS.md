@@ -88,6 +88,8 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Consumer groups
 
+- In rebalance tests, a member that must read after joining needs data in every partition it can get.
+  Range sorts dynamic members by member ID, so join order does not determine the assignment.
 - Keep the member ID from both `MemberIDRequired` and a successful join. A dynamic member can close
   while the coordinator holds its first join. A static member gets its ID on success and never sends
   LeaveGroup. Fencing ends the old member's session.
@@ -100,6 +102,17 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   until the next rebalance and could go half-open. Close Fetch connections after stopping the fetch loops.
   A broker can hold a cancelled Fetch for `maxWait`, delaying the next generation on that connection.
   Rotate the first partition per broker because a single partition can fill `maxBytes`.
+
+### Compression
+
+- The development and CI image includes zlib, snappy, lz4 and zstd. They stay optional at runtime.
+  To check Java compatibility, set a topic's `compression.type` to a different codec from the producer's.
+  Kafka must decode the batch and write it again. A round trip alone can hide a framing error.
+- Write raw Snappy and read both raw and xerial blocks. Use LZ4 frame functions. The block functions
+  failed in both directions against Kafka 3.9. Only LZ4 can need the full output before checking the limit,
+  when the frame omits its content size.
+- Bound Zstd input by block, since a small input chunk can contain many run-length blocks.
+  A block produces at most 128 KiB. Check the Snappy limit across all blocks in the batch.
 
 ### Protocol
 

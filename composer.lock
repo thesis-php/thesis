@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "685fb0525e0918f93c2fab03c67a247b",
+    "content-hash": "ac778cfc3ef014d3b359a690a4f3d6c4",
     "packages": [
         {
             "name": "brick/math",
@@ -9155,12 +9155,15 @@
         "ext-dom": "*",
         "ext-intl": "*",
         "ext-libxml": "*",
+        "ext-lz4": "*",
         "ext-mbstring": "*",
         "ext-posix": "*",
         "ext-simplexml": "*",
+        "ext-snappy": "*",
         "ext-sockets": "*",
         "ext-tokenizer": "*",
-        "ext-zlib": "*"
+        "ext-zlib": "*",
+        "ext-zstd": "*"
     },
     "plugin-api-version": "2.11.0"
 }
