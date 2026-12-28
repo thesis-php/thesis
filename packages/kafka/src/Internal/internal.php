@@ -9,6 +9,7 @@ use Thesis\Async\TaskCancelled;
 use Thesis\Kafka\Consumer\GroupMember;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\NetworkException;
+use Thesis\Kafka\Protocol\Generated\ApiKey;
 use Time\Duration;
 use function Thesis\Async\now;
 use function Thesis\Time\ms;
@@ -104,4 +105,53 @@ function compareMembers(GroupMember $a, GroupMember $b): int
     }
 
     return strcmp($a->groupInstanceId, $b->groupInstanceId);
+}
+
+/**
+ * KIP-219. Earlier versions delayed the response itself. APIs added later throttle from v0.
+ *
+ * @internal
+ */
+function shouldThrottle(ApiKey $key, int $version): bool
+{
+    /** @var array<int, positive-int> $firstVersion */
+    static $firstVersion = [
+        ApiKey::Produce->value => 6,
+        ApiKey::Fetch->value => 8,
+        ApiKey::ListOffsets->value => 3,
+        ApiKey::Metadata->value => 6,
+        ApiKey::OffsetCommit->value => 4,
+        ApiKey::OffsetFetch->value => 4,
+        ApiKey::FindCoordinator->value => 2,
+        ApiKey::JoinGroup->value => 3,
+        ApiKey::Heartbeat->value => 2,
+        ApiKey::LeaveGroup->value => 2,
+        ApiKey::SyncGroup->value => 2,
+        ApiKey::DescribeGroups->value => 2,
+        ApiKey::ListGroups->value => 2,
+        ApiKey::ApiVersions->value => 2,
+        ApiKey::CreateTopics->value => 3,
+        ApiKey::DeleteTopics->value => 2,
+        ApiKey::DeleteRecords->value => 1,
+        ApiKey::InitProducerId->value => 1,
+        ApiKey::AddPartitionsToTxn->value => 1,
+        ApiKey::AddOffsetsToTxn->value => 1,
+        ApiKey::EndTxn->value => 1,
+        ApiKey::TxnOffsetCommit->value => 1,
+        ApiKey::DescribeAcls->value => 1,
+        ApiKey::CreateAcls->value => 1,
+        ApiKey::DeleteAcls->value => 1,
+        ApiKey::DescribeConfigs->value => 2,
+        ApiKey::AlterConfigs->value => 1,
+        ApiKey::AlterReplicaLogDirs->value => 1,
+        ApiKey::DescribeLogDirs->value => 1,
+        ApiKey::CreatePartitions->value => 1,
+        ApiKey::CreateDelegationToken->value => 1,
+        ApiKey::RenewDelegationToken->value => 1,
+        ApiKey::ExpireDelegationToken->value => 1,
+        ApiKey::DescribeDelegationToken->value => 1,
+        ApiKey::DeleteGroups->value => 1,
+    ];
+
+    return $version >= ($firstVersion[$key->value] ?? 0);
 }

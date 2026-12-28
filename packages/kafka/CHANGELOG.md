@@ -32,6 +32,7 @@ The API of the branch `0.1.x` is gone, see `README.md`.
 - `Consumer\Record::$timestampType` identifies whether the producer (`CreateTime`) or the broker
   (`LogAppendTime`) set the timestamp.
 - TLS through `Thesis\Net\ClientTls`, SASL PLAIN and SCRAM with re-authentication.
-- A configurable client ID on every request and `Protocol\Errors::for()` to collect broker errors.
+- A configurable client ID on every request, per-connection throttling for broker quotas (KIP-219)
+  and `Protocol\Errors::for()` to collect broker errors.
 - `Exception\InvalidConfiguration` for invalid seed addresses, missing producer topics and Kafka
   `STRING` fields over 32,767 bytes. Incomplete `ListOffsets` replies raise `Exception\UnexpectedValue`.

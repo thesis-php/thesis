@@ -34,8 +34,6 @@ For exactly-once processing, implement the following steps in order. Each builds
 
 The original journal gave these tasks titles only. Earlier tasks left the following requirements.
 
-- **033 Broker throttling.** Client quotas and what the client does with the throttle time of a response.
-  Test quotas by client ID using `Config::$clientId`.
 - **034 Consumer position and partition selection.** A seek, a search of an offset by a timestamp, the choice of
   partitions, and a way for the user to skip a bad record or a batch over the decompression limit.
 - **036 Release preparation.** No details in the journal.

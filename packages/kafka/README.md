@@ -614,6 +614,11 @@ TLS is a [`Thesis\Net\ClientTls`](https://github.com/thesis-php/net#tls). SASL s
 SCRAM-SHA-256 and SCRAM-SHA-512, and the client authenticates again before a session of the broker
 expires (KIP-368).
 
+When a broker reports a quota violation, the client waits for the requested `throttleTimeMs` before sending
+more requests on that connection (KIP-219). Other connections can still send requests. The wait counts
+towards the request timeout. Cancelling a request during this wait leaves the connection open.
+With older protocol versions the broker already delayed the response, so the client skips the wait.
+
 `requestTimeout` bounds a `Client::request()` call with its retries. A request that gets no answer in this time throws
 `Exception\RequestTimedOut`. `Client::request()` sends requests from `Thesis\Kafka\Protocol\Generated`
 to broker listeners. A request that requires a controller listener throws `Exception\NoCompatibleRequestVersion`.

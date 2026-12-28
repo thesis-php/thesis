@@ -71,6 +71,10 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   arrives, is dropped by the reader. A pipelined request cannot be taken back.
 - The reader (`Connection::read()`) never waits for the application and never runs user code: it completes
   a `Deferred`.
+- For KIP-219, check the decoded version with `shouldThrottle()`. Older brokers already delayed the reply.
+  Keep the latest throttle deadline on the connection. Wait before checking SASL expiry and before attaching
+  the connection to the request limit. A timeout while waiting for quota must not close a healthy socket.
+  In tests check bytes at the proxy. The broker also pauses reads, so a slow reply alone proves nothing.
 - Time inside is `int` nanoseconds of `Internal\nowNs()` (the loop clock, virtual in a test on virtual time),
   never `hrtime()` or `microtime()`: a deadline computed from another clock does not move with virtual time.
   Only record timestamps use the wall clock.

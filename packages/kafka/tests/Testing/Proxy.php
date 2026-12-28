@@ -53,6 +53,8 @@ final class Proxy
      */
     public private(set) int $accepted = 0;
 
+    public private(set) int $requestBytes = 0;
+
     /**
      * The number of client connections that are open: neither the client nor the proxy has closed them.
      */
@@ -226,6 +228,10 @@ final class Proxy
     {
         try {
             while (null !== $chunk = $from->read(self::READ_BYTES)) {
+                if (!$answers) {
+                    $this->requestBytes += \strlen($chunk);
+                }
+
                 if ($answers && $this->answerDelay !== null) {
                     delay($this->answerDelay);
                 }

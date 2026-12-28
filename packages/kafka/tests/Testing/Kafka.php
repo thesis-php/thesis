@@ -524,6 +524,14 @@ final readonly class Kafka
     }
 
     /**
+     * Listens at the address advertised by the proxied broker.
+     */
+    public function brokerProxy(): Proxy
+    {
+        return $this->proxy(new Config\Endpoint('kafka-proxied-standalone', 9094), self::PROXIED_PORT);
+    }
+
+    /**
      * Starts a proxy to the broker {@see PROXIED_BROKER} and a client whose every connection goes through
      * this proxy: the broker advertises the port of the proxy. Run the scenario on {@see PROXIED_BROKER}.
      *
@@ -533,7 +541,7 @@ final readonly class Kafka
      */
     public function proxiedClient(?Duration $requestTimeout = null, ?Duration $metadataMaxAge = null): array
     {
-        $proxy = $this->proxy(new Config\Endpoint('kafka-proxied-standalone', 9094), self::PROXIED_PORT);
+        $proxy = $this->brokerProxy();
         $client = $this->createClient(
             seeds: [$proxy->endpoint],
             metadataMaxAge: $metadataMaxAge,

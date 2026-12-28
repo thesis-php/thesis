@@ -30,6 +30,8 @@ use Thesis\Kafka\Protocol\Writer;
 use Thesis\Kafka\SASL;
 use Thesis\Net\Socket;
 use function Thesis\Async\timeout;
+use function Thesis\Async\timeoutOr;
+use function Thesis\Time\ns;
 
 /**
  * One connection to a broker over one socket. A daemon of the client's group reads the responses and gives each
@@ -144,6 +146,13 @@ final class Connection
      */
     private int $lastReadAtNs;
 
+    private ?int $throttledUntilNs = null;
+
+    /**
+     * @var ?Deferred<null>
+     */
+    private ?Deferred $shutdownSignal = null;
+
     /**
      * @var int<0, self::MAX_CORRELATION_ID>
      */
@@ -177,6 +186,11 @@ final class Connection
         ?RequestLimit $limit = null,
     ): mixed {
         $apiKey = $call->request->apiKey();
+
+        // A timeout before the write says nothing about the health of the socket.
+        if ($this->throttledUntilNs !== null) {
+            $this->awaitQuota();
+        }
 
         // Once the SASL session has expired, the next ordinary request waits until the connection
         // is authenticated again (KIP-368).
@@ -243,6 +257,23 @@ final class Connection
             throw $exception;
         } finally {
             unset($this->pending[$id]);
+        }
+    }
+
+    private function awaitQuota(): void
+    {
+        while ($this->closed === null && $this->throttledUntilNs !== null) {
+            $remaining = $this->throttledUntilNs - nowNs();
+
+            if ($remaining <= 0) {
+                $this->throttledUntilNs = null;
+
+                return;
+            }
+
+            // A pipelined response may extend the wait. Closing wakes every caller at once.
+            $this->shutdownSignal ??= new Deferred();
+            timeoutOr(ns($remaining), $this->shutdownSignal->await(...));
         }
     }
 
@@ -532,7 +563,15 @@ final class Connection
                     $reader->readTaggedFields();
                 }
 
-                $request->deferred->complete($request->request->responseType()::decode($reader, $version));
+                /** @var Generated\Response */
+                $response = $request->request->responseType()::decode($reader, $version);
+                $throttleMs = property_exists($response, 'throttleTimeMs') ? $response->throttleTimeMs : 0;
+
+                if (\is_int($throttleMs) && $throttleMs > 0 && shouldThrottle($apiKey, $version)) {
+                    $this->throttledUntilNs = max($this->throttledUntilNs ?? 0, nowNs() + $throttleMs * 1_000_000);
+                }
+
+                $request->deferred->complete($response);
 
                 return;
             } catch (Exception $exception) {
@@ -593,6 +632,7 @@ final class Connection
         }
 
         $this->closed = $reason;
+        $this->shutdownSignal?->complete(null);
         $this->socket->close();
 
         $requests = $this->pending;
