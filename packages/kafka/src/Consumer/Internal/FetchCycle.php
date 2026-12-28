@@ -37,7 +37,7 @@ use function Thesis\Kafka\Internal\stopDaemon;
 final class FetchCycle
 {
     /**
-     * @var array<non-negative-int, Fetcher>
+     * @var array<non-negative-int, array{fetcher: Fetcher, task: Task<void>}>
      */
     private array $fetchers = [];
 
@@ -65,7 +65,6 @@ final class FetchCycle
     /**
      * @param Group $group the group of the client: it runs the loops
      * @param Duration $requestTimeout the request timeout of the client
-     * @param \Closure(non-empty-list<Consumer\Record>): void $deliver gets each batch, it waits while the buffer is full
      * @param \Closure(\Throwable): void $failed gets the error that stopped the cycle, in the task of a loop
      */
     public function __construct(
@@ -76,7 +75,7 @@ final class FetchCycle
         private readonly Protocol\RecordBatch $batch,
         private readonly Consumer\Config $config,
         private readonly Duration $requestTimeout,
-        private readonly \Closure $deliver,
+        private readonly Buffer $buffer,
         private readonly \Closure $failed,
         private readonly ContextLogger $logger,
     ) {}
@@ -101,6 +100,31 @@ final class FetchCycle
         }
 
         $this->startLoop($this->recover(...));
+    }
+
+    /**
+     * @param non-negative-int $offset
+     * @throws Exception\UnknownPartition
+     */
+    public function seek(TopicPartition $partition, int $offset): void
+    {
+        $leader = $this->subscription->seek($partition, $offset);
+
+        if ($leader === null) {
+            $this->wakeRecovery();
+
+            return;
+        }
+
+        if (isset($this->fetchers[$leader]) && $this->fetchers[$leader]['fetcher']->isFetching) {
+            // Cancel even if the request has not reached the socket yet. The broker may hold an
+            // already written Fetch for maxWait, so send the new one on a fresh connection.
+            $this->fetchers[$leader]['task']->cancel();
+            $this->cluster->closeFetch($leader);
+            unset($this->fetchers[$leader]);
+        }
+
+        $this->startFetcher($leader);
     }
 
     /**
@@ -179,7 +203,7 @@ final class FetchCycle
     private function startFetcher(int $leaderId): void
     {
         // A running fetcher reads the partitions of its leader again before each request.
-        if (isset($this->fetchers[$leaderId])) {
+        if ($this->isStopped || isset($this->fetchers[$leaderId])) {
             return;
         }
 
@@ -191,7 +215,7 @@ final class FetchCycle
             batch: $this->batch,
             config: $this->config,
             requestTimeout: $this->requestTimeout,
-            deliver: $this->deliver,
+            buffer: $this->buffer,
             // @infection-ignore-all
             logger: $this->logger->with([
                 'component' => 'consumer.fetcher',
@@ -199,33 +223,29 @@ final class FetchCycle
             ]),
         );
 
-        $this->fetchers[$leaderId] = $fetcher;
-
-        $this->startLoop(function () use ($fetcher, $leaderId) {
+        $task = $this->startLoop(function () use ($fetcher, $leaderId) {
             try {
                 $fetcher->run();
             } finally {
-                // The fetcher has seen that its leader has no partitions, in the
-                // same tick. So the recovery starts a new one for a new partition.
-                unset($this->fetchers[$leaderId]);
+                if (($this->fetchers[$leaderId]['fetcher'] ?? null) === $fetcher) {
+                    unset($this->fetchers[$leaderId]);
+                }
             }
         });
+        $this->fetchers[$leaderId] = ['fetcher' => $fetcher, 'task' => $task];
     }
 
     /**
      * Starts a loop as a daemon of the client's group. A loop throws only {@see Cancelled}.
      *
      * @param \Closure(): void $loop
+     * @return Task<void>
      */
-    private function startLoop(\Closure $loop): void
+    private function startLoop(\Closure $loop): Task
     {
-        if ($this->isStopped) {
-            return;
-        }
-
         $id = $this->nextLoop++;
 
-        $this->loops[$id] = $this->group->daemon(function () use ($loop, $id) {
+        return $this->loops[$id] = $this->group->daemon(function () use ($loop, $id) {
             try {
                 $loop();
             } finally {
@@ -338,10 +358,15 @@ final class FetchCycle
         $offsets = $this->offsets->list($resets, $metadata, retryTimeouts: false);
 
         foreach ($resets as $tp) {
+            // A seek during ListOffsets supersedes this reset.
+            if (!$this->subscription->resetting($tp)) {
+                continue;
+            }
+
             $leader = $metadata->topics[$tp->topic]->partitions[$tp->partition]->leader ?? -1;
             \assert($leader >= 0);
 
-            $this->subscription->seek($tp, $offsets[$tp]);
+            $this->subscription->advance($tp, $offsets[$tp]);
             $this->subscription->follow($tp, $leader);
             $this->startFetcher($leader);
 

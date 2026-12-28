@@ -34,6 +34,8 @@ interface Consumer extends ConsumerSession
      *
      * After {@see close()} the iterable gives no other batch and ends without an exception.
      *
+     * {@see Exception\DecompressedSizeExceeded} ends this iteration and pauses only the affected partition.
+     * Call {@see seek()} to resume it and iterate consume() again.
      * A fatal error stops the fetch and closes the consumer and its connections.
      * A dynamic member leaves the group. The waiting iteration throws the error, or the next one when none is waiting.
      * Later calls throw {@see Exception\ConsumerClosed}.

@@ -175,6 +175,52 @@ final class Client implements Service
     }
 
     /**
+     * Reads only the given partitions, without group coordination or commits.
+     *
+     * @param non-empty-list<Consumer\Partition> $partitions
+     * @throws Exception\InvalidConfiguration for a group, a duplicate partition or a missing start with reset disabled
+     * @throws \LogicException if the client is not running
+     */
+    public function createPartitionConsumer(
+        array $partitions,
+        Consumer\Config $config = new Consumer\Config(),
+    ): Consumer {
+        $group = $this->running();
+
+        if ($config->group !== null) {
+            throw new Exception\InvalidConfiguration('A manual assignment cannot join a consumer group.');
+        }
+
+        $topics = [];
+        $selection = [];
+
+        foreach ($partitions as $partition) {
+            $tp = new TopicPartition($partition->topic, $partition->partition);
+
+            if (isset($selection[$tp->key()])) {
+                throw new Exception\InvalidConfiguration("Duplicate partition {$tp}.");
+            }
+
+            if ($partition->offset === null && $config->autoOffsetReset === Consumer\AutoOffsetReset::None) {
+                throw new Exception\InvalidConfiguration("Partition {$tp} needs a starting offset.");
+            }
+
+            $topics[$tp->topic] = $tp->topic;
+            $selection[$tp->key()] = $partition;
+        }
+
+        $consumer = new DirectConsumerFactory($this->config, $this->logger)->create(
+            group: $group,
+            topics: array_values($topics),
+            config: $config,
+            selection: $selection,
+        );
+        $this->owned[$consumer] = true;
+
+        return $consumer;
+    }
+
+    /**
      * Creates a consumer and gives its record batches to $handler in a background task of the client's group.
      * A batch is a non-empty list of records of one partition, in offset order. The handler also gets
      * a {@see ConsumerSession} to commit with or to stop the subscription.

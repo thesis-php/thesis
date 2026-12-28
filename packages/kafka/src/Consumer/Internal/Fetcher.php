@@ -26,23 +26,24 @@ use function Thesis\Time\toMs;
  *
  * @internal
  */
-final readonly class Fetcher
+final class Fetcher
 {
+    public private(set) bool $isFetching = false;
+
     /**
      * @param non-negative-int $leaderId
      * @param Duration $requestTimeout the request timeout of the client
-     * @param \Closure(non-empty-list<Consumer\Record>): void $deliver gets each batch, it waits while the buffer is full
      */
     public function __construct(
-        private int $leaderId,
-        private Cluster $cluster,
-        private SubscriptionState $subscription,
-        private FetchCycle $cycle,
-        private Protocol\RecordBatch $batch,
-        private Consumer\Config $config,
-        private Duration $requestTimeout,
-        private \Closure $deliver,
-        private ContextLogger $logger,
+        private readonly int $leaderId,
+        private readonly Cluster $cluster,
+        private readonly SubscriptionState $subscription,
+        private readonly FetchCycle $cycle,
+        private readonly Protocol\RecordBatch $batch,
+        private readonly Consumer\Config $config,
+        private readonly Duration $requestTimeout,
+        private readonly Buffer $buffer,
+        private readonly ContextLogger $logger,
     ) {}
 
     /**
@@ -69,9 +70,15 @@ final readonly class Fetcher
                     continue;
                 }
 
-                $response = $this->cluster->request($request, timeout: $limit, brokerId: $this->leaderId);
+                $this->isFetching = true;
 
-                $this->dispatch($response);
+                try {
+                    $response = $this->cluster->request($request, timeout: $limit, brokerId: $this->leaderId);
+                } finally {
+                    $this->isFetching = false;
+                }
+
+                $this->dispatch($response, $partitions);
             }
         } catch (Cancelled $cancelled) {
             throw $cancelled;
@@ -99,7 +106,7 @@ final readonly class Fetcher
     }
 
     /**
-     * @param TopicPartition\Map<non-negative-int> $partitions
+     * @param TopicPartition\Map<Cursor> $partitions
      * @return ?Generated\FetchRequest null when no partition can be fetched now
      * @throws Exception
      */
@@ -131,7 +138,7 @@ final readonly class Fetcher
                 $this->logger->warning('partition fetch failed, retrying', [
                     'topic' => $tp->topic,
                     'partition' => $tp->partition,
-                    'offset' => $partitions[$tp],
+                    'offset' => $partitions[$tp]->offset,
                     'error' => 'unknown topic',
                 ]);
 
@@ -149,7 +156,7 @@ final readonly class Fetcher
             $partitionsByTopic[$tp->topic][] = new Generated\FetchRequest\FetchTopic\FetchPartition(
                 partition: $tp->partition,
                 currentLeaderEpoch: $leaderEpoch,
-                fetchOffset: $partitions[$tp],
+                fetchOffset: $partitions[$tp]->offset,
                 lastFetchedEpoch: -1,
                 logStartOffset: -1,
                 partitionMaxBytes: $this->config->maxPartitionBytes,
@@ -196,9 +203,10 @@ final readonly class Fetcher
     }
 
     /**
+     * @param TopicPartition\Map<Cursor> $partitions
      * @throws Exception
      */
-    private function dispatch(Generated\FetchResponse $response): void
+    private function dispatch(Generated\FetchResponse $response, TopicPartition\Map $partitions): void
     {
         $error = ErrorCode::tryFrom($response->errorCode) ?? ErrorCode::UnknownServerError;
 
@@ -230,6 +238,11 @@ final readonly class Fetcher
                 \assert($partition >= 0);
 
                 $tp = new TopicPartition($topic, $partition);
+                $cursor = $partitions[$tp] ?? null;
+
+                if ($cursor === null || !$cursor->isCurrent) {
+                    continue;
+                }
 
                 $error = ErrorCode::tryFrom($partitionResponse->errorCode) ?? ErrorCode::UnknownServerError;
 
@@ -248,7 +261,12 @@ final readonly class Fetcher
                     continue;
                 }
 
-                $this->dispatchRecords($tp, $records);
+                try {
+                    $this->dispatchRecords($tp, $cursor, $records);
+                } catch (Exception\DecompressedSizeExceeded $error) {
+                    $cursor->isPaused = true;
+                    $this->buffer->push(new PartitionFailure($cursor, $error));
+                }
             }
         }
     }
@@ -297,7 +315,7 @@ final readonly class Fetcher
      * @param non-empty-string $blob
      * @throws Exception
      */
-    private function dispatchRecords(TopicPartition $tp, string $blob): void
+    private function dispatchRecords(TopicPartition $tp, Cursor $cursor, string $blob): void
     {
         $batches = $this->batch->decode(
             $blob,
@@ -305,23 +323,17 @@ final readonly class Fetcher
             $tp->partition,
         );
 
-        if ($batches === []) {
-            return;
-        }
-
         // The broker returns whole record batches, so a fetch that starts
         // mid-batch — e.g. resuming from a committed offset that falls inside a
         // batch — comes back with the records before it too. Drop anything below
         // the position we asked to start from, or we'd redeliver them.
-        $position = $this->subscription->position($tp);
-
-        $offset = null;
+        $position = $cursor->offset;
 
         foreach ($batches as $records) {
             // Even a control batch (no user records after filtering)
             // occupies offsets in the log, so the position must step past
             // it — otherwise the next fetch returns the same batch again.
-            $offset = $records->nextOffset;
+            $cursor->offset = max($position, $records->nextOffset);
 
             if ($records->records === []) {
                 continue; // control batch — nothing to hand to the consumer
@@ -338,9 +350,11 @@ final readonly class Fetcher
 
             // Backpressure: if the buffer is full this blocks until the
             // consumer drains it (or stop() cancels us).
-            ($this->deliver)($wanted);
-        }
+            $this->buffer->push(new Delivery($cursor, $wanted));
 
-        $this->subscription->advance($tp, $offset);
+            if (!$cursor->isCurrent) {
+                return;
+            }
+        }
     }
 }

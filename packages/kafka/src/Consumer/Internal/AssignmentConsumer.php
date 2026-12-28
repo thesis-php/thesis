@@ -57,15 +57,18 @@ final class AssignmentConsumer
      * Nothing runs when this method throws.
      *
      * @param TopicPartition\Map<non-negative-int> $assignments
-     * @param \Closure(non-empty-list<Consumer\Record>): void $deliver gets each batch, it waits while the buffer is full
      * @param \Closure(\Throwable): void $failed gets the error that stopped the fetch, in the task of a fetch loop
      * @throws Exception
      */
-    public function start(TopicPartition\Map $assignments, \Closure $deliver, \Closure $failed): void
-    {
+    public function start(
+        TopicPartition\Map $assignments,
+        Buffer $buffer,
+        \Closure $failed,
+        ?GroupConsumer\GroupSession $session = null,
+    ): void {
         \assert($this->cycle === null);
 
-        $subscription = $this->createSubscription($assignments);
+        $subscription = $this->createSubscription($assignments, $session);
 
         $this->cycle = new FetchCycle(
             group: $this->group,
@@ -75,12 +78,34 @@ final class AssignmentConsumer
             batch: $this->batch,
             config: $this->config,
             requestTimeout: $this->requestTimeout,
-            deliver: $deliver,
+            buffer: $buffer,
             failed: $failed,
             logger: $this->logger,
         );
 
         $this->cycle->start();
+    }
+
+    /**
+     * @param non-negative-int $offset
+     * @throws Exception\UnknownPartition
+     */
+    public function seek(TopicPartition $partition, int $offset): void
+    {
+        if ($this->cycle === null || $this->cycle->isStopped) {
+            throw new Exception\UnknownPartition($partition->topic, $partition->partition);
+        }
+
+        $this->cycle->seek($partition, $offset);
+    }
+
+    /**
+     * @return ?non-negative-int
+     * @throws Exception
+     */
+    public function offsetForTime(TopicPartition $partition, \DateTimeImmutable $timestamp): ?int
+    {
+        return $this->offsets->offsetForTime($partition, $timestamp);
     }
 
     /**
@@ -102,8 +127,10 @@ final class AssignmentConsumer
      * @param TopicPartition\Map<non-negative-int> $assignments
      * @throws Exception
      */
-    private function createSubscription(TopicPartition\Map $assignments): SubscriptionState
-    {
+    private function createSubscription(
+        TopicPartition\Map $assignments,
+        ?GroupConsumer\GroupSession $session,
+    ): SubscriptionState {
         /** @var ?UuidInterface $topicNilId */
         static $topicNilId = null;
         $topicNilId ??= Uuid::fromString(Uuid::NIL);
@@ -114,7 +141,7 @@ final class AssignmentConsumer
         // Resolve which partitions exist and who leads them.
         $metadata = $this->cluster->lookup($topics);
 
-        $subscription = new SubscriptionState($topics);
+        $subscription = new SubscriptionState($topics, $session);
 
         foreach ($assignments as $tp) {
             $topic = $tp->topic;

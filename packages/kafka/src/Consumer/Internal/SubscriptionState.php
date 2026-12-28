@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Thesis\Kafka\Consumer\Internal;
 
 use Ramsey\Uuid\UuidInterface;
+use Thesis\Kafka\Exception\UnknownPartition;
 use Thesis\Kafka\TopicPartition;
 
 /**
@@ -18,7 +19,7 @@ use Thesis\Kafka\TopicPartition;
 final class SubscriptionState
 {
     /**
-     * @var TopicPartition\Map<non-negative-int>
+     * @var TopicPartition\Map<Cursor>
      */
     private TopicPartition\Map $positions;
 
@@ -44,6 +45,7 @@ final class SubscriptionState
      */
     public function __construct(
         public readonly array $topics,
+        private readonly ?GroupConsumer\GroupSession $session,
     ) {
         $this->positions = new TopicPartition\Map();
         $this->leaders = new TopicPartition\Map();
@@ -67,7 +69,7 @@ final class SubscriptionState
         int $offset,
         int $leader,
     ): void {
-        $this->positions[$tp] = $offset;
+        $this->positions[$tp] = new Cursor($offset, $this->session);
         $this->leaders[$tp] = $leader;
     }
 
@@ -78,7 +80,7 @@ final class SubscriptionState
      */
     public function position(TopicPartition $tp): int
     {
-        return $this->positions[$tp];
+        return $this->positions[$tp]->offset;
     }
 
     /**
@@ -86,15 +88,27 @@ final class SubscriptionState
      */
     public function advance(TopicPartition $tp, int $offset): void
     {
-        $this->positions[$tp] = $offset;
+        $this->positions[$tp]->offset = $offset;
     }
 
     /**
      * @param non-negative-int $offset
+     * @return ?non-negative-int
+     * @throws UnknownPartition
      */
-    public function seek(TopicPartition $tp, int $offset): void
+    public function seek(TopicPartition $tp, int $offset): ?int
     {
-        $this->positions[$tp] = $offset;
+        $cursor = $this->positions[$tp] ?? null;
+
+        if ($cursor === null || !$cursor->isCurrent) {
+            throw new UnknownPartition($tp->topic, $tp->partition);
+        }
+
+        $cursor->isReplaced = true;
+        $this->positions[$tp] = new Cursor($offset, $this->session);
+        unset($this->resets[$tp]);
+
+        return $this->leaders[$tp] ?? null;
     }
 
     /**
@@ -157,15 +171,15 @@ final class SubscriptionState
     /**
      * Partitions led by the given broker, with their current positions.
      *
-     * @return TopicPartition\Map<non-negative-int>
+     * @return TopicPartition\Map<Cursor>
      */
     public function partitionsForLeader(int $leaderId): TopicPartition\Map
     {
-        /** @var TopicPartition\Map<non-negative-int> */
+        /** @var TopicPartition\Map<Cursor> */
         $result = new TopicPartition\Map();
 
         foreach ($this->leaders as $tp) {
-            if ($this->leaders[$tp] === $leaderId) {
+            if ($this->leaders[$tp] === $leaderId && !$this->positions[$tp]->isPaused) {
                 $result[$tp] = $this->positions[$tp];
             }
         }

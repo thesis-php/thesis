@@ -4,11 +4,36 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka;
 
+use Thesis\Async\Cancelled;
+
 /**
  * @api
  */
 interface ConsumerSession extends ConsumerContext
 {
+    /**
+     * Reads this partition from $offset on the next delivery. Discards its prefetched batches.
+     * A group member can seek only within its current assignment. This does not commit an offset.
+     *
+     * @param non-negative-int $offset
+     * @throws Exception\UnknownPartition if the consumer does not own the partition
+     * @throws Exception\ConsumerClosed if the consumer is closed
+     * @throws Exception if a direct consumer cannot resolve the partition
+     * @throws Cancelled if cancelled during lookup
+     */
+    public function seek(TopicPartition $partition, int $offset): void;
+
+    /**
+     * Looks up the first record at or after $timestamp without moving the consumer.
+     *
+     * @return ?non-negative-int null when no such record exists
+     * @throws Exception\InvalidConfiguration for a time outside Kafka's timestamp range
+     * @throws Exception\ConsumerClosed if the consumer is closed
+     * @throws Exception if the metadata or offset request fails
+     * @throws Cancelled if cancelled during lookup
+     */
+    public function offsetForTime(TopicPartition $partition, \DateTimeImmutable $timestamp): ?int;
+
     /**
      * Commits the progress to the group coordinator. For each partition of the records, the committed offset
      * is the highest offset of its records + 1: the next offset to read.

@@ -23,9 +23,14 @@ final readonly class DirectConsumerFactory
     /**
      * @param Group $group the group of the client: it runs the background work of the consumer
      * @param non-empty-list<non-empty-string> $topics
+     * @param array<string, Consumer\Partition> $selection
      */
-    public function create(Group $group, array $topics, Consumer\Config $config): DirectConsumer
-    {
+    public function create(
+        Group $group,
+        array $topics,
+        Consumer\Config $config,
+        array $selection = [],
+    ): DirectConsumer {
         $cluster = new Cluster($group, $this->config, $this->logger);
 
         // @infection-ignore-all
@@ -52,7 +57,6 @@ final readonly class DirectConsumerFactory
             logger: $logger,
         );
 
-        /** @var Buffer<non-empty-list<Consumer\Record>> */
         $buffer = new Buffer($config->prefetchBufferSize, $config->pollTimeout);
 
         return new DirectConsumer(
@@ -61,6 +65,7 @@ final readonly class DirectConsumerFactory
             consumer: $consumer,
             offsets: $offsets,
             topics: $topics,
+            selection: $selection,
             logger: $logger,
             buffer: $buffer,
         );

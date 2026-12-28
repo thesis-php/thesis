@@ -21,8 +21,8 @@ enum AutoOffsetReset: int
      * Do not choose a position. A group consumer without a committed offset
      * throws {@see NoOffsetForPartitions}. A position
      * out of range throws {@see OffsetOutOfRange}.
-     * A consumer without a group cannot use it: {@see Client::createConsumer()}
-     * throws {@see InvalidConfiguration}.
+     * Without a group, {@see Client::createPartitionConsumer()} requires an offset for each partition.
+     * {@see Client::createConsumer()} throws {@see InvalidConfiguration}.
      */
     case None = 0;
 

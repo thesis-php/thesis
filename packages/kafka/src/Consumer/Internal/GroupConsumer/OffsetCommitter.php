@@ -6,6 +6,7 @@ namespace Thesis\Kafka\Consumer\Internal\GroupConsumer;
 
 use Thesis\Async\Mutex;
 use Thesis\Kafka\Consumer;
+use Thesis\Kafka\Consumer\Internal\Delivery;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Protocol\ErrorCode;
@@ -116,18 +117,22 @@ final class OffsetCommitter
         }
     }
 
+    public function forgetDelivery(TopicPartition $partition): void
+    {
+        unset($this->delivered[$partition], $this->processed[$partition]);
+    }
+
     /**
      * The user has finished the batch.
      */
     public function processed(Delivery $delivery): void
     {
-        // The generation of the batch has ended while the user worked on it. Its
-        // partition can belong to another member now. A later batch covers it.
-        if (!$delivery->session->isLive) {
+        // A seek or a rebalance during processing invalidates the batch.
+        if (!$delivery->cursor->isCurrent) {
             return;
         }
 
-        foreach (self::offsets($delivery->records)->iter() as $tp => $offset) {
+        foreach (self::offsets($delivery->batch)->iter() as $tp => $offset) {
             self::advance($this->processed, $tp, $offset);
         }
     }

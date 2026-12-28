@@ -90,6 +90,16 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   With one, Kafka returned the original offset for copies of the last five batches and
   `OutOfOrderSequenceNumber` for older copies.
 
+### Consumer positions
+
+- Each assignment and each seek creates a new cursor for the partition. Fetch responses, buffered deliveries
+  and autocommit check the same cursor. A seek drops pending progress for that partition and leaves commits
+  already sent alone. Cancel a pending Fetch and close its connection so the next Fetch does not wait for
+  `maxWait`. Leave a fetcher blocked on delivery alone since it may be delivering another partition.
+- The decoder yields only records and throws on failure. Queue a decompression limit error as a separate
+  `PartitionFailure` after earlier deliveries so the reader gets those batches first. Pause the cursor
+  until seek or reassignment. Only a verified batch gives a safe next offset. A checksum failure ends the consumer.
+
 ### Consumer groups
 
 - In rebalance tests, a member that must read after joining needs data in every partition it can get.
@@ -151,6 +161,7 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   move a request to the next broker and are retried.
 - Use `InvalidConfiguration` for invalid input from the caller and `UnexpectedValue` for invalid broker
   data. Check that ListOffsets returned every requested partition before reading offsets from the map.
+  An offset of -1 means no record matched a timestamp. Reject it for an earliest or latest offset reset.
   Keep `LogicException` for programming errors such as using a client before starting it.
 
 ## Decisions

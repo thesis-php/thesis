@@ -32,10 +32,6 @@ For exactly-once processing, implement the following steps in order. Each builds
 
 ## Before release
 
-The original journal gave these tasks titles only. Earlier tasks left the following requirements.
-
-- **034 Consumer position and partition selection.** A seek, a search of an offset by a timestamp, the choice of
-  partitions, and a way for the user to skip a bad record or a batch over the decompression limit.
 - **036 Release preparation.** No details in the journal.
 
 ## Deferred work
@@ -134,8 +130,6 @@ Finished tasks wrote these down and fixed none of them. None was seen on a broke
 - The autocommit timer does not wait for its last commit. Commits run one after another
   (`OffsetCommitter::commit()`), so each tick of the timer adds one more waiting commit while the coordinator is
   slow. They end with the consumer or with their own time limits.
-- `Consumer\Internal\Protocol\RecordBatch::decode()` does not check the batch length. The task about fetch errors
-  did not plan it: no test could show it, because the kit had no broker that answers a Fetch with garbage.
 
 ## Performance investigation
 

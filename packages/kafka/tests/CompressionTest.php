@@ -7,7 +7,6 @@ namespace Thesis\Kafka;
 use Testo\Assert;
 use Testo\Data\DataProvider;
 use Testo\Test;
-use Thesis\Kafka\Exception\ConsumerClosed;
 use Thesis\Kafka\Exception\DecompressedSizeExceeded;
 use Thesis\Kafka\Testing\Kafka;
 
@@ -81,7 +80,7 @@ final readonly class CompressionTest
             Assert::instanceOf($error, DecompressedSizeExceeded::class);
             Assert::same($error->codec, $codec->codec());
             Assert::same($error->limit, 512);
-            Assert::instanceOf(thrown($consumer->consume(...)), ConsumerClosed::class);
+            Assert::same($error->nextOffset, 1);
         });
     }
 

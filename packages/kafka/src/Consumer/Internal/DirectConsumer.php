@@ -50,9 +50,14 @@ final class DirectConsumer implements Consumer
     private DirectConsumer\State $state = DirectConsumer\State::Idle;
 
     /**
+     * @var array<string, non-negative-int>
+     */
+    private array $initial = [];
+
+    /**
      * @param Group $group the group of the client: it runs the setup, the fetch and the shutdown
      * @param non-empty-list<non-empty-string> $topics
-     * @param Buffer<non-empty-list<Consumer\Record>> $buffer
+     * @param array<string, Consumer\Partition> $selection
      */
     public function __construct(
         private readonly Group $group,
@@ -60,6 +65,7 @@ final class DirectConsumer implements Consumer
         private readonly AssignmentConsumer $consumer,
         private readonly OffsetLister $offsets,
         private readonly array $topics,
+        private readonly array $selection,
         private readonly ContextLogger $logger,
         private readonly Buffer $buffer,
     ) {}
@@ -101,7 +107,53 @@ final class DirectConsumer implements Consumer
             }
         }
 
-        return $this->buffer->read($mode, self::records(...));
+        return $this->buffer->read($mode);
+    }
+
+    #[\Override]
+    public function seek(TopicPartition $partition, int $offset): void
+    {
+        if ($this->state === DirectConsumer\State::Idle) {
+            $this->checkPartition($partition);
+
+            if ($this->state === DirectConsumer\State::Idle) {
+                $this->initial[$partition->key()] = $offset;
+
+                return;
+            }
+        }
+
+        $this->ready?->await();
+
+        if ($this->state === DirectConsumer\State::Closed) {
+            throw new Exception\ConsumerClosed();
+        }
+
+        $this->consumer->seek($partition, $offset);
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function checkPartition(TopicPartition $partition): void
+    {
+        if (
+            !\in_array($partition->topic, $this->topics, true)
+            || ($this->selection !== [] && !isset($this->selection[$partition->key()]))
+            || !isset($this->cluster->topic($partition->topic)->partitions[$partition->partition])
+        ) {
+            throw new Exception\UnknownPartition($partition->topic, $partition->partition);
+        }
+    }
+
+    #[\Override]
+    public function offsetForTime(TopicPartition $partition, \DateTimeImmutable $timestamp): ?int
+    {
+        if ($this->state === DirectConsumer\State::Closed) {
+            throw new Exception\ConsumerClosed();
+        }
+
+        return $this->offsets->offsetForTime($partition, $timestamp);
     }
 
     #[\Override]
@@ -207,15 +259,6 @@ final class DirectConsumer implements Consumer
     }
 
     /**
-     * @param non-empty-list<Consumer\Record> $records
-     * @return non-empty-list<Consumer\Record>
-     */
-    private static function records(array $records): array
-    {
-        return $records;
-    }
-
-    /**
      * No caller limits the setup, so each step has the request timeout of the client.
      * Without it a broker that does not answer blocks the setup forever. close() ends each step at once.
      *
@@ -226,8 +269,15 @@ final class DirectConsumer implements Consumer
     {
         $metadata = $this->cluster->lookup($this->topics);
 
-        /** @var list<TopicPartition> */
-        $partitions = [];
+        /** @var TopicPartition\Map<non-negative-int> */
+        $offsets = new TopicPartition\Map();
+        $reset = [];
+
+        foreach ($this->selection as $selected) {
+            if (!isset($metadata->topics[$selected->topic]->partitions[$selected->partition])) {
+                throw new Exception\UnknownPartition($selected->topic, $selected->partition);
+            }
+        }
 
         foreach ($this->topics as $topic) {
             $topicMetadata = $metadata->topics[$topic]
@@ -235,14 +285,29 @@ final class DirectConsumer implements Consumer
 
             /** @var non-negative-int $partition */
             foreach ($topicMetadata->partitions as $partition => $_) {
-                $partitions[] = new TopicPartition($topic, $partition);
+                $tp = new TopicPartition($topic, $partition);
+                $selected = $this->selection[$tp->key()] ?? null;
+
+                if ($this->selection !== [] && $selected === null) {
+                    continue;
+                }
+
+                $offset = $this->initial[$tp->key()] ?? $selected?->offset;
+
+                if ($offset === null) {
+                    $reset[] = $tp;
+                } else {
+                    $offsets[$tp] = $offset;
+                }
             }
         }
 
-        \assert($partitions !== []);
+        if ($reset !== []) {
+            $offsets->addAll($this->offsets->list($reset, $metadata, retryTimeouts: false));
+        }
 
-        $offsets = $this->offsets->list($partitions, $metadata, retryTimeouts: false);
-        $this->consumer->start($offsets, deliver: $this->buffer->push(...), failed: $this->fail(...));
+        $this->consumer->start($offsets, buffer: $this->buffer, failed: $this->fail(...));
+        $this->initial = [];
 
         // @infection-ignore-all
         $this->logger->debug('consumer started', [

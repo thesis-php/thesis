@@ -26,6 +26,9 @@ The API of the branch `0.1.x` is gone, see `README.md`.
   when they exhaust the epoch.
 - `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,
   autocommit, `ConsumeMode::Poll` and the callback form `Client::consume()`.
+- `Client::createPartitionConsumer()` with per-partition starting offsets, `ConsumerSession::seek()`
+  and `offsetForTime()` for timestamp lookups.
+- An oversized batch pauses its partition. Resume with `seek()` at `Exception\DecompressedSizeExceeded::$nextOffset`.
 - Static membership with `Consumer\GroupConfig::$groupInstanceId` and automatic rebalancing when a topic
   gains partitions, disappears or returns. Balancers receive `Consumer\GroupMember::$groupInstanceId`.
 - Group consumers retry temporary coordinator failures. Fetches rotate partitions and restart at a rebalance.

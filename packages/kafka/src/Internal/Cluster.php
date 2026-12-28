@@ -226,6 +226,11 @@ final class Cluster implements MetadataProvider
         }
     }
 
+    public function closeFetch(int $brokerId): void
+    {
+        ($this->brokers[$brokerId] ?? null)?->closeConnection(Connection\Kind::Fetch);
+    }
+
     /**
      * Closes the connections. The requests that wait for an answer fail with {@see ConnectionClosed}.
      */

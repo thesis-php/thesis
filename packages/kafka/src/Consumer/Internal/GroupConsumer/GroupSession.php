@@ -64,7 +64,6 @@ final class GroupSession
     /**
      * Runs the generation until the heartbeat hears of a rebalance. close() cancels the task of the caller.
      *
-     * @param Buffer<Delivery> $buffer
      * @throws Exception the error of the heartbeat or of the fetch, or of the start of the generation
      */
     public function run(Buffer $buffer): void
@@ -89,9 +88,6 @@ final class GroupSession
         }
     }
 
-    /**
-     * @param Buffer<Delivery> $buffer
-     */
     private function start(Buffer $buffer): void
     {
         try {
@@ -112,8 +108,9 @@ final class GroupSession
                     assignments: $offsets,
                     // A full buffer waits for the user. The end of the generation stops
                     // the fetch and this wait, so a slow user cannot delay the rebalance.
-                    deliver: fn(array $records) => $buffer->push(new Delivery($this, $records)),
+                    buffer: $buffer,
                     failed: $this->end(...),
+                    session: $this,
                 );
             }
         } catch (Cancelled $cancelled) {

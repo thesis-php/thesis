@@ -305,8 +305,9 @@ make run CMD="php packages/kafka/examples/compression.php"
 
 `maxDecompressedBytes` limits the encoded records of one batch after decompression, including record
 headers and framing. It also applies to uncompressed batches. The default is `null` (no limit).
-A batch exactly at the limit passes. A larger batch closes the consumer and `consume()` throws
-`Exception\DecompressedSizeExceeded` with the `codec` and the `limit` in bytes.
+A batch exactly at the limit passes. A larger batch pauses its partition and ends the current iteration with
+`Exception\DecompressedSizeExceeded`. The exception carries the `codec`, the `limit` in bytes and the
+[offsets for resuming](#skipping-an-oversized-batch).
 
 This limit does not bound peak memory. Snappy checks the size before decoding each block.
 Gzip and Zstd check as they decompress. LZ4 checks the frame's content size when present.
@@ -320,7 +321,7 @@ With `Consumer\TimestampType::LogAppendTime`, all records in a batch share the t
 
 ### Manual consume
 
-Without a group, the consumer reads every partition of the topic. Iterate the batches it yields.
+Without a group, `createConsumer()` reads every partition of the topic. Iterate the batches it yields.
 A batch is a non-empty list of records of one partition, in offset order.
 
 ```php
@@ -332,6 +333,25 @@ foreach ($consumer->consume() as $batch) {
 ```
 
 See [examples/consume-manual.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-manual.php).
+
+### Manual partition assignment
+
+Use `createPartitionConsumer()` to read a fixed set of partitions. Each partition can start at its own offset.
+For example, read partition 0 from its earliest available record and partition 2 from offset 1500.
+
+```php
+use Thesis\Kafka\Consumer\Partition;
+
+$consumer = $client->createPartitionConsumer([
+    new Partition('orders', 0),
+    new Partition('orders', 2, offset: 1500),
+]);
+```
+
+Pass a `Consumer\Config` as the second argument to set `autoOffsetReset` for partitions without a starting
+offset and for positions outside the log. Manual assignments have no rebalances or commits. A duplicate
+partition or a config with a group throws `Exception\InvalidConfiguration`. The first `consume()` checks
+the assignment against broker metadata and throws `Exception\UnknownPartition` for a missing partition.
 
 ### Group consumer
 
@@ -377,8 +397,8 @@ in member ID order. Custom balancers receive the instance ID in `Consumer\GroupM
 | `AutoOffsetReset::Latest` | Reads only the records that come after the reset. |
 | `AutoOffsetReset::None` | Does not choose. A group consumer without a committed offset throws `Exception\NoOffsetForPartitions`. A position out of range throws `Exception\OffsetOutOfRange`. |
 
-A consumer without a group has no committed offset, so it cannot use `None`:
-`createConsumer()` and `Client::consume()` throw `Exception\InvalidConfiguration`.
+Without a group, `None` requires `createPartitionConsumer()` with an explicit offset for every partition.
+Otherwise the factory throws `Exception\InvalidConfiguration`.
 
 ```php
 use Thesis\Kafka\Consumer;
@@ -397,6 +417,66 @@ try {
     echo "No records at offset {$exception->offset} of {$exception->partition}\n";
 }
 ```
+
+### Seeking by offset or time
+
+`offsetForTime()` returns the first offset at or after a `DateTimeImmutable`, or `null` if no record matches.
+It leaves the position unchanged. Kafka stores whole milliseconds, so the lookup rounds a fractional
+millisecond up. Times before the Unix epoch throw `Exception\InvalidConfiguration`.
+
+```php
+use Thesis\Kafka\TopicPartition;
+
+$partition = new TopicPartition('orders', 0);
+$offset = $consumer->offsetForTime($partition, new DateTimeImmutable('-1 hour'));
+
+if ($offset !== null) {
+    $consumer->seek($partition, $offset);
+}
+```
+
+`seek()` moves forward or backward and discards prefetched batches of that partition. Other partitions
+keep their positions. To skip a record you have received, seek to `$record->offset + 1` on `$record->tp()`
+and leave the current batch. The next delivery can start in the middle of that batch.
+
+Without a group you can seek before the first `consume()`. A group member can seek only while it owns
+the partition and fetching has started. Seeking outside the assignment throws `Exception\UnknownPartition`.
+Both methods are also available on the `ConsumerSession` passed to a callback.
+
+A seek leaves committed offsets unchanged. It clears the partition's pending progress for `commitUncommitted()`
+and autocommit. A commit already in flight can still finish. After a rebalance the group resumes from its
+committed offsets.
+
+### Skipping an oversized batch
+
+A pull consumer reports an oversized batch after delivering earlier batches from that partition. The next
+`consume()` can read other partitions. To resume the paused partition, seek to a new position. Skipping
+to `nextOffset` discards every record in the batch. A later commit past it also covers those records.
+
+```php
+use Thesis\Kafka\Exception\DecompressedSizeExceeded;
+
+while (true) {
+    try {
+        foreach ($consumer->consume() as $batch) {
+            // Handle the records.
+        }
+
+        break;
+    } catch (DecompressedSizeExceeded $error) {
+        if ($error->partition === null || $error->nextOffset === null) {
+            throw $error;
+        }
+
+        echo "Skipping batch at {$error->partition} offset {$error->firstOffset}\n";
+        $consumer->seek($error->partition, $error->nextOffset);
+    }
+}
+```
+
+The callback loop ends on this error and `join()` throws it. Use the pull API to recover in place.
+A corrupt checksum is fatal because the consumer cannot trust the batch boundaries.
+See [examples/consume-partition.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-partition.php).
 
 ### Poll loop
 
@@ -568,8 +648,10 @@ See [examples/consume-group-callable.php](https://github.com/thesis-php/thesis/t
 
 ### Fetch errors
 
-The consumer reacts to each error of a fetch in one of three ways.
+The consumer handles fetch errors as follows.
 
+- **Decompression limit exceeded.** The affected partition pauses until a seek or reassignment.
+  See [Skipping an oversized batch](#skipping-an-oversized-batch).
 - **Offset out of range.** The consumer resets the position by `autoOffsetReset`
   (see [Start position](#start-position)) and reads on. With `None` it stops.
 - **An error that a new attempt can fix.** For example, the leader of a partition has moved, or a broker

@@ -23,12 +23,11 @@ use function Thesis\Time\toNs;
  * {@see read()} throws {@see Exception\ConsumerClosed}.
  *
  * @internal
- * @template T of object|array<mixed>
  */
 final class Buffer
 {
     /**
-     * @var Channel<T>
+     * @var Channel<Delivery|PartitionFailure>
      */
     private readonly Channel $channel;
 
@@ -36,7 +35,7 @@ final class Buffer
      * A value that a reader has taken from the channel and not handed out yet, because its task was cancelled
      * or the time of Poll ended. It goes to the next reader, so no value is lost.
      *
-     * @var list<T>
+     * @var list<Delivery|PartitionFailure>
      */
     private array $kept = [];
 
@@ -63,10 +62,8 @@ final class Buffer
     /**
      * Waits while the buffer is full. A closed buffer drops the value, because nobody reads it.
      * A cancelled caller has not pushed the value.
-     *
-     * @param T $value
      */
-    public function push(mixed $value): void
+    public function push(Delivery|PartitionFailure $value): void
     {
         try {
             $this->channel->send($value);
@@ -81,14 +78,15 @@ final class Buffer
      * When the task of the reader is cancelled, the cancellation leaves the iteration and the buffer
      * is free for the next reader.
      *
-     * @param \Closure(T): ?non-empty-list<Consumer\Record> $accept gives the records of a value, null drops the value
-     * @param ?\Closure(T): void $done gets each value that the reader is done with
+     * @param ?\Closure(non-empty-list<Consumer\Record>): void $delivered
+     * @param ?\Closure(Delivery): void $done gets each value that the reader is done with
      * @return iterable<non-empty-list<Consumer\Record>>
      * @throws Exception\ConsumerClosed
      * @throws Exception\ConsumerBusy
+     * @throws Exception\DecompressedSizeExceeded when the reader reaches the paused partition
      * @throws \Throwable the error that closed the buffer, once
      */
-    public function read(Consumer\ConsumeMode $mode, \Closure $accept, ?\Closure $done = null): iterable
+    public function read(Consumer\ConsumeMode $mode, ?\Closure $delivered = null, ?\Closure $done = null): iterable
     {
         if ($this->closed) {
             $this->throwFailure();
@@ -104,7 +102,7 @@ final class Buffer
 
         // Poll waits for the first batch from this call on. A dropped value does not restart the wait.
         $pollUntilNs = nowNs() + toNs($this->pollTimeout);
-        $reader = $this->iterate($mode, $pollUntilNs, $accept, $done);
+        $reader = $this->iterate($mode, $pollUntilNs, $delivered, $done);
         $this->reader = \WeakReference::create($reader);
 
         return $reader;
@@ -139,14 +137,14 @@ final class Buffer
 
     /**
      * @param int $pollUntilNs when Poll stops waiting for the first batch, as {@see nowNs()}
-     * @param \Closure(T): ?non-empty-list<Consumer\Record> $accept
-     * @param ?\Closure(T): void $done
+     * @param ?\Closure(non-empty-list<Consumer\Record>): void $delivered
+     * @param ?\Closure(Delivery): void $done
      * @return \Generator<int, non-empty-list<Consumer\Record>, mixed, void>
      */
     private function iterate(
         Consumer\ConsumeMode $mode,
         int $pollUntilNs,
-        \Closure $accept,
+        ?\Closure $delivered,
         ?\Closure $done,
     ): \Generator {
         try {
@@ -178,18 +176,26 @@ final class Buffer
 
                 $value = $kept[0];
                 $this->kept = [];
-                $records = $accept($value);
 
-                if ($records !== null) {
-                    $yielded = true;
+                if (!$value->cursor->isCurrent) {
+                    continue;
+                }
 
-                    yield $records;
+                if ($value instanceof PartitionFailure) {
+                    throw $value->error;
+                }
 
-                    // The generator runs on only when the reader asks for more.
-                    // A break or an exception of the reader never gets here.
-                    if ($done !== null) {
-                        $done($value);
-                    }
+                if ($delivered !== null) {
+                    $delivered($value->batch);
+                }
+
+                $yielded = true;
+
+                yield $value->batch;
+
+                // A break or an exception of the reader never gets here.
+                if ($done !== null) {
+                    $done($value);
                 }
             }
         } finally {
@@ -202,7 +208,7 @@ final class Buffer
      * The value stays there when the wait is cancelled after it has arrived.
      *
      * @param ?int $untilNs the end of the wait as {@see nowNs()}, null for no end
-     * @return list<T> the kept value, or no value when the wait has ended or the buffer is closed
+     * @return list<Delivery|PartitionFailure> the kept value, or no value when the wait has ended or the buffer is closed
      */
     private function take(?int $untilNs = null): array
     {
@@ -234,7 +240,7 @@ final class Buffer
     /**
      * Moves a value that is in the buffer now to {@see $kept}, without a wait, unless a value is kept already.
      *
-     * @return list<T> the kept value, or no value when the buffer has none now
+     * @return list<Delivery|PartitionFailure> the kept value, or no value when the buffer has none now
      */
     private function takeReady(): array
     {

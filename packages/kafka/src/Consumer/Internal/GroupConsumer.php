@@ -15,6 +15,7 @@ use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
+use Thesis\Kafka\TopicPartition;
 use Time\Duration;
 use function Thesis\Async\async;
 use function Thesis\Async\delay;
@@ -69,9 +70,6 @@ final class GroupConsumer implements Consumer
 
     private GroupConsumer\ConsumerState $state = GroupConsumer\ConsumerState::Idle;
 
-    /**
-     * @var Buffer<GroupConsumer\Delivery>
-     */
     private readonly Buffer $buffer;
 
     /**
@@ -111,7 +109,28 @@ final class GroupConsumer implements Consumer
             }
         }
 
-        return $this->buffer->read($mode, $this->accept(...), $this->committer->processed(...));
+        return $this->buffer->read($mode, $this->committer->delivered(...), $this->committer->processed(...));
+    }
+
+    #[\Override]
+    public function seek(TopicPartition $partition, int $offset): void
+    {
+        if ($this->state === GroupConsumer\ConsumerState::Closed) {
+            throw new Exception\ConsumerClosed();
+        }
+
+        $this->consumer->seek($partition, $offset);
+        $this->committer->forgetDelivery($partition);
+    }
+
+    #[\Override]
+    public function offsetForTime(TopicPartition $partition, \DateTimeImmutable $timestamp): ?int
+    {
+        if ($this->state === GroupConsumer\ConsumerState::Closed) {
+            throw new Exception\ConsumerClosed();
+        }
+
+        return $this->consumer->offsetForTime($partition, $timestamp);
     }
 
     #[\Override]
@@ -338,21 +357,6 @@ final class GroupConsumer implements Consumer
             // @infection-ignore-all
             $this->logger->warning('leave group failed', ['exception' => $e]);
         }
-    }
-
-    /**
-     * @return ?non-empty-list<Consumer\Record>
-     */
-    private function accept(GroupConsumer\Delivery $delivery): ?array
-    {
-        // The generation of this batch has ended: drop it.
-        if (!$delivery->session->isLive) {
-            return null;
-        }
-
-        $this->committer->delivered($delivery->records);
-
-        return $delivery->records;
     }
 
     /**

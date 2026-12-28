@@ -16,6 +16,7 @@ use Thesis\Kafka\Exception\UnsupportedMessageFormat;
 use Thesis\Kafka\Internal\Protocol\Record;
 use Thesis\Kafka\Protocol\Reader;
 use Thesis\Kafka\RecordHeader;
+use Thesis\Kafka\TopicPartition;
 
 /**
  * @internal
@@ -35,7 +36,7 @@ final readonly class RecordBatch
      * @param non-empty-string $blob
      * @param non-empty-string $topic
      * @param non-negative-int $partition
-     * @return list<Records>
+     * @return \Generator<int, Records>
      * @throws CorruptRecordBatch a batch's CRC didn't match
      * @throws UnsupportedMessageFormat a batch used magic other than 2
      * @throws UnsupportedCodec a batch's codec has no decompressor
@@ -47,9 +48,8 @@ final readonly class RecordBatch
         string $blob,
         string $topic,
         int $partition,
-    ): array {
+    ): \Generator {
         $reader = new Reader($blob);
-        $records = [];
 
         // Walk batch by batch. Each batch announces its own length, so
         // we know exactly how many bytes it occupies before reading it.
@@ -59,8 +59,11 @@ final readonly class RecordBatch
             // therefore firstOffset(8) + lengthField(4) + length bytes.
             $length = $reader->peekInt32(8);
 
-            /** @var positive-int */
             $batchSize = 8 + 4 + $length;
+
+            if ($batchSize < Record::HEADER_SIZE) {
+                throw new CorruptRecordBatch("Invalid batch length {$length}.");
+            }
 
             if ($reader->remaining() < $batchSize) {
                 // Truncated trailing batch — drop it. The broker re-sends
@@ -68,14 +71,12 @@ final readonly class RecordBatch
                 break;
             }
 
-            $records[] = $this->decodeRecords(
+            yield $this->decodeRecords(
                 $reader->read($batchSize),
                 $topic,
                 $partition,
             );
         }
-
-        return $records;
     }
 
     /**
@@ -122,6 +123,11 @@ final readonly class RecordBatch
 
         $attributes = Record\Attributes::fromInt($reader->readInt16());
         $lastOffsetDelta = $reader->readInt32();
+
+        if ($firstOffset < 0 || $lastOffsetDelta < 0 || $firstOffset >= PHP_INT_MAX - $lastOffsetDelta) {
+            throw new CorruptRecordBatch('Invalid batch offsets.');
+        }
+
         $firstTimestamp = $reader->readInt64();
 
         $maxTimestamp = $reader->readInt64();
@@ -149,7 +155,18 @@ final readonly class RecordBatch
             $bytes = $reader->read($reader->remaining());
 
             $decompressor = $this->decompressors->for($attributes->compression);
-            $bytes = $decompressor->decompress($bytes, $this->maxDecompressedBytes);
+
+            try {
+                $bytes = $decompressor->decompress($bytes, $this->maxDecompressedBytes);
+            } catch (DecompressedSizeExceeded $error) {
+                throw new DecompressedSizeExceeded(
+                    codec: $error->codec,
+                    limit: $error->limit,
+                    partition: new TopicPartition($topic, $partition),
+                    firstOffset: $firstOffset,
+                    nextOffset: $records->nextOffset,
+                );
+            }
 
             $reader = new Reader($bytes);
 

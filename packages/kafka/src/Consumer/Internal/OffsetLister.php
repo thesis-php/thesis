@@ -32,6 +32,46 @@ final readonly class OffsetLister
     ) {}
 
     /**
+     * @return ?non-negative-int null if the log has no record at or after the timestamp
+     * @throws Exception
+     */
+    public function offsetForTime(TopicPartition $partition, \DateTimeImmutable $timestamp): ?int
+    {
+        // Kafka timestamps are whole milliseconds. Rounding down could return an earlier record.
+        $seconds = $timestamp->getTimestamp();
+        $milliseconds = intdiv($timestamp->getMicrosecond() + 999, 1000);
+
+        if ($seconds < 0 || $seconds > intdiv(PHP_INT_MAX - $milliseconds, 1000)) {
+            throw new Exception\InvalidConfiguration('Kafka timestamps must fit in non-negative milliseconds.');
+        }
+
+        $timestampMs = $seconds * 1000 + $milliseconds;
+        $metadata = $this->cluster->lookup([$partition->topic]);
+        $leader = self::leader($metadata, $partition);
+        $offsets = $this->listLeader($leader, [$partition], $timestampMs, retryTimeouts: false);
+        $offset = $offsets[$partition];
+
+        return $offset < 0 ? null : $offset;
+    }
+
+    /**
+     * @return non-negative-int
+     * @throws Exception
+     */
+    private static function leader(Cluster\Metadata $metadata, TopicPartition $tp): int
+    {
+        $topic = $metadata->topics[$tp->topic] ?? throw new Exception\UnknownTopic($tp->topic);
+        $leader = $topic->partitions[$tp->partition]->leader
+            ?? throw new Exception\UnknownPartition($tp->topic, $tp->partition);
+
+        if ($leader < 0) {
+            throw new Exception\NoAvailablePartitionLeader($tp->topic, $tp->partition);
+        }
+
+        return $leader;
+    }
+
+    /**
      * Asks the leaders at once. Each request has the request timeout of the client.
      *
      * @param non-empty-list<TopicPartition> $partitions
@@ -49,22 +89,18 @@ final readonly class OffsetLister
         $byLeader = [];
 
         foreach ($partitions as $tp) {
-            $topicMetadata = $metadata->topics[$tp->topic]
-                ?? throw new Exception\UnknownTopic($tp->topic);
-
-            $leader = $topicMetadata->partitions[$tp->partition]->leader ?? -1;
-
-            if ($leader < 0) {
-                throw new Exception\NoAvailablePartitionLeader($tp->topic, $tp->partition);
-            }
-
-            $byLeader[$leader][] = $tp;
+            $byLeader[self::leader($metadata, $tp)][] = $tp;
         }
 
         $requests = [];
 
         foreach ($byLeader as $leaderId => $leaderPartitions) {
-            $requests[$leaderId] = fn() => $this->listLeader($leaderId, $leaderPartitions, $retryTimeouts);
+            $requests[$leaderId] = fn() => $this->listLeader(
+                leaderId: $leaderId,
+                partitions: $leaderPartitions,
+                timestamp: $this->config->autoOffsetReset->value,
+                retryTimeouts: $retryTimeouts,
+            );
         }
 
         // The first failure cancels the requests to the other leaders.
@@ -75,7 +111,13 @@ final readonly class OffsetLister
 
         foreach ($perLeader as $leaderResult) {
             foreach ($leaderResult as $tp) {
-                $result[$tp] = $leaderResult[$tp];
+                $offset = $leaderResult[$tp];
+
+                if ($offset < 0) {
+                    throw new Exception\UnexpectedValue("ListOffsets returned offset {$offset} for {$tp}.");
+                }
+
+                $result[$tp] = $offset;
             }
         }
 
@@ -85,11 +127,15 @@ final readonly class OffsetLister
     /**
      * @param non-negative-int $leaderId
      * @param non-empty-list<TopicPartition> $partitions
-     * @return TopicPartition\Map<non-negative-int>
+     * @return TopicPartition\Map<int<-1, max>>
      * @throws Exception
      */
-    private function listLeader(int $leaderId, array $partitions, bool $retryTimeouts): TopicPartition\Map
-    {
+    private function listLeader(
+        int $leaderId,
+        array $partitions,
+        int $timestamp,
+        bool $retryTimeouts,
+    ): TopicPartition\Map {
         /** @var array<non-empty-string, list<Generated\ListOffsetsRequest\ListOffsetsTopic\ListOffsetsPartition>> */
         $partitionsByTopic = [];
 
@@ -97,7 +143,7 @@ final readonly class OffsetLister
             $partitionsByTopic[$tp->topic][] = new Generated\ListOffsetsRequest\ListOffsetsTopic\ListOffsetsPartition(
                 partitionIndex: $tp->partition,
                 currentLeaderEpoch: -1,
-                timestamp: $this->config->autoOffsetReset->value,
+                timestamp: $timestamp,
             );
         }
 
@@ -124,7 +170,7 @@ final readonly class OffsetLister
 
     /**
      * @param non-empty-list<TopicPartition> $partitions
-     * @return TopicPartition\Map<non-negative-int>
+     * @return TopicPartition\Map<int<-1, max>>
      * @throws Exception\ProtocolError
      * @throws Exception\UnexpectedValue
      */
@@ -136,7 +182,7 @@ final readonly class OffsetLister
             throw new Exception\ProtocolError($errors);
         }
 
-        /** @var TopicPartition\Map<non-negative-int> */
+        /** @var TopicPartition\Map<int<-1, max>> */
         $result = new TopicPartition\Map();
 
         foreach ($response->topics as $topicResponse) {
@@ -145,7 +191,7 @@ final readonly class OffsetLister
                 $partition = $partitionResponse->partitionIndex;
                 $offset = $partitionResponse->offset;
 
-                if ($topic === '' || $partition < 0 || $offset < 0) {
+                if ($topic === '' || $partition < 0 || $offset < -1) {
                     throw new Exception\UnexpectedValue("ListOffsets returned offset {$offset} for {$topic}/{$partition}.");
                 }
 
