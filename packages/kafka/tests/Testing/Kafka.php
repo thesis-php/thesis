@@ -1142,6 +1142,7 @@ final readonly class Kafka
             seeds: $seeds === [] ? $this->config->seeds : $seeds,
             connectTimeout: $connectTimeout,
             requestTimeout: $requestTimeout,
+            tls: $this->config->tls,
             sasl: $this->config->sasl,
             preloadTopics: $preloadTopics,
             metadataMaxAge: $metadataMaxAge,

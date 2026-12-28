@@ -11,6 +11,7 @@ use Thesis\Async\TimedOut;
 use Thesis\Kafka\Client;
 use Thesis\Kafka\Config;
 use Thesis\Kafka\Config\SASLConfig;
+use Thesis\Net\ClientTls;
 use Time\Duration;
 use function Thesis\Async\async;
 use function Thesis\Async\shield;
@@ -33,10 +34,16 @@ final readonly class Setup
     public function __construct(
         private array $seeds,
         private ?SASLConfig $sasl = null,
+        private ?ClientTls $tls = null,
         ?Duration $timeout = null,
         private LoggerInterface $logger = new NullLogger(),
     ) {
         $this->timeout = $timeout ?? sec(60);
+    }
+
+    public function tls(ClientTls $tls): self
+    {
+        return clone($this, ['tls' => $tls]);
     }
 
     public function sasl(SASLConfig $sasl): self
@@ -77,7 +84,7 @@ final readonly class Setup
     public function test(\Closure $scenario): void
     {
         $timeout = $this->timeout;
-        $config = new Config(seeds: $this->seeds, sasl: $this->sasl);
+        $config = new Config(seeds: $this->seeds, tls: $this->tls, sasl: $this->sasl);
         $logger = $this->logger;
 
         async(static function (Group $group) use ($scenario, $timeout, $config, $logger): void {

@@ -178,6 +178,9 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 - TLS is `Thesis\Net\ClientTls` in `Config::$tls`. The `Config\TLSConfig` of the older package is gone.
 - The tests are integration tests against the brokers of `compose.yaml`: no mocks of the broker, the connection
   or the cluster. A test goes through the public API (`Client`, `Producer`, `Consumer`).
+- `kafka-plain-standalone` serves TLS on 9094 and SASL PLAIN over TLS on 9095. At startup it generates a
+  self-signed certificate for its advertised name. Only the public certificate reaches PHP through the
+  read-only volume. Trust it with `ClientTls::$caFile` so the tests still check the broker name.
 - The kit (`Testing\Setup::test()`) runs a scenario in a task of its own `async()` group. The clients, proxies
   and broken peers of the kit run their daemons in that group, and the cleanup runs in the body of the group
   after the scenario's task has ended. Trap: a task cancelled by the scenario's time limit cannot start

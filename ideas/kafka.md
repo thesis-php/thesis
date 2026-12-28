@@ -34,8 +34,6 @@ For exactly-once processing, implement the following steps in order. Each builds
 
 The original journal gave these tasks titles only. Earlier tasks left the following requirements.
 
-- **032 TLS tests.** No test covers TLS. The connection tasks (015) left TLS out. TLS is `Thesis\Net\ClientTls`
-  in `Config::$tls` now, so the tests need a broker with a TLS listener in `compose.yaml`.
 - **033 Broker throttling.** Client quotas and what the client does with the throttle time of a response.
   Test quotas by client ID using `Config::$clientId`.
 - **034 Consumer position and partition selection.** A seek, a search of an offset by a timestamp, the choice of
