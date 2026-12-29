@@ -15,8 +15,6 @@ They identify tasks across the move. The transaction tasks build on each other i
 
 ## Performance
 
-- [026 Write and read performance](#026-write-and-read-performance) covers repeated encoding, per-record work,
-  batch copies and small socket reads.
 - [027 One Produce request per broker](#027-one-produce-request-per-broker) would batch partitions on the same
   broker into a single request per linger interval.
 
@@ -119,53 +117,9 @@ Decide again: how this fits the monorepo, where `make infect` is shared by all p
 another threshold. Out of scope then: consumer groups that tests leave on the brokers, the heap size and other
 broker settings in `compose.yaml`.
 
-## Performance investigation
+## 027 One Produce request per broker
 
-The old journal recorded only audit findings for tasks 026 and 027.
-The design is still open. A change justified by speed needs a benchmark
-(`agents/benchmarks.md`).
-
-The findings were read from the code of the older repository and not measured. The producer, the consumer and
-the connection were rewritten since, so check each finding against the current code first.
-
-What the older repository did measure, as a scale for the rest: a varint read that copied the rest of the buffer
-made decoding quadratic. `Record::decode` on records of about 120 bytes took 0.009 s for 1,000 records, 0.28 s
-for 10,000 and 17.75 s for 40,000 (4.85 MB). A consumer needed about 9 s for 40,000 records in one batch while
-`Records::add()` rebuilt its array for every record, and 0.13 s after the fix. Both are fixed.
-
-### 026 Write and read performance
-
-The producer:
-
-- **A batch is encoded again on every attempt.** In the older code `BatchProducer` built the Produce request,
-  with the encoded batch, inside the attempt loop.
-- **Per-record overhead.** `AsyncProducer` built loggers for each record. `recordOverhead()` ran twice for
-  a record. `TopicProducer::flush()` rebuilt its array of futures with a spread: there are no futures now, check
-  what `flush()` collects.
-
-The consumer:
-
-- **Extra copies of each fetched batch.** `Consumer\Internal\Protocol\RecordBatch` reads the batch, peeks at it
-  for the CRC, and reads it again. `Fetcher` runs an `array_filter` on every batch.
-
-The connection:
-
-- **Socket reads use 8192-byte chunks.** A 1 MiB response needs about 128 wake-ups of the reader, and the frame
-  is copied twice (`Connection`, `Connection\ReadBuffer`).
-- **The whole request is copied to add 4 bytes.** The older `Connection\WriteBuffer` built the request and then
-  copied it to put the length in front.
-
-The generator:
-
-- **Known tagged fields are always encoded.** Kafka omits a tagged field that has its default value. The generated
-  code writes it. This is a change of `codegen/` and of every generated class.
-
-The tests:
-
-- `Kafka::consume()` of the test kit (`tests/Testing/Kafka.php`) rebuilds its array of records with a spread on
-  every batch. It is quadratic in the number of batches. Still in the code.
-
-### 027 One Produce request per broker
+Check the old audit against the current producer and benchmark the change (`agents/benchmarks.md`).
 
 In the older code `BatchProducer` always built a Produce request with one topic and one partition. N partitions
 on one broker mean N requests per linger interval. The Java client sends one request per broker with every ready

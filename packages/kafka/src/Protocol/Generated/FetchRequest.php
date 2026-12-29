@@ -117,17 +117,24 @@ final readonly class FetchRequest implements Request
             if (isset($taggedFields[0])) {
                 throw new \UnexpectedValueException('Unknown tag 0 collides with known field ClusterId.');
             }
-            $tagWriter = new Writer();
-            $tagWriter->writeCompactNullableString($this->clusterId);
-            $taggedFields[0] = (string) $tagWriter;
+
+            if ($this->clusterId !== null) {
+                $tagWriter = new Writer();
+                $tagWriter->writeCompactNullableString($this->clusterId);
+                $taggedFields[0] = (string) $tagWriter;
+            }
 
             if ($version >= 15) {
                 if (isset($taggedFields[1])) {
                     throw new \UnexpectedValueException('Unknown tag 1 collides with known field ReplicaState.');
                 }
-                $tagWriter = new Writer();
-                $this->replicaState->encode($tagWriter, $version);
-                $taggedFields[1] = (string) $tagWriter;
+                $tag = $this->replicaState;
+
+                if (\count($tag->unknownTags) !== 0 || $tag->replicaId !== -1 || $tag->replicaEpoch !== -1) {
+                    $tagWriter = new Writer();
+                    $this->replicaState->encode($tagWriter, $version);
+                    $taggedFields[1] = (string) $tagWriter;
+                }
             }
             $writer->writeTaggedFields($taggedFields);
         }

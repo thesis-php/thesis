@@ -510,7 +510,8 @@ final class Connection
                         break;
                     }
 
-                    $this->dispatch(substr($bytes, $offset + 4, $length));
+                    // Keep the length prefix so a single complete frame can reuse the input string.
+                    $this->dispatch(substr($bytes, $offset, 4 + $length));
                     $offset += 4 + $length;
                 }
 
@@ -534,6 +535,7 @@ final class Connection
     private function dispatch(string $frame): void
     {
         $reader = new Reader($frame);
+        $reader->reset(4);
         $correlationId = $reader->readInt32();
         $request = $this->pending[$correlationId] ?? null;
 
@@ -581,8 +583,8 @@ final class Connection
                     return;
                 }
 
-                // Back to the start of the body, right after the correlation id.
-                $reader->reset(4);
+                // Skip the length and correlation id again.
+                $reader->reset(8);
             }
         }
     }
@@ -596,6 +598,7 @@ final class Connection
     {
         $apiKey = $request->apiKey();
         $payload = new Writer();
+        $payload->writeInt32(0);
 
         new Generated\RequestHeader(
             requestApiKey: $apiKey->value,
@@ -606,7 +609,16 @@ final class Connection
 
         $request->encode($payload, $version);
 
-        return pack('N', \count($payload)) . $payload;
+        // Drop the writer's reference before filling in the length so PHP can update the string in place.
+        $frame = (string) $payload;
+        unset($payload);
+        $length = pack('N', \strlen($frame) - 4);
+
+        for ($i = 0; $i < 4; ++$i) {
+            $frame[$i] = $length[$i];
+        }
+
+        return $frame;
     }
 
     /**

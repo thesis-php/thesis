@@ -37,7 +37,7 @@ final readonly class RecordBatch
      * @param non-empty-string $topic
      * @param non-negative-int $partition
      * @return \Generator<int, Records>
-     * @throws CorruptRecordBatch a batch's CRC didn't match
+     * @throws CorruptRecordBatch a batch has an invalid length, checksum or offset
      * @throws UnsupportedMessageFormat a batch used magic other than 2
      * @throws UnsupportedCodec a batch's codec has no decompressor
      * @throws UnexpectedEof
@@ -54,32 +54,26 @@ final readonly class RecordBatch
         // Walk batch by batch. Each batch announces its own length, so
         // we know exactly how many bytes it occupies before reading it.
         while ($reader->remaining() >= Record::HEADER_SIZE) {
-            // The length field sits right after the 8-byte firstOffset
-            // and covers everything after itself. The whole batch is
-            // therefore firstOffset(8) + lengthField(4) + length bytes.
-            $length = $reader->peekInt32(8);
+            $firstOffset = $reader->readInt64();
+            $length = $reader->readInt32();
 
-            $batchSize = 8 + 4 + $length;
-
-            if ($batchSize < Record::HEADER_SIZE) {
+            // The length excludes the first offset and the length field itself.
+            if ($length < Record::HEADER_SIZE - 8 - 4) {
                 throw new CorruptRecordBatch("Invalid batch length {$length}.");
             }
 
-            if ($reader->remaining() < $batchSize) {
+            if ($reader->remaining() < $length) {
                 // Truncated trailing batch — drop it. The broker re-sends
                 // this batch whole when we next fetch from its offset.
                 break;
             }
 
-            yield $this->decodeRecords(
-                $reader->read($batchSize),
-                $topic,
-                $partition,
-            );
+            yield $this->decodeRecords($reader, $firstOffset, $length, $topic, $partition);
         }
     }
 
     /**
+     * @param int<49, max> $length
      * @param non-empty-string $topic
      * @param non-negative-int $partition
      * @throws CorruptRecordBatch
@@ -90,14 +84,12 @@ final readonly class RecordBatch
      * @throws DecompressedSizeExceeded
      */
     private function decodeRecords(
-        string $bytes,
+        Reader $reader,
+        int $firstOffset,
+        int $length,
         string $topic,
         int $partition,
     ): Records {
-        $reader = new Reader($bytes);
-
-        $firstOffset = $reader->readInt64();
-        $length = $reader->readInt32();
         $partitionLeaderEpoch = $reader->readInt32();
 
         $magic = $reader->readInt8();
@@ -108,12 +100,9 @@ final readonly class RecordBatch
 
         $expectedCrc = $reader->readInt32();
 
-        $remaining = $reader->remaining();
-        \assert($remaining > 0);
-
-        // The CRC covers every byte after the crc field itself. Verify
-        // before trusting attributes, counts, or payload.
-        $crcPayload = $reader->peek($remaining);
+        // The length includes the leader epoch, magic and checksum. Only the bytes after those
+        // fields belong to the CRC. Bound the reader to that payload before decoding any records.
+        $crcPayload = $reader->read($length - 4 - 1 - 4);
 
         $actualCrc = $this->crc32c->compute($crcPayload);
 
@@ -121,6 +110,7 @@ final readonly class RecordBatch
             throw new CorruptRecordBatch("Batch crc32 mismatch: expected {$expectedCrc}, got {$actualCrc}.");
         }
 
+        $reader = new Reader($crcPayload);
         $attributes = Record\Attributes::fromInt($reader->readInt16());
         $lastOffsetDelta = $reader->readInt32();
 
@@ -152,31 +142,34 @@ final readonly class RecordBatch
         );
 
         if (!$attributes->isControlBatch && $recordCount > 0) {
-            $bytes = $reader->read($reader->remaining());
+            if ($attributes->compression !== Compressor\Codec::None || $this->maxDecompressedBytes !== null) {
+                $bytes = $reader->read($reader->remaining());
+                $decompressor = $this->decompressors->for($attributes->compression);
 
-            $decompressor = $this->decompressors->for($attributes->compression);
-
-            try {
-                $bytes = $decompressor->decompress($bytes, $this->maxDecompressedBytes);
-            } catch (DecompressedSizeExceeded $error) {
-                throw new DecompressedSizeExceeded(
-                    codec: $error->codec,
-                    limit: $error->limit,
-                    partition: new TopicPartition($topic, $partition),
-                    firstOffset: $firstOffset,
-                    nextOffset: $records->nextOffset,
-                );
+                try {
+                    $reader = new Reader($decompressor->decompress($bytes, $this->maxDecompressedBytes));
+                } catch (DecompressedSizeExceeded $error) {
+                    throw new DecompressedSizeExceeded(
+                        codec: $error->codec,
+                        limit: $error->limit,
+                        partition: new TopicPartition($topic, $partition),
+                        firstOffset: $firstOffset,
+                        nextOffset: $records->nextOffset,
+                    );
+                }
             }
-
-            $reader = new Reader($bytes);
 
             for ($i = 0; $i < $recordCount; ++$i) {
                 $record = Record::decode($reader);
 
+                if ($record->offsetDelta < 0 || $record->offsetDelta > $lastOffsetDelta) {
+                    throw new CorruptRecordBatch('Record offset outside the batch.');
+                }
+
                 $records->add(new Consumer\Record(
                     topic: $records->topic,
                     partition: $records->partition,
-                    offset: max($records->firstOffset + $record->offsetDelta, 0),
+                    offset: $firstOffset + $record->offsetDelta,
                     key: $record->key,
                     value: $record->value,
                     headers: array_map(

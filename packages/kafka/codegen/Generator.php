@@ -1121,6 +1121,15 @@ final readonly class Generator
             foreach ($taggedFields as $field) {
                 \assert($field->tag !== null);
 
+                $writeTag = [
+                    Ast::assign(Ast::var('tagWriter'), Ast::new('Writer')),
+                    ...$this->emitField($field, $field->taggedVersions, $flex, Ast::var('tagWriter')),
+                    Ast::assign(
+                        Ast::arrayGet(Ast::var('taggedFields'), Ast::int($field->tag)),
+                        Ast::castString(Ast::var('tagWriter')),
+                    ),
+                ];
+
                 $fieldTaggedStmts = [
                     Ast::if(
                         Ast::isset(Ast::arrayGet(Ast::var('taggedFields'), Ast::int($field->tag))),
@@ -1136,13 +1145,16 @@ final readonly class Generator
                             ),
                         ),
                     ),
-                    Ast::assign(Ast::var('tagWriter'), Ast::new('Writer')),
-                    ...$this->emitField($field, $field->taggedVersions, $flex, Ast::var('tagWriter')),
-                    Ast::assign(
-                        Ast::arrayGet(Ast::var('taggedFields'), Ast::int($field->tag)),
-                        Ast::castString(Ast::var('tagWriter')),
-                    ),
                 ];
+
+                $value = Ast::prop(Ast::this(), self::camelCase($field->name));
+
+                if (self::isStruct($field->type)) {
+                    $fieldTaggedStmts[] = Ast::assign(Ast::var('tag'), $value);
+                    $value = Ast::var('tag');
+                }
+
+                $fieldTaggedStmts[] = Ast::if($this->differsFromDefault($field, $value), ...$writeTag);
 
                 if ($field->taggedVersions->covers($flex)) {
                     $taggedStmts = [
@@ -1801,6 +1813,30 @@ final readonly class Generator
                 ),
             ),
         };
+    }
+
+    private function differsFromDefault(Schema\Field $field, Expr $value): Expr
+    {
+        if (self::isStruct($field->type) && $field->fields !== []) {
+            // A struct with only unknown tags still carries data from a newer broker.
+            $condition = new Expr\BinaryOp\NotIdentical(
+                Ast::funcCall('\count', Ast::prop($value, 'unknownTags')),
+                Ast::int(0),
+            );
+
+            foreach ($field->fields as $child) {
+                $property = Ast::prop($value, self::camelCase($child->name));
+                $condition = new Expr\BinaryOp\BooleanOr($condition, $this->differsFromDefault($child, $property));
+            }
+
+            return $condition;
+        }
+
+        if ($field->type === 'uuid' && $field->default === null && $field->nullableVersions->isNone()) {
+            return new Expr\BinaryOp\NotIdentical(Ast::call($value, 'toString'), Ast::classConst('Uuid', 'NIL'));
+        }
+
+        return new Expr\BinaryOp\NotIdentical($value, $this->defaultValueFor($field));
     }
 
     private static function schemaDefaultValue(Schema\Field $field): Expr

@@ -54,9 +54,12 @@ final readonly class FetchSnapshotRequest implements Request
         if (isset($taggedFields[0])) {
             throw new \UnexpectedValueException('Unknown tag 0 collides with known field ClusterId.');
         }
-        $tagWriter = new Writer();
-        $tagWriter->writeCompactNullableString($this->clusterId);
-        $taggedFields[0] = (string) $tagWriter;
+
+        if ($this->clusterId !== null) {
+            $tagWriter = new Writer();
+            $tagWriter->writeCompactNullableString($this->clusterId);
+            $taggedFields[0] = (string) $tagWriter;
+        }
         $writer->writeTaggedFields($taggedFields);
     }
 }

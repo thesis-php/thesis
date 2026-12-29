@@ -335,17 +335,17 @@ final class Fetcher
             // it — otherwise the next fetch returns the same batch again.
             $cursor->offset = max($position, $records->nextOffset);
 
-            if ($records->records === []) {
-                continue; // control batch — nothing to hand to the consumer
+            $wanted = $records->records;
+
+            if ($records->firstOffset < $position) {
+                $wanted = array_values(array_filter(
+                    $wanted,
+                    static fn(Consumer\Record $record) => $record->offset >= $position,
+                ));
             }
 
-            $wanted = array_values(array_filter(
-                $records->records,
-                static fn(Consumer\Record $record) => $record->offset >= $position,
-            ));
-
             if ($wanted === []) {
-                continue; // the whole batch precedes the requested offset
+                continue; // control batch or entirely before the requested offset
             }
 
             // Backpressure: if the buffer is full this blocks until the

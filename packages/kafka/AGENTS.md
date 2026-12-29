@@ -81,6 +81,8 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Idempotent producer
 
+- Encode a released batch once, after reserving its sequence. Rebuild the request on retry because the
+  leader and topic ID may change. Reuse the batch bytes so a retry never recompresses the records.
 - Advance the partition sequence modulo 2^31, including when a batch crosses zero. Kafka 3.9 accepts a
   nonzero first sequence on a fresh partition. Write a record first when testing a sequence gap.
 - After a permanent failure, raise the epoch only if the failed batch still has the current producer ID
@@ -136,6 +138,14 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Protocol
 
+- Keep the frame length in the response buffer. A full-range substring shares its storage with the input.
+  The correlation ID starts at byte 4 and the response body of ApiVersions at byte 8, also on fallback.
+- Read the CRC payload once and decode from that bounded buffer. A malformed record must never consume
+  bytes of the next batch. Keep record batch encoding and decoding linear (`make bench P=kafka`).
+- Validate each offset delta against the batch bounds. The fetcher skips filtering when the batch starts
+  at or after the requested position, so it relies on no record preceding the first offset.
+- Omit known tags at their schema defaults. A nested struct with unknown tags still needs encoding.
+  Check tag collisions even when the known value will be omitted.
 - For `LogAppendTime`, use the batch's `maxTimestamp` for every record. The broker leaves the producer's
   timestamp deltas in place. Only `CreateTime` uses them.
 - `Protocol\Errors::for()` keeps top-level errors alongside nested errors. Give responses a dedicated

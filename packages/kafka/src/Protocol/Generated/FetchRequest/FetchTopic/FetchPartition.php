@@ -70,18 +70,24 @@ final readonly class FetchPartition implements Encodable, Decodable
                 if (isset($taggedFields[0])) {
                     throw new \UnexpectedValueException('Unknown tag 0 collides with known field ReplicaDirectoryId.');
                 }
-                $tagWriter = new Writer();
-                $tagWriter->writeUuid($this->replicaDirectoryId);
-                $taggedFields[0] = (string) $tagWriter;
+
+                if ($this->replicaDirectoryId->toString() !== Uuid::NIL) {
+                    $tagWriter = new Writer();
+                    $tagWriter->writeUuid($this->replicaDirectoryId);
+                    $taggedFields[0] = (string) $tagWriter;
+                }
             }
 
             if ($version >= 18) {
                 if (isset($taggedFields[1])) {
                     throw new \UnexpectedValueException('Unknown tag 1 collides with known field HighWatermark.');
                 }
-                $tagWriter = new Writer();
-                $tagWriter->writeInt64($this->highWatermark);
-                $taggedFields[1] = (string) $tagWriter;
+
+                if ($this->highWatermark !== 9223372036854775807) {
+                    $tagWriter = new Writer();
+                    $tagWriter->writeInt64($this->highWatermark);
+                    $taggedFields[1] = (string) $tagWriter;
+                }
             }
             $writer->writeTaggedFields($taggedFields);
         }

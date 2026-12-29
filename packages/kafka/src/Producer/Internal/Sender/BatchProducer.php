@@ -63,6 +63,7 @@ final readonly class BatchProducer
     public function produce(ReadyBatch $batch): void
     {
         $sequence = null;
+        $encoded = null;
 
         for ($attempt = 1;; ++$attempt) {
             try {
@@ -74,7 +75,9 @@ final readonly class BatchProducer
                     );
                 }
 
-                $failure = $this->send($batch, $sequence, $attempt);
+                // The leader and topic id can change on retry. The sequence and compressed bytes stay the same.
+                $encoded ??= $batch->batch->encode($sequence);
+                $failure = $this->send($batch, $sequence, $encoded, $attempt);
 
                 if ($failure === null) {
                     return;
@@ -151,7 +154,7 @@ final readonly class BatchProducer
      *                        or null when the batch is done
      * @throws \Throwable
      */
-    private function send(ReadyBatch $batch, ?BatchSequence $sequence, int $attempt): ?ProtocolError
+    private function send(ReadyBatch $batch, ?BatchSequence $sequence, string $encoded, int $attempt): ?ProtocolError
     {
         [$leaderId, $topicId] = $this->partitionLeader($batch->topic, $batch->partition);
 
@@ -169,7 +172,7 @@ final readonly class BatchProducer
         // A connection that was silent for the whole attempt is closed, so the next attempt uses a new one.
         try {
             $response = $this->cluster->request(
-                request: $this->createRequest($batch, $sequence, $topicId),
+                request: $this->createRequest($batch, $encoded, $topicId),
                 timeout: $this->attemptTimeout,
                 reply: $this->config->acks === Producer\Acks::None
                     ? Connection\Reply::None
@@ -287,7 +290,7 @@ final readonly class BatchProducer
      */
     private function createRequest(
         ReadyBatch $ready,
-        ?BatchSequence $sequence,
+        string $encoded,
         UuidInterface $topicId,
     ): Generated\ProduceRequest {
         return new Generated\ProduceRequest(
@@ -301,7 +304,7 @@ final readonly class BatchProducer
                     partitionData: [
                         new Generated\ProduceRequest\TopicProduceData\PartitionProduceData(
                             index: $ready->partition,
-                            records: $ready->batch->encode($sequence),
+                            records: $encoded,
                         ),
                     ],
                 ),

@@ -224,6 +224,7 @@
             "Thesis\\Http\\Benchmarks\\": "packages/http-server/benchmarks/",
             "Thesis\\Io\\": "packages/io/tests/",
             "Thesis\\Kafka\\": "packages/kafka/tests/",
+            "Thesis\\Kafka\\Benchmarks\\": "packages/kafka/benchmarks/",
             "Thesis\\Kafka\\Generator\\": "packages/kafka/codegen/",
             "Thesis\\Monorepo\\": "tools/monorepo/src/",
             "Thesis\\Monorepo\\Tests\\": "tools/monorepo/tests/",

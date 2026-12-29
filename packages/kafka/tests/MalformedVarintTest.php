@@ -17,7 +17,7 @@ use function Thesis\Time\sec;
 
 /**
  * The peer answers ApiVersions correctly. The bad varint is the first field
- * of the FindCoordinator response: its tagged fields of the header. So the
+ * of the FindCoordinator response after the length and correlation ID. The
  * error comes from the varint and not from a fallback decode of ApiVersions.
  * A client cannot start on such a peer, so the request goes through the
  * internal cluster of the kit.
@@ -31,7 +31,7 @@ final readonly class MalformedVarintTest
             $peer = $kafka->brokenPeer(PeerFault::CutVarint);
             $cluster = $kafka->cluster(seeds: [$peer->endpoint]);
 
-            Assert::same(self::failure($cluster), [UnexpectedEof::class, 'Varint at offset 4 ends after 1 byte(s)']);
+            Assert::same(self::failure($cluster), [UnexpectedEof::class, 'Varint at offset 8 ends after 1 byte(s)']);
             Assert::same($peer->accepted, 1);
         });
     }
@@ -45,7 +45,7 @@ final readonly class MalformedVarintTest
 
             Assert::same(
                 self::failure($cluster),
-                [UnexpectedValue::class, 'Varint at offset 4 does not fit in 64 bits'],
+                [UnexpectedValue::class, 'Varint at offset 8 does not fit in 64 bits'],
             );
             Assert::same($peer->accepted, 1);
         });

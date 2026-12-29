@@ -232,11 +232,6 @@ final class AsyncProducer implements Producer
             ?? $this->config->defaultTopic
             ?? throw new Exception\InvalidConfiguration('Set a topic on the record or a default topic on the producer.');
 
-        // @infection-ignore-all
-        $logger = $this->logger->with([
-            'topic' => $topic,
-        ]);
-
         try {
             if ($this->config->idempotent) {
                 $this->idempotencyCoordinator->initialize();
@@ -251,7 +246,8 @@ final class AsyncProducer implements Producer
                 metadata: $this->cluster,
                 sender: $this->sender,
                 config: $this->config,
-                logger: $logger,
+                // @infection-ignore-all
+                logger: $this->logger->with(['topic' => $topic]),
             );
 
             return $producer->queue($record);

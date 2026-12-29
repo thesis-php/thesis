@@ -84,7 +84,10 @@ final class RecordBatch implements \Countable
         $this->attributes = new Record\Attributes(compression: $compressor->codec());
     }
 
-    public function append(Producer\Record $record): void
+    /**
+     * @param positive-int $size the estimate used to select this batch
+     */
+    public function append(Producer\Record $record, int $size): void
     {
         /** @var non-negative-int */
         $timestamp = $record->timestamp ?? (int) floor(microtime(true) * 1000);
@@ -93,7 +96,7 @@ final class RecordBatch implements \Countable
         // subsequent record is encoded as a delta of it.
         $this->firstTimestamp ??= $timestamp;
         $this->maxTimestamp = max($this->maxTimestamp, $timestamp);
-        $this->estimatedSize += self::recordOverhead($record);
+        $this->estimatedSize += $size;
 
         $this->records[] = new Record(
             timestampDelta: $timestamp - $this->firstTimestamp,

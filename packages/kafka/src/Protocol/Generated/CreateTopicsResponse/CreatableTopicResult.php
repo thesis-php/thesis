@@ -90,9 +90,12 @@ final readonly class CreatableTopicResult implements Encodable, Decodable
             if (isset($taggedFields[0])) {
                 throw new \UnexpectedValueException('Unknown tag 0 collides with known field TopicConfigErrorCode.');
             }
-            $tagWriter = new Writer();
-            $tagWriter->writeInt16($this->topicConfigErrorCode);
-            $taggedFields[0] = (string) $tagWriter;
+
+            if ($this->topicConfigErrorCode !== 0) {
+                $tagWriter = new Writer();
+                $tagWriter->writeInt16($this->topicConfigErrorCode);
+                $taggedFields[0] = (string) $tagWriter;
+            }
             $writer->writeTaggedFields($taggedFields);
         }
     }

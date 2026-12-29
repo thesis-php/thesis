@@ -100,23 +100,35 @@ final readonly class PartitionData implements Encodable, Decodable
             if (isset($taggedFields[0])) {
                 throw new \UnexpectedValueException('Unknown tag 0 collides with known field DivergingEpoch.');
             }
-            $tagWriter = new Writer();
-            $this->divergingEpoch->encode($tagWriter, $version);
-            $taggedFields[0] = (string) $tagWriter;
+            $tag = $this->divergingEpoch;
+
+            if (\count($tag->unknownTags) !== 0 || $tag->epoch !== -1 || $tag->endOffset !== -1) {
+                $tagWriter = new Writer();
+                $this->divergingEpoch->encode($tagWriter, $version);
+                $taggedFields[0] = (string) $tagWriter;
+            }
 
             if (isset($taggedFields[1])) {
                 throw new \UnexpectedValueException('Unknown tag 1 collides with known field CurrentLeader.');
             }
-            $tagWriter = new Writer();
-            $this->currentLeader->encode($tagWriter, $version);
-            $taggedFields[1] = (string) $tagWriter;
+            $tag = $this->currentLeader;
+
+            if (\count($tag->unknownTags) !== 0 || $tag->leaderId !== -1 || $tag->leaderEpoch !== -1) {
+                $tagWriter = new Writer();
+                $this->currentLeader->encode($tagWriter, $version);
+                $taggedFields[1] = (string) $tagWriter;
+            }
 
             if (isset($taggedFields[2])) {
                 throw new \UnexpectedValueException('Unknown tag 2 collides with known field SnapshotId.');
             }
-            $tagWriter = new Writer();
-            $this->snapshotId->encode($tagWriter, $version);
-            $taggedFields[2] = (string) $tagWriter;
+            $tag = $this->snapshotId;
+
+            if (\count($tag->unknownTags) !== 0 || $tag->endOffset !== -1 || $tag->epoch !== -1) {
+                $tagWriter = new Writer();
+                $this->snapshotId->encode($tagWriter, $version);
+                $taggedFields[2] = (string) $tagWriter;
+            }
             $writer->writeTaggedFields($taggedFields);
         }
     }

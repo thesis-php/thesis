@@ -86,9 +86,13 @@ final readonly class PartitionProduceResponse implements Encodable, Decodable
                 if (isset($taggedFields[0])) {
                     throw new \UnexpectedValueException('Unknown tag 0 collides with known field CurrentLeader.');
                 }
-                $tagWriter = new Writer();
-                $this->currentLeader->encode($tagWriter, $version);
-                $taggedFields[0] = (string) $tagWriter;
+                $tag = $this->currentLeader;
+
+                if (\count($tag->unknownTags) !== 0 || $tag->leaderId !== -1 || $tag->leaderEpoch !== -1) {
+                    $tagWriter = new Writer();
+                    $this->currentLeader->encode($tagWriter, $version);
+                    $taggedFields[0] = (string) $tagWriter;
+                }
             }
             $writer->writeTaggedFields($taggedFields);
         }

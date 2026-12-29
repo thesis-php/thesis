@@ -42,7 +42,17 @@ final readonly class ProducerCloseTest
             ->timeout(sec(20))
             ->test(static function (Kafka $kafka, Group $tasks) use ($log): void {
                 $topic = $kafka->topic();
-                [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(produceAttempts: 3));
+                $crc = new class implements Crc32 {
+                    public int $calls = 0;
+
+                    public function compute(string $data): int
+                    {
+                        ++$this->calls;
+
+                        return new Crc32\Native()->compute($data);
+                    }
+                };
+                [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(produceAttempts: 3, crc32: $crc));
 
                 Assert::same($producer->produceSync(new Record(value: 'first', topic: $topic))->offset, 0);
 
@@ -66,6 +76,7 @@ final readonly class ProducerCloseTest
                 $produced = $kafka->await($result);
                 Assert::same([$produced->topic, $produced->partition, $produced->offset], [$topic, 0, 1]);
                 Assert::same($log->attempts(), [1, 1, 2]);
+                Assert::same($crc->calls, 2);
             })
         ;
     }

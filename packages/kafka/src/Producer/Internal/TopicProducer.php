@@ -81,6 +81,7 @@ final class TopicProducer
         $topicMetadata = $this->metadata->topic($this->topic);
         $partitions = $topicMetadata->partitions();
         $partition = $record->partition ?? $this->partitioner->partition($record, $partitions);
+        $size = Protocol\RecordBatch::recordOverhead($record);
 
         while (true) {
             // The producer can close while this call waits.
@@ -100,7 +101,7 @@ final class TopicProducer
             // So the call always takes the batch that is open now.
             $open = $this->open[$partition] ?? $this->openNew($partition, $partitions);
 
-            if (!$this->batchReady($open, $record)) {
+            if (\count($open) === 0 || $open->batch->estimatedSize() + $size < $this->config->batchSize) {
                 break;
             }
 
@@ -111,7 +112,7 @@ final class TopicProducer
             $this->taken[$partition] = $this->release($open, ContextLogger\ReleaseReasonContextKey::Size);
         }
 
-        $open->batch->append($record);
+        $open->batch->append($record, $size);
         /** @var Deferred<Producer\Produced> */
         $result = new Deferred();
         $open->records[] = $result;
@@ -270,16 +271,5 @@ final class TopicProducer
         if ($this->state === TopicProducer\State::Dead) {
             throw new Exception\ProducerClosed();
         }
-    }
-
-    private function batchReady(OpenBatch $open, Producer\Record $record): bool
-    {
-        if (\count($open) === 0) {
-            return false;
-        }
-
-        $expectedSize = $open->batch->estimatedSize() + Protocol\RecordBatch::recordOverhead($record);
-
-        return $expectedSize >= $this->config->batchSize;
     }
 }

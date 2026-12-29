@@ -218,6 +218,7 @@ The rest is for the network.
 When a broker does not answer in this time, the attempt fails like a lost connection. A connection that was
 silent for the whole time is closed, and the next attempt uses a new one. The producer makes at most
 `produceAttempts` attempts. When the last one gets no answer, the records fail with `Exception\ProduceTimedOut`.
+The producer compresses each batch once and reuses the same bytes on every retry.
 
 Without `idempotent: true`, a retry can write the batch twice: the broker can get the first attempt
 while only the answer is lost.

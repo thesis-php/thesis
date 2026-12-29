@@ -109,7 +109,8 @@ final readonly class ThrottlingTest
     {
         // Exceed the default ten one-second quota windows in one request.
         $batch = new RecordBatch(Compressor\None::Compressor);
-        $batch->append(new Producer\Record(str_repeat('x', 12_000)));
+        $record = new Producer\Record(str_repeat('x', 12_000));
+        $batch->append($record, RecordBatch::recordOverhead($record));
 
         return new ProduceRequest(
             transactionalId: null,

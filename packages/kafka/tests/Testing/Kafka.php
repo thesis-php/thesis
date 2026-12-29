@@ -922,7 +922,7 @@ final readonly class Kafka
             $group->daemon(static function () use ($consumer, $count, $done, $cancelling, &$records): void {
                 try {
                     foreach ($consumer->consume() as $batch) {
-                        $records = [...$records, ...$batch];
+                        array_push($records, ...$batch);
 
                         if (\count($records) >= $count && !$done->isDone) {
                             $done->complete(true);

@@ -47,9 +47,12 @@ final readonly class PartitionSnapshot implements Encodable, Decodable
             if (isset($taggedFields[0])) {
                 throw new \UnexpectedValueException('Unknown tag 0 collides with known field ReplicaDirectoryId.');
             }
-            $tagWriter = new Writer();
-            $tagWriter->writeUuid($this->replicaDirectoryId);
-            $taggedFields[0] = (string) $tagWriter;
+
+            if ($this->replicaDirectoryId->toString() !== Uuid::NIL) {
+                $tagWriter = new Writer();
+                $tagWriter->writeUuid($this->replicaDirectoryId);
+                $taggedFields[0] = (string) $tagWriter;
+            }
         }
         $writer->writeTaggedFields($taggedFields);
     }

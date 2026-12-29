@@ -57,13 +57,16 @@ final readonly class BrokerHeartbeatRequest implements Request
             if (isset($taggedFields[0])) {
                 throw new \UnexpectedValueException('Unknown tag 0 collides with known field OfflineLogDirs.');
             }
-            $tagWriter = new Writer();
-            $tagWriter->writeCompactArrayLength(\count($this->offlineLogDirs));
 
-            foreach ($this->offlineLogDirs as $item) {
-                $tagWriter->writeUuid($item);
+            if ($this->offlineLogDirs !== []) {
+                $tagWriter = new Writer();
+                $tagWriter->writeCompactArrayLength(\count($this->offlineLogDirs));
+
+                foreach ($this->offlineLogDirs as $item) {
+                    $tagWriter->writeUuid($item);
+                }
+                $taggedFields[0] = (string) $tagWriter;
             }
-            $taggedFields[0] = (string) $tagWriter;
         }
         $writer->writeTaggedFields($taggedFields);
     }
