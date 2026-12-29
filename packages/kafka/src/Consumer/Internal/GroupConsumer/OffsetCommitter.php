@@ -34,11 +34,21 @@ final class OffsetCommitter
     private ?Membership $membership = null;
 
     /**
-     * The partitions of the current generation.
+     * The local assignment in which we acquired each partition. Keep it across
+     * rebalances until the partition leaves the assignment.
      *
-     * @var TopicPartition\Map<true>
+     * @var TopicPartition\Map<int>
      */
     private TopicPartition\Map $owned;
+
+    private int $assignment = 0;
+
+    /**
+     * Remember the ownership at delivery without keeping the user's records alive.
+     *
+     * @var \WeakMap<Consumer\Record, int>
+     */
+    private readonly \WeakMap $ownership;
 
     /**
      * @var TopicPartition\Map<EpochOffset>
@@ -68,6 +78,7 @@ final class OffsetCommitter
         private readonly Consumer\GroupConfig $group,
     ) {
         $this->owned = new TopicPartition\Map();
+        $this->ownership = new \WeakMap();
         $this->delivered = new TopicPartition\Map();
         $this->processed = new TopicPartition\Map();
         $this->committed = new TopicPartition\Map();
@@ -80,11 +91,13 @@ final class OffsetCommitter
      */
     public function assign(Membership $membership): void
     {
-        /** @var TopicPartition\Map<true> */
+        ++$this->assignment;
+
+        /** @var TopicPartition\Map<int> */
         $owned = new TopicPartition\Map();
 
         foreach ($membership->assignments as $tp) {
-            $owned[$tp] = true;
+            $owned[$tp] = $this->owned[$tp] ?? $this->assignment;
         }
 
         $this->membership = $membership;
@@ -112,8 +125,10 @@ final class OffsetCommitter
      */
     public function delivered(array $batch): void
     {
-        foreach (self::offsets($batch)->iter() as $tp => $offset) {
-            self::advance($this->delivered, $tp, $offset);
+        foreach ($batch as $record) {
+            $tp = $record->tp();
+            $this->ownership[$record] = $this->owned[$tp];
+            self::advance($this->delivered, $tp, new EpochOffset($record->leaderEpoch, $record->offset + 1));
         }
     }
 
@@ -147,22 +162,25 @@ final class OffsetCommitter
      */
     public function commitRecords(array $records): void
     {
-        $offsets = self::offsets($records);
-
-        $this->commit(function () use ($offsets): TopicPartition\Map {
+        $this->commit(function () use ($records): TopicPartition\Map {
             $lost = [];
 
-            foreach ($offsets as $tp) {
-                if (!isset($this->owned[$tp])) {
-                    $lost[] = $tp;
+            // Check every record after waiting for the commit lock. A newer
+            // record of the same partition must not hide a stale one.
+            foreach ($records as $record) {
+                $tp = $record->tp();
+                $owner = $this->owned[$tp] ?? null;
+
+                if ($owner === null || ($this->ownership[$record] ?? $owner) !== $owner) {
+                    $lost[$tp->key()] = $tp;
                 }
             }
 
             if ($lost !== []) {
-                throw new Exception\CommitRejected($lost);
+                throw new Exception\CommitRejected(array_values($lost));
             }
 
-            return $offsets;
+            return self::offsets($records);
         });
     }
 

@@ -102,6 +102,12 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
 
 ### Consumer groups
 
+- Track continuous ownership for explicit commits. A member can regain a partition after another member
+  advanced its offset. Reject the old records even then, but keep records of retained partitions valid.
+  Check every record after taking the commit lock, before grouping by partition. Use weak keys so tracking
+  does not keep records alive.
+- Wait for each periodic autocommit before starting the next interval. Spawning a task per tick would
+  queue commits behind a slow coordinator.
 - In rebalance tests, a member that must read after joining needs data in every partition it can get.
   Range sorts dynamic members by member ID, so join order does not determine the assignment.
 - Keep the member ID from both `MemberIDRequired` and a successful join. A dynamic member can close

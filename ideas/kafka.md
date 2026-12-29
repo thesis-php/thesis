@@ -119,18 +119,6 @@ Decide again: how this fits the monorepo, where `make infect` is shared by all p
 another threshold. Out of scope then: consumer groups that tests leave on the brokers, the heap size and other
 broker settings in `compose.yaml`.
 
-## Consumer fixes
-
-### Findings without a task
-
-Finished tasks wrote these down and fixed none of them. None was seen on a broker.
-
-- `commitRecords()` with a record of an earlier generation, for a partition that the member lost and owns again,
-  can move the offset back. A `Consumer\Record` does not know its generation.
-- The autocommit timer does not wait for its last commit. Commits run one after another
-  (`OffsetCommitter::commit()`), so each tick of the timer adds one more waiting commit while the coordinator is
-  slow. They end with the consumer or with their own time limits.
-
 ## Performance investigation
 
 The old journal recorded only audit findings for tasks 026 and 027.

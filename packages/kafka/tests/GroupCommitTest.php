@@ -425,7 +425,8 @@ final readonly class GroupCommitTest
 
             // The first member reads offset 0 of both partitions and does not commit.
             $first = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
-            Assert::same(self::partitions($kafka->consume($first, count: 2)), [0, 1]);
+            $before = $kafka->consume($first, count: 2);
+            Assert::same(self::partitions($before), [0, 1]);
 
             $second = $kafka->groupConsumer($topic, $groupId, heartbeatInterval: $heartbeat);
             $secondPartitions = self::partitions($kafka->consume($second, count: 1));
@@ -451,6 +452,33 @@ final readonly class GroupCommitTest
             $first->commitUncommitted();
 
             Assert::same($kafka->committedOffset($groupId, $topic, $moved), 3);
+
+            $old = self::recordOf($before, $moved);
+            $failure = thrown(static fn() => $first->commitRecords($old));
+            Assert::same($kafka->committedOffset($groupId, $topic, $moved), 3);
+            Assert::instanceOf($failure, CommitRejected::class);
+            Assert::same(array_map(\strval(...), $failure->partitions), ["{$topic}/{$moved}"]);
+            Assert::same($failure->getPrevious(), null);
+
+            $kept = self::recordOf($before, 1 - $moved);
+            $first->commitRecords($kept);
+            Assert::same($kafka->committedOffset($groupId, $topic, $kept->partition), 1);
+
+            self::produceBatches($producer, $topic, partition: $moved, count: 1, from: 3);
+
+            foreach ($first->consume() as $batch) {
+                if ($batch[0]->partition === $moved) {
+                    $fresh = $batch[0];
+                    Assert::same($fresh->offset, 3);
+                    $failure = thrown(static fn() => $first->commitRecords([$old, $fresh]));
+                    Assert::instanceOf($failure, CommitRejected::class);
+                    Assert::same($kafka->committedOffset($groupId, $topic, $moved), 3);
+                    $first->commitRecords($fresh);
+                    break;
+                }
+            }
+
+            Assert::same($kafka->committedOffset($groupId, $topic, $moved), 4);
         });
     }
 

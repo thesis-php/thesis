@@ -8,10 +8,9 @@ use Thesis\Kafka\Exception;
 use Thesis\Kafka\TopicPartition;
 
 /**
- * The commit was rejected because the member does not own these partitions
- * in the current generation of the group. The member has lost them at a
- * rebalance, a rebalance runs now, or the member has not joined the group
- * yet. Nothing was committed. When the broker rejected the commit,
+ * The member does not own these partitions, lost them since delivery,
+ * or tried to commit during a rebalance. Nothing was committed.
+ * When the broker rejected the commit,
  * the previous exception is the {@see ProtocolError} with the errors of the
  * broker.
  *
@@ -28,6 +27,6 @@ final class CommitRejected extends Exception
     ) {
         $formatted = implode(', ', array_map(\strval(...), $partitions));
 
-        parent::__construct("Commit of {$formatted} rejected: the member does not own these partitions in the current generation of the group.", previous: $previous);
+        parent::__construct("Commit of {$formatted} rejected: missing or lost partition ownership, or a rebalance in progress.", previous: $previous);
     }
 }

@@ -41,14 +41,15 @@ interface ConsumerSession extends ConsumerContext
      * Offsets are linear, so a commit says that every record up to that offset was processed. Process
      * the whole prefix, not a sparse subset, or the gaps count as done.
      *
-     * Every record must belong to a partition that the member owns now. Otherwise nothing is committed
-     * and no request is sent. Before the first join the member owns nothing. A failed commit does not
+     * The member must own each partition now. Records this consumer delivered before losing a partition
+     * remain invalid after it gets the partition back. Either violation rejects the whole call before
+     * sending a request. Before the first join the member owns nothing. A failed commit does not
      * close the consumer. Commits run one after another, in the order of the calls.
      *
      * Only for a member of a group: a consumer without a group commits nothing.
      *
      * @param Consumer\Record|non-empty-list<Consumer\Record> $records
-     * @throws Exception\CommitRejected if the member does not own a partition now, or the group rejected the commit at a rebalance
+     * @throws Exception\CommitRejected if ownership was lost, is missing or the group rejected the commit at a rebalance
      * @throws Exception\ConsumerClosed if the consumer is closed, also by a {@see close()} during the commit
      * @throws Exception\RequestTimedOut if the coordinator did not answer in time
      * @throws Exception

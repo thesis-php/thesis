@@ -566,11 +566,13 @@ $consumer->commitUncommitted();
 Both methods throw when the commit fails. A failed commit does not close the consumer, and the positions stay,
 so a later commit can send them.
 
-- `Exception\CommitRejected`: the member does not own the partitions in `$partitions` now. It has lost them
-  at a rebalance, or it has not joined the group yet. Nothing is committed. Do not retry: the member that owns
-  a partition reads its records again. When the broker rejected the commit, the previous exception is
-  the `Exception\ProtocolError` of the broker. `commitRecords()` checks the partitions before it sends anything:
-  one record of a partition that the member does not own rejects the whole call.
+- `Exception\CommitRejected` means the member does not own the partitions in `$partitions`, lost them
+  since delivery, or the broker rejected the commit during a rebalance. Nothing is committed.
+  If a partition returns to you, read it again from the group's committed position. Another member
+  may have advanced it. Passing even one record this consumer delivered before losing that partition
+  rejects the whole call locally. This check uses the original record objects. Records from partitions
+  you kept through a rebalance remain valid. When the broker rejects a commit, the previous exception
+  is the broker's `Exception\ProtocolError`.
 - `Exception\RequestTimedOut`: the coordinator did not answer in time.
 - `Exception\ConsumerClosed`: the consumer is closed, or a fatal error has closed it.
 - Any other error of the broker is `Exception\ProtocolError`.
@@ -581,7 +583,7 @@ use Thesis\Kafka\Exception\CommitRejected;
 try {
     $consumer->commitRecords($batch);
 } catch (CommitRejected $exception) {
-    // a rebalance: the new owner of $exception->partitions reads these records again
+    // Discard the stale batch. Resume from the group's committed position.
 }
 ```
 
@@ -590,6 +592,7 @@ See [examples/commit-uncommitted.php](https://github.com/thesis-php/thesis/tree/
 ### Autocommit
 
 Set `autocommit: true` to commit the processed position on a timer. Set the period with `autocommitInterval`.
+The next interval starts when the previous periodic commit finishes.
 
 A batch is processed when the `foreach` over `consume()` asks for the next batch, or when the iteration ends
 on its own after this batch: the end of a `Poll` or `close()`. A batch whose loop body ends with `break`,

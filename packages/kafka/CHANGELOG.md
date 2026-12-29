@@ -26,6 +26,8 @@ The API of the branch `0.1.x` is gone, see `README.md`.
   when they exhaust the epoch.
 - `Consumer` of all partitions of a topic or as a member of a consumer group, with rebalancing, commits,
   autocommit, `ConsumeMode::Poll` and the callback form `Client::consume()`.
+  `commitRecords()` rejects records this consumer delivered before losing their partition, even if it
+  has since regained that partition.
 - `Client::createPartitionConsumer()` with per-partition starting offsets, `ConsumerSession::seek()`
   and `offsetForTime()` for timestamp lookups.
 - An oversized batch pauses its partition. Resume with `seek()` at `Exception\DecompressedSizeExceeded::$nextOffset`.
