@@ -1,6 +1,6 @@
 # Kafka roadmap
 
-[Fixes](#fixes) · [Performance](#performance) · [Features](#features) · [Before release](#before-release) ·
+[Fixes](#fixes) · [Features](#features) · [Before release](#before-release) ·
 [Deferred work](#deferred-work) · [Audit notes](#audit-notes)
 
 [`thesis/kafka`](../packages/kafka/README.md) moved from amphp to thesis/async in the
@@ -12,11 +12,6 @@ They identify tasks across the move. The transaction tasks build on each other i
 | Task | What to check |
 | --- | --- |
 | [037 Mutation testing](#037-mutation-testing-on-clean-brokers) | Timed-out mutants leave topics behind and distort the mutation score. |
-
-## Performance
-
-- [027 One Produce request per broker](#027-one-produce-request-per-broker) would batch partitions on the same
-  broker into a single request per linger interval.
 
 ## Features
 
@@ -116,24 +111,6 @@ right after, without removing the containers.
 Decide again: how this fits the monorepo, where `make infect` is shared by all packages and its score has
 another threshold. Out of scope then: consumer groups that tests leave on the brokers, the heap size and other
 broker settings in `compose.yaml`.
-
-## 027 One Produce request per broker
-
-Check the old audit against the current producer and benchmark the change (`agents/benchmarks.md`).
-
-In the older code `BatchProducer` always built a Produce request with one topic and one partition. N partitions
-on one broker mean N requests per linger interval. The Java client sends one request per broker with every ready
-batch of that broker.
-
-What to keep in mind when this is planned:
-
-- The producer sends one request at a time for a partition. `Producer\Config::$maxInflightProduceRequest` is 1 by
-  default, and a transactional producer will require 1 (task 003).
-- A request with several partitions gets an error for each partition. The retry of one partition must not send
-  the batches of the other partitions again. The idempotent producer gives every batch its sequence numbers,
-  and a batch that is sent twice is a duplicate only for the broker's last five batches of the partition.
-- An older finding, fixed since, is the risk to avoid: one slow partition blocked the routing of the batches of
-  all other partitions.
 
 ## Transactions and exactly-once processing
 

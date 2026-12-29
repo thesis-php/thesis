@@ -9,8 +9,6 @@ use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Internal\MetadataProvider;
 use Thesis\Kafka\Producer;
-use function Thesis\Async\onTimer;
-use function Thesis\Time\toNs;
 
 /**
  * @internal
@@ -24,13 +22,6 @@ final class TopicProducer
      * @var array<non-negative-int, OpenBatch>
      */
     private array $open = [];
-
-    /**
-     * The cancels of the linger timers, by batch id.
-     *
-     * @var array<non-empty-string, \Closure(): void>
-     */
-    private array $timers = [];
 
     /**
      * The last batch of each partition that a call released by size. It
@@ -63,6 +54,7 @@ final class TopicProducer
         private readonly Producer\TopicPartitioner $partitioner,
         private readonly MetadataProvider $metadata,
         private readonly Sender $sender,
+        private readonly ?Linger $linger,
         private readonly Producer\Config $config,
         private readonly ContextLogger $logger,
     ) {}
@@ -189,21 +181,9 @@ final class TopicProducer
             'batchId' => $batchId,
         ]);
 
-        if (!$this->config->manualFlush && toNs($this->config->linger) > 0) {
-            /** @var \WeakReference<OpenBatch> */
-            $reference = \WeakReference::create($open);
-
-            $this->timers[$batchId] = onTimer(
-                $this->config->linger,
-                function () use ($reference) {
-                    $open = $reference->get();
-
-                    if ($open !== null) {
-                        $this->release($open, ContextLogger\ReleaseReasonContextKey::Linger);
-                    }
-                },
-            );
-        }
+        $this->linger?->add($open, function (OpenBatch $batch) {
+            $this->release($batch, ContextLogger\ReleaseReasonContextKey::Linger);
+        });
 
         return $open;
     }
@@ -223,12 +203,7 @@ final class TopicProducer
             return null;
         }
 
-        $cancelTimer = $this->timers[$open->id] ?? null;
-
-        if ($cancelTimer !== null) {
-            unset($this->timers[$open->id]);
-            $cancelTimer();
-        }
+        $this->linger?->remove($open);
 
         if (\count($open) === 0) {
             // Sealed without any appends. Can happen if linger

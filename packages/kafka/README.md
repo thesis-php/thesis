@@ -96,6 +96,14 @@ $producer = $client->createProducer(new Producer\Config(defaultTopic: 'events'))
 The producer sends the record by its rules (the linger time, a full batch, `flush()`, `close()`).
 The call returns an `Awaitable` of thesis/async for the result of the record.
 
+The first open batch starts the producer's `linger` interval (5 ms by default). Batches opened later
+in the interval share its deadline. A full batch can leave earlier. Setting `linger` to zero disables
+the timer. In manual mode only `flush()` and `close()` release batches.
+
+Ready batches for different partitions on the same broker share a Produce request, even across topics.
+The producer splits large requests and sends another request for a second batch of the same partition.
+Each partition keeps its own queue and limit on outstanding batches.
+
 ```php
 use Thesis\Kafka\Producer;
 
@@ -219,6 +227,8 @@ When a broker does not answer in this time, the attempt fails like a lost connec
 silent for the whole time is closed, and the next attempt uses a new one. The producer makes at most
 `produceAttempts` attempts. When the last one gets no answer, the records fail with `Exception\ProduceTimedOut`.
 The producer compresses each batch once and reuses the same bytes on every retry.
+When the broker acknowledges some partitions and reports errors for others, only the partitions with
+retriable errors are sent again. If the whole request times out, every batch in it can be retried.
 
 Without `idempotent: true`, a retry can write the batch twice: the broker can get the first attempt
 while only the answer is lost.

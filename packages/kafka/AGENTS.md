@@ -79,6 +79,20 @@ which ran on amphp, and rewritten on the task tree (`agents/imports.md`).
   never `hrtime()` or `microtime()`: a deadline computed from another clock does not move with virtual time.
   Only record timestamps use the wall clock.
 
+### Producer
+
+- Share one linger deadline across topics. Separate timers released partitions in different ticks even
+  when the records arrived within one interval. Cancel the timer when the last open batch leaves early.
+- Keep queues, in-flight slots, sequences and retries per partition. Share only one attempt through
+  `BrokerRequest`. Its first worker yields once to collect ready peers and detaches the request before
+  waiting for the broker. Never queue another send behind that wait.
+- A request can contain only one batch per topic and partition. Split pipelined sends and bound the combined
+  size below Kafka's default 100 MiB request limit. A single batch still goes to the broker as supplied.
+- Match Produce responses by topic name through v12 and by ID from v13, then by partition index.
+  Test request counts at the proxy. The producer logs one attempt per batch even in a shared request.
+- Before counting requests or disabling retries, write to each new partition. Kafka 3.9 can report
+  a leader in metadata while writes still fail with `NOT_LEADER_FOR_PARTITION`.
+
 ### Idempotent producer
 
 - Encode a released batch once, after reserving its sequence. Rebuild the request on retry because the

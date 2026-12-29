@@ -7,6 +7,7 @@ namespace Thesis\Kafka\Testing;
 use Thesis\Async\Group;
 use Thesis\Io\IoException;
 use Thesis\Kafka\Config\Endpoint;
+use Thesis\Kafka\Protocol\Generated\ApiKey;
 use Thesis\Net\InetAddress;
 use Thesis\Net\Server;
 use Thesis\Net\Socket;
@@ -15,7 +16,7 @@ use function Thesis\Async\delay;
 
 /**
  * A TCP proxy in the test process. It copies bytes between the client and a
- * real broker and knows nothing about the Kafka protocol. A test calls
+ * real broker and counts Produce frames on request. A test calls
  * {@see disconnect()} to make the broker unreachable for the client,
  * {@see reconnect()} to make it reachable again,
  * {@see drop()} to close the open connections, {@see stall()} to make the
@@ -54,6 +55,10 @@ final class Proxy
     public private(set) int $accepted = 0;
 
     public private(set) int $requestBytes = 0;
+
+    public bool $countProduceRequests = false;
+
+    public private(set) int $produceRequests = 0;
 
     /**
      * The number of client connections that are open: neither the client nor the proxy has closed them.
@@ -226,10 +231,32 @@ final class Proxy
      */
     private function copy(Socket $from, Socket $to, bool $answers): void
     {
+        $bytes = '';
+
         try {
             while (null !== $chunk = $from->read(self::READ_BYTES)) {
                 if (!$answers) {
                     $this->requestBytes += \strlen($chunk);
+
+                    if ($this->countProduceRequests) {
+                        $bytes .= $chunk;
+
+                        while (\strlen($bytes) >= 6) {
+                            /** @var array{length: int, key: int} */
+                            $header = unpack('Nlength/nkey', $bytes);
+                            $size = 4 + $header['length'];
+
+                            if (\strlen($bytes) < $size) {
+                                break;
+                            }
+
+                            if ($header['key'] === ApiKey::Produce->value) {
+                                ++$this->produceRequests;
+                            }
+
+                            $bytes = substr($bytes, $size);
+                        }
+                    }
                 }
 
                 if ($answers && $this->answerDelay !== null) {

@@ -11,7 +11,6 @@ use Thesis\Kafka\Exception\NoAvailablePartitionLeader;
 use Thesis\Kafka\Exception\ProduceTimedOut;
 use Thesis\Kafka\Exception\ProtocolError;
 use Thesis\Kafka\Exception\RequestTimedOut;
-use Thesis\Kafka\Exception\UnexpectedValue;
 use Thesis\Kafka\Exception\UnknownBroker;
 use Thesis\Kafka\Exception\UnknownPartition;
 use Thesis\Kafka\Internal\Cluster;
@@ -28,6 +27,7 @@ use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
 use Time\Duration;
+use function Thesis\Async\checkpoint;
 use function Thesis\Async\delay;
 use function Thesis\Kafka\Internal\backoff;
 use function Thesis\Time\toMs;
@@ -35,23 +35,28 @@ use function Thesis\Time\toMs;
 /**
  * @internal
  */
-final readonly class BatchProducer
+final class BatchProducer
 {
+    /**
+     * @var array<non-negative-int, BrokerRequest> requests still accepting batches by broker ID
+     */
+    private array $pending = [];
+
     /**
      * The time limit of one attempt: the broker can use the whole produce timeout, the request timeout
      * is for the network.
      */
-    private Duration $attemptTimeout;
+    private readonly Duration $attemptTimeout;
 
     /**
      * @param Duration $requestTimeout the request timeout of the client
      */
     public function __construct(
-        private Cluster $cluster,
-        private Producer\Config $config,
-        private IdempotencyCoordinator $idempotency,
+        private readonly Cluster $cluster,
+        private readonly Producer\Config $config,
+        private readonly IdempotencyCoordinator $idempotency,
         Duration $requestTimeout,
-        private ContextLogger $logger,
+        private readonly ContextLogger $logger,
     ) {
         $this->attemptTimeout = $config->produceTimeout->add($requestTimeout);
     }
@@ -169,16 +174,14 @@ final readonly class BatchProducer
             'attempt' => $attempt,
         ]);
 
-        // A connection that was silent for the whole attempt is closed, so the next attempt uses a new one.
+        $request = $this->pending[$leaderId] ?? null;
+
+        if ($request === null || !$request->accepts($batch, $topicId, $encoded)) {
+            $request = $this->pending[$leaderId] = $this->request($leaderId);
+        }
+
         try {
-            $response = $this->cluster->request(
-                request: $this->createRequest($batch, $encoded, $topicId),
-                timeout: $this->attemptTimeout,
-                reply: $this->config->acks === Producer\Acks::None
-                    ? Connection\Reply::None
-                    : Connection\Reply::Expected,
-                brokerId: $leaderId,
-            );
+            $partition = $request->submit($batch, $topicId, $encoded);
         } catch (RequestTimedOut $timedOut) {
             throw new ProduceTimedOut($batch->topic, $batch->partition, $timedOut);
         }
@@ -186,13 +189,11 @@ final readonly class BatchProducer
         // No response (Acks::None), no broker-assigned offset/timestamp. We
         // still complete the records so the caller knows the write
         // was at least placed on the wire.
-        if ($response === null) {
+        if ($partition === null) {
             $batch->complete(offset: null, timestamp: null);
 
             return null;
         }
-
-        $partition = self::findPartitionResponse($response, $batch, $topicId);
 
         $error = ErrorCode::tryFrom($partition->errorCode) ?? ErrorCode::UnknownServerError;
 
@@ -286,54 +287,34 @@ final readonly class BatchProducer
     }
 
     /**
-     * Sets both the name and the id. Produce v13+ sends only the id, older versions only the name.
+     * @param non-negative-int $leader
      */
-    private function createRequest(
-        ReadyBatch $ready,
-        string $encoded,
-        UuidInterface $topicId,
-    ): Generated\ProduceRequest {
-        return new Generated\ProduceRequest(
-            transactionalId: null,
-            acks: $this->config->acks->value,
-            timeoutMs: toMs($this->config->produceTimeout, \RoundingMode::AwayFromZero),
-            topicData: [
-                new Generated\ProduceRequest\TopicProduceData(
-                    name: $ready->topic,
-                    topicId: $topicId,
-                    partitionData: [
-                        new Generated\ProduceRequest\TopicProduceData\PartitionProduceData(
-                            index: $ready->partition,
-                            records: $encoded,
-                        ),
-                    ],
-                ),
-            ],
-        );
-    }
-
-    private static function findPartitionResponse(
-        Generated\ProduceResponse $response,
-        ReadyBatch $batch,
-        UuidInterface $topicId,
-    ): Generated\ProduceResponse\TopicProduceResponse\PartitionProduceResponse {
-        foreach ($response->responses as $topic) {
-            // Produce v13+ responses have the topic id and an empty name.
-            $same = $topic->name === '' ? $topic->topicId->equals($topicId) : $topic->name === $batch->topic;
-
-            if (!$same) {
-                continue;
-            }
-
-            foreach ($topic->partitionResponses as $partition) {
-                if ($partition->index === $batch->partition) {
-                    return $partition;
+    private function request(int $leader): BrokerRequest
+    {
+        return new BrokerRequest(function (BrokerRequest $request) use ($leader) {
+            // Let the other ready workers join. Detach before any network wait, so a slow request
+            // never holds up a later send. A pipelined batch may already have opened the next request.
+            try {
+                checkpoint();
+            } finally {
+                if (($this->pending[$leader] ?? null) === $request) {
+                    unset($this->pending[$leader]);
                 }
             }
-        }
 
-        throw new UnexpectedValue(
-            "Broker omitted partition {$batch->topic}-{$batch->partition} from the Produce response.",
-        );
+            return $this->cluster->request(
+                request: new Generated\ProduceRequest(
+                    transactionalId: null,
+                    acks: $this->config->acks->value,
+                    timeoutMs: toMs($this->config->produceTimeout, \RoundingMode::AwayFromZero),
+                    topicData: $request->topics(),
+                ),
+                timeout: $this->attemptTimeout,
+                reply: $this->config->acks === Producer\Acks::None
+                    ? Connection\Reply::None
+                    : Connection\Reply::Expected,
+                brokerId: $leader,
+            );
+        });
     }
 }

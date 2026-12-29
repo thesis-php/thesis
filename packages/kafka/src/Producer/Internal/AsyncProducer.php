@@ -14,12 +14,11 @@ use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Producer;
 use Time\Duration;
 use function Thesis\Async\shield;
+use function Thesis\Time\toNs;
 
 /**
- * Sends records to Kafka, fanning them out to a {@see TopicProducer} per
- * topic (each owns the per-partition batching, partitioning, and linger
- * for its topic) and draining all of them through a single shared
- * {@see Sender}.
+ * Each {@see TopicProducer} chooses partitions and batches records. All topics share
+ * the producer's linger timer and {@see Sender}.
  *
  * Topic producers are created lazily on first produce to a topic. The
  * idempotent identity, when enabled, is obtained once and shared across
@@ -31,6 +30,8 @@ use function Thesis\Async\shield;
 final class AsyncProducer implements Producer
 {
     private readonly IdempotencyCoordinator $idempotencyCoordinator;
+
+    private readonly ?Linger $linger;
 
     /**
      * @var array<non-empty-string, TopicProducer>
@@ -63,6 +64,7 @@ final class AsyncProducer implements Producer
         Duration $requestTimeout,
         private readonly ContextLogger $logger,
     ) {
+        $this->linger = !$config->manualFlush && toNs($config->linger) > 0 ? new Linger($config->linger) : null;
         $this->idempotencyCoordinator = new IdempotencyCoordinator(
             $cluster,
             // @infection-ignore-all
@@ -245,6 +247,7 @@ final class AsyncProducer implements Producer
                 partitioner: $this->config->partitioner->forTopic($topic),
                 metadata: $this->cluster,
                 sender: $this->sender,
+                linger: $this->linger,
                 config: $this->config,
                 // @infection-ignore-all
                 logger: $this->logger->with(['topic' => $topic]),

@@ -14,9 +14,8 @@ use Thesis\Kafka\TopicPartition;
 use Time\Duration;
 
 /**
- * Gives each released batch to the worker of its (topic, partition). The
- * worker is created on first sight. Each worker sends its own batches, so a
- * slow partition holds back only its own batches. The hand-over never waits.
+ * Gives each released batch to its partition worker without waiting. Workers share Produce requests
+ * through BatchProducer but keep their own queues, in-flight limits and retry decisions.
  *
  * @internal
  */
