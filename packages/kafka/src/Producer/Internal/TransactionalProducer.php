@@ -51,7 +51,7 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
 
             return $result;
         } catch (\Throwable $e) {
-            if (!$transaction->ended && !$this->manager->fatal()) {
+            if (!$transaction->ended && !$this->manager->hasFatalError) {
                 try {
                     $this->abort($transaction);
                 } catch (\Throwable $cleanup) {
@@ -70,7 +70,7 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
             $this->closed = true;
 
             try {
-                if ($this->current !== null && !$this->current->ended && !$this->manager->fatal()) {
+                if ($this->current !== null && !$this->current->ended && !$this->manager->hasFatalError) {
                     $this->abort($this->current);
                 }
             } catch (Exception\FatalTransaction|Exception\InvalidTransactionState) {

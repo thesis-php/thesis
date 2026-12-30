@@ -11,9 +11,8 @@ use Thesis\Kafka\Consumer\GroupBalancer;
  */
 final readonly class Uniform implements GroupBalancer
 {
-    #[\Override]
-    public function name(): string
-    {
-        return 'uniform';
-    }
+    /**
+     * @var non-empty-string
+     */
+    public string $name = 'uniform';
 }

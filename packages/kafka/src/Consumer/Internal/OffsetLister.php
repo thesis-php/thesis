@@ -178,7 +178,7 @@ final readonly class OffsetLister
     {
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
 

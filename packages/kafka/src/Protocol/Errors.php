@@ -11,7 +11,7 @@ use Thesis\Kafka\Protocol\Generated\OffsetForLeaderEpochResponse\OffsetForLeader
  * @api
  * @template-implements \IteratorAggregate<array-key, Error>
  */
-final readonly class Errors implements
+final class Errors implements
     \IteratorAggregate,
     \Countable
 {
@@ -73,12 +73,11 @@ final readonly class Errors implements
      * @param list<Error> $errors
      */
     public function __construct(
-        public array $errors = [],
+        public readonly array $errors = [],
     ) {}
 
-    public function empty(): bool
-    {
-        return $this->errors === [];
+    public bool $isEmpty {
+        get => $this->errors === [];
     }
 
     /**

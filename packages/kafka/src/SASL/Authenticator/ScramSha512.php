@@ -12,6 +12,11 @@ use Thesis\Kafka\SASL\Internal\ScramAuthenticator;
  */
 final readonly class ScramSha512 extends ScramAuthenticator
 {
+    /**
+     * @var non-empty-string
+     */
+    public string $mechanism = 'SCRAM-SHA-512';
+
     protected function algorithm(): HashAlgorithm
     {
         return HashAlgorithm::Sha512;

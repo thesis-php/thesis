@@ -83,7 +83,7 @@ final readonly class TransactionOffsets
         $this->check($consumer);
         $errors = $this->session->sendHeartbeat();
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
 

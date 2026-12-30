@@ -204,7 +204,7 @@ final class IdempotencyCoordinator
 
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new ProtocolError($errors);
         }
 

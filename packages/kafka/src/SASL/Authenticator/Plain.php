@@ -24,10 +24,10 @@ final readonly class Plain implements Authenticator
         private string $zid = '',
     ) {}
 
-    public function mechanism(): string
-    {
-        return 'PLAIN';
-    }
+    /**
+     * @var non-empty-string
+     */
+    public string $mechanism = 'PLAIN';
 
     public function authenticate(): Session
     {

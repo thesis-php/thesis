@@ -38,14 +38,6 @@ abstract readonly class ScramAuthenticator implements Authenticator
 
     abstract protected function algorithm(): HashAlgorithm;
 
-    final public function mechanism(): string
-    {
-        return match ($this->algorithm()) {
-            HashAlgorithm::Sha256 => 'SCRAM-SHA-256',
-            HashAlgorithm::Sha512 => 'SCRAM-SHA-512',
-        };
-    }
-
     final public function authenticate(): Session
     {
         /** @var non-empty-string */

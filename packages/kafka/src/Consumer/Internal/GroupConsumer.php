@@ -376,7 +376,7 @@ final class GroupConsumer implements Consumer
 
             $errors = Errors::for($response);
 
-            if (!$errors->empty()) {
+            if (!$errors->isEmpty) {
                 throw new Exception\ProtocolError($errors);
             }
         } catch (Exception|TimedOut $e) {

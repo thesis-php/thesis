@@ -72,7 +72,7 @@ final class TopicProducer
         $this->ensureReady();
 
         $topicMetadata = $this->metadata->topic($this->topic);
-        $partitions = $topicMetadata->partitions();
+        $partitions = $topicMetadata->partitionCount;
         $partition = $record->partition ?? $this->partitioner->partition($record, $partitions);
         $size = Protocol\RecordBatch::recordOverhead($record);
 
@@ -94,7 +94,7 @@ final class TopicProducer
             // So the call always takes the batch that is open now.
             $open = $this->open[$partition] ?? $this->openNew($partition, $partitions);
 
-            if (\count($open) === 0 || $open->batch->estimatedSize() + $size < $this->config->batchSize) {
+            if (\count($open) === 0 || $open->batch->estimatedSize + $size < $this->config->batchSize) {
                 break;
             }
 
@@ -110,7 +110,7 @@ final class TopicProducer
         $result = new Deferred();
         $open->records[] = $result;
 
-        if (!$this->config->manualFlush && $open->batch->estimatedSize() >= $this->config->batchSize) {
+        if (!$this->config->manualFlush && $open->batch->estimatedSize >= $this->config->batchSize) {
             // The record is in the batch already, so this call does not wait. The next call does.
             $this->taken[$partition] = $this->release($open, ContextLogger\ReleaseReasonContextKey::Size);
         }
@@ -218,7 +218,7 @@ final class TopicProducer
             'partition' => $open->partition,
             'batchId' => $open->id,
             'recordCount' => \count($open),
-            'estimatedSize' => $open->batch->estimatedSize(),
+            'estimatedSize' => $open->batch->estimatedSize,
             'reason' => $reason->name,
         ]);
 

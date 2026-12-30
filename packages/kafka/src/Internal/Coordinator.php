@@ -97,7 +97,7 @@ final class Coordinator
                     // The coordinator is still the right one while it finishes a previous transaction.
                     if ($errors->has(ErrorCode::UnstableOffsetCommit) || (
                         ($this->transaction || $request instanceof Generated\TxnOffsetCommitRequest)
-                        && !$errors->empty()
+                        && !$errors->isEmpty
                         && array_all($errors->errors, static fn($error) => $error->code()->retriable())
                     )) {
                         delay(backoff($attempt));
@@ -163,7 +163,7 @@ final class Coordinator
 
         $errors = Errors::for($response);
 
-        if ($errors->empty()) {
+        if ($errors->isEmpty) {
             \assert($brokerId >= 0);
 
             // @infection-ignore-all

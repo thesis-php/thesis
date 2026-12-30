@@ -368,19 +368,19 @@ final class Connection
         // The client names a mechanism in SaslHandshake. The authenticators are tried in order. When the broker
         // answers UNSUPPORTED_SASL_MECHANISM with its list of mechanisms, the rest is filtered by that list.
         foreach ($authenticators as $authenticator) {
-            if ($supported !== [] && !\in_array($authenticator->mechanism(), $supported, strict: true)) {
+            if ($supported !== [] && !\in_array($authenticator->mechanism, $supported, strict: true)) {
                 continue;
             }
 
             $response = $this->call(new Connection\Call(
-                new Generated\SaslHandshakeRequest(mechanism: $authenticator->mechanism()),
+                new Generated\SaslHandshakeRequest(mechanism: $authenticator->mechanism),
             ));
             $error = ErrorCode::tryFrom($response->errorCode) ?? ErrorCode::UnknownServerError;
 
             if ($error === ErrorCode::None) {
                 $this->exchange($authenticator);
                 // @infection-ignore-all
-                $this->logger->info('authenticated', ['mechanism' => $authenticator->mechanism()]);
+                $this->logger->info('authenticated', ['mechanism' => $authenticator->mechanism]);
 
                 return;
             }
@@ -393,7 +393,7 @@ final class Connection
         }
 
         throw new NoCompatibleSaslMechanism(
-            array_map(static fn(SASL\Authenticator $authenticator) => $authenticator->mechanism(), $authenticators),
+            array_map(static fn(SASL\Authenticator $authenticator) => $authenticator->mechanism, $authenticators),
             $supported,
         );
     }

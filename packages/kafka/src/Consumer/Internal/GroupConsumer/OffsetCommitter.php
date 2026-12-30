@@ -329,7 +329,7 @@ final class OffsetCommitter
 
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             // The generation of the member is not the current one: a rebalance has started or ended.
             if ($errors->has(
                 ErrorCode::RebalanceInProgress,

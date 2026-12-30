@@ -27,7 +27,7 @@ final readonly class TaggedFieldsTest
         $decoded = FetchPartition::decode($reader, 18);
         Assert::same($decoded->replicaDirectoryId->toString(), Uuid::NIL);
         Assert::same($decoded->highWatermark, PHP_INT_MAX);
-        Assert::same($reader->remaining(), 0);
+        Assert::same($reader->remaining, 0);
     }
 
     #[Test]

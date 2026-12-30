@@ -149,7 +149,7 @@ final readonly class OffsetResolver
 
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
 

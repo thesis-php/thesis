@@ -294,7 +294,7 @@ final readonly class Kafka
 
         $errors = Errors::for($reassignment);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new KafkaRefused((string) $errors);
         }
 
@@ -1189,7 +1189,7 @@ final readonly class Kafka
                     coordinatorKeys: [$groupId],
                 ));
 
-                if (!Errors::for($found)->empty()) {
+                if (!Errors::for($found)->isEmpty) {
                     return Errors::for($found);
                 }
 
@@ -1207,7 +1207,7 @@ final readonly class Kafka
                     }
                 }
 
-                return $errors->empty() ? $response : $errors;
+                return $errors->isEmpty ? $response : $errors;
             })
             ->expecting("an answer of the coordinator of group '{$groupId}'")
             ->describedBy(static fn(Errors|Generated\Response $answer) => $answer instanceof Errors ? "{$answer}" : '')

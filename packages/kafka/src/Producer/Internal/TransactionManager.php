@@ -175,9 +175,8 @@ final class TransactionManager
         }
     }
 
-    public function fatal(): bool
-    {
-        return $this->failure instanceof Exception\FatalTransaction;
+    public bool $hasFatalError {
+        get => $this->failure instanceof Exception\FatalTransaction;
     }
 
     public function fail(\Throwable $error, bool $fatal = false): Exception\AbortableTransaction|Exception\FatalTransaction
@@ -259,7 +258,7 @@ final class TransactionManager
     {
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
     }

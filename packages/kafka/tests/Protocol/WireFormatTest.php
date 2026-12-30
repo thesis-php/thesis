@@ -95,7 +95,7 @@ final readonly class WireFormatTest
 
         $reader = self::reader($hex);
         Assert::same($reader->readVarint(), $value);
-        Assert::same($reader->remaining(), 0);
+        Assert::same($reader->remaining, 0);
     }
 
     /**
@@ -112,7 +112,7 @@ final readonly class WireFormatTest
 
         $reader = self::reader($hex);
         Assert::same($reader->readUnsignedVarint(), $value);
-        Assert::same($reader->remaining(), 0);
+        Assert::same($reader->remaining, 0);
     }
 
     /**
@@ -129,7 +129,7 @@ final readonly class WireFormatTest
 
         $reader = self::reader($hex);
         Assert::same($reader->readInt64(), $value);
-        Assert::same($reader->remaining(), 0);
+        Assert::same($reader->remaining, 0);
     }
 
     #[Test]

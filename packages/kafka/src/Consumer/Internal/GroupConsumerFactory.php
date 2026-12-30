@@ -43,7 +43,7 @@ final readonly class GroupConsumerFactory
             'groupInstanceId' => $group->groupInstanceId,
             'autocommit' => $group->autocommit,
             'balancers' => array_map(
-                static fn(Consumer\GroupBalancer $balancer) => $balancer->name(),
+                static fn(Consumer\GroupBalancer $balancer) => $balancer->name,
                 $group->balancers,
             ),
         ]);

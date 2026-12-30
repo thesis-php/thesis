@@ -139,7 +139,7 @@ final class Transaction implements Kafka\Transaction
                 $this->ended = true;
                 $this->owner->ended($this);
             } finally {
-                if ($this->ended || $this->owner->manager->fatal()) {
+                if ($this->ended || $this->owner->manager->hasFatalError) {
                     $this->release($this->ended && $commit);
                 }
             }

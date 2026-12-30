@@ -11,7 +11,7 @@ use Thesis\Kafka\TopicPartition;
  * A balancer for the classic {@see Generated\JoinGroupRequest, Generated\SyncGroupRequest} protocol, where members
  * exchange metadata and the elected leader computes the assignment
  * client-side. Covers both eager and cooperative rebalancing — the
- * difference is in {@see protocol()} and whether owned partitions are
+ * difference is in {@see $protocol} and whether owned partitions are
  * carried in the metadata.
  *
  * Not used with KIP-848, where the broker assigns server-side and only the
@@ -25,7 +25,7 @@ interface ClassicGroupBalancer extends GroupBalancer
      * Eager (revoke everything, then reassign) or cooperative (revoke only
      * what moves). Drives how the consumer releases partitions on rebalance.
      */
-    public function protocol(): RebalanceProtocol;
+    public RebalanceProtocol $protocol { get; }
 
     /**
      * Build this member's {@see Generated\JoinGroupRequest} metadata: the subscription bytes the

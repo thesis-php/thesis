@@ -10,9 +10,9 @@ namespace Thesis\Kafka\SASL;
 interface Authenticator
 {
     /**
-     * @return non-empty-string
+     * @var non-empty-string
      */
-    public function mechanism(): string;
+    public string $mechanism { get; }
 
     public function authenticate(): Session;
 }

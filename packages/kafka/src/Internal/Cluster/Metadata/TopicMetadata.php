@@ -9,27 +9,28 @@ use Ramsey\Uuid\UuidInterface;
 /**
  * @internal
  */
-final readonly class TopicMetadata
+final class TopicMetadata
 {
     /**
      * @param non-empty-string $name
      * @param array<int, PartitionMetadata> $partitions keyed by partition id
      */
     public function __construct(
-        public string $name,
-        public UuidInterface $topicId,
-        public TopicKind $kind,
-        public array $partitions,
+        public readonly string $name,
+        public readonly UuidInterface $topicId,
+        public readonly TopicKind $kind,
+        public readonly array $partitions,
     ) {}
 
     /**
-     * @return positive-int
+     * @var positive-int
      */
-    public function partitions(): int
-    {
-        $n = \count($this->partitions);
-        \assert($n > 0);
+    public int $partitionCount {
+        get {
+            $count = \count($this->partitions);
+            \assert($count > 0);
 
-        return $n;
+            return $count;
+        }
     }
 }

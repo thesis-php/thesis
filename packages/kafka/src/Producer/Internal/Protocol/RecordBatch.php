@@ -71,7 +71,7 @@ final class RecordBatch implements \Countable
      *
      * @var positive-int
      */
-    private int $estimatedSize = Record::HEADER_SIZE;
+    public private(set) int $estimatedSize = Record::HEADER_SIZE;
 
     private readonly Record\Attributes $attributes;
 
@@ -165,14 +165,6 @@ final class RecordBatch implements \Countable
 
         /** @var non-empty-string */
         return (string) $batch;
-    }
-
-    /**
-     * @return positive-int
-     */
-    public function estimatedSize(): int
-    {
-        return $this->estimatedSize;
     }
 
     #[\Override]

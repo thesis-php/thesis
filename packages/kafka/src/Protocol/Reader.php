@@ -35,11 +35,10 @@ final class Reader
     /**
      * Counts the bytes between the cursor and the end of the buffer.
      *
-     * @return non-negative-int
+     * @var non-negative-int
      */
-    public function remaining(): int
-    {
-        return max($this->length - $this->offset, 0);
+    public int $remaining {
+        get => max($this->length - $this->offset, 0);
     }
 
     /**
