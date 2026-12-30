@@ -16,6 +16,7 @@
 - `http-client`: Async HTTP/1.1 client with connection pooling and streamed bodies. Requires: async, http, io, net.
 - `http-server`: Async HTTP/1 server with routing and streamed bodies. Requires: async, dispatcher, exceptionally, http, net, suppressed, time, io.
 - `io`: Binary buffers and non-blocking streams for PHP. Requires: async, time.
+- `kafka`: Kafka client in pure PHP: batching, transactions, group and direct consumers, SASL and TLS. Requires: async, exceptionally, io, net, suppressed, time.
 - `logger`: Non-blocking PSR-3 logging with JSON and console output. Requires: async, io, suppressed, time.
 - `net`: Non-blocking TCP, UDP and Unix sockets for PHP. Requires: async, io, time.
 - `phpstan`: Helps PHPStan infer more precise types for Thesis code.

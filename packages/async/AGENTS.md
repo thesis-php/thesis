@@ -40,7 +40,8 @@ Read each applicable topic before changing or reviewing the runtime or its tests
 - `Thesis\Async` contains the public functions split by topic, the event types
   in `Event`, `Group`, `Awaitable`, `Task`, `Service`, `Settled`, `Cancelled`, `TaskCancelled`, `TimedOut`, `Deadlock`,
   `Deferred`, `Channel`, `Pacer`, `FiberLocal`, `ScopedValue` and `StreamWatcher`.
-  It also provides `Mutex`, `Semaphore`, `KeyedMutex`, `KeyedSemaphore`, `Lock`, `Once` and `OnceCancelled`.
+  It also provides `Mutex`, `Semaphore`, `KeyedMutex`, `KeyedSemaphore`, `Lock`, `Once`, `OnceCancelled`
+  and the `NonCopyable` trait.
   The shared runtime lives in `Thesis\Async\Internal`. Keep channel-specific types under `Thesis\Async\Channel`.
   The public types are `Channel\SendResult` and `Channel\Closed`. Only the channel uses `Channel\Internal\Wait`.
 - Public functions and `Group` methods accept `callable` and convert it when the runtime requires a closure.
