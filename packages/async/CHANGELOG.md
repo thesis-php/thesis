@@ -12,6 +12,8 @@ The runtime provides both `Group` and `Task`. PHPStan rejects other implementati
 
 ### Added
 
+- The package includes runnable examples in `examples/`.
+
 - The `NonCopyable` trait rejects cloning, serialization and unserialization with `BadMethodCallException`.
 
 - Use `asyncSettled()` to get a group's value or failure as a `Settled`. Caller cancellation and errors from

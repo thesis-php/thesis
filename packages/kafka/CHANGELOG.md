@@ -14,6 +14,8 @@ The API of the branch `0.1.x` is gone, see `README.md`.
 
 ### Added
 
+- The package includes runnable examples in `examples/`.
+
 - Transactional producers with `transactional()` and `beginTransaction()`. A transaction can include
   group offsets with `sendOffsets()`. `TransactSession::process()` runs until closed, commits each
   batch separately and retries after a rebalance. Direct and group consumers filter aborted

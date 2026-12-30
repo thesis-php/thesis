@@ -582,11 +582,26 @@ final readonly class GeneratorTest
         ;
     }
 
+    public static function generatesBootstrapOnlyForPackagesWithExamples(): void
+    {
+        $fixture = new Fixture()
+            ->package('bytes')
+            ->package('async')
+            ->file('packages/bytes/examples/read.php', "<?php\n")
+        ;
+
+        $files = Generator::generate($fixture->load());
+
+        Assert::string($files['packages/bytes/examples/bootstrap.php'] ?? '')->contains('require_once');
+        Assert::false(isset($files['packages/async/examples/bootstrap.php']));
+    }
+
     public static function listsWhatSplitOfPackageHas(): void
     {
         $fixture = new Fixture()
             ->file('packages/bytes/bin/bytes', "#!/usr/bin/env php\n<?php\n")
             ->file('packages/bytes/polyfill/Bytes.php', "<?php\n")
+            ->file('packages/bytes/examples/read.php', "<?php\n")
             ->file('packages/bytes/skills/bytes/SKILL.md', "# Bytes\n")
             ->package('bytes', "dist: ['polyfill'], bin: ['bin/bytes']")
         ;
@@ -605,6 +620,7 @@ final readonly class GeneratorTest
             SECURITY.md
             bin
             composer.json
+            examples
             polyfill
             skills
             src

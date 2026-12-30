@@ -12,7 +12,11 @@ Read [manifests](manifests.md) when creating a package or changing its manifest.
   Start the agent instructions with "Invariants that must not be broken" and "Decisions" (what was rejected and why).
 - Use `src/` for library code and `tests/` for its tests. A package without `tests/` gets no Testo suite or
   test namespace in `autoload-dev`. For example, PHPStan checks `thesis/phpstan` through its type fixtures.
-  A package may also have `skills/` and [benchmarks/](benchmarks.md).
+  A package may also have `examples/`, `skills/` and [benchmarks/](benchmarks.md).
+- The [split](repositories.md#split-contents) includes `examples/`. Link examples with relative paths in the README
+  so each tag points to its own scripts. Run `make sync` after adding the first example. Use
+  `require __DIR__ . '/bootstrap.php';` to load Composer from the monorepo, a standalone clone or the installing project.
+  Remove the entire `examples/` directory with the last example or `sync` will keep generating the bootstrap.
 
 ## Namespaces
 

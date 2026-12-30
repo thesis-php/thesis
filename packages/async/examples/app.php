@@ -7,7 +7,7 @@ use function Thesis\Async\async;
 use function Thesis\Async\delay;
 use function Thesis\Time\sec;
 
-require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 async(static function (Group $group): void {
     $group->task(static function (): void {

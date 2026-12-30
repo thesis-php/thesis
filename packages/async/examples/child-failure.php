@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Thesis\Async\Group;
 use function Thesis\Async\async;
 
-require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 try {
     async(static function (Group $group) {

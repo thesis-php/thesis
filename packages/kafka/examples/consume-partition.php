@@ -13,7 +13,7 @@ use function Thesis\Async\shield;
 use function Thesis\Async\timeout;
 use function Thesis\Time\sec;
 
-require dirname(__DIR__, 3) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 async(static function (Group $group) {
     $client = new Client(new Config(seeds: ['kafka-1:9092']));

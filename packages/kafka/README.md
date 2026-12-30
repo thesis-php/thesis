@@ -76,7 +76,7 @@ at once, the consumers leave their groups without a last commit, and the group c
 
 No call takes a timeout or a cancellation. Every wait belongs to the calling task: `timeout()` bounds it,
 and a cancelled group stops it. The examples below skip the bootstrap.
-The [examples](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples) directory has runnable files.
+The [examples](examples) directory has runnable files.
 
 ## Producer
 
@@ -215,7 +215,7 @@ $producer->flush();
 throw the errors of the records: they are in the awaitables and in the log. When a batch is full, `produce()` throws `Exception\BatchFull`:
 call `flush()` and produce the record again.
 
-See [examples/produce-manual-flush.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-manual-flush.php).
+See [examples/produce-manual-flush.php](examples/produce-manual-flush.php).
 
 ### Timeouts and retries
 
@@ -250,7 +250,7 @@ try {
 }
 ```
 
-See [examples/produce-timeout.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-timeout.php).
+See [examples/produce-timeout.php](examples/produce-timeout.php).
 
 A slow partition makes only the callers of this partition wait. When a `produce()` fills a batch,
 the next calls for this partition wait until the partition takes this batch to send it.
@@ -278,7 +278,7 @@ timeout(sec(5), $producer->close(...));
 ```
 
 Use `flush()` to wait for the records and keep the producer open.
-See [examples/produce-close.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-close.php).
+See [examples/produce-close.php](examples/produce-close.php).
 
 ## Transactions
 
@@ -305,7 +305,7 @@ $orderId = $producer->transactional(static function (Transaction $tx): string {
 cancelled, the producer aborts and propagates the original error. Only the producer can end a callback's
 transaction. The callback runs once. Kafka cannot roll back an HTTP request or a database write.
 
-See [examples/transaction-closure.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/transaction-closure.php).
+See [examples/transaction-closure.php](examples/transaction-closure.php).
 
 For manual control, keep the transaction until you commit or abort it.
 
@@ -330,7 +330,7 @@ stays valid after abort. It means the broker received the record. Committed read
 commit. Both commit and abort drain the batches first, including records whose awaitables were dropped.
 Closing a producer aborts an open transaction.
 
-See [examples/transaction-manual.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/transaction-manual.php).
+See [examples/transaction-manual.php](examples/transaction-manual.php).
 
 The client retries coordinator changes and temporary delivery failures within the configured limits.
 The transaction exceptions carry `$transactionalId` and `$errorCode` (null without a Kafka error code).
@@ -403,7 +403,7 @@ If the handler throws, the session aborts and rethrows. On an open session the n
 if this member still owns it. After a rebalance each member resumes from stable committed offsets.
 Exactly-once processing covers the Kafka records and offsets. The handler itself may run again.
 
-The [consume-transform-produce example](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-transform-produce.php)
+The [consume-transform-produce example](examples/consume-transform-produce.php)
 reads an item from `order-items`, multiplies its quantity by its unit price and writes the total
 to `order-totals` under the same key. A second consumer reads the committed result.
 
@@ -431,7 +431,7 @@ $consumer = $client->createConsumer('events', new Consumer\Config(maxDecompresse
 Each extension is optional. If the consumer lacks a codec, it throws `Exception\UnsupportedCodec`.
 A decompression limit with Zstd requires `zstd_uncompress_init` and `zstd_uncompress_add`.
 
-To run [the compression example](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/compression.php)
+To run [the compression example](examples/compression.php)
 from the monorepo, create the topic once in the local test cluster.
 
 ```shell
@@ -474,7 +474,7 @@ foreach ($consumer->consume() as $batch) {
 }
 ```
 
-See [examples/consume-manual.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-manual.php).
+See [examples/consume-manual.php](examples/consume-manual.php).
 
 ### Manual partition assignment
 
@@ -516,7 +516,7 @@ foreach ($consumer->consume() as $batch) {
 }
 ```
 
-See [examples/consume-group.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group.php).
+See [examples/consume-group.php](examples/consume-group.php).
 
 For a static member, set `groupInstanceId` in `GroupConfig` to a name unique within the group.
 Reuse the name when the worker restarts. On close the coordinator keeps its slot until `sessionTimeout`
@@ -618,7 +618,7 @@ while (true) {
 
 The callback loop ends on this error and `join()` throws it. Use the pull API to recover in place.
 A corrupt checksum is fatal because the consumer cannot trust the batch boundaries.
-See [examples/consume-partition.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-partition.php).
+See [examples/consume-partition.php](examples/consume-partition.php).
 
 ### Poll loop
 
@@ -729,7 +729,7 @@ try {
 }
 ```
 
-See [examples/commit-uncommitted.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/commit-uncommitted.php).
+See [examples/commit-uncommitted.php](examples/commit-uncommitted.php).
 
 ### Autocommit
 
@@ -789,7 +789,7 @@ $subscription->join();
 
 `join()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
 
-See [examples/consume-group-callable.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group-callable.php).
+See [examples/consume-group-callable.php](examples/consume-group-callable.php).
 
 ### Fetch errors
 
@@ -866,4 +866,4 @@ use Thesis\Kafka\Config;
 $client = new Client(new Config(seeds: ['kafka-1:9092']), $logger);
 ```
 
-See [examples/consume-group.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group.php).
+See [examples/consume-group.php](examples/consume-group.php).

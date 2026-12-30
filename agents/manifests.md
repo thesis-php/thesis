@@ -21,6 +21,7 @@ Read [package layout](package-layout.md) for new packages and autoloading,
   - the head of `packages/<name>/README.md` (the title, description, badges and split repository note)
     and `packages/<name>/CONTRIBUTING.md` and `SECURITY.md`,
   - `packages/<name>/.split` lists [what ships](../tools/monorepo/agents/split.md#package-contents) in each install,
+  - `packages/<name>/examples/bootstrap.php` when the package has an `examples/` directory,
   - `skills.json` (`sources`),
   - the forms of issues in `.github/ISSUE_TEMPLATE/` (the dropdown of the split repositories),
   - `.github/codecov.yaml` with a [Codecov component](coverage.md#codecov) per package with `tests/`,

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Install `thesis/http-server` to use the server.
 
+### Added
+
+- The package includes the HttpArena server in `examples/http-arena.php`.
+
 ### Changed
 
 - Keep HTTP/1 connections open when an unclaimed fixed-length request body is already buffered.

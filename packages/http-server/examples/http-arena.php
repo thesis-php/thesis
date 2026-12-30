@@ -27,7 +27,7 @@ use function Thesis\exceptionally;
 use function Thesis\Time\ms;
 use const Thesis\Http\Server\Router\ROUTE_MATCH;
 
-require dirname(__DIR__, 3) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 // From the monorepo root, set ARENA to your HttpArena checkout and run:
 // docker compose run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:8081:8081 \

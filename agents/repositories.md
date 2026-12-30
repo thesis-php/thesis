@@ -15,7 +15,7 @@ a change made there would be lost on the next split or would diverge from the mo
   the history of the directory and is deterministic, so the pushes are never forced. How a split commit is written
   is ours to keep stable: a change to it rewrites every split repository.
 - Each commit's `packages/<name>/.split` lists [what ships](../tools/monorepo/agents/split.md#package-contents).
-  Include `src/` and `skills/` when present, `composer.json`, `LICENSE`, `README.md`, `CHANGELOG.md`,
+  Include `src/`, `examples/` and `skills/` when present, `composer.json`, `LICENSE`, `README.md`, `CHANGELOG.md`,
   `CONTRIBUTING.md`, `SECURITY.md` and top-level entries from `bin` and `dist` (a polyfill or resources).
   Tests, the manifest, `AGENTS.md` and `agents/` stay in the monorepo. Composer installs the same files
   from source and archives. Changes to excluded files alone never produce a split commit.

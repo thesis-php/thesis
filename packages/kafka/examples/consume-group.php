@@ -16,7 +16,7 @@ use function Thesis\Async\timeout;
 use function Thesis\Io\stderr;
 use function Thesis\Time\sec;
 
-require dirname(__DIR__, 3) . '/vendor/autoload.php';
+require __DIR__ . '/bootstrap.php';
 
 // Any PSR-3 logger works. This one is thesis/logger with console output.
 $client = new Client(

@@ -83,6 +83,7 @@ final class Package
         public readonly array $files,
         public readonly array $devFiles,
         public readonly bool $hasSrc,
+        public readonly bool $hasExamples,
         public readonly bool $hasSkills,
         public readonly bool $hasTests,
     ) {}

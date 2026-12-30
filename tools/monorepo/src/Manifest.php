@@ -49,7 +49,7 @@ final readonly class Manifest
      *     are not here: they are told in the code, by a phpstan-ignore or an infection-ignore comment with a reason
      * @param list<non-empty-string> $dist top-level entries of the package that src/ needs at runtime (a polyfill,
      *     resources). The split repository has only them, src/, composer.json, LICENSE, README.md,
-     *     CHANGELOG.md, CONTRIBUTING.md, SECURITY.md and skills/
+     *     CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, examples/ and skills/
      * @param list<non-empty-string> $bin Composer binaries relative to the package. Their top-level entries
      *     are also included in the split repository.
      * @param non-empty-string $type composer type: 'phpstan-extension' for a package that a composer plugin
