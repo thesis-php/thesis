@@ -7,7 +7,7 @@ namespace Thesis\Kafka\Internal\Cluster;
 /**
  * @internal
  */
-final readonly class NodeId implements \Stringable
+final readonly class NodeId
 {
     private const int UNKNOWN_ID_THRESHOLD = PHP_INT_MIN;
 

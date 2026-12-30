@@ -9,7 +9,7 @@ namespace Thesis\Kafka;
  *
  * @api
  */
-final readonly class TopicPartition implements \Stringable
+final readonly class TopicPartition
 {
     /**
      * @param non-empty-string $topic

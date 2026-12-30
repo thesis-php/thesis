@@ -9,7 +9,7 @@ use Thesis\Kafka\Exception\InvalidConfiguration;
 /**
  * @api
  */
-final readonly class Endpoint implements \Stringable
+final readonly class Endpoint
 {
     /**
      * @param non-empty-string $host

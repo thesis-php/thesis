@@ -13,8 +13,7 @@ use Thesis\Kafka\Exception\InvalidConfiguration;
  * @api
  */
 final class Writer implements
-    \Countable,
-    \Stringable
+    \Countable
 {
     public function __construct(
         private string $buffer = '',

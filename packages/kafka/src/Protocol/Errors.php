@@ -13,8 +13,7 @@ use Thesis\Kafka\Protocol\Generated\OffsetForLeaderEpochResponse\OffsetForLeader
  */
 final readonly class Errors implements
     \IteratorAggregate,
-    \Countable,
-    \Stringable
+    \Countable
 {
     /**
      * Collects the errors of a response at every level: the response, its topics, partitions, groups and so on.
