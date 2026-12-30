@@ -70,9 +70,9 @@ final readonly class GroupCloseAndRebalanceTest
                 $kafka->groupConfig(),
             );
 
-            $elapsed = self::measure($subscription->join(...));
+            $elapsed = self::measure($subscription->await(...));
 
-            Assert::true($elapsed < 10.0, \sprintf('join() took %.1f s.', $elapsed));
+            Assert::true($elapsed < 10.0, \sprintf('await() took %.1f s.', $elapsed));
             // The batches in the buffer are not given to the handler after close().
             Assert::same($seen, [['p0-0']]);
         });

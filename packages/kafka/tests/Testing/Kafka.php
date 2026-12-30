@@ -753,7 +753,7 @@ final readonly class Kafka
             try {
                 $subscription->close();
             } catch (\Throwable) {
-                // close() throws the error of the handler again. The scenario gets this error from join().
+                // close() throws the error of the handler again. The scenario gets this error from await().
             }
         });
 

@@ -618,7 +618,7 @@ while (true) {
 }
 ```
 
-The callback loop ends on this error and `join()` throws it. Use the pull API to recover in place.
+The callback loop ends on this error and `await()` throws it. Use the pull API to recover in place.
 A corrupt checksum is fatal because the consumer cannot trust the batch boundaries.
 See [examples/consume-partition.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-partition.php).
 
@@ -766,7 +766,7 @@ $consumer = $client->createConsumer(['events'], new Consumer\Config(
 ### Callback API
 
 `Client::consume()` runs a callback for each batch in a background task of the client's group.
-It returns a subscription that you close and join on shutdown. The loop runs until it is closed or fails,
+It returns a subscription that you close and await on shutdown. The loop runs until it is closed or fails,
 also when you do not keep the subscription. The callback can close it too: the loop then gives it
 no other batch.
 
@@ -786,10 +786,10 @@ $subscription = $client->consume(
 
 awaitShutdownSignal();
 $subscription->close();
-$subscription->join();
+$subscription->await();
 ```
 
-`join()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
+`await()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
 
 See [examples/consume-group-callable.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-group-callable.php).
 
@@ -810,7 +810,7 @@ The consumer handles fetch errors as follows.
   cannot decode (`Exception\UnsupportedCodec`, `Exception\CorruptRecordBatch`). The consumer stops reading
   all partitions, `consume()` throws the error, and the consumer is closed
   (see [Close and errors](#close-and-errors)). A partition error comes as `Exception\ProtocolError`.
-  A dynamic member leaves the group. With `Client::consume()`, `join()` throws the error.
+  A dynamic member leaves the group. With `Client::consume()`, `await()` throws the error.
 
 The consumer rotates the first partition in requests to each broker so that a busy partition cannot
 use up `maxBytes` on every fetch.

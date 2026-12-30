@@ -442,7 +442,7 @@ final readonly class ConsumerLifecycleTest
                 new Consumer\Config(autoOffsetReset: AutoOffsetReset::Earliest),
             );
 
-            $subscription->join();
+            $subscription->await();
 
             Assert::true($closed, 'close() from the handler must return.');
             Assert::same($seen, [['p0-0']]);

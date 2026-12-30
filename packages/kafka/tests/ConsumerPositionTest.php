@@ -100,7 +100,7 @@ final readonly class ConsumerPositionTest
                     }
                 },
             );
-            $subscription->join();
+            $subscription->await();
             Assert::same($seen, ['a', 'c']);
         });
     }

@@ -77,7 +77,7 @@ final class CallableHandler implements ConsumerSubscription
                 $this->consumer->close();
                 $outcome->complete(null);
             } catch (Cancelled $cancelled) {
-                // The client's group was cancelled. A waiting join() gets a library error instead.
+                // The client's group was cancelled. Report a library error to the waiting task.
                 $outcome->fail(new Exception\ConsumerClosed(previous: $cancelled));
                 $this->closeAfterError();
 
@@ -101,14 +101,14 @@ final class CallableHandler implements ConsumerSubscription
 
         // The handler waits for this call, so the loop cannot end before it returns.
         if (!$this->insideLoop->get()) {
-            $this->join();
+            $this->await();
         }
     }
 
     #[\Override]
-    public function join(): void
+    public function await(): null
     {
-        $this->outcome?->await();
+        return $this->outcome?->await();
     }
 
     /**

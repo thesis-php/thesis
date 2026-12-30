@@ -40,7 +40,7 @@ async(static function (Group $group) use ($client) {
 
         awaitShutdownSignal();
         $subscription->close();
-        $subscription->join();
+        $subscription->await();
     } finally {
         shield(static fn() => timeout(sec(30), $client->stop(...)));
     }

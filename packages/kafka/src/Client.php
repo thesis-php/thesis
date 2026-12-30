@@ -287,7 +287,7 @@ final class Client implements Service
      * a {@see ConsumerSession} to commit with or to stop the subscription.
      *
      * The call returns at once. The loop runs until {@see ConsumerSubscription::close()}, an error
-     * or {@see stop()}, also when the handle is not kept. {@see ConsumerSubscription::join()} waits for the loop
+     * or {@see stop()}, also when the handle is not kept. {@see ConsumerSubscription::await()} waits for the loop
      * and throws its error.
      *
      * To read by hand, create a consumer with {@see createConsumer()} and iterate {@see Consumer::consume()}.
