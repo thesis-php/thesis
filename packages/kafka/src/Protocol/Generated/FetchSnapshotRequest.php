@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class FetchSnapshotRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::FetchSnapshot;
+
+    /**
+     * @var class-string<FetchSnapshotResponse>
+     */
+    public string $responseType = FetchSnapshotResponse::class;
+
     /**
      * @param ?string $clusterId the clusterId if known, this is used to validate metadata fetches prior to broker
      *     registration
@@ -29,16 +36,6 @@ final readonly class FetchSnapshotRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::FetchSnapshot;
-    }
-
-    public function responseType(): string
-    {
-        return FetchSnapshotResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

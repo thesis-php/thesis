@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterClientQuotasRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterClientQuotas;
+
+    /**
+     * @var class-string<AlterClientQuotasResponse>
+     */
+    public string $responseType = AlterClientQuotasResponse::class;
+
     /**
      * @param list<AlterClientQuotasRequest\EntryData> $entries the quota configuration entries to alter
      * @param bool $validateOnly whether the alteration should be validated, but not performed
@@ -24,16 +31,6 @@ final readonly class AlterClientQuotasRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterClientQuotas;
-    }
-
-    public function responseType(): string
-    {
-        return AlterClientQuotasResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

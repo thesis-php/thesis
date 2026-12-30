@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterUserScramCredentialsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterUserScramCredentials;
+
+    /**
+     * @var class-string<AlterUserScramCredentialsResponse>
+     */
+    public string $responseType = AlterUserScramCredentialsResponse::class;
+
     /**
      * @param list<AlterUserScramCredentialsRequest\ScramCredentialDeletion> $deletions the SCRAM credentials to remove
      * @param list<AlterUserScramCredentialsRequest\ScramCredentialUpsertion> $upsertions the SCRAM credentials to
@@ -25,16 +32,6 @@ final readonly class AlterUserScramCredentialsRequest implements Request
         public array $upsertions,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterUserScramCredentials;
-    }
-
-    public function responseType(): string
-    {
-        return AlterUserScramCredentialsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

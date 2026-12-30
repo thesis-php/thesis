@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class SaslAuthenticateRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::SaslAuthenticate;
+
+    /**
+     * @var class-string<SaslAuthenticateResponse>
+     */
+    public string $responseType = SaslAuthenticateResponse::class;
+
     /**
      * @param string $authBytes the SASL authentication bytes from the client, as defined by the SASL mechanism
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class SaslAuthenticateRequest implements Request
         public string $authBytes,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::SaslAuthenticate;
-    }
-
-    public function responseType(): string
-    {
-        return SaslAuthenticateResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class BrokerHeartbeatRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::BrokerHeartbeat;
+
+    /**
+     * @var class-string<BrokerHeartbeatResponse>
+     */
+    public string $responseType = BrokerHeartbeatResponse::class;
+
     /**
      * @param int $brokerId the broker ID
      * @param int $brokerEpoch the broker epoch
@@ -33,16 +40,6 @@ final readonly class BrokerHeartbeatRequest implements Request
         public array $offlineLogDirs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::BrokerHeartbeat;
-    }
-
-    public function responseType(): string
-    {
-        return BrokerHeartbeatResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

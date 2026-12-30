@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class SyncGroupRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::SyncGroup;
+
+    /**
+     * @var class-string<SyncGroupResponse>
+     */
+    public string $responseType = SyncGroupResponse::class;
+
     /**
      * @param string $groupId the unique group identifier
      * @param int $generationId the generation of the group
@@ -34,16 +41,6 @@ final readonly class SyncGroupRequest implements Request
         public array $assignments,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::SyncGroup;
-    }
-
-    public function responseType(): string
-    {
-        return SyncGroupResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

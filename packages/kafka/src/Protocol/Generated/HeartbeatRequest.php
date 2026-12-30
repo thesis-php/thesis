@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class HeartbeatRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Heartbeat;
+
+    /**
+     * @var class-string<HeartbeatResponse>
+     */
+    public string $responseType = HeartbeatResponse::class;
+
     /**
      * @param string $groupId the group id
      * @param int $generationId the generation of the group
@@ -28,16 +35,6 @@ final readonly class HeartbeatRequest implements Request
         public ?string $groupInstanceId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Heartbeat;
-    }
-
-    public function responseType(): string
-    {
-        return HeartbeatResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

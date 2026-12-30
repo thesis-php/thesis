@@ -213,16 +213,18 @@ final readonly class Generator
         ;
 
         $interface
-            ->addMethod('apiKey')
+            ->addProperty('apiKey')
             ->setPublic()
-            ->setReturnType($this->generatedNs->fqcn('ApiKey'))
+            ->setType($this->generatedNs->fqcn('ApiKey'))
+            ->addHook('get')
         ;
 
         $interface
-            ->addMethod('responseType')
+            ->addProperty('responseType')
             ->setPublic()
-            ->setReturnType('string')
-            ->setComment('@return class-string<T>')
+            ->setType('string')
+            ->setComment("@var class-string<T>\n")
+            ->addHook('get')
         ;
 
         $namespace = $this->generatedNs
@@ -584,24 +586,21 @@ final readonly class Generator
                     containerParts: [$request->name],
                     flex: $request->flexibleVersions,
                 ),
-                new Method('apiKey')
-                    ->setPublic()
-                    ->setReturnType($this->generatedNs->fqcn('ApiKey'))
-                    ->setBody(Ast::body(
-                        Ast::return(
-                            Ast::classConst('ApiKey', $name),
-                        ),
-                    )),
-                new Method('responseType')
-                    ->setPublic()
-                    ->setReturnType('string')
-                    ->setBody(Ast::body(
-                        Ast::return(
-                            Ast::classConst($responseType, 'class'),
-                        ),
-                    )),
                 $this->generateEncodeMethod($request->fields, $request->validVersions, $request->flexibleVersions),
             ])
+        ;
+
+        $class
+            ->addProperty('apiKey', new Literal("ApiKey::{$name}"))
+            ->setPublic()
+            ->setType($this->generatedNs->fqcn('ApiKey'))
+        ;
+
+        $class
+            ->addProperty('responseType', new Literal("{$responseType}::class"))
+            ->setPublic()
+            ->setType('string')
+            ->setComment("@var class-string<{$responseType}>\n")
         ;
 
         $namespace->add($class);

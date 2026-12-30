@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteShareGroupStateRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteShareGroupState;
+
+    /**
+     * @var class-string<DeleteShareGroupStateResponse>
+     */
+    public string $responseType = DeleteShareGroupStateResponse::class;
+
     /**
      * @param string $groupId the group identifier
      * @param list<DeleteShareGroupStateRequest\DeleteStateData> $topics the data for the topics
@@ -24,16 +31,6 @@ final readonly class DeleteShareGroupStateRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteShareGroupState;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteShareGroupStateResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

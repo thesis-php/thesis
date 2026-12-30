@@ -299,7 +299,7 @@ final class Cluster implements MetadataProvider
             return $this->doMetadataRequest($request, $limit);
         }
 
-        $key = $request->apiKey();
+        $key = $request->apiKey;
 
         // Metadata advertises broker endpoints. Even on a combined node the
         // controller listener is a separate endpoint.

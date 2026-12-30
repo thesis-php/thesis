@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class UnregisterBrokerRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::UnregisterBroker;
+
+    /**
+     * @var class-string<UnregisterBrokerResponse>
+     */
+    public string $responseType = UnregisterBrokerResponse::class;
+
     /**
      * @param int $brokerId the broker ID to unregister
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class UnregisterBrokerRequest implements Request
         public int $brokerId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::UnregisterBroker;
-    }
-
-    public function responseType(): string
-    {
-        return UnregisterBrokerResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

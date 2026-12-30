@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AddPartitionsToTxnRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AddPartitionsToTxn;
+
+    /**
+     * @var class-string<AddPartitionsToTxnResponse>
+     */
+    public string $responseType = AddPartitionsToTxnResponse::class;
+
     /**
      * @param list<AddPartitionsToTxnRequest\AddPartitionsToTxnTransaction> $transactions list of transactions to add
      *     partitions to
@@ -32,16 +39,6 @@ final readonly class AddPartitionsToTxnRequest implements Request
         public array $v3AndBelowTopics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AddPartitionsToTxn;
-    }
-
-    public function responseType(): string
-    {
-        return AddPartitionsToTxnResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ListPartitionReassignmentsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ListPartitionReassignments;
+
+    /**
+     * @var class-string<ListPartitionReassignmentsResponse>
+     */
+    public string $responseType = ListPartitionReassignmentsResponse::class;
+
     /**
      * @param int $timeoutMs the time in ms to wait for the request to complete
      * @param ?list<ListPartitionReassignmentsRequest\ListPartitionReassignmentsTopics> $topics the topics to list
@@ -25,16 +32,6 @@ final readonly class ListPartitionReassignmentsRequest implements Request
         public ?array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ListPartitionReassignments;
-    }
-
-    public function responseType(): string
-    {
-        return ListPartitionReassignmentsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

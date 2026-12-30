@@ -13,6 +13,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class OffsetDeleteRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::OffsetDelete;
+
+    /**
+     * @var class-string<OffsetDeleteResponse>
+     */
+    public string $responseType = OffsetDeleteResponse::class;
+
     /**
      * @param string $groupId the unique group identifier
      * @param list<OffsetDeleteRequest\OffsetDeleteRequestTopic> $topics the topics to delete offsets for
@@ -21,16 +28,6 @@ final readonly class OffsetDeleteRequest implements Request
         public string $groupId,
         public array $topics,
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::OffsetDelete;
-    }
-
-    public function responseType(): string
-    {
-        return OffsetDeleteResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

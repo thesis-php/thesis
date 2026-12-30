@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class CreatePartitionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::CreatePartitions;
+
+    /**
+     * @var class-string<CreatePartitionsResponse>
+     */
+    public string $responseType = CreatePartitionsResponse::class;
+
     /**
      * @param list<CreatePartitionsRequest\CreatePartitionsTopic> $topics each topic that we want to create new
      *     partitions inside
@@ -28,16 +35,6 @@ final readonly class CreatePartitionsRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::CreatePartitions;
-    }
-
-    public function responseType(): string
-    {
-        return CreatePartitionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class InitializeShareGroupStateRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::InitializeShareGroupState;
+
+    /**
+     * @var class-string<InitializeShareGroupStateResponse>
+     */
+    public string $responseType = InitializeShareGroupStateResponse::class;
+
     /**
      * @param string $groupId the group identifier
      * @param list<InitializeShareGroupStateRequest\InitializeStateData> $topics the data for the topics
@@ -24,16 +31,6 @@ final readonly class InitializeShareGroupStateRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::InitializeShareGroupState;
-    }
-
-    public function responseType(): string
-    {
-        return InitializeShareGroupStateResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

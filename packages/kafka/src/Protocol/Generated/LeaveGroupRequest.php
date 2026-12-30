@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class LeaveGroupRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::LeaveGroup;
+
+    /**
+     * @var class-string<LeaveGroupResponse>
+     */
+    public string $responseType = LeaveGroupResponse::class;
+
     /**
      * @param string $groupId the ID of the group to leave
      * @param string $memberId the member ID to remove from the group
@@ -26,16 +33,6 @@ final readonly class LeaveGroupRequest implements Request
         public array $members,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::LeaveGroup;
-    }
-
-    public function responseType(): string
-    {
-        return LeaveGroupResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

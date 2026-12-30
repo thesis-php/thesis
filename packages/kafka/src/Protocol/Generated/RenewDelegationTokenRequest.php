@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class RenewDelegationTokenRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::RenewDelegationToken;
+
+    /**
+     * @var class-string<RenewDelegationTokenResponse>
+     */
+    public string $responseType = RenewDelegationTokenResponse::class;
+
     /**
      * @param string $hmac the HMAC of the delegation token to be renewed
      * @param int $renewPeriodMs the renewal time period in milliseconds
@@ -24,16 +31,6 @@ final readonly class RenewDelegationTokenRequest implements Request
         public int $renewPeriodMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::RenewDelegationToken;
-    }
-
-    public function responseType(): string
-    {
-        return RenewDelegationTokenResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

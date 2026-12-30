@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ShareFetchRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ShareFetch;
+
+    /**
+     * @var class-string<ShareFetchResponse>
+     */
+    public string $responseType = ShareFetchResponse::class;
+
     /**
      * @param ?string $groupId the group identifier
      * @param ?string $memberId the member ID
@@ -47,16 +54,6 @@ final readonly class ShareFetchRequest implements Request
         public array $forgottenTopicsData,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ShareFetch;
-    }
-
-    public function responseType(): string
-    {
-        return ShareFetchResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

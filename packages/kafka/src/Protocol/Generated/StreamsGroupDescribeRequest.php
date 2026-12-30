@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class StreamsGroupDescribeRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::StreamsGroupDescribe;
+
+    /**
+     * @var class-string<StreamsGroupDescribeResponse>
+     */
+    public string $responseType = StreamsGroupDescribeResponse::class;
+
     /**
      * @param list<string> $groupIds The ids of the groups to describe
      * @param bool $includeAuthorizedOperations whether to include authorized operations
@@ -24,16 +31,6 @@ final readonly class StreamsGroupDescribeRequest implements Request
         public bool $includeAuthorizedOperations,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::StreamsGroupDescribe;
-    }
-
-    public function responseType(): string
-    {
-        return StreamsGroupDescribeResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class MetadataRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Metadata;
+
+    /**
+     * @var class-string<MetadataResponse>
+     */
+    public string $responseType = MetadataResponse::class;
+
     /**
      * @param ?list<MetadataRequest\MetadataRequestTopic> $topics the topics to fetch metadata for
      * @param bool $allowAutoTopicCreation if this is true, the broker may auto-create topics that we requested which do
@@ -29,16 +36,6 @@ final readonly class MetadataRequest implements Request
         public bool $includeTopicAuthorizedOperations,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Metadata;
-    }
-
-    public function responseType(): string
-    {
-        return MetadataResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

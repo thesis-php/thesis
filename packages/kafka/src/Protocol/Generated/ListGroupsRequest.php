@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ListGroupsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ListGroups;
+
+    /**
+     * @var class-string<ListGroupsResponse>
+     */
+    public string $responseType = ListGroupsResponse::class;
+
     /**
      * @param list<string> $statesFilter The states of the groups we want to list. If empty, all groups are returned
      *     with their state.
@@ -26,16 +33,6 @@ final readonly class ListGroupsRequest implements Request
         public array $typesFilter,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ListGroups;
-    }
-
-    public function responseType(): string
-    {
-        return ListGroupsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class IncrementalAlterConfigsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::IncrementalAlterConfigs;
+
+    /**
+     * @var class-string<IncrementalAlterConfigsResponse>
+     */
+    public string $responseType = IncrementalAlterConfigsResponse::class;
+
     /**
      * @param list<IncrementalAlterConfigsRequest\AlterConfigsResource> $resources the incremental updates for each
      *     resource
@@ -25,16 +32,6 @@ final readonly class IncrementalAlterConfigsRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::IncrementalAlterConfigs;
-    }
-
-    public function responseType(): string
-    {
-        return IncrementalAlterConfigsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

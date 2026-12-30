@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ExpireDelegationTokenRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ExpireDelegationToken;
+
+    /**
+     * @var class-string<ExpireDelegationTokenResponse>
+     */
+    public string $responseType = ExpireDelegationTokenResponse::class;
+
     /**
      * @param string $hmac the HMAC of the delegation token to be expired
      * @param int $expiryTimePeriodMs the expiry time period in milliseconds
@@ -24,16 +31,6 @@ final readonly class ExpireDelegationTokenRequest implements Request
         public int $expiryTimePeriodMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ExpireDelegationToken;
-    }
-
-    public function responseType(): string
-    {
-        return ExpireDelegationTokenResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

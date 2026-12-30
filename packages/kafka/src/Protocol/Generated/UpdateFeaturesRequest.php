@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class UpdateFeaturesRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::UpdateFeatures;
+
+    /**
+     * @var class-string<UpdateFeaturesResponse>
+     */
+    public string $responseType = UpdateFeaturesResponse::class;
+
     /**
      * @param int $timeoutMs how long to wait in milliseconds before timing out the request
      * @param list<UpdateFeaturesRequest\FeatureUpdateKey> $featureUpdates the list of updates to finalized features
@@ -26,16 +33,6 @@ final readonly class UpdateFeaturesRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::UpdateFeatures;
-    }
-
-    public function responseType(): string
-    {
-        return UpdateFeaturesResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

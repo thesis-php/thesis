@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ConsumerGroupDescribeRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ConsumerGroupDescribe;
+
+    /**
+     * @var class-string<ConsumerGroupDescribeResponse>
+     */
+    public string $responseType = ConsumerGroupDescribeResponse::class;
+
     /**
      * @param list<string> $groupIds the ids of the groups to describe
      * @param bool $includeAuthorizedOperations whether to include authorized operations
@@ -24,16 +31,6 @@ final readonly class ConsumerGroupDescribeRequest implements Request
         public bool $includeAuthorizedOperations,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ConsumerGroupDescribe;
-    }
-
-    public function responseType(): string
-    {
-        return ConsumerGroupDescribeResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

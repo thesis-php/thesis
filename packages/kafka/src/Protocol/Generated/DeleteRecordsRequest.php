@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteRecordsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteRecords;
+
+    /**
+     * @var class-string<DeleteRecordsResponse>
+     */
+    public string $responseType = DeleteRecordsResponse::class;
+
     /**
      * @param list<DeleteRecordsRequest\DeleteRecordsTopic> $topics each topic that we want to delete records from
      * @param int $timeoutMs how long to wait for the deletion to complete, in milliseconds
@@ -24,16 +31,6 @@ final readonly class DeleteRecordsRequest implements Request
         public int $timeoutMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteRecords;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteRecordsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

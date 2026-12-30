@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeConfigsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeConfigs;
+
+    /**
+     * @var class-string<DescribeConfigsResponse>
+     */
+    public string $responseType = DescribeConfigsResponse::class;
+
     /**
      * @param list<DescribeConfigsRequest\DescribeConfigsResource> $resources the resources whose configurations we want
      *     to describe
@@ -27,16 +34,6 @@ final readonly class DescribeConfigsRequest implements Request
         public bool $includeDocumentation,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeConfigs;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeConfigsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

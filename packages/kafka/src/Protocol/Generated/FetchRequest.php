@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class FetchRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Fetch;
+
+    /**
+     * @var class-string<FetchResponse>
+     */
+    public string $responseType = FetchResponse::class;
+
     /**
      * @param ?string $clusterId The clusterId if known. This is used to validate metadata fetches prior to broker
      *     registration.
@@ -50,16 +57,6 @@ final readonly class FetchRequest implements Request
         public string $rackId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Fetch;
-    }
-
-    public function responseType(): string
-    {
-        return FetchResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

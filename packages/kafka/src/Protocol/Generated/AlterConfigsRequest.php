@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterConfigsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterConfigs;
+
+    /**
+     * @var class-string<AlterConfigsResponse>
+     */
+    public string $responseType = AlterConfigsResponse::class;
+
     /**
      * @param list<AlterConfigsRequest\AlterConfigsResource> $resources the updates for each resource
      * @param bool $validateOnly true if we should validate the request, but not change the configurations
@@ -24,16 +31,6 @@ final readonly class AlterConfigsRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterConfigs;
-    }
-
-    public function responseType(): string
-    {
-        return AlterConfigsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

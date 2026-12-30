@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterPartitionReassignmentsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterPartitionReassignments;
+
+    /**
+     * @var class-string<AlterPartitionReassignmentsResponse>
+     */
+    public string $responseType = AlterPartitionReassignmentsResponse::class;
+
     /**
      * @param int $timeoutMs the time in ms to wait for the request to complete
      * @param bool $allowReplicationFactorChange the option indicating whether changing the replication factor of any
@@ -27,16 +34,6 @@ final readonly class AlterPartitionReassignmentsRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterPartitionReassignments;
-    }
-
-    public function responseType(): string
-    {
-        return AlterPartitionReassignmentsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

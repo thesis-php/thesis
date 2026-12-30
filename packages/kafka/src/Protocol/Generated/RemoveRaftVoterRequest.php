@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class RemoveRaftVoterRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::RemoveRaftVoter;
+
+    /**
+     * @var class-string<RemoveRaftVoterResponse>
+     */
+    public string $responseType = RemoveRaftVoterResponse::class;
+
     /**
      * @param ?string $clusterId the cluster id of the request
      * @param int $voterId the replica id of the voter getting removed from the topic partition
@@ -27,16 +34,6 @@ final readonly class RemoveRaftVoterRequest implements Request
         public UuidInterface $voterDirectoryId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::RemoveRaftVoter;
-    }
-
-    public function responseType(): string
-    {
-        return RemoveRaftVoterResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

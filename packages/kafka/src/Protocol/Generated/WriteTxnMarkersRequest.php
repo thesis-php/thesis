@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class WriteTxnMarkersRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::WriteTxnMarkers;
+
+    /**
+     * @var class-string<WriteTxnMarkersResponse>
+     */
+    public string $responseType = WriteTxnMarkersResponse::class;
+
     /**
      * @param list<WriteTxnMarkersRequest\WritableTxnMarker> $markers the transaction markers to be written
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class WriteTxnMarkersRequest implements Request
         public array $markers,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::WriteTxnMarkers;
-    }
-
-    public function responseType(): string
-    {
-        return WriteTxnMarkersResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

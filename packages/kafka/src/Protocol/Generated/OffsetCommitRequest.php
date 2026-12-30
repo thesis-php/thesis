@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class OffsetCommitRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::OffsetCommit;
+
+    /**
+     * @var class-string<OffsetCommitResponse>
+     */
+    public string $responseType = OffsetCommitResponse::class;
+
     /**
      * @param string $groupId the unique group identifier
      * @param int $generationIdOrMemberEpoch the generation of the group if using the classic group protocol or the
@@ -33,16 +40,6 @@ final readonly class OffsetCommitRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::OffsetCommit;
-    }
-
-    public function responseType(): string
-    {
-        return OffsetCommitResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

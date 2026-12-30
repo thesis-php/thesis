@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeTopicPartitionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeTopicPartitions;
+
+    /**
+     * @var class-string<DescribeTopicPartitionsResponse>
+     */
+    public string $responseType = DescribeTopicPartitionsResponse::class;
+
     /**
      * @param list<DescribeTopicPartitionsRequest\TopicRequest> $topics the topics to fetch details for
      * @param int $responsePartitionLimit the maximum number of partitions included in the response
@@ -26,16 +33,6 @@ final readonly class DescribeTopicPartitionsRequest implements Request
         public ?DescribeTopicPartitionsRequest\Cursor $cursor,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeTopicPartitions;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeTopicPartitionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

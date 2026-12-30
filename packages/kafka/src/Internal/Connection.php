@@ -192,7 +192,7 @@ final class Connection
         Connection\Reply $reply = Connection\Reply::Expected,
         ?RequestLimit $limit = null,
     ): mixed {
-        $apiKey = $call->request->apiKey();
+        $apiKey = $call->request->apiKey;
 
         // A timeout before the write says nothing about the health of the socket.
         if ($this->throttledUntilNs !== null) {
@@ -555,7 +555,7 @@ final class Connection
 
         unset($this->pending[$correlationId]);
 
-        $apiKey = $request->request->apiKey();
+        $apiKey = $request->request->apiKey;
         $versions = [$request->requestVersion];
 
         // A broker may answer ApiVersions v4 with a body of v0. The frame is then decoded again
@@ -575,7 +575,7 @@ final class Connection
                 }
 
                 /** @var Generated\Response */
-                $response = $request->request->responseType()::decode($reader, $version);
+                $response = $request->request->responseType::decode($reader, $version);
                 $throttleMs = property_exists($response, 'throttleTimeMs') ? $response->throttleTimeMs : 0;
 
                 if (\is_int($throttleMs) && $throttleMs > 0 && shouldThrottle($apiKey, $version)) {
@@ -605,7 +605,7 @@ final class Connection
      */
     private function frame(Generated\Request $request, int $correlationId, int $version): string
     {
-        $apiKey = $request->apiKey();
+        $apiKey = $request->apiKey;
         $payload = new Writer();
         $payload->writeInt32(0);
 

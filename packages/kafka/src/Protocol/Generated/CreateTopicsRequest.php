@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class CreateTopicsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::CreateTopics;
+
+    /**
+     * @var class-string<CreateTopicsResponse>
+     */
+    public string $responseType = CreateTopicsResponse::class;
+
     /**
      * @param list<CreateTopicsRequest\CreatableTopic> $topics the topics to create
      * @param int $timeoutMs how long to wait in milliseconds before timing out the request
@@ -26,16 +33,6 @@ final readonly class CreateTopicsRequest implements Request
         public bool $validateOnly,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::CreateTopics;
-    }
-
-    public function responseType(): string
-    {
-        return CreateTopicsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {
