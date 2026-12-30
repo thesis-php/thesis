@@ -18,12 +18,12 @@ final readonly class Lz4 implements Compressor
      */
     public function __construct()
     {
-        if (!self::supported()) {
+        if (!self::isSupported()) {
             throw new MissingExtension('lz4');
         }
     }
 
-    public static function supported(): bool
+    public static function isSupported(): bool
     {
         return \function_exists('lz4_compress_frame') && \function_exists('lz4_uncompress_frame');
     }

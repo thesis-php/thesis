@@ -1202,7 +1202,7 @@ final readonly class Kafka
                 $errors = Errors::for($response);
 
                 foreach ($errors as $error) {
-                    if (!$error->code()->retriable()) {
+                    if (!$error->code()->isRetriable()) {
                         throw new KafkaRefused((string) $errors);
                     }
                 }

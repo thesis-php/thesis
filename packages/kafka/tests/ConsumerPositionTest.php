@@ -123,7 +123,7 @@ final readonly class ConsumerPositionTest
                 if (\count($seen) === 1) {
                     $consumer->commitRecords($batch);
                 } elseif (\count($seen) === 2) {
-                    $consumer->seek($batch[0]->tp(), 0);
+                    $consumer->seek($batch[0]->toTopicPartition(), 0);
                     $consumer->commitUncommitted();
                 } else {
                     break;

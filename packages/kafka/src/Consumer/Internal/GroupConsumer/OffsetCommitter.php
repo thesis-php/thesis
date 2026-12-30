@@ -132,7 +132,7 @@ final class OffsetCommitter
     public function delivered(array $batch): void
     {
         foreach ($batch as $record) {
-            $tp = $record->tp();
+            $tp = $record->toTopicPartition();
             $this->ownership[$record] = $this->assignment;
             self::advance($this->delivered, $tp, new EpochOffset($record->leaderEpoch, $record->offset + 1));
         }
@@ -162,10 +162,11 @@ final class OffsetCommitter
     {
         foreach ($records as $record) {
             if (($this->ownership[$record] ?? null) !== $this->assignment) {
-                throw new Exception\CommitRejected([$record->tp()]);
+                throw new Exception\CommitRejected([$record->toTopicPartition()]);
             }
 
-            self::advance($pending, $record->tp(), new EpochOffset($record->leaderEpoch, $record->offset + 1));
+            $tp = $record->toTopicPartition();
+            self::advance($pending, $tp, new EpochOffset($record->leaderEpoch, $record->offset + 1));
         }
     }
 
@@ -177,7 +178,7 @@ final class OffsetCommitter
         $this->transaction = null;
 
         if ($commit && $this->membership === $membership) {
-            foreach ($pending->iter() as $tp => $position) {
+            foreach ($pending->iterate() as $tp => $position) {
                 $this->committed[$tp] = $position->offset;
             }
         }
@@ -198,7 +199,7 @@ final class OffsetCommitter
             return;
         }
 
-        foreach (self::offsets($delivery->batch)->iter() as $tp => $offset) {
+        foreach (self::offsets($delivery->batch)->iterate() as $tp => $offset) {
             self::advance($this->processed, $tp, $offset);
         }
     }
@@ -219,11 +220,11 @@ final class OffsetCommitter
             // Check every record after waiting for the commit lock. A newer
             // record of the same partition must not hide a stale one.
             foreach ($records as $record) {
-                $tp = $record->tp();
+                $tp = $record->toTopicPartition();
                 $owner = $this->owned[$tp] ?? null;
 
                 if ($owner === null || ($this->ownership[$record] ?? $owner) < $owner) {
-                    $lost[$tp->key()] = $tp;
+                    $lost[$tp->toKey()] = $tp;
                 }
             }
 
@@ -392,7 +393,8 @@ final class OffsetCommitter
         foreach ($records as $record) {
             // Keep the highest offset per partition, with the epoch of that
             // record. The broker fences the commit against this epoch.
-            self::advance($offsets, $record->tp(), new EpochOffset($record->leaderEpoch, $record->offset + 1));
+            $tp = $record->toTopicPartition();
+            self::advance($offsets, $tp, new EpochOffset($record->leaderEpoch, $record->offset + 1));
         }
 
         return $offsets;

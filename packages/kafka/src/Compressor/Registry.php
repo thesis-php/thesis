@@ -37,19 +37,19 @@ final readonly class Registry implements
     {
         $compressors = [];
 
-        if (Snappy::supported()) {
+        if (Snappy::isSupported()) {
             $compressors[] = new Snappy();
         }
 
-        if (Zstd::supported()) {
+        if (Zstd::isSupported()) {
             $compressors[] = new Zstd();
         }
 
-        if (Lz4::supported()) {
+        if (Lz4::isSupported()) {
             $compressors[] = new Lz4();
         }
 
-        if (Gzip::supported()) {
+        if (Gzip::isSupported()) {
             $compressors[] = new Gzip();
         }
 

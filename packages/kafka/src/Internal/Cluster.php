@@ -161,7 +161,7 @@ final class Cluster implements MetadataProvider
             Errors::for($response)->errors,
             static fn(Error $error) => $error instanceof Error\Topic
                 && \in_array($error->topic, $topics, true)
-                && !$error->code()->retriable(),
+                && !$error->code()->isRetriable(),
         ));
 
         if ($errors !== []) {
@@ -404,10 +404,10 @@ final class Cluster implements MetadataProvider
         foreach ($this->candidates() as $broker) {
             try {
                 return $broker->request($request, $reply, $limit);
-            } catch (NetworkException $e) {
+            } catch (NetworkException $exception) {
                 // Only network errors move the request to the next broker. A cancellation
                 // or an error of the request itself goes to the caller at once.
-                $errors[(string) $broker->endpoint] = $e;
+                $errors[(string) $broker->endpoint] = $exception;
 
                 // After close() no other broker is tried.
                 $this->ensureOpen();
@@ -539,7 +539,7 @@ final class Cluster implements MetadataProvider
                 continue;
             }
 
-            if (!$error->code()->retriable()) {
+            if (!$error->code()->isRetriable()) {
                 return $error->code();
             }
 
@@ -563,8 +563,8 @@ final class Cluster implements MetadataProvider
     {
         try {
             return Config\Endpoint::fromString("{$broker->host}:{$broker->port}");
-        } catch (Exception\InvalidConfiguration $e) {
-            throw new Exception\UnexpectedValue("Invalid address for broker {$broker->nodeId}.", previous: $e);
+        } catch (Exception\InvalidConfiguration $exception) {
+            throw new Exception\UnexpectedValue("Invalid address for broker {$broker->nodeId}.", previous: $exception);
         }
     }
 

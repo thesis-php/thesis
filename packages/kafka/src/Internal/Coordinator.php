@@ -98,7 +98,7 @@ final class Coordinator
                     if ($errors->has(ErrorCode::UnstableOffsetCommit) || (
                         ($this->transaction || $request instanceof Generated\TxnOffsetCommitRequest)
                         && !$errors->isEmpty
-                        && array_all($errors->errors, static fn($error) => $error->code()->retriable())
+                        && array_all($errors->errors, static fn($error) => $error->code()->isRetriable())
                     )) {
                         delay(backoff($attempt));
 

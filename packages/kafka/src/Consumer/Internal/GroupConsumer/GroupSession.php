@@ -197,8 +197,8 @@ final class GroupSession
             }
         } catch (Cancelled $cancelled) {
             throw $cancelled;
-        } catch (\Throwable $e) {
-            $this->end($e);
+        } catch (\Throwable $exception) {
+            $this->end($exception);
         }
     }
 }

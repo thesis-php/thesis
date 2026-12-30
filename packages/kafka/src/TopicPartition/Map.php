@@ -19,7 +19,7 @@ final class Map extends \SplObjectStorage
 {
     public function getHash(object $object): string
     {
-        return $object->key();
+        return $object->toKey();
     }
 
     /**
@@ -41,7 +41,7 @@ final class Map extends \SplObjectStorage
     /**
      * @return \Generator<TopicPartition, TValue>
      */
-    public function iter(): \Generator
+    public function iterate(): \Generator
     {
         foreach ($this as $key) {
             yield $key => $this[$key];

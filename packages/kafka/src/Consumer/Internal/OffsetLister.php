@@ -237,9 +237,9 @@ final readonly class OffsetLister
                         ]),
                     ),
                 );
-            } catch (Exception\RequestTimedOut $e) {
+            } catch (Exception\RequestTimedOut $exception) {
                 if (!$retryTimeouts) {
-                    throw $e;
+                    throw $exception;
                 }
 
                 // @infection-ignore-all

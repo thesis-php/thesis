@@ -258,7 +258,7 @@ final class Client implements Service
         foreach ($partitions as $partition) {
             $tp = new TopicPartition($partition->topic, $partition->partition);
 
-            if (isset($selection[$tp->key()])) {
+            if (isset($selection[$tp->toKey()])) {
                 throw new Exception\InvalidConfiguration("Duplicate partition {$tp}.");
             }
 
@@ -267,7 +267,7 @@ final class Client implements Service
             }
 
             $topics[$tp->topic] = $tp->topic;
-            $selection[$tp->key()] = $partition;
+            $selection[$tp->toKey()] = $partition;
         }
 
         $consumer = new DirectConsumerFactory($this->config, $this->logger)->create(

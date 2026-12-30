@@ -67,7 +67,7 @@ final readonly class Sender
             group: $this->group,
             producer: $this->producer,
             maxInflightProduceRequests: $this->config->maxInflightProduceRequest,
-            name: $tp->key(),
+            name: $tp->toKey(),
         ));
 
         return $worker->enqueue($batch);

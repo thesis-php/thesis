@@ -22,7 +22,7 @@ final readonly class Gzip implements Compressor
         requiresExtension('zlib');
     }
 
-    public static function supported(): bool
+    public static function isSupported(): bool
     {
         return \extension_loaded('zlib');
     }

@@ -49,8 +49,8 @@ final class Transaction implements Kafka\Transaction
     {
         try {
             return $this->owner->producer->produce($records);
-        } catch (Exception $e) {
-            throw $this->owner->manager->fail($e);
+        } catch (Exception $exception) {
+            throw $this->owner->manager->fail($exception);
         }
     }
 
@@ -92,12 +92,12 @@ final class Transaction implements Kafka\Transaction
                 $this->offsets ??= $consumer->transaction($records[0]);
                 $this->consumer = $consumer;
                 $this->offsets->send($this->owner->manager, $consumer, $records);
-            } catch (Exception\InvalidConfiguration $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                $failure = $this->owner->manager->fail($e);
+            } catch (Exception\InvalidConfiguration $exception) {
+                throw $exception;
+            } catch (\Throwable $exception) {
+                $failure = $this->owner->manager->fail($exception);
 
-                throw $e instanceof Exception ? $failure : $e;
+                throw $exception instanceof Exception ? $failure : $exception;
             }
         });
     }
@@ -130,14 +130,14 @@ final class Transaction implements Kafka\Transaction
 
                     try {
                         $this->offsets?->confirm($this->consumer);
-                    } catch (Exception $e) {
-                        throw $this->owner->manager->fail($e);
+                    } catch (Exception $exception) {
+                        throw $this->owner->manager->fail($exception);
                     }
                 }
 
                 $this->owner->manager->end($commit);
                 $this->isFinished = true;
-                $this->owner->ended($this);
+                $this->owner->releaseTransaction($this);
             } finally {
                 if ($this->isFinished || $this->owner->manager->hasFatalError) {
                     $this->release($this->isFinished && $commit);

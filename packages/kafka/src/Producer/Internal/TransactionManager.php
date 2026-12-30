@@ -77,8 +77,8 @@ final class TransactionManager
             self::verify($response);
             $this->setIdentity($response->producerId, $response->producerEpoch);
             $this->renew = false;
-        } catch (Exception\ProtocolError $e) {
-            throw $this->fail($e, fatal: true);
+        } catch (Exception\ProtocolError $exception) {
+            throw $this->fail($exception, fatal: true);
         }
     }
 
@@ -224,12 +224,14 @@ final class TransactionManager
                     $this->setIdentity($response->producerId, $response->producerEpoch);
                     $this->renew = false;
                 }
-            } catch (\Throwable $e) {
+            } catch (\Throwable $exception) {
                 // A lost commit response must never be followed by the opposite decision.
-                $abortable = $commit && $e instanceof Exception\ProtocolError && $e->errors->has(ErrorCode::TransactionAbortable);
-                $failure = $this->fail($e, fatal: !$abortable);
+                $abortable = $commit
+                    && $exception instanceof Exception\ProtocolError
+                    && $exception->errors->has(ErrorCode::TransactionAbortable);
+                $failure = $this->fail($exception, fatal: !$abortable);
 
-                throw $e instanceof Exception ? $failure : $e;
+                throw $exception instanceof Exception ? $failure : $exception;
             }
         }
 

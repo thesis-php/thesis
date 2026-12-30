@@ -95,9 +95,9 @@ final class DirectConsumer implements Consumer
                 $ready->await();
             } catch (Cancelled $cancelled) {
                 throw $cancelled;
-            } catch (\Throwable $e) {
+            } catch (\Throwable $exception) {
                 if ($this->state !== DirectConsumer\State::Closed) {
-                    throw $e;
+                    throw $exception;
                 }
             }
 
@@ -117,7 +117,7 @@ final class DirectConsumer implements Consumer
             $this->checkPartition($partition);
 
             if ($this->state === DirectConsumer\State::Idle) {
-                $this->initial[$partition->key()] = $offset;
+                $this->initial[$partition->toKey()] = $offset;
 
                 return;
             }
@@ -139,7 +139,7 @@ final class DirectConsumer implements Consumer
     {
         if (
             !\in_array($partition->topic, $this->topics, true)
-            || ($this->selection !== [] && !isset($this->selection[$partition->key()]))
+            || ($this->selection !== [] && !isset($this->selection[$partition->toKey()]))
             || !isset($this->cluster->topic($partition->topic)->partitions[$partition->partition])
         ) {
             throw new Exception\UnknownPartition($partition->topic, $partition->partition);
@@ -212,12 +212,12 @@ final class DirectConsumer implements Consumer
         } catch (Cancelled $cancelled) {
             // Only close() cancels the setup, and it completes $ready itself.
             throw $cancelled;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $exception) {
             // A failed setup is not fatal. A close() during the setup wins.
             if ($this->state === DirectConsumer\State::Starting) {
                 $this->state = DirectConsumer\State::Idle;
                 $this->ready = null;
-                $ready->fail($e);
+                $ready->fail($exception);
             }
 
             return;
@@ -286,13 +286,13 @@ final class DirectConsumer implements Consumer
             /** @var non-negative-int $partition */
             foreach ($topicMetadata->partitions as $partition => $_) {
                 $tp = new TopicPartition($topic, $partition);
-                $selected = $this->selection[$tp->key()] ?? null;
+                $selected = $this->selection[$tp->toKey()] ?? null;
 
                 if ($this->selection !== [] && $selected === null) {
                     continue;
                 }
 
-                $offset = $this->initial[$tp->key()] ?? $selected?->offset;
+                $offset = $this->initial[$tp->toKey()] ?? $selected?->offset;
 
                 if ($offset === null) {
                     $reset[] = $tp;

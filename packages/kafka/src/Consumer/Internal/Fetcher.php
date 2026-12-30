@@ -83,21 +83,21 @@ final class Fetcher
             }
         } catch (Cancelled $cancelled) {
             throw $cancelled;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $exception) {
             // The cycle has stopped. The error is a result of the stop.
             if ($this->cycle->isStopped) {
                 return;
             }
 
-            if (!FetchCycle::retriable($e)) {
-                $this->cycle->fail($e);
+            if (!FetchCycle::isRetriable($exception)) {
+                $this->cycle->fail($exception);
 
                 return;
             }
 
             // @infection-ignore-all
             $this->logger->warning('fetch failed, retrying', [
-                'exception' => $e,
+                'exception' => $exception,
             ]);
 
             foreach ($this->subscription->partitionsForLeader($this->leaderId) as $tp) {
@@ -300,7 +300,7 @@ final class Fetcher
             return;
         }
 
-        if (!$error->retriable()) {
+        if (!$error->isRetriable()) {
             throw new Exception\ProtocolError(new Errors([new Error\Partition($tp->topic, $tp->partition, $error)]));
         }
 

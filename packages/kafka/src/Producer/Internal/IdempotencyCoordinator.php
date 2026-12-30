@@ -150,16 +150,16 @@ final class IdempotencyCoordinator
     {
         try {
             $idempotency = $this->requestProducerId();
-        } catch (Exception $e) {
+        } catch (Exception $exception) {
             // @infection-ignore-all
             $this->logger->critical('failed to obtain producer id', [
-                'exception' => $e,
+                'exception' => $exception,
             ]);
 
             // The Once keeps its failure for the callers that wait for it. The next call starts a new one.
             $this->initialize = null;
 
-            throw $e;
+            throw $exception;
         }
 
         $this->idempotency = $idempotency;

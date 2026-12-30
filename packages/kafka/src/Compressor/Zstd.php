@@ -22,7 +22,7 @@ final readonly class Zstd implements Compressor
         requiresExtension('zstd');
     }
 
-    public static function supported(): bool
+    public static function isSupported(): bool
     {
         return \extension_loaded('zstd');
     }

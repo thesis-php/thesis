@@ -24,7 +24,7 @@ final readonly class Snappy implements Compressor
         requiresExtension('snappy');
     }
 
-    public static function supported(): bool
+    public static function isSupported(): bool
     {
         return \extension_loaded('snappy');
     }

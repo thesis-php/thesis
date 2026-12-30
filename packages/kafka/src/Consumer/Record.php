@@ -37,7 +37,7 @@ final readonly class Record
         public TimestampType $timestampType = TimestampType::CreateTime,
     ) {}
 
-    public function tp(): TopicPartition
+    public function toTopicPartition(): TopicPartition
     {
         return new TopicPartition($this->topic, $this->partition);
     }

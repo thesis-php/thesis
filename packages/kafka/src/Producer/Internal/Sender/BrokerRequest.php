@@ -23,7 +23,7 @@ final class BrokerRequest
     // Leave room for the request header below the broker's default 100 MiB socket.request.max.bytes.
     private const int MAX_BYTES = 99 * 1024 * 1024;
 
-    private int $bytes = 0;
+    private int $estimatedLength = 0;
 
     /**
      * @var array<array-key, array{
@@ -79,7 +79,7 @@ final class BrokerRequest
 
         return !isset($topic['partitions'][$batch->partition])
             && ($topic === null || $topic['id']->equals($id))
-            && $this->bytes + self::size($batch, $encoded) <= self::MAX_BYTES;
+            && $this->estimatedLength + self::estimateLength($batch, $encoded) <= self::MAX_BYTES;
     }
 
     /**
@@ -87,7 +87,7 @@ final class BrokerRequest
      */
     public function submit(ReadyBatch $batch, UuidInterface $id, string $encoded): ?PartitionProduceResponse
     {
-        $this->bytes += self::size($batch, $encoded);
+        $this->estimatedLength += self::estimateLength($batch, $encoded);
         $this->topics[$batch->topic] ??= ['name' => $batch->topic, 'id' => $id, 'partitions' => []];
         $this->topics[$batch->topic]['partitions'][$batch->partition] = new PartitionProduceData(
             index: $batch->partition,
@@ -122,7 +122,7 @@ final class BrokerRequest
         return $topics;
     }
 
-    private static function size(ReadyBatch $batch, string $encoded): int
+    private static function estimateLength(ReadyBatch $batch, string $encoded): int
     {
         // Count a topic header per partition, allowing for either the name or a UUID and all length fields.
         return \strlen($encoded) + \strlen($batch->topic) + 64;

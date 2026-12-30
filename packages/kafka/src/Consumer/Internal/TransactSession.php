@@ -41,7 +41,7 @@ final class TransactSession implements Kafka\TransactSession
             } catch (\Throwable $error) {
                 // A new generation fetches stable committed offsets itself. Never seek its partitions.
                 if ($generation !== null && $generation === $this->consumer->liveSession()) {
-                    $this->consumer->seek($batch[0]->tp(), $batch[0]->offset);
+                    $this->consumer->seek($batch[0]->toTopicPartition(), $batch[0]->offset);
                 }
 
                 if ($handled && $error instanceof Exception\AbortableTransaction && (

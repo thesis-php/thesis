@@ -82,8 +82,8 @@ final class CallableHandler implements ConsumerSubscription
                 $this->closeAfterError();
 
                 throw $cancelled;
-            } catch (\Throwable $e) {
-                $outcome->fail($e);
+            } catch (\Throwable $exception) {
+                $outcome->fail($exception);
                 $this->closeAfterError();
             }
         }, label: 'kafka consumer subscription');

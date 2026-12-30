@@ -47,7 +47,7 @@ final readonly class Operation
                     return $response;
                 }
 
-                if (!$error->retriable() || $attempt >= $this->maxAttempts) {
+                if (!$error->isRetriable() || $attempt >= $this->maxAttempts) {
                     // @infection-ignore-all
                     $this->logger->error('operation failed after retries', [
                         'attempt' => $attempt,

@@ -580,7 +580,7 @@ if ($offset !== null) {
 ```
 
 `seek()` moves forward or backward and discards prefetched batches of that partition. Other partitions
-keep their positions. To skip a record you have received, seek to `$record->offset + 1` on `$record->tp()`
+keep their positions. To skip a record you have received, seek to `$record->offset + 1` on `$record->toTopicPartition()`
 and leave the current batch. The next delivery can start in the middle of that batch.
 
 Without a group you can seek before the first `consume()`. A group member can seek only while it owns

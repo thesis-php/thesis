@@ -50,16 +50,16 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
             $transaction->finish(true);
 
             return $result;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $exception) {
             if (!$transaction->isFinished && !$this->manager->hasFatalError) {
                 try {
                     $this->abort($transaction);
                 } catch (\Throwable $cleanup) {
-                    Suppressed::add($e, $cleanup);
+                    Suppressed::add($exception, $cleanup);
                 }
             }
 
-            throw $e;
+            throw $exception;
         }
     }
 
@@ -83,7 +83,7 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
         });
     }
 
-    public function ended(Transaction $transaction): void
+    public function releaseTransaction(Transaction $transaction): void
     {
         if ($transaction === $this->current) {
             $this->current = null;
@@ -123,8 +123,8 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
                 $transaction->finish(false);
 
                 return null;
-            } catch (\Throwable $e) {
-                return $e;
+            } catch (\Throwable $exception) {
+                return $exception;
             }
         }, label: 'kafka abort transaction');
         $error = shield($cleanup->await(...));
