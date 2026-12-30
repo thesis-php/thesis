@@ -7,8 +7,8 @@ use Thesis\Kafka\Client;
 use Thesis\Kafka\Config;
 use Thesis\Kafka\Consumer;
 use Thesis\Logger;
-use Thesis\Logger\Formatter\Console;
-use Thesis\Logger\StreamHandler;
+use Thesis\Logger\Formatter;
+use Thesis\Logger\Handler;
 use function Thesis\Async\async;
 use function Thesis\Async\awaitShutdownSignal;
 use function Thesis\Async\shield;
@@ -21,7 +21,7 @@ require dirname(__DIR__, 3) . '/vendor/autoload.php';
 // Any PSR-3 logger works. This one is thesis/logger with console output.
 $client = new Client(
     new Config(seeds: ['kafka-1:9092', 'kafka-2:9092', 'kafka-3:9092']),
-    new Logger(new StreamHandler(stderr(), new Console())),
+    new Logger(new Handler\Stream(stderr(), new Formatter\Console())),
 );
 
 async(static function (Group $group) use ($client) {
