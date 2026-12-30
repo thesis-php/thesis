@@ -49,7 +49,8 @@ The split branch stays on `main`.
 
 ## What the release does not check
 
-The author and reviewer check the following. Add automatic checks after an actual mistake.
+The maintainer preparing the release checks the following, with a reviewer if involved.
+Add automatic checks after an actual mistake.
 Each new condition multiplies the states of all the others.
 
 - Start a new series above the tags and branches of any older package of that name, following our last series.
@@ -71,8 +72,8 @@ Each new condition multiplies the states of all the others.
   and ranges with the previous release, and held back individual packages and their dependents.
   Ten reasonable conditions created new edge cases on every review before the first release and repeated
   Composer's work.
-- Rejected: blocking only a broken package and its dependents. Tracking refused, held back and released
-  per package adds complexity for one maintainer who can fix a changelog in minutes.
+- Rejected: blocking only a broken package and its dependents. Maintainers can fix a changelog in minutes.
+  Tracking which packages failed, which were held back and which shipped would complicate retries.
 - Rejected: treating an unsupported heading (`0.5.0-rc.1`) as an older package's. The fixed set of older
   headings (`exceptionally` 0.3.0, `formatter` 0.1.0) already parses.
 - Rejected: allowing any version above the last tag. A typo like `0.1.14` for `0.1.4` would be permanent.

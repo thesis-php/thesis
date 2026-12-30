@@ -28,7 +28,7 @@ a change made there would be lost on the next split or would diverge from the mo
 - **Read-only.** A split repository has pull requests, issues, wiki, projects and discussions disabled.
   Two rulesets, on all branches and on all tags, forbid creation, update, deletion and force pushes to everyone
   but the app, the owners of the organization included. Rulesets of a repository are free for public repositories,
-  so no paid plan is needed. A contribution is a pull request to the monorepo only: the homepage of a split
+  so no paid plan is needed. All changes go through the monorepo. The homepage of a split
   repository links its directory there, and `make sync` writes a note that says so under the title of `README.md`
   of every package, since GitHub and Packagist show only the README.
 - **Settings come from the manifests.** `bin/monorepo github` brings every `thesis-php/<name>` to the state
@@ -84,10 +84,11 @@ a change made there would be lost on the next split or would diverge from the mo
 
 - Rejected: the rulesets and the settings of the monorepo by `github`: one repository and constants,
   not a state derived from the manifests, and a ruleset to drop is deleted by hand anyway.
-- Rejected for now: a required pull request and required checks on `main`. Everyone who pushes commits to `main`
-  directly and would bypass them, and the release waits for the checks itself. With contributors: one job
-  of `ci.yaml` that needs the others, since a matrix job is named by its package and changes with the manifests.
-  Required signatures: the commits are not signed.
+- Rejected: requiring pull requests and status checks on `main`. The [core team](../CONTRIBUTING.md#core-team)
+  can push directly after local checks, and CI waits for checks before publishing releases.
+  If we require status checks later, use a single job in `ci.yaml` that depends on the others.
+  Matrix job names include package names and change with the manifests.
+- Rejected: requiring signatures while commits are unsigned.
 - Rejected: a workflow that closes pull requests: GitHub can disable them (`has_pull_requests`).
   An archived repository as read-only: the app could not push to it either.
 - Rejected: deploy keys or a personal token: a key per repository is a secret per package, a token belongs
