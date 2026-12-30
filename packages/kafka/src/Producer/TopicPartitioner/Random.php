@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Kafka\Producer\Partitioner;
+namespace Thesis\Kafka\Producer\TopicPartitioner;
 
 use Random\Randomizer;
 use Thesis\Kafka\Producer\Record;
@@ -11,7 +11,7 @@ use Thesis\Kafka\Producer\StickyTopicPartitioner;
 /**
  * @api
  */
-final class RandomTopicPartitioner implements StickyTopicPartitioner
+final class Random implements StickyTopicPartitioner
 {
     /**
      * Currently "stuck" partition. -1 means no partition is chosen yet:

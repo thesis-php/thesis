@@ -212,7 +212,7 @@ final class Fetcher
         $error = ErrorCode::tryFrom($response->errorCode) ?? ErrorCode::UnknownServerError;
 
         if ($error !== ErrorCode::None) {
-            throw new Exception\ProtocolError(new Errors([new Error\TopLevelError($error)]));
+            throw new Exception\ProtocolError(new Errors([new Error\TopLevel($error)]));
         }
 
         foreach ($response->responses as $topicResponse) {
@@ -301,7 +301,7 @@ final class Fetcher
         }
 
         if (!$error->retriable()) {
-            throw new Exception\ProtocolError(new Errors([new Error\PartitionError($tp->topic, $tp->partition, $error)]));
+            throw new Exception\ProtocolError(new Errors([new Error\Partition($tp->topic, $tp->partition, $error)]));
         }
 
         // @infection-ignore-all

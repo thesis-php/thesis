@@ -10,7 +10,7 @@ use Testo\Test;
 use Thesis\Kafka\Config\SASLConfig;
 use Thesis\Kafka\Exception\AllBrokersFailed;
 use Thesis\Kafka\Exception\SaslAuthenticationFailed;
-use Thesis\Kafka\SASL\Plain\PlainAuthenticator;
+use Thesis\Kafka\SASL\Authenticator\Plain;
 use Thesis\Kafka\Testing\Kafka;
 
 final readonly class PlainSaslAuthenticationTest
@@ -20,7 +20,7 @@ final readonly class PlainSaslAuthenticationTest
     #[Test]
     public function plainRejectsAnUnexpectedChallenge(): void
     {
-        $session = new PlainAuthenticator('test', 'test-secret')->authenticate();
+        $session = new Plain('test', 'test-secret')->authenticate();
         $session->start();
 
         Expect::exception(SaslAuthenticationFailed::class);
@@ -47,7 +47,7 @@ final readonly class PlainSaslAuthenticationTest
         Kafka
             ::connect(self::BROKER)
             ->sasl(new SASLConfig([
-                new PlainAuthenticator(
+                new Plain(
                     username: 'test',
                     password: 'test-secret',
                 ),
@@ -76,7 +76,7 @@ final readonly class PlainSaslAuthenticationTest
         Kafka
             ::connect(self::BROKER)
             ->sasl(new SASLConfig([
-                new PlainAuthenticator(
+                new Plain(
                     username: 'test',
                     password: 'wrong-secret',
                 ),

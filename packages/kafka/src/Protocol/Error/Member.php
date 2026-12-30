@@ -10,11 +10,11 @@ use Thesis\Kafka\Protocol\ErrorCode;
 /**
  * @api
  */
-final readonly class PartitionError implements Error
+final readonly class Member implements Error
 {
     public function __construct(
-        public string $topic,
-        public int $partition,
+        public string $groupId,
+        public string $memberId,
         private ErrorCode $code,
         private ?string $message = null,
     ) {}
@@ -27,9 +27,9 @@ final readonly class PartitionError implements Error
     public function message(): string
     {
         return \sprintf(
-            "topic '%s' partition %d: %s",
-            $this->topic,
-            $this->partition,
+            "group '%s' member '%s': %s",
+            $this->groupId,
+            $this->memberId,
             $this->message ?? $this->code->description(),
         );
     }

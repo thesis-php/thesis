@@ -21,7 +21,7 @@ use Thesis\Kafka\Producer;
 use Thesis\Kafka\Producer\Internal\BatchSequence;
 use Thesis\Kafka\Producer\Internal\IdempotencyCoordinator;
 use Thesis\Kafka\Producer\Internal\ReadyBatch;
-use Thesis\Kafka\Protocol\Error\PartitionError;
+use Thesis\Kafka\Protocol\Error;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
@@ -216,7 +216,7 @@ final class BatchProducer
         }
 
         $failure = new ProtocolError(new Errors([
-            new PartitionError(
+            new Error\Partition(
                 topic: $batch->topic,
                 partition: $batch->partition,
                 code: $error,

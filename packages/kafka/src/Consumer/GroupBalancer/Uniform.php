@@ -9,7 +9,7 @@ use Thesis\Kafka\Consumer\GroupBalancer;
 /**
  * @api
  */
-final readonly class UniformGroupBalancer implements GroupBalancer
+final readonly class Uniform implements GroupBalancer
 {
     #[\Override]
     public function name(): string

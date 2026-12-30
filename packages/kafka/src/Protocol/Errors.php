@@ -135,7 +135,7 @@ final readonly class Errors implements
         $code = self::code($errorCode);
 
         if ($code !== ErrorCode::None) {
-            $errors[] = new Error\TopLevelError($code, $errorMessage);
+            $errors[] = new Error\TopLevel($code, $errorMessage);
         }
 
         return $errors;
@@ -166,14 +166,14 @@ final readonly class Errors implements
             $code = self::code($topic->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TopicError($name, $code);
+                $errors[] = new Error\Topic($name, $code);
             }
 
             foreach ($topic->partitions as $partition) {
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError($name, $partition->partitionIndex, $code);
+                    $errors[] = new Error\Partition($name, $partition->partitionIndex, $code);
                 }
             }
         }
@@ -224,7 +224,7 @@ final readonly class Errors implements
             $code = self::code($topic->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TopicError(
+                $errors[] = new Error\Topic(
                     topic: $topic->name,
                     code: $code,
                     message: $topic->errorMessage,
@@ -232,7 +232,7 @@ final readonly class Errors implements
             }
 
             if ($topic->topicConfigErrorCode !== 0) {
-                $errors[] = new Error\TopicError($topic->name, self::code($topic->topicConfigErrorCode));
+                $errors[] = new Error\Topic($topic->name, self::code($topic->topicConfigErrorCode));
             }
         }
 
@@ -250,7 +250,7 @@ final readonly class Errors implements
             $code = self::code($topic->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TopicError(
+                $errors[] = new Error\Topic(
                     topic: $topic->name ?? '<unknown>',
                     code: $code,
                     message: $topic->errorMessage,
@@ -272,7 +272,7 @@ final readonly class Errors implements
             $code = self::code($topic->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TopicError(
+                $errors[] = new Error\Topic(
                     topic: $topic->name,
                     code: $code,
                     message: $topic->errorMessage,
@@ -295,7 +295,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                         partition: $partition->index,
                         code: $code,
@@ -320,7 +320,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->topic !== '' ? $topic->topic : $topic->topicId->toString(),
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -345,7 +345,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic instanceof OffsetForLeaderTopicResult
                             ? $topic->topic
                             : $topic->name,
@@ -373,7 +373,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -397,7 +397,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -410,7 +410,7 @@ final readonly class Errors implements
             $code = self::code($group->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\GroupError($group->groupId, $code);
+                $errors[] = new Error\Group($group->groupId, $code);
             }
 
             foreach ($group->topics as $topic) {
@@ -418,7 +418,7 @@ final readonly class Errors implements
                     $code = self::code($partition->errorCode);
 
                     if ($code !== ErrorCode::None) {
-                        $errors[] = new Error\PartitionError(
+                        $errors[] = new Error\Partition(
                             topic: $topic->name !== '' ? $topic->name : $topic->topicId->toString(),
                             partition: $partition->partitionIndex,
                             code: $code,
@@ -443,7 +443,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -467,7 +467,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -492,7 +492,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->topic,
                         partition: $partition->partitionId,
                         code: $code,
@@ -516,7 +516,7 @@ final readonly class Errors implements
             $code = self::code($member->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\MemberError(
+                $errors[] = new Error\Member(
                     groupId: '<unknown>',
                     memberId: $member->memberId,
                     code: $code,
@@ -538,7 +538,7 @@ final readonly class Errors implements
             $code = self::code($group->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\GroupError(
+                $errors[] = new Error\Group(
                     groupId: $group->groupId,
                     code: $code,
                     message: $group->errorMessage,
@@ -560,7 +560,7 @@ final readonly class Errors implements
             $code = self::code($group->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\GroupError($group->groupId, $code);
+                $errors[] = new Error\Group($group->groupId, $code);
             }
         }
 
@@ -580,7 +580,7 @@ final readonly class Errors implements
                     $code = self::code($partition->partitionErrorCode);
 
                     if ($code !== ErrorCode::None) {
-                        $errors[] = new Error\PartitionError(
+                        $errors[] = new Error\Partition(
                             topic: $topic->name,
                             partition: $partition->partitionIndex,
                             code: $code,
@@ -595,7 +595,7 @@ final readonly class Errors implements
                 $code = self::code($partition->partitionErrorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -619,7 +619,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -642,7 +642,7 @@ final readonly class Errors implements
             $code = self::code($resource->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\ConfigResourceError(
+                $errors[] = new Error\ConfigResource(
                     resourceType: $resource->resourceType,
                     resourceName: $resource->resourceName,
                     code: $code,
@@ -665,7 +665,7 @@ final readonly class Errors implements
             $code = self::code($resource->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\ConfigResourceError(
+                $errors[] = new Error\ConfigResource(
                     resourceType: $resource->resourceType,
                     resourceName: $resource->resourceName,
                     code: $code,
@@ -688,7 +688,7 @@ final readonly class Errors implements
             $code = self::code($resource->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\ConfigResourceError(
+                $errors[] = new Error\ConfigResource(
                     resourceType: $resource->resourceType,
                     resourceName: $resource->resourceName,
                     code: $code,
@@ -711,7 +711,7 @@ final readonly class Errors implements
             $code = self::code($result->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\AclError($code, $result->errorMessage);
+                $errors[] = new Error\Acl($code, $result->errorMessage);
             }
         }
 
@@ -729,12 +729,12 @@ final readonly class Errors implements
             $code = self::code($result->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\AclError($code, $result->errorMessage);
+                $errors[] = new Error\Acl($code, $result->errorMessage);
             }
 
             foreach ($result->matchingAcls as $acl) {
                 if ($acl->errorCode !== 0) {
-                    $errors[] = new Error\AclError(self::code($acl->errorCode), $acl->errorMessage);
+                    $errors[] = new Error\Acl(self::code($acl->errorCode), $acl->errorMessage);
                 }
             }
         }
@@ -754,7 +754,7 @@ final readonly class Errors implements
                 $code = self::code($partition->errorCode);
 
                 if ($code !== ErrorCode::None) {
-                    $errors[] = new Error\PartitionError(
+                    $errors[] = new Error\Partition(
                         topic: $topic->name,
                         partition: $partition->partitionIndex,
                         code: $code,
@@ -778,7 +778,7 @@ final readonly class Errors implements
             $code = self::code($transaction->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\TransactionError($transaction->transactionalId, $code);
+                $errors[] = new Error\Transaction($transaction->transactionalId, $code);
             }
         }
 
@@ -795,14 +795,14 @@ final readonly class Errors implements
         $code = self::code($response->errorCode);
 
         if ($code !== ErrorCode::None) {
-            $errors[] = new Error\TopLevelError($code, $response->errorMessage);
+            $errors[] = new Error\TopLevel($code, $response->errorMessage);
         }
 
         foreach ($response->coordinators as $coordinator) {
             $code = self::code($coordinator->errorCode);
 
             if ($code !== ErrorCode::None) {
-                $errors[] = new Error\CoordinatorError(
+                $errors[] = new Error\Coordinator(
                     nodeId: $coordinator->nodeId,
                     host: $coordinator->host,
                     port: $coordinator->port,

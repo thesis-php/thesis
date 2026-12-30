@@ -14,7 +14,7 @@ use Thesis\Kafka\Producer\Hasher;
  * @see https://github.com/apache/kafka/blob/trunk/clients/src/main/java/org/apache/kafka/common/utils/Utils.java#L503
  * @api
  */
-final class Murmur2Hasher implements Hasher
+final class Murmur2 implements Hasher
 {
     private const int SEED = 0x9747B28C;
     private const int M    = 0x5BD1E995;

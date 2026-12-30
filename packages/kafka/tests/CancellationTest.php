@@ -13,7 +13,7 @@ use Thesis\Async\TimedOut;
 use Thesis\Kafka\Config\SASLConfig;
 use Thesis\Kafka\Exception\RequestTimedOut;
 use Thesis\Kafka\Protocol\Generated;
-use Thesis\Kafka\SASL\Plain\PlainAuthenticator;
+use Thesis\Kafka\SASL\Authenticator\Plain;
 use Thesis\Kafka\Testing\Kafka;
 use Thesis\Kafka\Testing\LogRecord;
 use Thesis\Kafka\Testing\MemoryLog;
@@ -69,7 +69,7 @@ final readonly class CancellationTest
         Kafka
             ::connect('kafka-plain-standalone:9092')
             ->sasl(new SASLConfig([
-                new PlainAuthenticator(
+                new Plain(
                     username: 'test',
                     password: 'test-secret',
                 ),

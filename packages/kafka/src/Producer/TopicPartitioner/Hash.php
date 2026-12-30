@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Kafka\Producer\Partitioner;
+namespace Thesis\Kafka\Producer\TopicPartitioner;
 
 use Thesis\Kafka\Producer\Hasher;
 use Thesis\Kafka\Producer\Record;
@@ -12,7 +12,7 @@ use Thesis\Kafka\Producer\TopicPartitioner;
 /**
  * @api
  */
-final readonly class HashTopicPartitioner implements StickyTopicPartitioner
+final readonly class Hash implements StickyTopicPartitioner
 {
     public function __construct(
         private Hasher $hasher,
@@ -36,7 +36,7 @@ final readonly class HashTopicPartitioner implements StickyTopicPartitioner
     #[\Override]
     public function rotate(int $partition, int $partitions): void
     {
-        // HashTopicPartitioner itself isn't sticky — the key pins the
+        // Hash itself isn't sticky — the key pins the
         // partition. But our null-key fallback might be (RoundRobin /
         // Random), so we forward the event if it cares.
         if ($this->whenKeyIsNull instanceof StickyTopicPartitioner) {

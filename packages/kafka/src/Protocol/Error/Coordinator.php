@@ -10,11 +10,12 @@ use Thesis\Kafka\Protocol\ErrorCode;
 /**
  * @api
  */
-final readonly class ConfigResourceError implements Error
+final readonly class Coordinator implements Error
 {
     public function __construct(
-        public int $resourceType,
-        public string $resourceName,
+        public int $nodeId,
+        public string $host,
+        public int $port,
         private ErrorCode $code,
         private ?string $message = null,
     ) {}
@@ -27,9 +28,9 @@ final readonly class ConfigResourceError implements Error
     public function message(): string
     {
         return \sprintf(
-            "config resource type=%d name='%s': %s",
-            $this->resourceType,
-            $this->resourceName,
+            'coordinator %s:%d: %s',
+            $this->host,
+            $this->port,
             $this->message ?? $this->code->description(),
         );
     }

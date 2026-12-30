@@ -11,7 +11,7 @@ use Thesis\Kafka\Consumer\AutoOffsetReset;
 use Thesis\Kafka\Exception\ProtocolError;
 use Thesis\Kafka\Exception\UnknownPartition;
 use Thesis\Kafka\Exception\UnknownTopic;
-use Thesis\Kafka\Protocol\Error\TopicError;
+use Thesis\Kafka\Protocol\Error;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\Testing\Kafka;
@@ -131,7 +131,7 @@ final readonly class TopicLookupTest
             $errors = $failure->errors->ofCode(ErrorCode::InvalidTopicException);
             Assert::count($errors, 1);
             $error = $errors[0] ?? null;
-            Assert::instanceOf($error, TopicError::class);
+            Assert::instanceOf($error, Error\Topic::class);
             Assert::same($error->topic, 'invalid topic name!');
             // A not retriable error is not asked again.
             Assert::float($elapsed)->lessThan(0.5);

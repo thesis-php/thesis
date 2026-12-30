@@ -7,12 +7,12 @@ namespace Thesis\Kafka\Hasher;
 use Testo\Assert;
 use Testo\Data\DataSet;
 use Testo\Test;
-use Thesis\Kafka\Producer\Hasher\Murmur2Hasher;
+use Thesis\Kafka\Producer\Hasher\Murmur2;
 
 /**
  * @see https://github.com/apache/kafka/blob/trunk/clients/src/test/java/org/apache/kafka/common/utils/UtilsTest.java#L106
  */
-final class Murmur2HasherTest
+final class Murmur2Test
 {
     /**
      * @param non-empty-string $key
@@ -26,7 +26,7 @@ final class Murmur2HasherTest
     #[DataSet(['abc', 479470107])]
     public function hashesLikeKafkaJavaClient(string $key, int $hash): void
     {
-        $hasher = new Murmur2Hasher();
+        $hasher = new Murmur2();
         Assert::same($hasher->hash($key), $hash);
     }
 }

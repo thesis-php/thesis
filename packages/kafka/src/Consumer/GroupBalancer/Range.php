@@ -13,7 +13,7 @@ use function Thesis\Kafka\Internal\compareMembers;
 /**
  * @api
  */
-final readonly class RangeGroupBalancer implements ClassicGroupBalancer
+final readonly class Range implements ClassicGroupBalancer
 {
     #[\Override]
     public function name(): string

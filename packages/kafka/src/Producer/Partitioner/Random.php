@@ -11,7 +11,7 @@ use Thesis\Kafka\Producer\TopicPartitioner;
 /**
  * @api
  */
-final readonly class RandomPartitioner implements Partitioner
+final readonly class Random implements Partitioner
 {
     public function __construct(
         private Randomizer $randomizer = new Randomizer(),
@@ -20,6 +20,6 @@ final readonly class RandomPartitioner implements Partitioner
     #[\Override]
     public function forTopic(string $topic): TopicPartitioner
     {
-        return new RandomTopicPartitioner($this->randomizer);
+        return new TopicPartitioner\Random($this->randomizer);
     }
 }

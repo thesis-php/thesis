@@ -14,7 +14,7 @@ use Thesis\Async\Task;
 use Thesis\Async\TaskCancelled;
 use Thesis\Async\TimedOut;
 use Thesis\Kafka\Exception\UnknownTopic;
-use Thesis\Kafka\Producer\Partitioner\RoundRobinPartitioner;
+use Thesis\Kafka\Producer\Partitioner\RoundRobin;
 use Thesis\Kafka\Producer\Produced;
 use Thesis\Kafka\Producer\Record;
 use Thesis\Kafka\Testing\Kafka;
@@ -420,7 +420,7 @@ final readonly class ProducerConcurrencyTest
             $client = $kafka->createClient(metadataMaxAge: ms(200));
             $producer = $kafka->producer(new Producer\Config(
                 linger: sec(2),
-                partitioner: new RoundRobinPartitioner(),
+                partitioner: new RoundRobin(),
             ), client: $client);
 
             $result = $producer->produce(new Record(value: 'lost', topic: $topic));

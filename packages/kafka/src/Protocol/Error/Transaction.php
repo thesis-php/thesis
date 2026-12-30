@@ -10,10 +10,10 @@ use Thesis\Kafka\Protocol\ErrorCode;
 /**
  * @api
  */
-final readonly class GroupError implements Error
+final readonly class Transaction implements Error
 {
     public function __construct(
-        public string $groupId,
+        public string $transactionalId,
         private ErrorCode $code,
         private ?string $message = null,
     ) {}
@@ -26,8 +26,8 @@ final readonly class GroupError implements Error
     public function message(): string
     {
         return \sprintf(
-            "group '%s': %s",
-            $this->groupId,
+            "transaction '%s': %s",
+            $this->transactionalId,
             $this->message ?? $this->code->description(),
         );
     }

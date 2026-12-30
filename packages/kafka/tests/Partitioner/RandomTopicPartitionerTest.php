@@ -6,16 +6,16 @@ namespace Thesis\Kafka\Partitioner;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Kafka\Producer\Partitioner\RandomPartitioner;
-use Thesis\Kafka\Producer\Partitioner\RandomTopicPartitioner;
+use Thesis\Kafka\Producer\Partitioner;
 use Thesis\Kafka\Producer\Record;
+use Thesis\Kafka\Producer\TopicPartitioner;
 
 final class RandomTopicPartitionerTest
 {
     #[Test]
     public function returnsZeroForSinglePartition(): void
     {
-        $partitioner = new RandomPartitioner()->forTopic('x');
+        $partitioner = new Partitioner\Random()->forTopic('x');
 
         Assert::int($partitioner->partition(new Record(value: null), 1))->lessThanOrEqual(0);
     }
@@ -23,7 +23,7 @@ final class RandomTopicPartitionerTest
     #[Test]
     public function sticksToChosenPartitionUntilRotate(): void
     {
-        $partitioner = new RandomPartitioner()->forTopic('x');
+        $partitioner = new Partitioner\Random()->forTopic('x');
         $record = new Record(value: null);
         $partition = $partitioner->partition($record, 3);
 
@@ -37,8 +37,8 @@ final class RandomTopicPartitionerTest
     #[Test]
     public function rotateMovesAwayFromCurrentPartition(): void
     {
-        /** @var RandomTopicPartitioner */
-        $partitioner = new RandomPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\Random */
+        $partitioner = new Partitioner\Random()->forTopic('x');
         $record = new Record(value: null);
 
         $current = $partitioner->partition($record, 3);
@@ -54,8 +54,8 @@ final class RandomTopicPartitionerTest
     #[Test]
     public function rotateIgnoresForeignPartition(): void
     {
-        /** @var RandomTopicPartitioner */
-        $partitioner = new RandomPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\Random */
+        $partitioner = new Partitioner\Random()->forTopic('x');
         $record = new Record(value: null);
 
         $current = $partitioner->partition($record, 3);
@@ -69,8 +69,8 @@ final class RandomTopicPartitionerTest
     #[Test]
     public function repicksIfStickyPartitionFallsOutOfRange(): void
     {
-        /** @var RandomTopicPartitioner */
-        $partitioner = new RandomPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\Random */
+        $partitioner = new Partitioner\Random()->forTopic('x');
         $record = new Record(value: null);
 
         $current = $partitioner->partition($record, 3);

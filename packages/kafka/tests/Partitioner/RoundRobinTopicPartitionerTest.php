@@ -6,16 +6,16 @@ namespace Thesis\Kafka\Partitioner;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Kafka\Producer\Partitioner\RoundRobinPartitioner;
-use Thesis\Kafka\Producer\Partitioner\RoundRobinTopicPartitioner;
+use Thesis\Kafka\Producer\Partitioner;
 use Thesis\Kafka\Producer\Record;
+use Thesis\Kafka\Producer\TopicPartitioner;
 
 final class RoundRobinTopicPartitionerTest
 {
     #[Test]
     public function returnsZeroForSinglePartition(): void
     {
-        $partitioner = new RoundRobinPartitioner()->forTopic('x');
+        $partitioner = new Partitioner\RoundRobin()->forTopic('x');
 
         Assert::same($partitioner->partition(new Record(value: null), 1), 0);
     }
@@ -23,7 +23,7 @@ final class RoundRobinTopicPartitionerTest
     #[Test]
     public function startsAtZeroAndSticksUntilRotate(): void
     {
-        $partitioner = new RoundRobinPartitioner()->forTopic('x');
+        $partitioner = new Partitioner\RoundRobin()->forTopic('x');
         $record = new Record(value: null);
 
         Assert::same($partitioner->partition($record, 3), 0);
@@ -36,8 +36,8 @@ final class RoundRobinTopicPartitionerTest
     #[Test]
     public function rotateMovesToNextPartition(): void
     {
-        /** @var RoundRobinTopicPartitioner */
-        $partitioner = new RoundRobinPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\RoundRobin */
+        $partitioner = new Partitioner\RoundRobin()->forTopic('x');
         $record = new Record(value: null);
 
         Assert::same($partitioner->partition($record, 3), 0);
@@ -55,8 +55,8 @@ final class RoundRobinTopicPartitionerTest
     #[Test]
     public function rotateIgnoresForeignPartition(): void
     {
-        /** @var RoundRobinTopicPartitioner */
-        $partitioner = new RoundRobinPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\RoundRobin */
+        $partitioner = new Partitioner\RoundRobin()->forTopic('x');
         $record = new Record(value: null);
 
         Assert::same($partitioner->partition($record, 3), 0);
@@ -69,8 +69,8 @@ final class RoundRobinTopicPartitionerTest
     #[Test]
     public function repicksIfStickyPartitionFallsOutOfRange(): void
     {
-        /** @var RoundRobinTopicPartitioner */
-        $partitioner = new RoundRobinPartitioner()->forTopic('x');
+        /** @var TopicPartitioner\RoundRobin */
+        $partitioner = new Partitioner\RoundRobin()->forTopic('x');
         $record = new Record(value: null);
 
         Assert::same($partitioner->partition($record, 3), 0);

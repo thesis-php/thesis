@@ -12,7 +12,7 @@ use Thesis\Async\TimedOut;
 use Thesis\Kafka\Exception\BatchFull;
 use Thesis\Kafka\Exception\InvalidConfiguration;
 use Thesis\Kafka\Exception\ProtocolError;
-use Thesis\Kafka\Producer\Partitioner\RoundRobinPartitioner;
+use Thesis\Kafka\Producer\Partitioner\RoundRobin;
 use Thesis\Kafka\Producer\Record;
 use Thesis\Kafka\Testing\Kafka;
 use Thesis\Kafka\Testing\MemoryLog;
@@ -73,7 +73,7 @@ final readonly class ProducerTest
             $producer = $kafka->producer(new Producer\Config(
                 linger: ms(3000),
                 batchSize: 256,
-                partitioner: new RoundRobinPartitioner(),
+                partitioner: new RoundRobin(),
             ));
 
             $results = $producer->produceSync([

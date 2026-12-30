@@ -10,10 +10,9 @@ use Thesis\Kafka\Protocol\ErrorCode;
 /**
  * @api
  */
-final readonly class TopicError implements Error
+final readonly class TopLevel implements Error
 {
     public function __construct(
-        public string $topic,
         private ErrorCode $code,
         private ?string $message = null,
     ) {}
@@ -25,10 +24,12 @@ final readonly class TopicError implements Error
 
     public function message(): string
     {
-        return \sprintf(
-            "topic '%s': %s",
-            $this->topic,
-            $this->message ?? $this->code->description(),
-        );
+        $message = $this->message ?? $this->code->description();
+
+        if ($message === '') {
+            $message = 'Unknown error.';
+        }
+
+        return $message;
     }
 }

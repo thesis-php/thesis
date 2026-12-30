@@ -10,7 +10,7 @@ use Testo\Test;
 use Thesis\Kafka\Config\SASLConfig;
 use Thesis\Kafka\Exception\AllBrokersFailed;
 use Thesis\Kafka\Exception\SaslAuthenticationFailed;
-use Thesis\Kafka\SASL\Scram\Sha512ScramAuthenticator;
+use Thesis\Kafka\SASL\Authenticator\ScramSha512;
 use Thesis\Kafka\Testing\Kafka;
 
 final readonly class ScramSha512SaslAuthenticationTest
@@ -37,7 +37,7 @@ final readonly class ScramSha512SaslAuthenticationTest
         Kafka
             ::connect(self::BROKER)
             ->sasl(new SASLConfig([
-                new Sha512ScramAuthenticator(
+                new ScramSha512(
                     username: 'test',
                     password: 'test-secret',
                 ),
@@ -66,7 +66,7 @@ final readonly class ScramSha512SaslAuthenticationTest
         Kafka
             ::connect(self::BROKER)
             ->sasl(new SASLConfig([
-                new Sha512ScramAuthenticator(
+                new ScramSha512(
                     username: 'test',
                     password: 'wrong-secret',
                 ),

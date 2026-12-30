@@ -833,7 +833,7 @@ $config = new Config(
     connectTimeout: sec(5),
     requestTimeout: sec(30),
     tls: new ClientTls(caFile: '/etc/ssl/kafka-ca.pem'),
-    sasl: new Config\SASLConfig([new SASL\Scram\Sha512ScramAuthenticator('user', 'secret')]),
+    sasl: new Config\SASLConfig([new SASL\Authenticator\ScramSha512('user', 'secret')]),
 );
 ```
 

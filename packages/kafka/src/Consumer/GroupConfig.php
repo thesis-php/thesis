@@ -52,8 +52,8 @@ final readonly class GroupConfig
 
         if ($balancers === []) {
             $balancers = [
-                new GroupBalancer\RangeGroupBalancer(),
-                new GroupBalancer\RoundRobinGroupBalancer(),
+                new GroupBalancer\Range(),
+                new GroupBalancer\RoundRobin(),
             ];
         }
 

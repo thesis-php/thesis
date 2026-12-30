@@ -159,7 +159,7 @@ final class Cluster implements MetadataProvider
 
         $errors = array_values(array_filter(
             Errors::for($response)->errors,
-            static fn(Error $error) => $error instanceof Error\TopicError
+            static fn(Error $error) => $error instanceof Error\Topic
                 && \in_array($error->topic, $topics, true)
                 && !$error->code()->retriable(),
         ));
@@ -531,7 +531,7 @@ final class Cluster implements MetadataProvider
         $retriable = ErrorCode::None;
 
         foreach (Errors::for($response) as $error) {
-            if (!$error instanceof Error\TopicError || !\in_array($error->topic, $topics, true)) {
+            if (!$error instanceof Error\Topic || !\in_array($error->topic, $topics, true)) {
                 continue;
             }
 

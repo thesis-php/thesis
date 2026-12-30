@@ -14,7 +14,7 @@ use function Thesis\Kafka\Internal\compareMembers;
 /**
  * @api
  */
-final readonly class RoundRobinGroupBalancer implements ClassicGroupBalancer
+final readonly class RoundRobin implements ClassicGroupBalancer
 {
     #[\Override]
     public function name(): string

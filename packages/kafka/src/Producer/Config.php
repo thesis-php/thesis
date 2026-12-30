@@ -63,7 +63,7 @@ final readonly class Config
         public Acks $acks = Acks::All,
         public Compressor $compressor = Compressor\None::Compressor,
         public Crc32 $crc32 = new Crc32\Native(),
-        public Partitioner $partitioner = new Partitioner\HashPartitioner(),
+        public Partitioner $partitioner = new Partitioner\Hash(),
         public bool $manualFlush = false,
         public int $maxInflightProduceRequest = self::DEFAULT_MAX_INFLIGHT_PRODUCE_REQUESTS,
         public bool $idempotent = false,
