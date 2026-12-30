@@ -28,8 +28,8 @@ final readonly class BrokerBatchTest
             [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(
                 defaultTopic: $topic,
                 linger: ms(100),
-                manualFlush: $manual,
-                idempotent: true,
+                flushManually: $manual,
+                enableIdempotence: true,
             ));
             $proxy->countProduceRequests = true;
 
@@ -75,7 +75,7 @@ final readonly class BrokerBatchTest
             $pair = array_find($partitions, static fn(array $group) => \count($group) >= 2);
             \assert($pair !== null && $pair[0] >= 0 && $pair[1] >= 0);
             [$moving, $stable] = $pair;
-            $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, manualFlush: true));
+            $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, flushManually: true));
             $records = [new Record('moving', partition: $moving), new Record('stable', partition: $stable)];
             $results = $producer->produce($records);
 
@@ -97,7 +97,8 @@ final readonly class BrokerBatchTest
         Kafka::connect(Kafka::PROXIED_BROKER)->test(static function (Kafka $kafka): void {
             $healthy = self::writableTopic($kafka);
             $small = self::writableTopic($kafka, configs: ['max.message.bytes' => '1024']);
-            [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(manualFlush: true, idempotent: true));
+            $config = new Producer\Config(flushManually: true, enableIdempotence: true);
+            [$proxy, $producer] = $kafka->proxiedProducer($config);
             $proxy->countProduceRequests = true;
             $failed = $producer->produce(new Record(str_repeat('x', 2048), topic: $small));
             $first = $producer->produce(new Record('first', topic: $healthy));
@@ -125,7 +126,7 @@ final readonly class BrokerBatchTest
                     defaultTopic: $topic,
                     produceTimeout: ms(500),
                     produceAttempts: 1,
-                    manualFlush: true,
+                    flushManually: true,
                 ),
                 requestTimeout: ms(500),
             );
@@ -172,7 +173,7 @@ final readonly class BrokerBatchTest
         Kafka::connect(...Kafka::KAFKA_4_SEEDS)->test(static function (Kafka $kafka): void {
             $first = $kafka->topic();
             $second = $kafka->topic();
-            $producer = $kafka->producer(new Producer\Config(manualFlush: true));
+            $producer = $kafka->producer(new Producer\Config(flushManually: true));
             $warmup = $producer->produce(new Record('warmup', topic: $first));
             $producer->flush();
             Assert::same($kafka->await($warmup)->offset, 0);
@@ -193,7 +194,7 @@ final readonly class BrokerBatchTest
             $producer = $kafka->producer(new Producer\Config(
                 defaultTopic: $topic,
                 acks: Producer\Acks::None,
-                manualFlush: true,
+                flushManually: true,
             ));
             $results = $producer->produce([new Record('a', partition: 0), new Record('b', partition: 1)]);
             $producer->close();

@@ -58,7 +58,7 @@ final class Cluster implements MetadataProvider
      */
     private ?Task $refresher = null;
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     /**
      * Lookups that are in flight, by topic. Concurrent lookups of one topic share one of them.
@@ -237,11 +237,11 @@ final class Cluster implements MetadataProvider
      */
     public function close(): void
     {
-        if ($this->closed) {
+        if ($this->isClosed) {
             return;
         }
 
-        $this->closed = true;
+        $this->isClosed = true;
         $this->refresher?->cancel();
 
         $brokers = [...$this->brokers, ...$this->seeds];
@@ -554,7 +554,7 @@ final class Cluster implements MetadataProvider
      */
     private function ensureOpen(): void
     {
-        if ($this->closed) {
+        if ($this->isClosed) {
             throw new ConnectionClosed('Cluster is closed.');
         }
     }

@@ -32,14 +32,14 @@ final readonly class ProducerConcurrencyTest
     #[Retry(maxAttempts: 5, markFlaky: true)]
     public function concurrentProduceToOnePartitionLosesNoRecord(): void
     {
-        self::concurrentProduceToOnePartition(idempotent: false);
+        self::concurrentProduceToOnePartition(enableIdempotence: false);
     }
 
     #[Test]
     #[Retry(maxAttempts: 5, markFlaky: true)]
     public function concurrentIdempotentProduceToOnePartitionLosesNoRecord(): void
     {
-        self::concurrentProduceToOnePartition(idempotent: true);
+        self::concurrentProduceToOnePartition(enableIdempotence: true);
     }
 
     #[Test]
@@ -114,7 +114,7 @@ final readonly class ProducerConcurrencyTest
                 // The record fills a batch at once, so the batch is released without a linger.
                 $other = new Record(value: str_repeat('o', 300), topic: $topic, partition: 1);
                 $otherCall = ProduceCall::start(tasks: $tasks, call: static fn() => $producer->produce($other));
-                Assert::true($otherCall->handedOver);
+                Assert::true($otherCall->isHandedOver);
 
                 $kafka
                     ->poll(static fn() => self::attemptPartitions($log))
@@ -166,7 +166,7 @@ final readonly class ProducerConcurrencyTest
                     $other = new Record(value: str_repeat((string) $i, 100), topic: $topic, partition: 1);
                     $otherCall = ProduceCall::start(tasks: $tasks, call: static fn() => $producer->produce($other));
 
-                    Assert::true($otherCall->handedOver);
+                    Assert::true($otherCall->isHandedOver);
                     $others[] = $otherCall->task;
                 }
 
@@ -432,14 +432,14 @@ final readonly class ProducerConcurrencyTest
         });
     }
 
-    private static function concurrentProduceToOnePartition(bool $idempotent): void
+    private static function concurrentProduceToOnePartition(bool $enableIdempotence): void
     {
         Kafka
             ::connect(Kafka::PROXIED_BROKER)
             ->timeout(sec(20))
-            ->test(static function (Kafka $kafka, Group $tasks) use ($idempotent): void {
+            ->test(static function (Kafka $kafka, Group $tasks) use ($enableIdempotence): void {
                 $topic = $kafka->topic();
-                [$proxy, $producer] = $kafka->proxiedProducer(self::fullBatchConfig(idempotent: $idempotent));
+                [$proxy, $producer] = $kafka->proxiedProducer(self::fullBatchConfig($enableIdempotence));
 
                 Assert::same($producer->produceSync(new Record(value: 'first', topic: $topic))->offset, 0);
 
@@ -463,7 +463,7 @@ final readonly class ProducerConcurrencyTest
                     within: ms(100),
                 );
 
-                Assert::false($secondCall->handedOver);
+                Assert::false($secondCall->isHandedOver);
                 Assert::false($waitingCall->task->isDone);
 
                 // Both calls go on after the drop, and each one uses the batch that is open at that moment.
@@ -490,13 +490,13 @@ final readonly class ProducerConcurrencyTest
      * Two records do not fit into one batch, so each record releases the batch
      * before it. The first batch is in flight behind the stalled proxy.
      */
-    private static function fullBatchConfig(bool $idempotent = false): Producer\Config
+    private static function fullBatchConfig(bool $enableIdempotence = false): Producer\Config
     {
         return new Producer\Config(
             linger: sec(3),
             produceAttempts: 3,
             batchSize: 256,
-            idempotent: $idempotent,
+            enableIdempotence: $enableIdempotence,
         );
     }
 
@@ -527,7 +527,7 @@ final readonly class ProducerConcurrencyTest
                 within: ms(100),
             );
 
-            if (!$call->handedOver) {
+            if (!$call->isHandedOver) {
                 return [$calls, $call];
             }
 

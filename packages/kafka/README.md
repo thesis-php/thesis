@@ -182,10 +182,11 @@ timeout(sec(5), static fn() => $producer->produceSync(new Producer\Record('hello
 
 ### Idempotent producer
 
-Set `idempotent: true`. The broker then drops duplicates, so a retry does not write the same record twice.
+Set `enableIdempotence: true`. The broker then drops duplicates, so a retry does not write the same record twice.
 
 ```php
-$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', idempotent: true));
+$config = new Producer\Config(defaultTopic: 'events', enableIdempotence: true);
+$producer = $client->createProducer($config);
 ```
 
 A record can still fail, for example when the broker rejects it or when all attempts run out of time.
@@ -198,11 +199,12 @@ it may be in the topic once.
 
 ### Manual flush
 
-With `manualFlush: true` the producer does not send batches on its own. You call `flush()` when you want them
+With `flushManually: true` the producer does not send batches on its own. You call `flush()` when you want them
 sent. Use it to group many records into few requests.
 
 ```php
-$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', manualFlush: true));
+$config = new Producer\Config(defaultTopic: 'events', flushManually: true);
+$producer = $client->createProducer($config);
 
 for ($i = 0; $i < 100; ++$i) {
     $results[] = $producer->produce(new Producer\Record("record={$i}"));
@@ -230,7 +232,7 @@ The producer compresses each batch once and reuses the same bytes on every retry
 When the broker acknowledges some partitions and reports errors for others, only the partitions with
 retriable errors are sent again. If the whole request times out, every batch in it can be retried.
 
-Without `idempotent: true`, a retry can write the batch twice: the broker can get the first attempt
+Without `enableIdempotence: true`, a retry can write the batch twice: the broker can get the first attempt
 while only the answer is lost.
 
 ```php

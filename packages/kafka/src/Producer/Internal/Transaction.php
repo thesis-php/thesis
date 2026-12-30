@@ -19,7 +19,7 @@ final class Transaction implements Kafka\Transaction
 {
     use NonCopyable;
 
-    public private(set) bool $ended = false;
+    public private(set) bool $isFinished = false;
 
     private readonly Mutex $turn;
 
@@ -136,11 +136,11 @@ final class Transaction implements Kafka\Transaction
                 }
 
                 $this->owner->manager->end($commit);
-                $this->ended = true;
+                $this->isFinished = true;
                 $this->owner->ended($this);
             } finally {
-                if ($this->ended || $this->owner->manager->hasFatalError) {
-                    $this->release($this->ended && $commit);
+                if ($this->isFinished || $this->owner->manager->hasFatalError) {
+                    $this->release($this->isFinished && $commit);
                 }
             }
         }, abort: !$commit);
@@ -176,7 +176,7 @@ final class Transaction implements Kafka\Transaction
         $lock = $this->turn->acquire();
 
         try {
-            if ($this->ended) {
+            if ($this->isFinished) {
                 throw new Exception\InvalidTransactionState('The transaction has ended.');
             }
 

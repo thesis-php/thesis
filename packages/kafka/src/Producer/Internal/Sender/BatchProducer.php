@@ -72,7 +72,7 @@ final class BatchProducer
 
         for ($attempt = 1;; ++$attempt) {
             try {
-                if ($this->config->idempotent || $this->idempotency->transaction !== null) {
+                if ($this->config->enableIdempotence || $this->idempotency->transaction !== null) {
                     // Reserve once per batch, even when another partition changes the epoch during a retry.
                     $sequence ??= $this->idempotency->next(
                         tp: new TopicPartition($batch->topic, $batch->partition),

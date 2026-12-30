@@ -44,7 +44,7 @@ final class Client implements Service
 
     private ?Internal\Cluster $admin = null;
 
-    private bool $stopped = false;
+    private bool $isStopped = false;
 
     /**
      * The producers and the consumers that {@see stop()} closes.
@@ -131,7 +131,7 @@ final class Client implements Service
             // @infection-ignore-all
             logger: $this->logger->with([
                 'component' => 'producer',
-                'idempotent' => $config->idempotent,
+                'idempotent' => $config->enableIdempotence,
                 'compressor' => $config->compressor->codec()->name,
                 'inflight' => $config->maxInflightProduceRequest,
                 'batchSize' => $config->batchSize,
@@ -322,7 +322,7 @@ final class Client implements Service
             return;
         }
 
-        $this->stopped = true;
+        $this->isStopped = true;
         $failure = null;
 
         try {
@@ -352,7 +352,7 @@ final class Client implements Service
             throw new \LogicException('The client is not running: call start() first.');
         }
 
-        if ($this->stopped) {
+        if ($this->isStopped) {
             throw new \LogicException('The client is stopped: create a new one.');
         }
 

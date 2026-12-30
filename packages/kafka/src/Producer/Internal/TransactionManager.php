@@ -26,7 +26,7 @@ final class TransactionManager
 
     private ?Idempotency $identity = null;
 
-    private bool $started = false;
+    private bool $isStarted = false;
 
     private bool $offsetsAdded = false;
 
@@ -95,9 +95,9 @@ final class TransactionManager
     {
         $this->check();
 
-        if ($this->cluster->transactions->v2) {
+        if ($this->cluster->transactions->isV2Enabled) {
             // KIP-890. The leader registers partitions on Produce.
-            $this->started = true;
+            $this->isStarted = true;
 
             return;
         }
@@ -125,7 +125,7 @@ final class TransactionManager
             }
 
             $identity = $this->identity();
-            $this->started = true;
+            $this->isStarted = true;
             self::verify($this->coordinator->request(new Generated\AddPartitionsToTxnRequest(
                 [],
                 $this->id,
@@ -149,9 +149,9 @@ final class TransactionManager
     {
         locked($this->registration, function () use ($request, $group): void {
             $this->check();
-            $this->started = true;
+            $this->isStarted = true;
 
-            if (!$this->cluster->transactions->v2 && !$this->offsetsAdded) {
+            if (!$this->cluster->transactions->isV2Enabled && !$this->offsetsAdded) {
                 self::verify($this->coordinator->request(new Generated\AddOffsetsToTxnRequest(
                     $this->id,
                     $request->producerId,
@@ -210,7 +210,7 @@ final class TransactionManager
         $identity = $this->identity();
         $this->renew = $this->failure !== null;
 
-        if ($this->started) {
+        if ($this->isStarted) {
             try {
                 $response = $this->coordinator->request(new Generated\EndTxnRequest(
                     $this->id,
@@ -220,7 +220,7 @@ final class TransactionManager
                 ));
                 self::verify($response);
 
-                if ($this->cluster->transactions->v2) {
+                if ($this->cluster->transactions->isV2Enabled) {
                     $this->setIdentity($response->producerId, $response->producerEpoch);
                     $this->renew = false;
                 }
@@ -236,7 +236,7 @@ final class TransactionManager
         $this->failure = null;
         $this->registered = [];
         $this->offsetsAdded = false;
-        $this->started = false;
+        $this->isStarted = false;
     }
 
     /**

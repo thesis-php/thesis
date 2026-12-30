@@ -15,9 +15,9 @@ use Thesis\Kafka\TransactionalProducer;
  */
 final class TransactSession implements Kafka\TransactSession
 {
-    private bool $closed = false;
+    private bool $isClosed = false;
 
-    private bool $processing = false;
+    private bool $isProcessing = false;
 
     public function __construct(
         private readonly GroupConsumer $consumer,
@@ -28,7 +28,7 @@ final class TransactSession implements Kafka\TransactSession
     public function process(callable $handler): void
     {
         foreach ($this->consumer->consume() as $batch) {
-            $this->processing = true;
+            $this->isProcessing = true;
             $generation = $this->consumer->liveSession();
             $handled = false;
 
@@ -53,9 +53,9 @@ final class TransactSession implements Kafka\TransactSession
 
                 throw $error;
             } finally {
-                $this->processing = false;
+                $this->isProcessing = false;
 
-                if ($this->closed) {
+                if ($this->isClosed) {
                     $this->shutdown();
                 }
             }
@@ -65,10 +65,10 @@ final class TransactSession implements Kafka\TransactSession
     #[\Override]
     public function close(): void
     {
-        $this->closed = true;
+        $this->isClosed = true;
 
         // Keep the membership and the producer alive until the current transaction ends.
-        if (!$this->processing) {
+        if (!$this->isProcessing) {
             $this->shutdown();
         }
     }

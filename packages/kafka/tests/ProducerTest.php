@@ -138,7 +138,7 @@ final readonly class ProducerTest
             $topic = $kafka->topic(partitions: 3);
 
             $producer = $kafka->producer(new Producer\Config(
-                manualFlush: true,
+                flushManually: true,
             ));
 
             $produced = $producer->produce([
@@ -198,7 +198,7 @@ final readonly class ProducerTest
 
             $producer = $kafka->producer(new Producer\Config(
                 batchSize: 256,
-                manualFlush: true,
+                flushManually: true,
             ));
 
             $first = $producer->produce(new Record(value: str_repeat('a', 180), topic: $topic, partition: 2));
@@ -242,7 +242,7 @@ final readonly class ProducerTest
             $topic = $kafka->topic(partitions: 3);
 
             $producer = $kafka->producer(new Producer\Config(
-                idempotent: true,
+                enableIdempotence: true,
             ));
 
             $result = $producer->produceSync(new Record(
@@ -372,7 +372,7 @@ final readonly class ProducerTest
 
         Kafka::connect()->logger($log)->test(static function (Kafka $kafka) use ($log): void {
             $topic = $kafka->topic();
-            $producer = $kafka->producer(new Producer\Config(batchSize: 256, manualFlush: true));
+            $producer = $kafka->producer(new Producer\Config(batchSize: 256, flushManually: true));
 
             $first = $producer->produce(new Record(value: str_repeat('a', 180), topic: $topic));
             $full = new Record(value: str_repeat('b', 180), topic: $topic);
@@ -396,7 +396,7 @@ final readonly class ProducerTest
 
         Kafka::connect()->logger($log)->test(static function (Kafka $kafka) use ($log): void {
             $topic = $kafka->topic();
-            $producer = $kafka->producer(new Producer\Config(batchSize: 256, manualFlush: true));
+            $producer = $kafka->producer(new Producer\Config(batchSize: 256, flushManually: true));
             $record = new Record(value: str_repeat('a', 180), topic: $topic);
             $producer->produce($record);
 
@@ -417,7 +417,7 @@ final readonly class ProducerTest
 
         Kafka::connect()->logger($log)->test(static function (Kafka $kafka) use ($log): void {
             $topic = $kafka->topic();
-            $producer = $kafka->producer(new Producer\Config(batchSize: 400, manualFlush: true));
+            $producer = $kafka->producer(new Producer\Config(batchSize: 400, flushManually: true));
 
             $produced = $producer->produce([
                 new Record(value: str_repeat('a', 180), topic: $topic),

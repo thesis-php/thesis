@@ -65,7 +65,7 @@ final class AsyncProducer implements Producer
         private readonly ContextLogger $logger,
         private readonly ?TransactionManager $transaction = null,
     ) {
-        $this->linger = !$config->manualFlush && toNs($config->linger) > 0 ? new Linger($config->linger) : null;
+        $this->linger = !$config->flushManually && toNs($config->linger) > 0 ? new Linger($config->linger) : null;
         $this->idempotencyCoordinator = new IdempotencyCoordinator(
             $cluster,
             // @infection-ignore-all
@@ -238,7 +238,7 @@ final class AsyncProducer implements Producer
             ?? throw new Exception\InvalidConfiguration('Set a topic on the record or a default topic on the producer.');
 
         try {
-            if ($this->config->idempotent || $this->transaction !== null) {
+            if ($this->config->enableIdempotence || $this->transaction !== null) {
                 $this->idempotencyCoordinator->initialize();
 
                 // The producer can close while it waits for the producer id.

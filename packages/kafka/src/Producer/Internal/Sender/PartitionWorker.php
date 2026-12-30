@@ -36,7 +36,7 @@ final class PartitionWorker
 
     private int $sends = 0;
 
-    private bool $aborted = false;
+    private bool $isAborted = false;
 
     /**
      * @param positive-int $maxInflightProduceRequests
@@ -61,7 +61,7 @@ final class PartitionWorker
         /** @var Deferred<null> */
         $taken = new Deferred();
 
-        if ($this->aborted) {
+        if ($this->isAborted) {
             $batch->abort();
             $taken->complete(null);
 
@@ -80,7 +80,7 @@ final class PartitionWorker
      */
     public function abort(): void
     {
-        $this->aborted = true;
+        $this->isAborted = true;
 
         while (!$this->waiting->isEmpty()) {
             [$batch, $taken] = $this->waiting->dequeue();
@@ -109,7 +109,7 @@ final class PartitionWorker
     private function next(): void
     {
         while (
-            !$this->aborted
+            !$this->isAborted
             && \count($this->inflight) < $this->maxInflightProduceRequests
             && !$this->waiting->isEmpty()
         ) {

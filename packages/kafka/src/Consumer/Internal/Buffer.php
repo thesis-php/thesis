@@ -44,7 +44,7 @@ final class Buffer
      */
     private ?\WeakReference $reader = null;
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     private ?\Throwable $failure = null;
 
@@ -88,7 +88,7 @@ final class Buffer
      */
     public function read(Consumer\ConsumeMode $mode, ?\Closure $delivered = null, ?\Closure $done = null): iterable
     {
-        if ($this->closed) {
+        if ($this->isClosed) {
             $this->throwFailure();
 
             throw new Exception\ConsumerClosed();
@@ -113,11 +113,11 @@ final class Buffer
      */
     public function close(): void
     {
-        if ($this->closed) {
+        if ($this->isClosed) {
             return;
         }
 
-        $this->closed = true;
+        $this->isClosed = true;
         $this->kept = [];
         $this->channel->close();
     }
@@ -127,7 +127,7 @@ final class Buffer
      */
     public function fail(\Throwable $error): void
     {
-        if ($this->closed) {
+        if ($this->isClosed) {
             return;
         }
 
@@ -153,7 +153,7 @@ final class Buffer
             while (true) {
                 $this->throwFailure();
 
-                if ($this->closed) {
+                if ($this->isClosed) {
                     return;
                 }
 
@@ -230,7 +230,7 @@ final class Buffer
         }
 
         // close() came after the value: a closed buffer gives no value.
-        if ($this->closed) {
+        if ($this->isClosed) {
             $this->kept = [];
         }
 

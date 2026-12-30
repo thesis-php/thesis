@@ -98,7 +98,7 @@ final class TopicProducer
                 break;
             }
 
-            if ($this->config->manualFlush) {
+            if ($this->config->flushManually) {
                 throw new Exception\BatchFull();
             }
 
@@ -110,7 +110,7 @@ final class TopicProducer
         $result = new Deferred();
         $open->records[] = $result;
 
-        if (!$this->config->manualFlush && $open->batch->estimatedSize >= $this->config->batchSize) {
+        if (!$this->config->flushManually && $open->batch->estimatedSize >= $this->config->batchSize) {
             // The record is in the batch already, so this call does not wait. The next call does.
             $this->taken[$partition] = $this->release($open, ContextLogger\ReleaseReasonContextKey::Size);
         }

@@ -34,7 +34,7 @@ final class BrokerRequest
      */
     private array $topics = [];
 
-    private bool $byId = false;
+    private bool $isIndexedById = false;
 
     /**
      * @var Once<?array<string, array<int, PartitionProduceResponse>>>
@@ -55,13 +55,13 @@ final class BrokerRequest
             }
 
             // Produce v13 and later identify topics by UUID. Older versions only send names.
-            $this->byId = array_first($response->responses)?->name === '';
+            $this->isIndexedById = array_first($response->responses)?->name === '';
 
             // Index once. Scanning every partition for each caller would make a large response quadratic.
             $results = [];
 
             foreach ($response->responses as $topic) {
-                $key = $this->byId ? $topic->topicId->toString() : $topic->name;
+                $key = $this->isIndexedById ? $topic->topicId->toString() : $topic->name;
 
                 foreach ($topic->partitionResponses as $partition) {
                     $results[$key][$partition->index] = $partition;
@@ -100,7 +100,7 @@ final class BrokerRequest
             return null;
         }
 
-        $key = $this->byId ? $id->toString() : $batch->topic;
+        $key = $this->isIndexedById ? $id->toString() : $batch->topic;
 
         return $results[$key][$batch->partition]
             ?? throw new UnexpectedValue(

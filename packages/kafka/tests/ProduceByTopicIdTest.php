@@ -31,8 +31,8 @@ final readonly class ProduceByTopicIdTest
 
             $topic = $kafka->topic();
             $producer = $kafka->producer(new Producer\Config(
-                manualFlush: true,
-                idempotent: true,
+                flushManually: true,
+                enableIdempotence: true,
             ));
 
             $records = array_map(static fn(int $i) => new Record(value: "record-{$i}", topic: $topic), range(0, 99));

@@ -67,7 +67,7 @@ final class GroupConsumer implements Consumer
     /**
      * A fatal error has closed the consumer: the shutdown commits nothing.
      */
-    private bool $failed = false;
+    private bool $isFailed = false;
 
     private GroupConsumer\ConsumerState $state = GroupConsumer\ConsumerState::Idle;
 
@@ -298,7 +298,7 @@ final class GroupConsumer implements Consumer
         $this->logger->error('consumer stopped by an error', ['exception' => $error]);
 
         $this->state = GroupConsumer\ConsumerState::Closed;
-        $this->failed = true;
+        $this->isFailed = true;
         $this->autocommitter?->cancel();
         $this->buffer->fail($error);
         $this->startShutdown();
@@ -321,7 +321,7 @@ final class GroupConsumer implements Consumer
         stopDaemon($this->autocommitter);
 
         try {
-            if (!$this->failed && $this->group->autocommit) {
+            if (!$this->isFailed && $this->group->autocommit) {
                 $this->autocommit($this->closeTimeout());
             }
 

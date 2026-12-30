@@ -247,7 +247,7 @@ final readonly class TransactionTest
                 Assert::instanceOf(thrown(static fn() => $kafka->client->createTransactSession($topic, $id, $invalid)), Exception\InvalidConfiguration::class);
             }
 
-            $config = new Producer\Config($topic, manualFlush: true);
+            $config = new Producer\Config($topic, flushManually: true);
             $producer = $kafka->client->createTransactionalProducer($id, $config);
             $tx = $producer->beginTransaction();
             $tx->produceSync(new Record('hidden'));

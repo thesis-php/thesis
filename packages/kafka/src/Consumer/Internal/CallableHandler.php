@@ -36,7 +36,7 @@ final class CallableHandler implements ConsumerSubscription
      */
     private readonly FiberLocal $insideLoop;
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     /**
      * @param Group $group the group of the client: it runs the loop
@@ -65,7 +65,7 @@ final class CallableHandler implements ConsumerSubscription
             try {
                 $this->insideLoop->with(true, function () use ($handler) {
                     // A consumer that is closed before the loop starts would throw ConsumerClosed.
-                    if ($this->closed) {
+                    if ($this->isClosed) {
                         return;
                     }
 
@@ -94,7 +94,7 @@ final class CallableHandler implements ConsumerSubscription
     #[\Override]
     public function close(): void
     {
-        $this->closed = true;
+        $this->isClosed = true;
 
         // A closed consumer gives no other batch, so the loop ends after the current batch.
         $this->consumer->close();

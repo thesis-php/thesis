@@ -67,7 +67,7 @@ final readonly class RecordTimestampTest
     private static function roundTrip(Kafka $kafka, string $topic, int $timestamp): array
     {
         \assert($timestamp >= 0);
-        $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, manualFlush: true));
+        $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, flushManually: true));
         $results = $producer->produce([
             new Producer\Record('first', partition: 0, timestamp: $timestamp),
             new Producer\Record('second', partition: 0, timestamp: $timestamp + 1),

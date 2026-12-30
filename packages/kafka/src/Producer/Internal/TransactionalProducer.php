@@ -22,7 +22,7 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
 
     private ?Transaction $current = null;
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     private readonly Mutex $turn;
 
@@ -51,7 +51,7 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
 
             return $result;
         } catch (\Throwable $e) {
-            if (!$transaction->ended && !$this->manager->hasFatalError) {
+            if (!$transaction->isFinished && !$this->manager->hasFatalError) {
                 try {
                     $this->abort($transaction);
                 } catch (\Throwable $cleanup) {
@@ -67,10 +67,10 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
     public function close(): void
     {
         locked($this->turn, function (): void {
-            $this->closed = true;
+            $this->isClosed = true;
 
             try {
-                if ($this->current !== null && !$this->current->ended && !$this->manager->hasFatalError) {
+                if ($this->current !== null && !$this->current->isFinished && !$this->manager->hasFatalError) {
                     $this->abort($this->current);
                 }
             } catch (Exception\FatalTransaction|Exception\InvalidTransactionState) {
@@ -96,13 +96,13 @@ final class TransactionalProducer implements Kafka\TransactionalProducer
     private function begin(bool $managed): Transaction
     {
         return locked($this->turn, function () use ($managed): Transaction {
-            if ($this->closed) {
+            if ($this->isClosed) {
                 throw new Exception\ProducerClosed();
             }
 
             $this->manager->check(true);
 
-            if ($this->current !== null && !$this->current->ended) {
+            if ($this->current !== null && !$this->current->isFinished) {
                 throw new Exception\InvalidTransactionState('A transaction is already open.');
             }
 

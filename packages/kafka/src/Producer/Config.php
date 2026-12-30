@@ -45,12 +45,12 @@ final readonly class Config
      * @param positive-int $produceAttempts The number of attempts to send a batch, also after a timeout.
      *                                      When the last attempt gets no answer, the records fail with
      *                                      {@see ProduceTimedOut}. Without
-     *                                      $idempotent, a retry can write the batch twice.
+     *                                      $enableIdempotence, a retry can write the batch twice.
      * @param positive-int $batchSize
      * @param positive-int $maxInflightProduceRequest Maximum number of in-flight produce batches per partition. Higher
      *                                          values pipeline responses for throughput, but only the idempotent
      *                                          producer can keep ordering across them.
-     * @param bool $idempotent requires acks=All — the broker can only guarantee
+     * @param bool $enableIdempotence requires acks=All — the broker can only guarantee
      *                         de-duplication for durably-replicated writes
      * @throws InvalidConfiguration
      */
@@ -64,15 +64,15 @@ final readonly class Config
         public Compressor $compressor = Compressor\None::Compressor,
         public Crc32 $crc32 = new Crc32\Native(),
         public Partitioner $partitioner = new Partitioner\Hash(),
-        public bool $manualFlush = false,
+        public bool $flushManually = false,
         public int $maxInflightProduceRequest = self::DEFAULT_MAX_INFLIGHT_PRODUCE_REQUESTS,
-        public bool $idempotent = false,
+        public bool $enableIdempotence = false,
     ) {
-        if ($idempotent && $acks !== Acks::All) {
+        if ($enableIdempotence && $acks !== Acks::All) {
             throw new InvalidConfiguration('Idempotent producer requires Acks::All');
         }
 
-        if ($idempotent && $maxInflightProduceRequest !== 1) {
+        if ($enableIdempotence && $maxInflightProduceRequest !== 1) {
             throw new InvalidConfiguration(
                 'Idempotent producer requires $maxInflightProduceRequest=1',
             );
