@@ -80,8 +80,9 @@ final class RecordBatch implements \Countable
         public readonly Crc32 $crc32c = new Crc32\Native(),
         public readonly int $partitionLeaderEpoch = -1,
         public readonly int $firstOffset = 0,
+        bool $transactional = false,
     ) {
-        $this->attributes = new Record\Attributes(compression: $compressor->codec());
+        $this->attributes = new Record\Attributes(compression: $compressor->codec(), isTransactional: $transactional);
     }
 
     /**

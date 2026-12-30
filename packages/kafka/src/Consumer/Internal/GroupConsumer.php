@@ -13,6 +13,7 @@ use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
@@ -72,6 +73,31 @@ final class GroupConsumer implements Consumer
 
     private readonly Buffer $buffer;
 
+    private ?GroupConsumer\GroupSession $session = null;
+
+    public function liveSession(): ?GroupConsumer\GroupSession
+    {
+        return $this->state === GroupConsumer\ConsumerState::Running && $this->session?->isLive === true ? $this->session : null;
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function transaction(Consumer\Record $first): GroupConsumer\TransactionOffsets
+    {
+        if ($this->group->autocommit) {
+            throw new Exception\InvalidConfiguration('Transactional offsets require autocommit to be off.');
+        }
+
+        $session = $this->liveSession();
+
+        if ($session === null || $this->membership === null) {
+            throw new Exception\CommitRejected([$first->tp()]);
+        }
+
+        return $this->committer->transaction($session, $this->membership);
+    }
+
     /**
      * @param Group $clientGroup the group of the client: it runs the background work of the consumer
      */
@@ -81,9 +107,9 @@ final class GroupConsumer implements Consumer
         private readonly Duration $requestTimeout,
         private readonly ContextLogger $logger,
         private readonly AssignmentConsumer $consumer,
-        private readonly Consumer\Config $config,
+        Consumer\Config $config,
         private readonly Consumer\GroupConfig $group,
-        private readonly GroupConsumer\Coordinator $coordinator,
+        private readonly Coordinator $coordinator,
         private readonly GroupConsumer\JoinController $joinController,
         private readonly GroupConsumer\OffsetResolver $offsets,
         private readonly GroupConsumer\OffsetCommitter $committer,
@@ -240,7 +266,7 @@ final class GroupConsumer implements Consumer
             $this->membership = $membership;
             $this->committer->assign($membership);
 
-            $session = new GroupConsumer\GroupSession(
+            $session = $this->session = new GroupConsumer\GroupSession(
                 clientGroup: $this->clientGroup,
                 cluster: $this->cluster,
                 consumer: $this->consumer,

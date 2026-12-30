@@ -9,6 +9,7 @@ use Thesis\Kafka\Consumer\Internal\OffsetLister;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
 use Thesis\Kafka\TopicPartition;
@@ -28,6 +29,7 @@ final readonly class OffsetResolver
         private string $groupId,
         private Consumer\AutoOffsetReset $autoOffsetReset,
         private ContextLogger $logger,
+        private bool $requireStable = false,
     ) {}
 
     /**
@@ -141,7 +143,7 @@ final readonly class OffsetResolver
                         topics: $groupTopics,
                     ),
                 ],
-                requireStable: false,
+                requireStable: $this->requireStable,
             ),
         );
 

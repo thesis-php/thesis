@@ -1087,14 +1087,14 @@ final readonly class Kafka
     }
 
     /**
-     * @param array<int, Generated\MetadataResponse|string> $responses
+     * @param array<int, string|Generated\MetadataResponse> $responses
      * @param positive-int $partitions
      * @return array<int, ?string> null when the topic is ready on this broker
      */
     private static function topicStates(array $responses, string $topic, int $partitions): array
     {
         return array_map(
-            static fn(Generated\MetadataResponse|string $response) => \is_string($response)
+            static fn(string|Generated\MetadataResponse $response) => \is_string($response)
                 ? $response
                 : self::topicState($response, $topic, $partitions),
             $responses,

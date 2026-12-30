@@ -13,6 +13,7 @@ use Thesis\Kafka\Consumer\Internal\GroupConsumerFactory;
 use Thesis\Kafka\Protocol\Generated;
 use Time\Duration;
 use function Thesis\Time\formatDuration;
+use function Thesis\Time\toMs;
 
 /**
  * A client of a Kafka cluster. A passive object until {@see start()}:
@@ -48,7 +49,7 @@ final class Client implements Service
     /**
      * The producers and the consumers that {@see stop()} closes.
      *
-     * @var \WeakMap<Producer|ConsumerContext, true>
+     * @var \WeakMap<Producer|TransactionalProducer|ConsumerContext, true>
      */
     private \WeakMap $owned;
 
@@ -141,6 +142,66 @@ final class Client implements Service
         $this->owned[$producer] = true;
 
         return $producer;
+    }
+
+    /**
+     * @throws Exception\InvalidConfiguration
+     * @throws \LogicException
+     */
+    public function createTransactionalProducer(
+        string $transactionalId,
+        Producer\Config $config = new Producer\Config(),
+        ?Duration $transactionTimeout = null,
+    ): TransactionalProducer {
+        $group = $this->running();
+        $ms = $transactionTimeout === null ? 60_000 : toMs($transactionTimeout, \RoundingMode::AwayFromZero);
+
+        if ($transactionalId === '' || $ms < 1 || $ms > 0x7FFFFFFF) {
+            throw new Exception\InvalidConfiguration('A transaction needs a non-empty id and a positive int32 timeout in milliseconds.');
+        }
+
+        if ($config->acks !== Producer\Acks::All || $config->maxInflightProduceRequest !== 1) {
+            throw new Exception\InvalidConfiguration('Transactions require Acks::All and one in-flight request per partition.');
+        }
+
+        $logger = $this->logger->with(['component' => 'producer', 'transactionalId' => $transactionalId]);
+        $cluster = new Internal\Cluster($group, $this->config, $logger);
+        $timeout = $this->config->requestTimeout;
+        $manager = new Producer\Internal\TransactionManager($transactionalId, $ms, $cluster, $logger, $timeout);
+        $sender = new Producer\Internal\AsyncProducer($group, $cluster, $config, $timeout, $logger, $manager);
+        $producer = new Producer\Internal\TransactionalProducer($group, $sender, $manager);
+        $this->owned[$producer] = true;
+
+        return $producer;
+    }
+
+    /**
+     * @param non-empty-string|non-empty-list<non-empty-string> $topics
+     * @throws Exception\InvalidConfiguration
+     * @throws \LogicException
+     */
+    public function createTransactSession(
+        string|array $topics,
+        string $transactionalId,
+        Consumer\Config $consumer,
+        Producer\Config $producer = new Producer\Config(),
+    ): TransactSession {
+        $group = $this->running();
+
+        if ($consumer->group === null || $consumer->group->autocommit || $consumer->isolationLevel !== Consumer\IsolationLevel::ReadCommitted) {
+            throw new Exception\InvalidConfiguration('A transaction session needs a ReadCommitted group consumer with autocommit off.');
+        }
+
+        $writer = $this->createTransactionalProducer($transactionalId, $producer);
+        $reader = new GroupConsumerFactory($this->config, $this->logger)->create(
+            $group,
+            \is_array($topics) ? $topics : [$topics],
+            $consumer,
+            $consumer->group,
+        );
+        $this->owned[$reader] = true;
+
+        return new Consumer\Internal\TransactSession($reader, $writer);
     }
 
     /**

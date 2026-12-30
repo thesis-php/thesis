@@ -34,7 +34,8 @@ final class UnknownTags implements
         sort($ordered, SORT_NUMERIC);
 
         foreach ($ordered as $key) {
-            $callback($key, $this->tags[$key]); // @phpstan-ignore offsetAccess.notFound
+            // @phpstan-ignore offsetAccess.notFound (The keys come from this tag map.)
+            $callback($key, $this->tags[$key]);
         }
     }
 

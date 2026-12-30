@@ -1023,7 +1023,8 @@ final readonly class Generator
 
         $structParts = $field->fields !== []
             ? [...$containerParts, $structName]
-            : [$containerParts[0], $structName]; // @phpstan-ignore offsetAccess.notFound
+            // @phpstan-ignore offsetAccess.notFound (The container path starts with the message name.)
+            : [$containerParts[0], $structName];
 
         return $this->generatedNs->fqcn(...$structParts);
     }

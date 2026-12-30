@@ -19,6 +19,7 @@ use Thesis\Kafka\Exception\ConnectionFailed;
 use Thesis\Kafka\Internal\Connection;
 use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\Internal\RequestLimit;
+use Thesis\Kafka\Internal\TransactionProtocol;
 use Thesis\Kafka\Protocol\Generated;
 use function Thesis\Async\timeout;
 
@@ -62,6 +63,7 @@ final class Broker
         private readonly Group $group,
         private readonly Config $config,
         private readonly ContextLogger $logger,
+        private readonly TransactionProtocol $transactions = new TransactionProtocol(),
     ) {}
 
     /**
@@ -138,7 +140,7 @@ final class Broker
 
                     // close() can interrupt the handshake without cancelling the caller of the shared Once.
                     $task = $group->task(function () use (&$opened) {
-                        $opened = Connection::open($this->group, $this->config, $this->endpoint, $this->logger);
+                        $opened = Connection::open($this->group, $this->config, $this->endpoint, $this->logger, $this->transactions);
 
                         return $opened;
                     });

@@ -57,6 +57,7 @@ final class TopicProducer
         private readonly ?Linger $linger,
         private readonly Producer\Config $config,
         private readonly ContextLogger $logger,
+        private readonly bool $transactional = false,
     ) {}
 
     /**
@@ -160,6 +161,7 @@ final class TopicProducer
         $batch = new Protocol\RecordBatch(
             compressor: $this->config->compressor,
             crc32c: $this->config->crc32,
+            transactional: $this->transactional,
         );
 
         $batchId = $this->batchId;

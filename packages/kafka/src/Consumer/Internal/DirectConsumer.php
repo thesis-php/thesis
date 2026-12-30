@@ -157,7 +157,7 @@ final class DirectConsumer implements Consumer
     }
 
     #[\Override]
-    public function commitRecords(Consumer\Record|array $records): void {}
+    public function commitRecords(array|Consumer\Record $records): void {}
 
     #[\Override]
     public function commitUncommitted(): void {}

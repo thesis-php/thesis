@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Thesis\Kafka\Internal;
 
+use Thesis\Async\Mutex;
 use Thesis\Async\Task;
 use Thesis\Async\TaskCancelled;
 use Thesis\Kafka\Consumer\GroupMember;
@@ -44,6 +45,27 @@ function backoff(int $attempt): Duration
 function isNetwork(Exception $exception): bool
 {
     return $exception instanceof NetworkException;
+}
+
+/**
+ * Unlike Mutex::synchronized(), a nested call must acquire its own permit.
+ *
+ * @internal
+ * @template T
+ * @param callable(): T $fn
+ * @param-immediately-invoked-callable $fn
+ * @return T
+ * @throws \Throwable
+ */
+function locked(Mutex $mutex, callable $fn): mixed
+{
+    $lock = $mutex->acquire();
+
+    try {
+        return $fn();
+    } finally {
+        $lock->release();
+    }
 }
 
 /**

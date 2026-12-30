@@ -1,7 +1,9 @@
 # PHP classes and state
 
 - Use `#[\Override]` only on methods that override a concrete method from PHP or a dependency outside the monorepo.
-- Do not use traits. Related classes can share behavior in an abstract base class.
+- Use `Thesis\Async\NonCopyable` for handles that must reject both cloning and serialization.
+  It adds no state and allows a separate base class. Do not use other traits.
+  Related classes can share behavior in an abstract base class.
 
 - `readonly` wherever possible: `final readonly class` for immutable classes, `readonly` on individual properties
   for partially mutable ones and for a class with a `get` hook (PHP forbids hooks on `readonly` properties).

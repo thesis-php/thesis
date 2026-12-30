@@ -16,7 +16,8 @@ final class Records
      * @var positive-int
      */
     public int $nextOffset {
-        get => $this->firstOffset + $this->lastOffsetDelta + 1; // @phpstan-ignore return.type
+        // @phpstan-ignore return.type (Fetched offsets and deltas are non-negative.)
+        get => $this->firstOffset + $this->lastOffsetDelta + 1;
     }
 
     /**

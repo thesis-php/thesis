@@ -115,7 +115,8 @@ final class Printer extends Standard
             $names = $call->getAttribute(self::ARG_NAMES);
 
             foreach ($call->getArgs() as $position => $arg) {
-                $arg->name = new Node\Identifier($names[$position]); // @phpstan-ignore offsetAccess.notFound
+                // @phpstan-ignore offsetAccess.notFound (Each argument has a matching name.)
+                $arg->name = new Node\Identifier($names[$position]);
                 $arg->setAttribute(self::MULTILINE, true);
             }
 

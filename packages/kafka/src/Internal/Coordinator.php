@@ -2,13 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Kafka\Consumer\Internal\GroupConsumer;
+namespace Thesis\Kafka\Internal;
 
 use Thesis\Async\Once;
 use Thesis\Async\TimedOut;
 use Thesis\Kafka\Exception;
-use Thesis\Kafka\Internal\Cluster;
-use Thesis\Kafka\Internal\ContextLogger;
 use Thesis\Kafka\NetworkException;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
@@ -16,7 +14,6 @@ use Thesis\Kafka\Protocol\Generated;
 use Time\Duration;
 use function Thesis\Async\delay;
 use function Thesis\Async\timeout;
-use function Thesis\Kafka\Internal\backoff;
 
 /**
  * @internal
@@ -35,14 +32,15 @@ final class Coordinator
     private ?Once $discovery = null;
 
     /**
-     * @param non-empty-string $groupId
+     * @param non-empty-string $key
      */
     public function __construct(
-        private readonly string $groupId,
+        private readonly string $key,
         private readonly Cluster $cluster,
         private readonly ContextLogger $logger,
         private readonly Duration $requestTimeout,
         private readonly Duration $sessionTimeout,
+        private readonly bool $transaction = false,
     ) {}
 
     /**
@@ -96,6 +94,17 @@ final class Coordinator
                 $errors = Errors::for($response);
 
                 if (!$errors->has(...self::RETRIABLE)) {
+                    // The coordinator is still the right one while it finishes a previous transaction.
+                    if ($errors->has(ErrorCode::UnstableOffsetCommit) || (
+                        ($this->transaction || $request instanceof Generated\TxnOffsetCommitRequest)
+                        && !$errors->empty()
+                        && array_all($errors->errors, static fn($error) => $error->code()->retriable())
+                    )) {
+                        delay(backoff($attempt));
+
+                        continue;
+                    }
+
                     return $response;
                 }
 
@@ -111,7 +120,7 @@ final class Coordinator
             // Another caller may already have discovered a new coordinator.
             if ($this->discovery === $discovery) {
                 $this->discovery = null;
-                $this->logger->notice('group coordinator invalidated', [
+                $this->logger->notice($this->transaction ? 'transaction coordinator invalidated' : 'group coordinator invalidated', [
                     'nodeId' => $brokerId,
                     'reason' => $reason,
                 ]);
@@ -129,10 +138,10 @@ final class Coordinator
     {
         $response = $this->cluster->request(
             request: new Generated\FindCoordinatorRequest(
-                key: $this->groupId,
-                keyType: 0,
+                key: $this->key,
+                keyType: (int) $this->transaction,
                 coordinatorKeys: [
-                    $this->groupId,
+                    $this->key,
                 ],
             ),
             timeout: $this->requestTimeout,
@@ -158,7 +167,7 @@ final class Coordinator
             \assert($brokerId >= 0);
 
             // @infection-ignore-all
-            $this->logger->info('group coordinator discovered', [
+            $this->logger->info($this->transaction ? 'transaction coordinator discovered' : 'group coordinator discovered', [
                 'nodeId' => $brokerId,
                 'host' => $host,
                 'port' => $port,

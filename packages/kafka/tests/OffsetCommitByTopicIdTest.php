@@ -6,10 +6,10 @@ namespace Thesis\Kafka;
 
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Kafka\Consumer\Internal\GroupConsumer\Coordinator;
 use Thesis\Kafka\Consumer\Internal\GroupConsumer\Membership;
 use Thesis\Kafka\Consumer\Internal\GroupConsumer\OffsetCommitter;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Protocol\Generated\ApiKey;
 use Thesis\Kafka\Testing\Kafka;
 use function Thesis\Time\sec;

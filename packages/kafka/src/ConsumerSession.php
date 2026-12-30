@@ -48,13 +48,13 @@ interface ConsumerSession extends ConsumerContext
      *
      * Only for a member of a group: a consumer without a group commits nothing.
      *
-     * @param Consumer\Record|non-empty-list<Consumer\Record> $records
+     * @param non-empty-list<Consumer\Record>|Consumer\Record $records
      * @throws Exception\CommitRejected if ownership was lost, is missing or the group rejected the commit at a rebalance
      * @throws Exception\ConsumerClosed if the consumer is closed, also by a {@see close()} during the commit
      * @throws Exception\RequestTimedOut if the coordinator did not answer in time
      * @throws Exception
      */
-    public function commitRecords(Consumer\Record|array $records): void;
+    public function commitRecords(array|Consumer\Record $records): void;
 
     /**
      * Commits the delivered position of every partition that the member owns now: the position behind

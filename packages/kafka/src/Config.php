@@ -31,7 +31,7 @@ final readonly class Config
     public string $clientSoftwareVersion;
 
     /**
-     * @param non-empty-list<Config\Endpoint|non-empty-string> $seeds the brokers to ask for the cluster first,
+     * @param non-empty-list<non-empty-string|Config\Endpoint> $seeds the brokers to ask for the cluster first,
      *     each as `host:port`
      * @param non-empty-string $clientId
      * @param ?Duration $connectTimeout the time limit of a TCP connection with its TLS handshake, 5 s if null

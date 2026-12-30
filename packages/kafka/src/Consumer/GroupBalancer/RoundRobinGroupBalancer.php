@@ -104,7 +104,8 @@ final readonly class RoundRobinGroupBalancer implements ClassicGroupBalancer
             // topic. Bounded by memberCount: if no subscriber exists, skip the
             // partition rather than loop forever.
             for ($i = 0; $i < $memberCount; ++$i) {
-                $memberId = $memberIds[$cursor % $memberCount]; // @phpstan-ignore offsetAccess.notFound
+                // @phpstan-ignore offsetAccess.notFound (Modulo keeps the index within the member list.)
+                $memberId = $memberIds[$cursor % $memberCount];
                 \assert($memberId !== '');
 
                 $cursor = ($cursor + 1) % $memberCount;

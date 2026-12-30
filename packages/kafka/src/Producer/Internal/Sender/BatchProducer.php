@@ -72,7 +72,7 @@ final class BatchProducer
 
         for ($attempt = 1;; ++$attempt) {
             try {
-                if ($this->config->idempotent) {
+                if ($this->config->idempotent || $this->idempotency->transaction !== null) {
                     // Reserve once per batch, even when another partition changes the epoch during a retry.
                     $sequence ??= $this->idempotency->next(
                         tp: new TopicPartition($batch->topic, $batch->partition),
@@ -199,8 +199,10 @@ final class BatchProducer
 
         if ($error === ErrorCode::None) {
             $batch->complete(
-                offset: $partition->baseOffset, // @phpstan-ignore argument.type
-                timestamp: $partition->logAppendTimeMs, // @phpstan-ignore argument.type
+                // @phpstan-ignore argument.type (Successful writes have a non-negative base offset.)
+                offset: $partition->baseOffset,
+                // @phpstan-ignore argument.type (ReadyBatch treats the -1 sentinel as absent.)
+                timestamp: $partition->logAppendTimeMs,
             );
 
             // @infection-ignore-all
@@ -245,7 +247,9 @@ final class BatchProducer
      */
     private function failForGood(ReadyBatch $batch, ?BatchSequence $sequence, \Throwable $error): void
     {
-        if ($sequence !== null) {
+        if ($this->idempotency->transaction !== null) {
+            $error = $this->idempotency->transaction->fail($error);
+        } elseif ($sequence !== null) {
             $this->idempotency->raiseEpoch($sequence);
         }
 
@@ -302,12 +306,15 @@ final class BatchProducer
                 }
             }
 
+            $topics = $request->topics();
+            $this->idempotency->transaction?->register($topics);
+
             return $this->cluster->request(
                 request: new Generated\ProduceRequest(
-                    transactionalId: null,
+                    transactionalId: $this->idempotency->transaction?->id,
                     acks: $this->config->acks->value,
                     timeoutMs: toMs($this->config->produceTimeout, \RoundingMode::AwayFromZero),
-                    topicData: $request->topics(),
+                    topicData: $topics,
                 ),
                 timeout: $this->attemptTimeout,
                 reply: $this->config->acks === Producer\Acks::None

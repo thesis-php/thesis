@@ -9,6 +9,7 @@ use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Consumer\Internal\Delivery;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
@@ -44,7 +45,12 @@ final class OffsetCommitter
     private int $assignment = 0;
 
     /**
-     * Remember the ownership at delivery without keeping the user's records alive.
+     * @var ?\WeakReference<TransactionOffsets>
+     */
+    private ?\WeakReference $transaction = null;
+
+    /**
+     * The delivery generation must match for transactions. Ordinary commits only require continuous ownership.
      *
      * @var \WeakMap<Consumer\Record, int>
      */
@@ -127,8 +133,53 @@ final class OffsetCommitter
     {
         foreach ($batch as $record) {
             $tp = $record->tp();
-            $this->ownership[$record] = $this->owned[$tp];
+            $this->ownership[$record] = $this->assignment;
             self::advance($this->delivered, $tp, new EpochOffset($record->leaderEpoch, $record->offset + 1));
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function transaction(GroupSession $session, Membership $membership): TransactionOffsets
+    {
+        if ($this->turn->isLocked || $this->transaction?->get() !== null) {
+            throw new Exception\InvalidTransactionState('This consumer already has a commit in progress.');
+        }
+
+        $offsets = new TransactionOffsets($session, $membership, $this->group, $this->coordinator, $this);
+        $this->transaction = \WeakReference::create($offsets);
+
+        return $offsets;
+    }
+
+    /**
+     * @param non-empty-list<Consumer\Record> $records
+     * @param TopicPartition\Map<EpochOffset> $pending
+     * @throws Exception\CommitRejected
+     */
+    public function stage(array $records, TopicPartition\Map $pending): void
+    {
+        foreach ($records as $record) {
+            if (($this->ownership[$record] ?? null) !== $this->assignment) {
+                throw new Exception\CommitRejected([$record->tp()]);
+            }
+
+            self::advance($pending, $record->tp(), new EpochOffset($record->leaderEpoch, $record->offset + 1));
+        }
+    }
+
+    /**
+     * @param TopicPartition\Map<EpochOffset> $pending
+     */
+    public function finishTransaction(Membership $membership, TopicPartition\Map $pending, bool $commit): void
+    {
+        $this->transaction = null;
+
+        if ($commit && $this->membership === $membership) {
+            foreach ($pending->iter() as $tp => $position) {
+                $this->committed[$tp] = $position->offset;
+            }
         }
     }
 
@@ -171,7 +222,7 @@ final class OffsetCommitter
                 $tp = $record->tp();
                 $owner = $this->owned[$tp] ?? null;
 
-                if ($owner === null || ($this->ownership[$record] ?? $owner) !== $owner) {
+                if ($owner === null || ($this->ownership[$record] ?? $owner) < $owner) {
                     $lost[$tp->key()] = $tp;
                 }
             }
@@ -212,6 +263,10 @@ final class OffsetCommitter
      */
     private function commit(\Closure $select): void
     {
+        if ($this->transaction?->get() !== null) {
+            throw new Exception\InvalidTransactionState('This consumer has offsets in an open transaction.');
+        }
+
         $this->turn->synchronized(fn() => $this->send($select()));
     }
 

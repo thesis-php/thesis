@@ -208,6 +208,12 @@ The lock also returns the permit when its last reference goes away.
 
 To run an initializer once and share the result with all callers, use `Thesis\Async\Once`.
 
+## Preventing copies
+
+Use `Thesis\Async\NonCopyable` when two copies of a handle could both close the same resource or
+finish the same operation. The trait defines final methods for `__clone()`, `__serialize()` and
+`__unserialize()`. Each throws `BadMethodCallException`.
+
 ## Signals
 
 With ext-pcntl, use `trapSignals()` to keep catching signals while you handle earlier ones.

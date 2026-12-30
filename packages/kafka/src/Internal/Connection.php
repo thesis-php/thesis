@@ -60,8 +60,13 @@ final class Connection
      * @throws SaslAuthenticationFailed
      * @throws Exception
      */
-    public static function open(Group $group, Config $config, Endpoint $endpoint, ContextLogger $logger): self
-    {
+    public static function open(
+        Group $group,
+        Config $config,
+        Endpoint $endpoint,
+        ContextLogger $logger,
+        TransactionProtocol $transactions = new TransactionProtocol(),
+    ): self {
         try {
             $socket = Socket::connect($endpoint->host, $endpoint->port, $config->tls);
         } catch (IoException $exception) {
@@ -70,6 +75,7 @@ final class Connection
 
         $connection = new self(
             socket: $socket,
+            transactions: $transactions,
             config: $config,
             endpoint: $endpoint,
             // @infection-ignore-all
@@ -162,6 +168,7 @@ final class Connection
 
     private function __construct(
         private readonly Socket $socket,
+        private readonly TransactionProtocol $transactions,
         private readonly Config $config,
         public readonly Endpoint $endpoint,
         private readonly ContextLogger $logger,
@@ -204,6 +211,7 @@ final class Connection
         $requestVersion = $call->requestVersion
             ?? $this->versions->versionOf($apiKey)
             ?? throw new NoCompatibleRequestVersion($apiKey);
+        $requestVersion = $this->transactions->version($call->request, $requestVersion);
 
         /** @var Deferred<R> */
         $deferred = new Deferred();
@@ -333,6 +341,7 @@ final class Connection
 
             if ($error === ErrorCode::None) {
                 $this->versions->seed(...$response->apiKeys);
+                $this->transactions->negotiate($response->finalizedFeatures);
 
                 return;
             }

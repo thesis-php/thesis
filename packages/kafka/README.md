@@ -3,7 +3,7 @@
 <!-- #endregion title -->
 
 <!-- #region description -->
-Kafka client in pure PHP: batching producer, group and direct consumers, SASL and TLS.
+Kafka client in pure PHP: batching, transactions, group and direct consumers, SASL and TLS.
 <!-- #endregion description -->
 
 <!-- #region badges -->
@@ -280,6 +280,133 @@ timeout(sec(5), $producer->close(...));
 Use `flush()` to wait for the records and keep the producer open.
 See [examples/produce-close.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/produce-close.php).
 
+## Transactions
+
+Give each running producer a unique transactional ID. Reuse it when restarting the same worker.
+The first transaction obtains a producer ID and epoch from Kafka and fences the previous owner.
+The default transaction timeout is 60 seconds. Pass a duration as `transactionTimeout` to change it.
+Transactions always use idempotent writes and require `Acks::All` and `maxInflightProduceRequest: 1`.
+
+```php
+use Thesis\Kafka\Producer;
+use Thesis\Kafka\Transaction;
+
+$producer = $client->createTransactionalProducer('orders-1', new Producer\Config('orders'));
+
+$orderId = $producer->transactional(static function (Transaction $tx): string {
+    $tx->produce(new Producer\Record('paid', key: 'order-42'));
+    $tx->produce(new Producer\Record('issue receipt', key: 'order-42', topic: 'jobs'));
+
+    return 'order-42';
+});
+```
+
+`transactional()` returns the callback result after commit. If the callback throws or its task is
+cancelled, the producer aborts and propagates the original error. Only the producer can end a callback's
+transaction. The callback runs once. Kafka cannot roll back an HTTP request or a database write.
+
+See [examples/transaction-closure.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/transaction-closure.php).
+
+For manual control, keep the transaction until you commit or abort it.
+
+```php
+$tx = $producer->beginTransaction();
+
+try {
+    $tx->produce(new Producer\Record('paid', key: 'order-43'));
+    $tx->commit();
+} catch (\Thesis\Kafka\Exception\AbortableTransaction $error) {
+    $tx->abort();
+    throw $error;
+} finally {
+    $producer->close();
+}
+```
+
+Only one transaction can be open at a time. Reusing an ended handle throws `Exception\InvalidTransactionState`.
+Cloning, serializing or unserializing a transactional producer or transaction throws `BadMethodCallException`.
+`flush()` sends buffered records. `produceSync()` flushes even in manual mode. An acknowledgement
+stays valid after abort. It means the broker received the record. Committed readers see it only after
+commit. Both commit and abort drain the batches first, including records whose awaitables were dropped.
+Closing a producer aborts an open transaction.
+
+See [examples/transaction-manual.php](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/transaction-manual.php).
+
+The client retries coordinator changes and temporary delivery failures within the configured limits.
+The transaction exceptions carry `$transactionalId` and `$errorCode` (null without a Kafka error code).
+
+- After `Exception\AbortableTransaction`, abort a manual transaction before starting another.
+  The callback form does this for you.
+- After `Exception\FatalTransaction`, close the producer. If the answer to commit was lost, the
+  transaction may already have committed. Check the outcome before replaying work.
+- `Exception\ProducerFenced` is a fatal error. Stop the old worker. Starting another producer with
+  its ID would fence the replacement.
+
+### Commit consumer offsets with output
+
+Use the original records from one group consumer with autocommit off. For each partition,
+`sendOffsets()` uses the highest offset supplied across calls plus one. The consumer must still
+belong to the same generation. Wait for the transaction to finish before making ordinary commits.
+
+```php
+foreach ($consumer->consume() as $batch) {
+    $producer->transactional(static function (Transaction $tx) use ($consumer, $batch): void {
+        foreach ($batch as $record) {
+            $tx->produce(new Producer\Record($record->value, key: $record->key));
+        }
+        $tx->sendOffsets($consumer, $batch);
+    });
+}
+```
+
+After an abort, the consumer's local position stays where it was. Retry the batch or seek before
+reading more. For automatic replay use a session.
+
+### Process a stream of batches
+
+`createTransactSession()` owns a group consumer and a transactional producer. It requires
+`ReadCommitted` and autocommit off. Call `process()` once. It runs in the calling task until the
+session closes, the task is cancelled or an error escapes. Each batch gets its own transaction
+for output and input offsets. If a rebalance prevents the commit, the session aborts and waits for
+the next batch from its current assignment within the same call. Another member may now own the
+original partition. If this member has no records to process, the call waits for new input.
+
+```php
+use Thesis\Kafka\Consumer;
+
+$session = $client->createTransactSession(
+    topics: 'orders',
+    transactionalId: 'receipts-1',
+    consumer: new Consumer\Config(
+        isolationLevel: Consumer\IsolationLevel::ReadCommitted,
+        group: new Consumer\GroupConfig('receipts'),
+    ),
+    producer: new Producer\Config('receipts'),
+);
+
+try {
+    $session->process(static function (array $batch, Transaction $tx): void {
+        foreach ($batch as $record) {
+            $tx->produce(new Producer\Record('received', key: $record->key));
+        }
+    });
+} finally {
+    $session->close();
+}
+```
+
+Call `$session->close()` from the handler or another task to stop. If a batch is in progress,
+`close()` returns immediately and the loop shuts down after the transaction ends. Otherwise it
+wakes the waiting reader and closes the session.
+
+If the handler throws, the session aborts and rethrows. On an open session the next call reads the batch again
+if this member still owns it. After a rebalance each member resumes from stable committed offsets.
+Exactly-once processing covers the Kafka records and offsets. The handler itself may run again.
+
+The [consume-transform-produce example](https://github.com/thesis-php/thesis/tree/main/packages/kafka/examples/consume-transform-produce.php)
+reads an item from `order-items`, multiplies its quantity by its unit price and writes the total
+to `order-totals` under the same key. A second consumer reads the committed result.
+
 ## Compression
 
 A producer sends uncompressed batches by default. Choose a compressor for all batches of a producer.
@@ -325,6 +452,10 @@ Gzip and Zstd check as they decompress. LZ4 checks the frame's content size when
 Without it, the extension decompresses the whole frame before the client can check the size.
 
 ## Consumer
+
+By default, `Consumer\IsolationLevel::ReadUncommitted` includes records of open and aborted transactions.
+With `isolationLevel: Consumer\IsolationLevel::ReadCommitted`, direct and group consumers read up to
+the last stable offset and skip aborted batches. Both modes skip control records, so offsets can have gaps.
 
 `Consumer\Record::$timestamp` is a Unix timestamp in milliseconds. Check `$record->timestampType` to see
 who set it. With `Consumer\TimestampType::CreateTime`, each record keeps the producer's timestamp.

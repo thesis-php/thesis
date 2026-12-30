@@ -35,10 +35,10 @@ final class Murmur2Hasher implements Hasher
 
         for ($i = 0; $i < $blocks; ++$i) {
             $i4 = $i * 4 + 1;
-            $k = $bytes[$i4] // @phpstan-ignore offsetAccess.notFound
-                | ($bytes[$i4 + 1] << 8) // @phpstan-ignore offsetAccess.notFound
-                | ($bytes[$i4 + 2] << 16) // @phpstan-ignore offsetAccess.notFound
-                | ($bytes[$i4 + 3] << 24); // @phpstan-ignore offsetAccess.notFound
+            $k = $bytes[$i4] // @phpstan-ignore offsetAccess.notFound (Full block.)
+                | ($bytes[$i4 + 1] << 8) // @phpstan-ignore offsetAccess.notFound (Full block.)
+                | ($bytes[$i4 + 2] << 16) // @phpstan-ignore offsetAccess.notFound (Full block.)
+                | ($bytes[$i4 + 3] << 24); // @phpstan-ignore offsetAccess.notFound (Full block.)
 
             $k = ($k * self::M) & self::MASK;
             // Java's "k ^= k >>> r" — since $k is already masked to 32 bits,
@@ -53,15 +53,15 @@ final class Murmur2Hasher implements Hasher
         $tailOffset = ($length & ~3) + 1;
 
         if ($tail >= 3) {
-            $h ^= $bytes[$tailOffset + 2] << 16; // @phpstan-ignore offsetAccess.notFound
+            $h ^= $bytes[$tailOffset + 2] << 16; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
         }
 
         if ($tail >= 2) {
-            $h ^= $bytes[$tailOffset + 1] << 8; // @phpstan-ignore offsetAccess.notFound
+            $h ^= $bytes[$tailOffset + 1] << 8; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
         }
 
         if ($tail >= 1) {
-            $h ^= $bytes[$tailOffset]; // @phpstan-ignore offsetAccess.notFound
+            $h ^= $bytes[$tailOffset]; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
             $h = ($h * self::M) & self::MASK;
         }
 

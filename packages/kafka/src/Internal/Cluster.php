@@ -95,6 +95,7 @@ final class Cluster implements MetadataProvider
         private readonly Group $group,
         private readonly Config $config,
         private readonly ContextLogger $logger,
+        public readonly TransactionProtocol $transactions = new TransactionProtocol(),
     ) {
         $this->seeds = array_map(
             fn(int $index, Config\Endpoint $endpoint) => $this->broker(Cluster\NodeId::unknown($index), $endpoint),
@@ -192,7 +193,7 @@ final class Cluster implements MetadataProvider
      * @throws RequestTimedOut if the time limit ends first
      * @throws Exception
      */
-    public function request(// @phpstan-ignore return.unusedType
+    public function request(// @phpstan-ignore return.unusedType (Reply::None returns null despite the closure type T.)
         Generated\Request $request,
         ?Duration $timeout = null,
         Connection\Reply $reply = Connection\Reply::Expected,
@@ -294,7 +295,8 @@ final class Cluster implements MetadataProvider
         // so it bypasses the normal routing and goes through the
         // dedicated refresh path below.
         if ($request instanceof Generated\MetadataRequest) {
-            return $this->doMetadataRequest($request, $limit); // @phpstan-ignore return.type
+            // @phpstan-ignore return.type (MetadataRequest fixes T to MetadataResponse.)
+            return $this->doMetadataRequest($request, $limit);
         }
 
         $key = $request->apiKey();
@@ -484,6 +486,7 @@ final class Cluster implements MetadataProvider
             config: $this->config,
             // @infection-ignore-all
             logger: $this->logger->with(['component' => 'connection.factory']),
+            transactions: $this->transactions,
         );
     }
 

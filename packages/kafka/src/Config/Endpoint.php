@@ -21,10 +21,10 @@ final readonly class Endpoint implements \Stringable
     ) {}
 
     /**
-     * @param Endpoint|non-empty-string $endpoint
+     * @param non-empty-string|Endpoint $endpoint
      * @throws InvalidConfiguration if the address lacks a host or a valid port
      */
-    public static function parse(self|string $endpoint): self
+    public static function parse(string|self $endpoint): self
     {
         if (\is_string($endpoint)) {
             $endpoint = self::fromString($endpoint);

@@ -6,12 +6,12 @@ use Thesis\Monorepo\Dependency;
 use Thesis\Monorepo\Manifest;
 
 return new Manifest(
-    description: 'Kafka client in pure PHP: batching producer, group and direct consumers, SASL and TLS.',
+    description: 'Kafka client in pure PHP: batching, transactions, group and direct consumers, SASL and TLS.',
     licenseSince: 2026,
     // Above the branch 0.1.x of the older thesis-php/kafka (agents/versions.md).
     version: '0.2',
     title: 'Thesis Kafka',
-    keywords: ['php', 'async', 'fibers', 'kafka', 'kafka-client', 'kafka-producer', 'kafka-consumer', 'message-queue'],
+    keywords: ['php', 'async', 'fibers', 'kafka', 'kafka-client', 'kafka-producer', 'kafka-consumer', 'message-queue', 'transactions'],
     require: [
         // int64 offsets, timestamps and producer ids, uint32 CRC and frame lengths.
         new Dependency('php-64bit'),
@@ -23,6 +23,7 @@ return new Manifest(
         new Dependency('thesis/exceptionally'),
         new Dependency('thesis/io'),
         new Dependency('thesis/net'),
+        new Dependency('thesis/suppressed'),
         new Dependency('thesis/time'),
     ],
     requireDev: [

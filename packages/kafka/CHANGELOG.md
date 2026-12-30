@@ -14,6 +14,11 @@ The API of the branch `0.1.x` is gone, see `README.md`.
 
 ### Added
 
+- Transactional producers with `transactional()` and `beginTransaction()`. A transaction can include
+  group offsets with `sendOffsets()`. `TransactSession::process()` runs until closed, commits each
+  batch separately and retries after a rebalance. Direct and group consumers filter aborted
+  records at `ReadCommitted`.
+  Transactional producers and transactions reject cloning and serialization.
 - `Client`, a service of thesis/async: `start($group)` loads the cluster metadata, `stop()` closes its producers,
   consumers and connections, including handshakes in progress. `Client::request()` sends requests to broker
   listeners and retries administrative requests once after `NotController`.

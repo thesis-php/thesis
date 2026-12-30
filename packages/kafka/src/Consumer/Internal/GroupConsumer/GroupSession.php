@@ -14,6 +14,7 @@ use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\Connection\Kind;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
@@ -144,6 +145,21 @@ final class GroupSession
     }
 
     /**
+     * @throws Exception
+     */
+    public function sendHeartbeat(): Errors
+    {
+        return Errors::for($this->coordinator->request(
+            new Generated\HeartbeatRequest(
+                groupId: $this->group->groupId,
+                generationId: $this->membership->generationId,
+                memberId: $this->membership->memberId,
+                groupInstanceId: $this->group->groupInstanceId,
+            ),
+        ));
+    }
+
+    /**
      * Throws only {@see Cancelled}: its end goes to {@see $ended}.
      */
     private function heartbeat(): void
@@ -152,16 +168,7 @@ final class GroupSession
             while (true) {
                 delay($this->group->heartbeatInterval);
 
-                $response = $this->coordinator->request(
-                    new Generated\HeartbeatRequest(
-                        groupId: $this->group->groupId,
-                        generationId: $this->membership->generationId,
-                        memberId: $this->membership->memberId,
-                        groupInstanceId: $this->group->groupInstanceId,
-                    ),
-                );
-
-                $errors = Errors::for($response);
+                $errors = $this->sendHeartbeat();
 
                 if ($errors->empty()) {
                     if ($this->membership->needsRebalance($this->cluster->metadata())) {

@@ -63,6 +63,7 @@ final class AsyncProducer implements Producer
         private readonly Producer\Config $config,
         Duration $requestTimeout,
         private readonly ContextLogger $logger,
+        private readonly ?TransactionManager $transaction = null,
     ) {
         $this->linger = !$config->manualFlush && toNs($config->linger) > 0 ? new Linger($config->linger) : null;
         $this->idempotencyCoordinator = new IdempotencyCoordinator(
@@ -71,6 +72,7 @@ final class AsyncProducer implements Producer
             $this->logger->with([
                 'component' => 'producer.idempotency',
             ]),
+            $transaction,
         );
         $this->sender = new Sender(
             group: $group,
@@ -86,7 +88,7 @@ final class AsyncProducer implements Producer
     }
 
     #[\Override]
-    public function produce(Producer\Record|array $records): Awaitable|array
+    public function produce(array|Producer\Record $records): array|Awaitable
     {
         if (!\is_array($records)) {
             return $this->queue($records);
@@ -96,7 +98,7 @@ final class AsyncProducer implements Producer
     }
 
     #[\Override]
-    public function produceSync(Producer\Record|array $records): Producer\Produced|array
+    public function produceSync(array|Producer\Record $records): array|Producer\Produced
     {
         if (!\is_array($records)) {
             return $this->queue($records)->await();
@@ -204,6 +206,7 @@ final class AsyncProducer implements Producer
             } catch (Cancelled|Exception\ProducerClosed $exception) {
                 throw $exception;
             } catch (\Throwable $exception) {
+                $exception = $this->transaction?->fail($exception) ?? $exception;
                 // @infection-ignore-all
                 $this->logger->error('produce failed', [
                     'topic' => $record->topic ?? $this->config->defaultTopic,
@@ -235,7 +238,7 @@ final class AsyncProducer implements Producer
             ?? throw new Exception\InvalidConfiguration('Set a topic on the record or a default topic on the producer.');
 
         try {
-            if ($this->config->idempotent) {
+            if ($this->config->idempotent || $this->transaction !== null) {
                 $this->idempotencyCoordinator->initialize();
 
                 // The producer can close while it waits for the producer id.
@@ -251,6 +254,7 @@ final class AsyncProducer implements Producer
                 config: $this->config,
                 // @infection-ignore-all
                 logger: $this->logger->with(['topic' => $topic]),
+                transactional: $this->transaction !== null,
             );
 
             return $producer->queue($record);

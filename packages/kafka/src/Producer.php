@@ -47,14 +47,14 @@ interface Producer
      * of a record, for example {@see Exception\BatchFull} in manual-flush mode, is the result of this record:
      * its `await()` throws it, and the call goes on with the next records.
      *
-     * @param Producer\Record|non-empty-list<Producer\Record> $records
+     * @param non-empty-list<Producer\Record>|Producer\Record $records
      * @return ($records is non-empty-list<Producer\Record> ? non-empty-list<Awaitable<Producer\Produced>> : Awaitable<Producer\Produced>)
      * @throws Exception\InvalidConfiguration if a single record has no topic and the producer has no default
      * @throws Exception\ProducerClosed if close() was called, also while this call waited
      * @throws Exception if the record could not be put into a batch, for example {@see Exception\BatchFull}
      *     in manual-flush mode; for a list, the reason is the result of the record
      */
-    public function produce(Producer\Record|array $records): Awaitable|array;
+    public function produce(array|Producer\Record $records): array|Awaitable;
 
     /**
      * Hands a record, or a list of records, over as {@see Producer::produce()} does, then waits until
@@ -64,13 +64,13 @@ interface Producer
      * The records that are in batches are sent even when this call throws or its caller is cancelled.
      * To get the result of each record anyway, use {@see Producer::produce()}.
      *
-     * @param Producer\Record|non-empty-list<Producer\Record> $records
+     * @param non-empty-list<Producer\Record>|Producer\Record $records
      * @return ($records is non-empty-list<Producer\Record> ? non-empty-list<Producer\Produced> : Producer\Produced)
      * @throws Exception\ProducerClosed if close() was called, also while this call waited
      * @throws Exception what produce() throws for a single record, or the first error of the records,
      *     in the order of $records
      */
-    public function produceSync(Producer\Record|array $records): Producer\Produced|array;
+    public function produceSync(array|Producer\Record $records): array|Producer\Produced;
 
     /**
      * Sends every open batch and waits until every record that was handed over before this call

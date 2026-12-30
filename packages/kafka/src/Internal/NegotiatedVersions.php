@@ -16,7 +16,8 @@ final class NegotiatedVersions implements \Countable
      * @param \SplObjectStorage<Generated\ApiKey, non-negative-int> $versions
      */
     public function __construct(
-        private \SplObjectStorage $versions = new \SplObjectStorage(), // @phpstan-ignore parameter.defaultValue
+        // @phpstan-ignore parameter.defaultValue (Empty storage has no keys or values to infer from.)
+        private \SplObjectStorage $versions = new \SplObjectStorage(),
     ) {}
 
     /**

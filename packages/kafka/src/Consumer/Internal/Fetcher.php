@@ -15,6 +15,7 @@ use Thesis\Kafka\Protocol\Error;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
+use Thesis\Kafka\Protocol\Generated\FetchResponse\FetchableTopicResponse\PartitionData\AbortedTransaction;
 use Thesis\Kafka\TopicPartition;
 use Time\Duration;
 use function Thesis\Time\toMs;
@@ -262,7 +263,10 @@ final class Fetcher
                 }
 
                 try {
-                    $this->dispatchRecords($tp, $cursor, $records);
+                    $aborted = $this->config->isolationLevel === Consumer\IsolationLevel::ReadCommitted
+                        ? $partitionResponse->abortedTransactions ?? []
+                        : [];
+                    $this->dispatchRecords($tp, $cursor, $records, $aborted);
                 } catch (Exception\DecompressedSizeExceeded $error) {
                     $cursor->isPaused = true;
                     $this->buffer->push(new PartitionFailure($cursor, $error));
@@ -313,14 +317,16 @@ final class Fetcher
 
     /**
      * @param non-empty-string $blob
+     * @param list<AbortedTransaction> $aborted
      * @throws Exception
      */
-    private function dispatchRecords(TopicPartition $tp, Cursor $cursor, string $blob): void
+    private function dispatchRecords(TopicPartition $tp, Cursor $cursor, string $blob, array $aborted): void
     {
         $batches = $this->batch->decode(
             $blob,
             $tp->topic,
             $tp->partition,
+            $aborted,
         );
 
         // The broker returns whole record batches, so a fetch that starts

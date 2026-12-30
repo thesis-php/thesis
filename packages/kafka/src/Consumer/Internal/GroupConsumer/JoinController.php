@@ -10,6 +10,7 @@ use Thesis\Kafka\Consumer\RebalanceProtocol;
 use Thesis\Kafka\Exception;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 use Thesis\Kafka\Internal\Protocol\DataSerializer;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;

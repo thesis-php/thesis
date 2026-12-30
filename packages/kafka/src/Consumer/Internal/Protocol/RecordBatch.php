@@ -14,6 +14,7 @@ use Thesis\Kafka\Exception\UnexpectedEof;
 use Thesis\Kafka\Exception\UnsupportedCodec;
 use Thesis\Kafka\Exception\UnsupportedMessageFormat;
 use Thesis\Kafka\Internal\Protocol\Record;
+use Thesis\Kafka\Protocol\Generated\FetchResponse\FetchableTopicResponse\PartitionData\AbortedTransaction;
 use Thesis\Kafka\Protocol\Reader;
 use Thesis\Kafka\RecordHeader;
 use Thesis\Kafka\TopicPartition;
@@ -36,6 +37,7 @@ final readonly class RecordBatch
      * @param non-empty-string $blob
      * @param non-empty-string $topic
      * @param non-negative-int $partition
+     * @param list<AbortedTransaction> $aborted
      * @return \Generator<int, Records>
      * @throws CorruptRecordBatch a batch has an invalid length, checksum or offset
      * @throws UnsupportedMessageFormat a batch used magic other than 2
@@ -48,8 +50,10 @@ final readonly class RecordBatch
         string $blob,
         string $topic,
         int $partition,
+        array $aborted = [],
     ): \Generator {
         $reader = new Reader($blob);
+        $transactions = $aborted === [] ? null : new AbortedTransactions($aborted);
 
         // Walk batch by batch. Each batch announces its own length, so
         // we know exactly how many bytes it occupies before reading it.
@@ -68,7 +72,7 @@ final readonly class RecordBatch
                 break;
             }
 
-            yield $this->decodeRecords($reader, $firstOffset, $length, $topic, $partition);
+            yield $this->decodeRecords($reader, $firstOffset, $length, $topic, $partition, $transactions);
         }
     }
 
@@ -89,6 +93,7 @@ final readonly class RecordBatch
         int $length,
         string $topic,
         int $partition,
+        ?AbortedTransactions $transactions,
     ): Records {
         $partitionLeaderEpoch = $reader->readInt32();
 
@@ -140,6 +145,10 @@ final readonly class RecordBatch
             producerEpoch: $producerEpoch,
             baseSequence: $baseSequence,
         );
+
+        if ($transactions?->contains($records, $reader, $recordCount) === true) {
+            return $records;
+        }
 
         if (!$attributes->isControlBatch && $recordCount > 0) {
             if ($attributes->compression !== Compressor\Codec::None || $this->maxDecompressedBytes !== null) {

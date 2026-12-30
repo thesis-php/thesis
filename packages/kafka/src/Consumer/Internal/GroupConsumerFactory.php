@@ -9,6 +9,7 @@ use Thesis\Kafka\Config;
 use Thesis\Kafka\Consumer;
 use Thesis\Kafka\Internal\Cluster;
 use Thesis\Kafka\Internal\ContextLogger;
+use Thesis\Kafka\Internal\Coordinator;
 
 /**
  * @internal
@@ -47,8 +48,8 @@ final readonly class GroupConsumerFactory
             ),
         ]);
 
-        $coordinator = new GroupConsumer\Coordinator(
-            groupId: $group->groupId,
+        $coordinator = new Coordinator(
+            key: $group->groupId,
             cluster: $cluster,
             logger: $logger,
             requestTimeout: $this->config->requestTimeout,
@@ -86,6 +87,7 @@ final readonly class GroupConsumerFactory
             groupId: $group->groupId,
             autoOffsetReset: $config->autoOffsetReset,
             logger: $logger,
+            requireStable: $config->isolationLevel === Consumer\IsolationLevel::ReadCommitted,
         );
 
         $committer = new GroupConsumer\OffsetCommitter(

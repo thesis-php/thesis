@@ -43,6 +43,7 @@ final class IdempotencyCoordinator
     public function __construct(
         private readonly Cluster $cluster,
         private readonly ContextLogger $logger,
+        public readonly ?TransactionManager $transaction = null,
     ) {
         $this->sequences = new TopicPartition\Map();
     }
@@ -59,6 +60,10 @@ final class IdempotencyCoordinator
      */
     public function initialize(): Idempotency
     {
+        if ($this->transaction !== null) {
+            return $this->transaction->identity();
+        }
+
         if ($this->idempotency !== null) {
             return $this->idempotency;
         }
@@ -83,7 +88,7 @@ final class IdempotencyCoordinator
 
         $next = $this->sequences[$tp] ?? null;
 
-        if ($next?->producerEpoch !== $idempotency->producerEpoch) {
+        if ($next?->producerId !== $idempotency->producerId || $next->producerEpoch !== $idempotency->producerEpoch) {
             $next = new BatchSequence(
                 producerId: $idempotency->producerId,
                 producerEpoch: $idempotency->producerEpoch,
