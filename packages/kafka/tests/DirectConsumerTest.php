@@ -210,14 +210,14 @@ final readonly class DirectConsumerTest
 
             try {
                 $client->createConsumer('any-topic', $config);
-            } catch (InvalidConfiguration $e) {
-                $failures[] = $e;
+            } catch (InvalidConfiguration $exception) {
+                $failures[] = $exception;
             }
 
             try {
                 $client->consume('any-topic', static fn() => null, $config);
-            } catch (InvalidConfiguration $e) {
-                $failures[] = $e;
+            } catch (InvalidConfiguration $exception) {
+                $failures[] = $exception;
             }
 
             Assert::count($failures, 2);
