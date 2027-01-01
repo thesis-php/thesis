@@ -26,7 +26,7 @@ final class TransactionManager
 
     private ?Idempotency $identity = null;
 
-    private bool $started = false;
+    private bool $isStarted = false;
 
     private bool $offsetsAdded = false;
 
@@ -77,8 +77,8 @@ final class TransactionManager
             self::verify($response);
             $this->setIdentity($response->producerId, $response->producerEpoch);
             $this->renew = false;
-        } catch (Exception\ProtocolError $e) {
-            throw $this->fail($e, fatal: true);
+        } catch (Exception\ProtocolError $exception) {
+            throw $this->fail($exception, fatal: true);
         }
     }
 
@@ -95,9 +95,9 @@ final class TransactionManager
     {
         $this->check();
 
-        if ($this->cluster->transactions->v2) {
+        if ($this->cluster->transactions->isV2Enabled) {
             // KIP-890. The leader registers partitions on Produce.
-            $this->started = true;
+            $this->isStarted = true;
 
             return;
         }
@@ -125,7 +125,7 @@ final class TransactionManager
             }
 
             $identity = $this->identity();
-            $this->started = true;
+            $this->isStarted = true;
             self::verify($this->coordinator->request(new Generated\AddPartitionsToTxnRequest(
                 [],
                 $this->id,
@@ -149,9 +149,9 @@ final class TransactionManager
     {
         locked($this->registration, function () use ($request, $group): void {
             $this->check();
-            $this->started = true;
+            $this->isStarted = true;
 
-            if (!$this->cluster->transactions->v2 && !$this->offsetsAdded) {
+            if (!$this->cluster->transactions->isV2Enabled && !$this->offsetsAdded) {
                 self::verify($this->coordinator->request(new Generated\AddOffsetsToTxnRequest(
                     $this->id,
                     $request->producerId,
@@ -175,9 +175,8 @@ final class TransactionManager
         }
     }
 
-    public function fatal(): bool
-    {
-        return $this->failure instanceof Exception\FatalTransaction;
+    public bool $hasFatalError {
+        get => $this->failure instanceof Exception\FatalTransaction;
     }
 
     public function fail(\Throwable $error, bool $fatal = false): Exception\AbortableTransaction|Exception\FatalTransaction
@@ -211,7 +210,7 @@ final class TransactionManager
         $identity = $this->identity();
         $this->renew = $this->failure !== null;
 
-        if ($this->started) {
+        if ($this->isStarted) {
             try {
                 $response = $this->coordinator->request(new Generated\EndTxnRequest(
                     $this->id,
@@ -221,23 +220,25 @@ final class TransactionManager
                 ));
                 self::verify($response);
 
-                if ($this->cluster->transactions->v2) {
+                if ($this->cluster->transactions->isV2Enabled) {
                     $this->setIdentity($response->producerId, $response->producerEpoch);
                     $this->renew = false;
                 }
-            } catch (\Throwable $e) {
+            } catch (\Throwable $exception) {
                 // A lost commit response must never be followed by the opposite decision.
-                $abortable = $commit && $e instanceof Exception\ProtocolError && $e->errors->has(ErrorCode::TransactionAbortable);
-                $failure = $this->fail($e, fatal: !$abortable);
+                $abortable = $commit
+                    && $exception instanceof Exception\ProtocolError
+                    && $exception->errors->has(ErrorCode::TransactionAbortable);
+                $failure = $this->fail($exception, fatal: !$abortable);
 
-                throw $e instanceof Exception ? $failure : $e;
+                throw $exception instanceof Exception ? $failure : $exception;
             }
         }
 
         $this->failure = null;
         $this->registered = [];
         $this->offsetsAdded = false;
-        $this->started = false;
+        $this->isStarted = false;
     }
 
     /**
@@ -259,7 +260,7 @@ final class TransactionManager
     {
         $errors = Errors::for($response);
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
     }

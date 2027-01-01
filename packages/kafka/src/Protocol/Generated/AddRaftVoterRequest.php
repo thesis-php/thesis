@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AddRaftVoterRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AddRaftVoter;
+
+    /**
+     * @var class-string<AddRaftVoterResponse>
+     */
+    public string $responseType = AddRaftVoterResponse::class;
+
     /**
      * @param ?string $clusterId the cluster id
      * @param int $timeoutMs the maximum time to wait for the request to complete before returning
@@ -34,16 +41,6 @@ final readonly class AddRaftVoterRequest implements Request
         public bool $ackWhenCommitted,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AddRaftVoter;
-    }
-
-    public function responseType(): string
-    {
-        return AddRaftVoterResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

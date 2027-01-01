@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ShareGroupDescribeRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ShareGroupDescribe;
+
+    /**
+     * @var class-string<ShareGroupDescribeResponse>
+     */
+    public string $responseType = ShareGroupDescribeResponse::class;
+
     /**
      * @param list<string> $groupIds the ids of the groups to describe
      * @param bool $includeAuthorizedOperations whether to include authorized operations
@@ -24,16 +31,6 @@ final readonly class ShareGroupDescribeRequest implements Request
         public bool $includeAuthorizedOperations,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ShareGroupDescribe;
-    }
-
-    public function responseType(): string
-    {
-        return ShareGroupDescribeResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

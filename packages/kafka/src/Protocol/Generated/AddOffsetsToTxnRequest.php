@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AddOffsetsToTxnRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AddOffsetsToTxn;
+
+    /**
+     * @var class-string<AddOffsetsToTxnResponse>
+     */
+    public string $responseType = AddOffsetsToTxnResponse::class;
+
     /**
      * @param string $transactionalId the transactional id corresponding to the transaction
      * @param int $producerId current producer id in use by the transactional id
@@ -28,16 +35,6 @@ final readonly class AddOffsetsToTxnRequest implements Request
         public string $groupId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AddOffsetsToTxn;
-    }
-
-    public function responseType(): string
-    {
-        return AddOffsetsToTxnResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

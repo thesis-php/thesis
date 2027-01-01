@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ListOffsetsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ListOffsets;
+
+    /**
+     * @var class-string<ListOffsetsResponse>
+     */
+    public string $responseType = ListOffsetsResponse::class;
+
     /**
      * @param int $replicaId the broker ID of the requester, or -1 if this request is being made by a normal consumer
      * @param int $isolationLevel This setting controls the visibility of transactional records. Using READ_UNCOMMITTED
@@ -33,16 +40,6 @@ final readonly class ListOffsetsRequest implements Request
         public int $timeoutMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ListOffsets;
-    }
-
-    public function responseType(): string
-    {
-        return ListOffsetsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

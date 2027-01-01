@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeClientQuotasRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeClientQuotas;
+
+    /**
+     * @var class-string<DescribeClientQuotasResponse>
+     */
+    public string $responseType = DescribeClientQuotasResponse::class;
+
     /**
      * @param list<DescribeClientQuotasRequest\ComponentData> $components filter components to apply to quota entities
      * @param bool $strict Whether the match is strict, i.e. should exclude entities with unspecified entity types.
@@ -24,16 +31,6 @@ final readonly class DescribeClientQuotasRequest implements Request
         public bool $strict,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeClientQuotas;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeClientQuotasResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

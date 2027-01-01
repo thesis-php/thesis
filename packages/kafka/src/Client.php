@@ -44,7 +44,7 @@ final class Client implements Service
 
     private ?Internal\Cluster $admin = null;
 
-    private bool $stopped = false;
+    private bool $isStopped = false;
 
     /**
      * The producers and the consumers that {@see stop()} closes.
@@ -131,7 +131,7 @@ final class Client implements Service
             // @infection-ignore-all
             logger: $this->logger->with([
                 'component' => 'producer',
-                'idempotent' => $config->idempotent,
+                'idempotent' => $config->enableIdempotence,
                 'compressor' => $config->compressor->codec()->name,
                 'inflight' => $config->maxInflightProduceRequest,
                 'batchSize' => $config->batchSize,
@@ -258,7 +258,7 @@ final class Client implements Service
         foreach ($partitions as $partition) {
             $tp = new TopicPartition($partition->topic, $partition->partition);
 
-            if (isset($selection[$tp->key()])) {
+            if (isset($selection[$tp->toKey()])) {
                 throw new Exception\InvalidConfiguration("Duplicate partition {$tp}.");
             }
 
@@ -267,7 +267,7 @@ final class Client implements Service
             }
 
             $topics[$tp->topic] = $tp->topic;
-            $selection[$tp->key()] = $partition;
+            $selection[$tp->toKey()] = $partition;
         }
 
         $consumer = new DirectConsumerFactory($this->config, $this->logger)->create(
@@ -287,7 +287,7 @@ final class Client implements Service
      * a {@see ConsumerSession} to commit with or to stop the subscription.
      *
      * The call returns at once. The loop runs until {@see ConsumerSubscription::close()}, an error
-     * or {@see stop()}, also when the handle is not kept. {@see ConsumerSubscription::join()} waits for the loop
+     * or {@see stop()}, also when the handle is not kept. {@see ConsumerSubscription::await()} waits for the loop
      * and throws its error.
      *
      * To read by hand, create a consumer with {@see createConsumer()} and iterate {@see Consumer::consume()}.
@@ -322,7 +322,7 @@ final class Client implements Service
             return;
         }
 
-        $this->stopped = true;
+        $this->isStopped = true;
         $failure = null;
 
         try {
@@ -352,7 +352,7 @@ final class Client implements Service
             throw new \LogicException('The client is not running: call start() first.');
         }
 
-        if ($this->stopped) {
+        if ($this->isStopped) {
             throw new \LogicException('The client is stopped: create a new one.');
         }
 

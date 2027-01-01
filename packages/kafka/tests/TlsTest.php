@@ -12,7 +12,7 @@ use Thesis\Kafka\Consumer\AutoOffsetReset;
 use Thesis\Kafka\Exception\AllBrokersFailed;
 use Thesis\Kafka\Exception\SaslAuthenticationFailed;
 use Thesis\Kafka\Producer\Record;
-use Thesis\Kafka\SASL\Plain\PlainAuthenticator;
+use Thesis\Kafka\SASL\Authenticator\Plain;
 use Thesis\Kafka\Testing\Kafka;
 use Thesis\Net\ClientTls;
 
@@ -71,7 +71,7 @@ final readonly class TlsTest
         Kafka
             ::connect(self::SASL_BROKER)
             ->tls(new ClientTls(caFile: self::CERTIFICATE))
-            ->sasl(new SASLConfig([new PlainAuthenticator(username: 'test', password: 'test-secret')]))
+            ->sasl(new SASLConfig([new Plain(username: 'test', password: 'test-secret')]))
             ->test(static function (Kafka $kafka): void {
                 $response = $kafka->client->request(Kafka::metadataRequest());
 
@@ -88,7 +88,7 @@ final readonly class TlsTest
         Kafka
             ::connect(self::SASL_BROKER)
             ->tls(new ClientTls(caFile: self::CERTIFICATE))
-            ->sasl(new SASLConfig([new PlainAuthenticator(username: 'test', password: 'wrong-secret')]))
+            ->sasl(new SASLConfig([new Plain(username: 'test', password: 'wrong-secret')]))
             ->test(static function (): void {
                 Assert::fail('The client started with a wrong password.');
             })

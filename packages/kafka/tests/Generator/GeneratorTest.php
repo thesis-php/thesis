@@ -261,6 +261,13 @@ final class GeneratorTest
                      */
                     final readonly class SampleRequest implements Request
                     {
+                        public ApiKey $apiKey = ApiKey::Sample;
+
+                        /**
+                         * @var class-string<SampleResponse>
+                         */
+                        public string $responseType = SampleResponse::class;
+
                         /**
                          * @param SampleRequest\Filter $filter common filter
                          * @param list<SampleRequest\Topic> $topics inline topic list
@@ -271,16 +278,6 @@ final class GeneratorTest
                             public array $topics,
                             public UnknownTags $unknownTags = new UnknownTags(),
                         ) {}
-
-                        public function apiKey(): ApiKey
-                        {
-                            return ApiKey::Sample;
-                        }
-
-                        public function responseType(): string
-                        {
-                            return SampleResponse::class;
-                        }
 
                         public function encode(Writer $writer, int $version): void
                         {
@@ -474,22 +471,19 @@ final class GeneratorTest
                      */
                     final readonly class NullableGateRequest implements Request
                     {
+                        public ApiKey $apiKey = ApiKey::NullableGate;
+
+                        /**
+                         * @var class-string<NullableGateResponse>
+                         */
+                        public string $responseType = NullableGateResponse::class;
+
                         /**
                          * @param ?string $name version-gated nullable name
                          */
                         public function __construct(
                             public ?string $name,
                         ) {}
-
-                        public function apiKey(): ApiKey
-                        {
-                            return ApiKey::NullableGate;
-                        }
-
-                        public function responseType(): string
-                        {
-                            return NullableGateResponse::class;
-                        }
 
                         public function encode(Writer $writer, int $version): void
                         {

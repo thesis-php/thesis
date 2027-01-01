@@ -83,13 +83,13 @@ final class FetchCycle
     /**
      * Tells whether a new attempt can fix the error. A request that ran out of time is a {@see NetworkException}.
      */
-    public static function retriable(\Throwable $e): bool
+    public static function isRetriable(\Throwable $exception): bool
     {
-        return $e instanceof NetworkException
-            || $e instanceof Exception\UnknownBroker
-            || ($e instanceof Exception\ProtocolError && array_all(
-                $e->errors->errors,
-                static fn(Error $error) => $error->code()->retriable(),
+        return $exception instanceof NetworkException
+            || $exception instanceof Exception\UnknownBroker
+            || ($exception instanceof Exception\ProtocolError && array_all(
+                $exception->errors->errors,
+                static fn(Error $error) => $error->code()->isRetriable(),
             ));
     }
 
@@ -263,8 +263,8 @@ final class FetchCycle
             $this->recoverWaiting();
         } catch (Cancelled $cancelled) {
             throw $cancelled;
-        } catch (\Throwable $e) {
-            $this->fail($e);
+        } catch (\Throwable $exception) {
+            $this->fail($exception);
         }
     }
 
@@ -298,15 +298,15 @@ final class FetchCycle
                 $this->resolve();
             } catch (Cancelled $cancelled) {
                 throw $cancelled;
-            } catch (\Throwable $e) {
-                if ($this->isStopped || !self::retriable($e)) {
-                    throw $e;
+            } catch (\Throwable $exception) {
+                if ($this->isStopped || !self::isRetriable($exception)) {
+                    throw $exception;
                 }
 
                 // @infection-ignore-all
                 $this->logger->warning('fetch recovery failed, retrying', [
                     'attempt' => $attempt,
-                    'exception' => $e,
+                    'exception' => $exception,
                 ]);
             }
         }

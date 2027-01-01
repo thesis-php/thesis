@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class OffsetForLeaderEpochRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::OffsetForLeaderEpoch;
+
+    /**
+     * @var class-string<OffsetForLeaderEpochResponse>
+     */
+    public string $responseType = OffsetForLeaderEpochResponse::class;
+
     /**
      * @param int $replicaId the broker ID of the follower, of -1 if this request is from a consumer
      * @param list<OffsetForLeaderEpochRequest\OffsetForLeaderTopic> $topics each topic to get offsets for
@@ -24,16 +31,6 @@ final readonly class OffsetForLeaderEpochRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::OffsetForLeaderEpoch;
-    }
-
-    public function responseType(): string
-    {
-        return OffsetForLeaderEpochResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

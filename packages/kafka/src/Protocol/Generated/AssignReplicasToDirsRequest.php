@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AssignReplicasToDirsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AssignReplicasToDirs;
+
+    /**
+     * @var class-string<AssignReplicasToDirsResponse>
+     */
+    public string $responseType = AssignReplicasToDirsResponse::class;
+
     /**
      * @param int $brokerId the ID of the requesting broker
      * @param int $brokerEpoch the epoch of the requesting broker
@@ -27,16 +34,6 @@ final readonly class AssignReplicasToDirsRequest implements Request
         public array $directories,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AssignReplicasToDirs;
-    }
-
-    public function responseType(): string
-    {
-        return AssignReplicasToDirsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

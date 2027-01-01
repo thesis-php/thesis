@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteShareGroupOffsetsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteShareGroupOffsets;
+
+    /**
+     * @var class-string<DeleteShareGroupOffsetsResponse>
+     */
+    public string $responseType = DeleteShareGroupOffsetsResponse::class;
+
     /**
      * @param string $groupId the group identifier
      * @param list<DeleteShareGroupOffsetsRequest\DeleteShareGroupOffsetsRequestTopic> $topics the topics to delete
@@ -25,16 +32,6 @@ final readonly class DeleteShareGroupOffsetsRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteShareGroupOffsets;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteShareGroupOffsetsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

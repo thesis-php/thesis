@@ -20,7 +20,7 @@ async(static function (Group $group) use ($client) {
     $client->start($group);
 
     try {
-        $producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', manualFlush: true));
+        $producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', flushManually: true));
 
         $records = array_map(static fn(int $i) => new Producer\Record("record={$i}"), range(1, 100));
         $results = $producer->produce($records);

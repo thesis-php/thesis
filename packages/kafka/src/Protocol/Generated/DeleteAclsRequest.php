@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteAclsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteAcls;
+
+    /**
+     * @var class-string<DeleteAclsResponse>
+     */
+    public string $responseType = DeleteAclsResponse::class;
+
     /**
      * @param list<DeleteAclsRequest\DeleteAclsFilter> $filters the filters to use when deleting ACLs
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class DeleteAclsRequest implements Request
         public array $filters,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteAcls;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteAclsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

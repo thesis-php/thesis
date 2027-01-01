@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class EndTxnRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::EndTxn;
+
+    /**
+     * @var class-string<EndTxnResponse>
+     */
+    public string $responseType = EndTxnResponse::class;
+
     /**
      * @param string $transactionalId the ID of the transaction to end
      * @param int $producerId the producer ID
@@ -28,16 +35,6 @@ final readonly class EndTxnRequest implements Request
         public bool $committed,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::EndTxn;
-    }
-
-    public function responseType(): string
-    {
-        return EndTxnResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,7 +14,7 @@ use Thesis\Kafka\Producer\Hasher;
  * @see https://github.com/apache/kafka/blob/trunk/clients/src/main/java/org/apache/kafka/common/utils/Utils.java#L503
  * @api
  */
-final class Murmur2Hasher implements Hasher
+final class Murmur2 implements Hasher
 {
     private const int SEED = 0x9747B28C;
     private const int M    = 0x5BD1E995;
@@ -29,46 +29,46 @@ final class Murmur2Hasher implements Hasher
         /** @var list<int> */
         $bytes = unpack('C*', $key);
 
-        $h = (self::SEED ^ $length) & self::MASK;
+        $hash = (self::SEED ^ $length) & self::MASK;
 
         $blocks = $length >> 2;
 
         for ($i = 0; $i < $blocks; ++$i) {
             $i4 = $i * 4 + 1;
-            $k = $bytes[$i4] // @phpstan-ignore offsetAccess.notFound (Full block.)
+            $block = $bytes[$i4] // @phpstan-ignore offsetAccess.notFound (Full block.)
                 | ($bytes[$i4 + 1] << 8) // @phpstan-ignore offsetAccess.notFound (Full block.)
                 | ($bytes[$i4 + 2] << 16) // @phpstan-ignore offsetAccess.notFound (Full block.)
                 | ($bytes[$i4 + 3] << 24); // @phpstan-ignore offsetAccess.notFound (Full block.)
 
-            $k = ($k * self::M) & self::MASK;
-            // Java's "k ^= k >>> r" — since $k is already masked to 32 bits,
+            $block = ($block * self::M) & self::MASK;
+            // Java's "k ^= k >>> r" — since $block is already masked to 32 bits,
             // PHP's >> behaves as unsigned shift on it.
-            $k = ($k ^ ($k >> self::R)) & self::MASK;
-            $k = ($k * self::M) & self::MASK;
-            $h = ($h * self::M) & self::MASK;
-            $h ^= $k;
+            $block = ($block ^ ($block >> self::R)) & self::MASK;
+            $block = ($block * self::M) & self::MASK;
+            $hash = ($hash * self::M) & self::MASK;
+            $hash ^= $block;
         }
 
         $tail = $length & 3;
         $tailOffset = ($length & ~3) + 1;
 
         if ($tail >= 3) {
-            $h ^= $bytes[$tailOffset + 2] << 16; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
+            $hash ^= $bytes[$tailOffset + 2] << 16; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
         }
 
         if ($tail >= 2) {
-            $h ^= $bytes[$tailOffset + 1] << 8; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
+            $hash ^= $bytes[$tailOffset + 1] << 8; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
         }
 
         if ($tail >= 1) {
-            $h ^= $bytes[$tailOffset]; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
-            $h = ($h * self::M) & self::MASK;
+            $hash ^= $bytes[$tailOffset]; // @phpstan-ignore offsetAccess.notFound (Tail length checked.)
+            $hash = ($hash * self::M) & self::MASK;
         }
 
-        $h ^= ($h & self::MASK) >> 13;
-        $h = ($h * self::M) & self::MASK;
-        $h ^= ($h & self::MASK) >> 15;
+        $hash ^= ($hash & self::MASK) >> 13;
+        $hash = ($hash * self::M) & self::MASK;
+        $hash ^= ($hash & self::MASK) >> 15;
 
-        return $h > 0x7FFFFFFF ? $h - 0x100000000 : $h;
+        return $hash > 0x7FFFFFFF ? $hash - 0x100000000 : $hash;
     }
 }

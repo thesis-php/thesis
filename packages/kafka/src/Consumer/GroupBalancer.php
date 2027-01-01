@@ -19,7 +19,7 @@ interface GroupBalancer
      * strategy name ("uniform", "range") for KIP-848. Members must share a
      * common name for the coordinator to select one.
      *
-     * @return non-empty-string
+     * @var non-empty-string
      */
-    public function name(): string;
+    public string $name { get; }
 }

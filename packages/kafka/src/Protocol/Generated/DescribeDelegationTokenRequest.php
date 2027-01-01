@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeDelegationTokenRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeDelegationToken;
+
+    /**
+     * @var class-string<DescribeDelegationTokenResponse>
+     */
+    public string $responseType = DescribeDelegationTokenResponse::class;
+
     /**
      * @param ?list<DescribeDelegationTokenRequest\DescribeDelegationTokenOwner> $owners each owner that we want to
      *     describe delegation tokens for, or null to describe all tokens
@@ -23,16 +30,6 @@ final readonly class DescribeDelegationTokenRequest implements Request
         public ?array $owners,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeDelegationToken;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeDelegationTokenResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

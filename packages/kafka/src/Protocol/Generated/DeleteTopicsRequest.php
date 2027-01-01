@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteTopicsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteTopics;
+
+    /**
+     * @var class-string<DeleteTopicsResponse>
+     */
+    public string $responseType = DeleteTopicsResponse::class;
+
     /**
      * @param list<DeleteTopicsRequest\DeleteTopicState> $topics the name or topic ID of the topic
      * @param list<string> $topicNames the names of the topics to delete
@@ -26,16 +33,6 @@ final readonly class DeleteTopicsRequest implements Request
         public int $timeoutMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteTopics;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteTopicsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -44,7 +44,7 @@ final readonly class TransactionOffsets
         /** @var array<int|non-empty-string, list<TxnOffsetCommitRequestTopic\TxnOffsetCommitRequestPartition>> */
         $byTopic = [];
 
-        foreach ($this->pending->iter() as $tp => $offset) {
+        foreach ($this->pending->iterate() as $tp => $offset) {
             $byTopic[$tp->topic][] = new TxnOffsetCommitRequestTopic\TxnOffsetCommitRequestPartition(
                 $tp->partition,
                 $offset->offset,
@@ -83,7 +83,7 @@ final readonly class TransactionOffsets
         $this->check($consumer);
         $errors = $this->session->sendHeartbeat();
 
-        if (!$errors->empty()) {
+        if (!$errors->isEmpty) {
             throw new Exception\ProtocolError($errors);
         }
 

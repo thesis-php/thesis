@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class GetTelemetrySubscriptionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::GetTelemetrySubscriptions;
+
+    /**
+     * @var class-string<GetTelemetrySubscriptionsResponse>
+     */
+    public string $responseType = GetTelemetrySubscriptionsResponse::class;
+
     /**
      * @param UuidInterface $clientInstanceId unique id for this client instance, must be set to 0 on the first request
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -23,16 +30,6 @@ final readonly class GetTelemetrySubscriptionsRequest implements Request
         public UuidInterface $clientInstanceId,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::GetTelemetrySubscriptions;
-    }
-
-    public function responseType(): string
-    {
-        return GetTelemetrySubscriptionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

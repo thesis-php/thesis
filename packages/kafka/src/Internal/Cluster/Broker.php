@@ -52,7 +52,7 @@ final class Broker
      */
     private array $connecting = [];
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     /**
      * @param Group $group the group of the client, it runs the readers of the connections
@@ -87,7 +87,7 @@ final class Broker
 
     public function close(): void
     {
-        $this->closed = true;
+        $this->isClosed = true;
 
         foreach ($this->connecting as $task) {
             $task->cancel();
@@ -134,7 +134,7 @@ final class Broker
             $connection = timeout(
                 $this->config->connectTimeout->add($this->config->requestTimeout),
                 function (Group $group) use ($kind, &$opened) {
-                    if ($this->closed) {
+                    if ($this->isClosed) {
                         throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
                     }
 
@@ -163,7 +163,7 @@ final class Broker
             // A failed Once keeps its failure, so the next request needs a new one.
             unset($this->opening[$kind->value]);
 
-            if ($exception instanceof TaskCancelled && $this->closed) {
+            if ($exception instanceof TaskCancelled && $this->isClosed) {
                 throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");
             }
 
@@ -172,7 +172,7 @@ final class Broker
 
         unset($this->opening[$kind->value]);
 
-        if ($this->closed) {
+        if ($this->isClosed) {
             $connection->close();
 
             throw new ConnectionClosed("Broker is closed: {$this->endpoint}.");

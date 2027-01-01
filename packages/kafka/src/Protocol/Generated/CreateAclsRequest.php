@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class CreateAclsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::CreateAcls;
+
+    /**
+     * @var class-string<CreateAclsResponse>
+     */
+    public string $responseType = CreateAclsResponse::class;
+
     /**
      * @param list<CreateAclsRequest\AclCreation> $creations the ACLs that we want to create
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class CreateAclsRequest implements Request
         public array $creations,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::CreateAcls;
-    }
-
-    public function responseType(): string
-    {
-        return CreateAclsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ShareAcknowledgeRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ShareAcknowledge;
+
+    /**
+     * @var class-string<ShareAcknowledgeResponse>
+     */
+    public string $responseType = ShareAcknowledgeResponse::class;
+
     /**
      * @param ?string $groupId the group identifier
      * @param ?string $memberId the member ID
@@ -31,16 +38,6 @@ final readonly class ShareAcknowledgeRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ShareAcknowledge;
-    }
-
-    public function responseType(): string
-    {
-        return ShareAcknowledgeResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -91,20 +91,31 @@ final readonly class RecordEncodingTest
                 $expected,
             ));
 
-            Assert::same(array_map(static fn(Producer\Produced $p) => $p->offset, $produced), array_keys($expected));
+            Assert::same(array_column($produced, 'offset'), array_keys($expected));
 
             $records = $kafka->consume($kafka->directConsumer($topic), count: \count($expected));
 
             // Headers are objects, so they are compared by value.
             Assert::equals(
-                array_map(static fn(Consumer\Record $r) => [$r->key, $r->value, $r->headers, $r->timestamp], $records),
+                array_map(
+                    static fn(Consumer\Record $record) => [
+                        $record->key,
+                        $record->value,
+                        $record->headers,
+                        $record->timestamp,
+                    ],
+                    $records,
+                ),
                 $expected,
             );
             Assert::same(
-                array_map(static fn(Consumer\Record $r) => [$r->key, $r->value, $r->timestamp], $records),
+                array_map(
+                    static fn(Consumer\Record $record) => [$record->key, $record->value, $record->timestamp],
+                    $records,
+                ),
                 array_map(static fn(array $record) => [$record[0], $record[1], $record[3]], $expected),
             );
-            Assert::same(array_map(static fn(Consumer\Record $r) => $r->offset, $records), array_keys($expected));
+            Assert::same(array_column($records, 'offset'), array_keys($expected));
         });
     }
 

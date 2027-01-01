@@ -182,10 +182,11 @@ timeout(sec(5), static fn() => $producer->produceSync(new Producer\Record('hello
 
 ### Idempotent producer
 
-Set `idempotent: true`. The broker then drops duplicates, so a retry does not write the same record twice.
+Set `enableIdempotence: true`. The broker then drops duplicates, so a retry does not write the same record twice.
 
 ```php
-$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', idempotent: true));
+$config = new Producer\Config(defaultTopic: 'events', enableIdempotence: true);
+$producer = $client->createProducer($config);
 ```
 
 A record can still fail, for example when the broker rejects it or when all attempts run out of time.
@@ -198,11 +199,12 @@ it may be in the topic once.
 
 ### Manual flush
 
-With `manualFlush: true` the producer does not send batches on its own. You call `flush()` when you want them
+With `flushManually: true` the producer does not send batches on its own. You call `flush()` when you want them
 sent. Use it to group many records into few requests.
 
 ```php
-$producer = $client->createProducer(new Producer\Config(defaultTopic: 'events', manualFlush: true));
+$config = new Producer\Config(defaultTopic: 'events', flushManually: true);
+$producer = $client->createProducer($config);
 
 for ($i = 0; $i < 100; ++$i) {
     $results[] = $producer->produce(new Producer\Record("record={$i}"));
@@ -230,7 +232,7 @@ The producer compresses each batch once and reuses the same bytes on every retry
 When the broker acknowledges some partitions and reports errors for others, only the partitions with
 retriable errors are sent again. If the whole request times out, every batch in it can be retried.
 
-Without `idempotent: true`, a retry can write the batch twice: the broker can get the first attempt
+Without `enableIdempotence: true`, a retry can write the batch twice: the broker can get the first attempt
 while only the answer is lost.
 
 ```php
@@ -578,7 +580,7 @@ if ($offset !== null) {
 ```
 
 `seek()` moves forward or backward and discards prefetched batches of that partition. Other partitions
-keep their positions. To skip a record you have received, seek to `$record->offset + 1` on `$record->tp()`
+keep their positions. To skip a record you have received, seek to `$record->offset + 1` on `$record->toTopicPartition()`
 and leave the current batch. The next delivery can start in the middle of that batch.
 
 Without a group you can seek before the first `consume()`. A group member can seek only while it owns
@@ -616,7 +618,7 @@ while (true) {
 }
 ```
 
-The callback loop ends on this error and `join()` throws it. Use the pull API to recover in place.
+The callback loop ends on this error and `await()` throws it. Use the pull API to recover in place.
 A corrupt checksum is fatal because the consumer cannot trust the batch boundaries.
 See [examples/consume-partition.php](examples/consume-partition.php).
 
@@ -764,7 +766,7 @@ $consumer = $client->createConsumer(['events'], new Consumer\Config(
 ### Callback API
 
 `Client::consume()` runs a callback for each batch in a background task of the client's group.
-It returns a subscription that you close and join on shutdown. The loop runs until it is closed or fails,
+It returns a subscription that you close and await on shutdown. The loop runs until it is closed or fails,
 also when you do not keep the subscription. The callback can close it too: the loop then gives it
 no other batch.
 
@@ -784,10 +786,10 @@ $subscription = $client->consume(
 
 awaitShutdownSignal();
 $subscription->close();
-$subscription->join();
+$subscription->await();
 ```
 
-`join()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
+`await()` throws the error that ended the loop: a fatal error of the consumer or an exception of the callback.
 
 See [examples/consume-group-callable.php](examples/consume-group-callable.php).
 
@@ -808,7 +810,7 @@ The consumer handles fetch errors as follows.
   cannot decode (`Exception\UnsupportedCodec`, `Exception\CorruptRecordBatch`). The consumer stops reading
   all partitions, `consume()` throws the error, and the consumer is closed
   (see [Close and errors](#close-and-errors)). A partition error comes as `Exception\ProtocolError`.
-  A dynamic member leaves the group. With `Client::consume()`, `join()` throws the error.
+  A dynamic member leaves the group. With `Client::consume()`, `await()` throws the error.
 
 The consumer rotates the first partition in requests to each broker so that a busy partition cannot
 use up `maxBytes` on every fetch.
@@ -833,7 +835,7 @@ $config = new Config(
     connectTimeout: sec(5),
     requestTimeout: sec(30),
     tls: new ClientTls(caFile: '/etc/ssl/kafka-ca.pem'),
-    sasl: new Config\SASLConfig([new SASL\Scram\Sha512ScramAuthenticator('user', 'secret')]),
+    sasl: new Config\SASLConfig([new SASL\Authenticator\ScramSha512('user', 'secret')]),
 );
 ```
 

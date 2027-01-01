@@ -10,7 +10,7 @@ use Thesis\Kafka\Protocol\ErrorCode;
 /**
  * @api
  */
-final readonly class AclError implements Error
+final readonly class Acl implements Error
 {
     public function __construct(
         private ErrorCode $code,

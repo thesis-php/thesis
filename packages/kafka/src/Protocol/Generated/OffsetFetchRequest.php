@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class OffsetFetchRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::OffsetFetch;
+
+    /**
+     * @var class-string<OffsetFetchResponse>
+     */
+    public string $responseType = OffsetFetchResponse::class;
+
     /**
      * @param string $groupId the group to fetch offsets for
      * @param ?list<OffsetFetchRequest\OffsetFetchRequestTopic> $topics each topic we would like to fetch offsets for,
@@ -30,16 +37,6 @@ final readonly class OffsetFetchRequest implements Request
         public bool $requireStable,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::OffsetFetch;
-    }
-
-    public function responseType(): string
-    {
-        return OffsetFetchResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

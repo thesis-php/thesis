@@ -57,7 +57,7 @@ final readonly class RecordBatch
 
         // Walk batch by batch. Each batch announces its own length, so
         // we know exactly how many bytes it occupies before reading it.
-        while ($reader->remaining() >= Record::HEADER_SIZE) {
+        while ($reader->remaining >= Record::HEADER_SIZE) {
             $firstOffset = $reader->readInt64();
             $length = $reader->readInt32();
 
@@ -66,7 +66,7 @@ final readonly class RecordBatch
                 throw new CorruptRecordBatch("Invalid batch length {$length}.");
             }
 
-            if ($reader->remaining() < $length) {
+            if ($reader->remaining < $length) {
                 // Truncated trailing batch — drop it. The broker re-sends
                 // this batch whole when we next fetch from its offset.
                 break;
@@ -152,7 +152,7 @@ final readonly class RecordBatch
 
         if (!$attributes->isControlBatch && $recordCount > 0) {
             if ($attributes->compression !== Compressor\Codec::None || $this->maxDecompressedBytes !== null) {
-                $bytes = $reader->read($reader->remaining());
+                $bytes = $reader->read($reader->remaining);
                 $decompressor = $this->decompressors->for($attributes->compression);
 
                 try {

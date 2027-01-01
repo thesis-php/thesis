@@ -21,7 +21,7 @@ use Thesis\Kafka\Producer;
 use Thesis\Kafka\Producer\Internal\BatchSequence;
 use Thesis\Kafka\Producer\Internal\IdempotencyCoordinator;
 use Thesis\Kafka\Producer\Internal\ReadyBatch;
-use Thesis\Kafka\Protocol\Error\PartitionError;
+use Thesis\Kafka\Protocol\Error;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Errors;
 use Thesis\Kafka\Protocol\Generated;
@@ -72,7 +72,7 @@ final class BatchProducer
 
         for ($attempt = 1;; ++$attempt) {
             try {
-                if ($this->config->idempotent || $this->idempotency->transaction !== null) {
+                if ($this->config->enableIdempotence || $this->idempotency->transaction !== null) {
                     // Reserve once per batch, even when another partition changes the epoch during a retry.
                     $sequence ??= $this->idempotency->next(
                         tp: new TopicPartition($batch->topic, $batch->partition),
@@ -90,22 +90,22 @@ final class BatchProducer
             } catch (Cancelled $cancelled) {
                 // The daemon was cancelled: the batch gets its result from PartitionWorker, and is not sent again.
                 throw $cancelled;
-            } catch (\Throwable $e) {
-                if (!self::retriable($e)) {
+            } catch (\Throwable $exception) {
+                if (!self::isRetriable($exception)) {
                     // @infection-ignore-all
                     $this->logger->error('produce failed permanently', [
                         'topic' => $batch->topic,
                         'partition' => $batch->partition,
                         'attempt' => $attempt,
-                        'exception' => $e,
+                        'exception' => $exception,
                     ]);
 
-                    $this->failForGood($batch, $sequence, $e);
+                    $this->failForGood($batch, $sequence, $exception);
 
                     return;
                 }
 
-                $failure = $e;
+                $failure = $exception;
             }
 
             if ($attempt >= $this->config->produceAttempts) {
@@ -138,14 +138,14 @@ final class BatchProducer
             try {
                 // A silent broker must not hold the batch here either: the refresh has the request timeout.
                 $this->cluster->refreshMetadata([$batch->topic]);
-            } catch (Exception $e) {
+            } catch (Exception $exception) {
                 // The next attempt finds out if the broker is still gone.
                 // @infection-ignore-all
                 $this->logger->warning('metadata refresh failed', [
                     'topic' => $batch->topic,
                     'partition' => $batch->partition,
                     'attempt' => $attempt,
-                    'exception' => $e,
+                    'exception' => $exception,
                 ]);
             }
         }
@@ -216,7 +216,7 @@ final class BatchProducer
         }
 
         $failure = new ProtocolError(new Errors([
-            new PartitionError(
+            new Error\Partition(
                 topic: $batch->topic,
                 partition: $batch->partition,
                 code: $error,
@@ -224,7 +224,7 @@ final class BatchProducer
             ),
         ]));
 
-        if (!$error->retriable()) {
+        if (!$error->isRetriable()) {
             // @infection-ignore-all
             $this->logger->error('produce failed permanently', [
                 'topic' => $batch->topic,
@@ -260,11 +260,11 @@ final class BatchProducer
      * Tells whether a new attempt can fix the failure: the connection was
      * lost, or the metadata is old.
      */
-    private static function retriable(\Throwable $e): bool
+    private static function isRetriable(\Throwable $exception): bool
     {
-        return $e instanceof NetworkException
-            || $e instanceof UnknownBroker
-            || $e instanceof NoAvailablePartitionLeader;
+        return $exception instanceof NetworkException
+            || $exception instanceof UnknownBroker
+            || $exception instanceof NoAvailablePartitionLeader;
     }
 
     /**

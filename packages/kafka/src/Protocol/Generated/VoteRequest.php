@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class VoteRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Vote;
+
+    /**
+     * @var class-string<VoteResponse>
+     */
+    public string $responseType = VoteResponse::class;
+
     /**
      * @param ?string $clusterId the cluster id
      * @param int $voterId the replica id of the voter receiving the request
@@ -26,16 +33,6 @@ final readonly class VoteRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Vote;
-    }
-
-    public function responseType(): string
-    {
-        return VoteResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeQuorumRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeQuorum;
+
+    /**
+     * @var class-string<DescribeQuorumResponse>
+     */
+    public string $responseType = DescribeQuorumResponse::class;
+
     /**
      * @param list<DescribeQuorumRequest\TopicData> $topics the topics to describe
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class DescribeQuorumRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeQuorum;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeQuorumResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

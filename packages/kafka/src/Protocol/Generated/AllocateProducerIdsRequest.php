@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AllocateProducerIdsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AllocateProducerIds;
+
+    /**
+     * @var class-string<AllocateProducerIdsResponse>
+     */
+    public string $responseType = AllocateProducerIdsResponse::class;
+
     /**
      * @param int $brokerId the ID of the requesting broker
      * @param int $brokerEpoch the epoch of the requesting broker
@@ -24,16 +31,6 @@ final readonly class AllocateProducerIdsRequest implements Request
         public int $brokerEpoch,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AllocateProducerIds;
-    }
-
-    public function responseType(): string
-    {
-        return AllocateProducerIdsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

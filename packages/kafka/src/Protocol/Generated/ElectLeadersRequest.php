@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ElectLeadersRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ElectLeaders;
+
+    /**
+     * @var class-string<ElectLeadersResponse>
+     */
+    public string $responseType = ElectLeadersResponse::class;
+
     /**
      * @param int $electionType Type of elections to conduct for the partition. A value of '0' elects the preferred
      *     replica. A value of '1' elects the first live replica if there are no in-sync replica.
@@ -27,16 +34,6 @@ final readonly class ElectLeadersRequest implements Request
         public int $timeoutMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ElectLeaders;
-    }
-
-    public function responseType(): string
-    {
-        return ElectLeadersResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

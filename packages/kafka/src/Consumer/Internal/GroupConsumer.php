@@ -67,7 +67,7 @@ final class GroupConsumer implements Consumer
     /**
      * A fatal error has closed the consumer: the shutdown commits nothing.
      */
-    private bool $failed = false;
+    private bool $isFailed = false;
 
     private GroupConsumer\ConsumerState $state = GroupConsumer\ConsumerState::Idle;
 
@@ -92,7 +92,7 @@ final class GroupConsumer implements Consumer
         $session = $this->liveSession();
 
         if ($session === null || $this->membership === null) {
-            throw new Exception\CommitRejected([$first->tp()]);
+            throw new Exception\CommitRejected([$first->toTopicPartition()]);
         }
 
         return $this->committer->transaction($session, $this->membership);
@@ -219,10 +219,10 @@ final class GroupConsumer implements Consumer
         } catch (Cancelled $cancelled) {
             // close() stops the loop this way.
             throw $cancelled;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $exception) {
             // An error after close() is a result of the close. Every other error is fatal.
             if ($this->state === GroupConsumer\ConsumerState::Running) {
-                $this->fail($e);
+                $this->fail($exception);
             }
         }
     }
@@ -298,7 +298,7 @@ final class GroupConsumer implements Consumer
         $this->logger->error('consumer stopped by an error', ['exception' => $error]);
 
         $this->state = GroupConsumer\ConsumerState::Closed;
-        $this->failed = true;
+        $this->isFailed = true;
         $this->autocommitter?->cancel();
         $this->buffer->fail($error);
         $this->startShutdown();
@@ -321,7 +321,7 @@ final class GroupConsumer implements Consumer
         stopDaemon($this->autocommitter);
 
         try {
-            if (!$this->failed && $this->group->autocommit) {
+            if (!$this->isFailed && $this->group->autocommit) {
                 $this->autocommit($this->closeTimeout());
             }
 
@@ -376,12 +376,12 @@ final class GroupConsumer implements Consumer
 
             $errors = Errors::for($response);
 
-            if (!$errors->empty()) {
+            if (!$errors->isEmpty) {
                 throw new Exception\ProtocolError($errors);
             }
-        } catch (Exception|TimedOut $e) {
+        } catch (Exception|TimedOut $exception) {
             // @infection-ignore-all
-            $this->logger->warning('leave group failed', ['exception' => $e]);
+            $this->logger->warning('leave group failed', ['exception' => $exception]);
         }
     }
 
@@ -418,9 +418,9 @@ final class GroupConsumer implements Consumer
                     unset($this->commits[$id]);
                 }
             });
-        } catch (TaskCancelled $e) {
+        } catch (TaskCancelled $exception) {
             // Only close() cancels the task of a commit.
-            throw new Exception\ConsumerClosed(previous: $e);
+            throw new Exception\ConsumerClosed(previous: $exception);
         }
     }
 
@@ -438,9 +438,9 @@ final class GroupConsumer implements Consumer
             } else {
                 timeout($limit, $this->committer->commitProcessed(...));
             }
-        } catch (Exception|TimedOut $e) {
+        } catch (Exception|TimedOut $exception) {
             // @infection-ignore-all
-            $this->logger->warning('autocommit failed', ['exception' => $e]);
+            $this->logger->warning('autocommit failed', ['exception' => $exception]);
         }
     }
 }

@@ -31,7 +31,7 @@ final readonly class ConfigTest
 
         new Config(
             acks: Acks::Leader,
-            idempotent: true,
+            enableIdempotence: true,
         );
     }
 
@@ -42,7 +42,7 @@ final readonly class ConfigTest
 
         new Config(
             maxInflightProduceRequest: 5,
-            idempotent: true,
+            enableIdempotence: true,
         );
     }
 }

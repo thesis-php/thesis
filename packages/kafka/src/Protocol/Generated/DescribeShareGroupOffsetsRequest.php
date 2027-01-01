@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeShareGroupOffsetsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeShareGroupOffsets;
+
+    /**
+     * @var class-string<DescribeShareGroupOffsetsResponse>
+     */
+    public string $responseType = DescribeShareGroupOffsetsResponse::class;
+
     /**
      * @param list<DescribeShareGroupOffsetsRequest\DescribeShareGroupOffsetsRequestGroup> $groups the groups to
      *     describe offsets for
@@ -23,16 +30,6 @@ final readonly class DescribeShareGroupOffsetsRequest implements Request
         public array $groups,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeShareGroupOffsets;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeShareGroupOffsetsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

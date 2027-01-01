@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class PushTelemetryRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::PushTelemetry;
+
+    /**
+     * @var class-string<PushTelemetryResponse>
+     */
+    public string $responseType = PushTelemetryResponse::class;
+
     /**
      * @param UuidInterface $clientInstanceId unique id for this client instance
      * @param int $subscriptionId unique identifier for the current subscription
@@ -31,16 +38,6 @@ final readonly class PushTelemetryRequest implements Request
         public string $metrics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::PushTelemetry;
-    }
-
-    public function responseType(): string
-    {
-        return PushTelemetryResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

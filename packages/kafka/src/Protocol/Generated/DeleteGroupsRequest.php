@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DeleteGroupsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DeleteGroups;
+
+    /**
+     * @var class-string<DeleteGroupsResponse>
+     */
+    public string $responseType = DeleteGroupsResponse::class;
+
     /**
      * @param list<string> $groupsNames the group names to delete
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class DeleteGroupsRequest implements Request
         public array $groupsNames,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DeleteGroups;
-    }
-
-    public function responseType(): string
-    {
-        return DeleteGroupsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeProducersRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeProducers;
+
+    /**
+     * @var class-string<DescribeProducersResponse>
+     */
+    public string $responseType = DescribeProducersResponse::class;
+
     /**
      * @param list<DescribeProducersRequest\TopicRequest> $topics the topics to list producers for
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class DescribeProducersRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeProducers;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeProducersResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

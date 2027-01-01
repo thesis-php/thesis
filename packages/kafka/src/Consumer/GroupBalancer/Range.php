@@ -13,19 +13,14 @@ use function Thesis\Kafka\Internal\compareMembers;
 /**
  * @api
  */
-final readonly class RangeGroupBalancer implements ClassicGroupBalancer
+final readonly class Range implements ClassicGroupBalancer
 {
-    #[\Override]
-    public function name(): string
-    {
-        return 'range';
-    }
+    /**
+     * @var non-empty-string
+     */
+    public string $name = 'range';
 
-    #[\Override]
-    public function protocol(): RebalanceProtocol
-    {
-        return RebalanceProtocol::Eager;
-    }
+    public RebalanceProtocol $protocol = RebalanceProtocol::Eager;
 
     #[\Override]
     public function memberMetadata(

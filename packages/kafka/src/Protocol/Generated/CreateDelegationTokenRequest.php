@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class CreateDelegationTokenRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::CreateDelegationToken;
+
+    /**
+     * @var class-string<CreateDelegationTokenResponse>
+     */
+    public string $responseType = CreateDelegationTokenResponse::class;
+
     /**
      * @param ?string $ownerPrincipalType The principal type of the owner of the token. If it's null it defaults to the
      *     token request principal.
@@ -31,16 +38,6 @@ final readonly class CreateDelegationTokenRequest implements Request
         public int $maxLifetimeMs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::CreateDelegationToken;
-    }
-
-    public function responseType(): string
-    {
-        return CreateDelegationTokenResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -11,7 +11,7 @@ use Thesis\Kafka\Consumer\AutoOffsetReset;
 use Thesis\Kafka\Exception\ProtocolError;
 use Thesis\Kafka\Producer\Produced;
 use Thesis\Kafka\Producer\Record;
-use Thesis\Kafka\Protocol\Error\PartitionError;
+use Thesis\Kafka\Protocol\Error;
 use Thesis\Kafka\Protocol\ErrorCode;
 use Thesis\Kafka\Protocol\Generated\ApiKey;
 use Thesis\Kafka\Testing\Kafka;
@@ -31,8 +31,8 @@ final readonly class ProduceByTopicIdTest
 
             $topic = $kafka->topic();
             $producer = $kafka->producer(new Producer\Config(
-                manualFlush: true,
-                idempotent: true,
+                flushManually: true,
+                enableIdempotence: true,
             ));
 
             $records = array_map(static fn(int $i) => new Record(value: "record-{$i}", topic: $topic), range(0, 99));
@@ -150,7 +150,7 @@ final readonly class ProduceByTopicIdTest
 
             Assert::instanceOf($failure, ProtocolError::class);
             $errors = $failure->errors->errors;
-            \assert(\count($errors) === 1 && $errors[0] instanceof PartitionError);
+            \assert(\count($errors) === 1 && $errors[0] instanceof Error\Partition);
 
             Assert::same($errors[0]->code(), ErrorCode::MessageTooLarge);
             Assert::same($errors[0]->topic, $topic);

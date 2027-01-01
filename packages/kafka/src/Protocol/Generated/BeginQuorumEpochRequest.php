@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class BeginQuorumEpochRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::BeginQuorumEpoch;
+
+    /**
+     * @var class-string<BeginQuorumEpochResponse>
+     */
+    public string $responseType = BeginQuorumEpochResponse::class;
+
     /**
      * @param ?string $clusterId the cluster id
      * @param int $voterId the replica id of the voter receiving the request
@@ -28,16 +35,6 @@ final readonly class BeginQuorumEpochRequest implements Request
         public array $leaderEndpoints,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::BeginQuorumEpoch;
-    }
-
-    public function responseType(): string
-    {
-        return BeginQuorumEpochResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

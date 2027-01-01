@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ListConfigResourcesRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ListConfigResources;
+
+    /**
+     * @var class-string<ListConfigResourcesResponse>
+     */
+    public string $responseType = ListConfigResourcesResponse::class;
+
     /**
      * @param list<int> $resourceTypes The list of resource type. If the list is empty, it uses default supported config
      *     resource types.
@@ -23,16 +30,6 @@ final readonly class ListConfigResourcesRequest implements Request
         public array $resourceTypes,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ListConfigResources;
-    }
-
-    public function responseType(): string
-    {
-        return ListConfigResourcesResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

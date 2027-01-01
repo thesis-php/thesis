@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeLogDirsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeLogDirs;
+
+    /**
+     * @var class-string<DescribeLogDirsResponse>
+     */
+    public string $responseType = DescribeLogDirsResponse::class;
+
     /**
      * @param ?list<DescribeLogDirsRequest\DescribableLogDirTopic> $topics each topic that we want to describe log
      *     directories for, or null for all topics
@@ -23,16 +30,6 @@ final readonly class DescribeLogDirsRequest implements Request
         public ?array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeLogDirs;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeLogDirsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

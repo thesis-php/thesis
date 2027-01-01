@@ -39,7 +39,7 @@ final readonly class ProduceCall
     {
         $task = $tasks->task($call);
 
-        $handedOver = timeoutOr(
+        $isHandedOver = timeoutOr(
             limit: $within ?? sec(self::DEFAULT_WAIT_SECONDS),
             body: static function () use ($task) {
                 $task->await();
@@ -49,15 +49,15 @@ final readonly class ProduceCall
             default: false,
         );
 
-        return new self($task, $handedOver);
+        return new self($task, $isHandedOver);
     }
 
     /**
      * @param Task<T> $task the task of the call
-     * @param bool $handedOver the call has ended within the time of {@see start()}
+     * @param bool $isHandedOver the call has ended within the time of {@see start()}
      */
     private function __construct(
         public Task $task,
-        public bool $handedOver,
+        public bool $isHandedOver,
     ) {}
 }

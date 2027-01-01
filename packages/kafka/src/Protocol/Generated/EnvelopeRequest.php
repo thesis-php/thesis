@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class EnvelopeRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Envelope;
+
+    /**
+     * @var class-string<EnvelopeResponse>
+     */
+    public string $responseType = EnvelopeResponse::class;
+
     /**
      * @param string $requestData the embedded request header and data
      * @param ?string $requestPrincipal value of the initial client principal when the request is redirected by a broker
@@ -26,16 +33,6 @@ final readonly class EnvelopeRequest implements Request
         public string $clientHostAddress,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Envelope;
-    }
-
-    public function responseType(): string
-    {
-        return EnvelopeResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

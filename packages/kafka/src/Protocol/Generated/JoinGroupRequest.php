@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class JoinGroupRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::JoinGroup;
+
+    /**
+     * @var class-string<JoinGroupResponse>
+     */
+    public string $responseType = JoinGroupResponse::class;
+
     /**
      * @param string $groupId the group identifier
      * @param int $sessionTimeoutMs the coordinator considers the consumer dead if it receives no heartbeat after this
@@ -38,16 +45,6 @@ final readonly class JoinGroupRequest implements Request
         public ?string $reason,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::JoinGroup;
-    }
-
-    public function responseType(): string
-    {
-        return JoinGroupResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

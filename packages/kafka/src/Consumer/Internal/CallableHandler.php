@@ -36,7 +36,7 @@ final class CallableHandler implements ConsumerSubscription
      */
     private readonly FiberLocal $insideLoop;
 
-    private bool $closed = false;
+    private bool $isClosed = false;
 
     /**
      * @param Group $group the group of the client: it runs the loop
@@ -65,7 +65,7 @@ final class CallableHandler implements ConsumerSubscription
             try {
                 $this->insideLoop->with(true, function () use ($handler) {
                     // A consumer that is closed before the loop starts would throw ConsumerClosed.
-                    if ($this->closed) {
+                    if ($this->isClosed) {
                         return;
                     }
 
@@ -77,13 +77,13 @@ final class CallableHandler implements ConsumerSubscription
                 $this->consumer->close();
                 $outcome->complete(null);
             } catch (Cancelled $cancelled) {
-                // The client's group was cancelled. A waiting join() gets a library error instead.
+                // The client's group was cancelled. Report a library error to the waiting task.
                 $outcome->fail(new Exception\ConsumerClosed(previous: $cancelled));
                 $this->closeAfterError();
 
                 throw $cancelled;
-            } catch (\Throwable $e) {
-                $outcome->fail($e);
+            } catch (\Throwable $exception) {
+                $outcome->fail($exception);
                 $this->closeAfterError();
             }
         }, label: 'kafka consumer subscription');
@@ -94,21 +94,21 @@ final class CallableHandler implements ConsumerSubscription
     #[\Override]
     public function close(): void
     {
-        $this->closed = true;
+        $this->isClosed = true;
 
         // A closed consumer gives no other batch, so the loop ends after the current batch.
         $this->consumer->close();
 
         // The handler waits for this call, so the loop cannot end before it returns.
         if (!$this->insideLoop->get()) {
-            $this->join();
+            $this->await();
         }
     }
 
     #[\Override]
-    public function join(): void
+    public function await(): null
     {
-        $this->outcome?->await();
+        return $this->outcome?->await();
     }
 
     /**

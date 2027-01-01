@@ -24,7 +24,7 @@ final readonly class Snappy implements Compressor
         requiresExtension('snappy');
     }
 
-    public static function supported(): bool
+    public static function isSupported(): bool
     {
         return \extension_loaded('snappy');
     }
@@ -64,7 +64,7 @@ final readonly class Snappy implements Compressor
                 }
 
                 $decoded .= $this->decodeBlock($reader->read($length), $maxBytes, \strlen($decoded));
-            } while ($reader->remaining() > 0);
+            } while ($reader->remaining > 0);
 
             return $decoded;
         } catch (MalformedResponse $error) {

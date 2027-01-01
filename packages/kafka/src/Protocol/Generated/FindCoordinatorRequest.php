@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class FindCoordinatorRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::FindCoordinator;
+
+    /**
+     * @var class-string<FindCoordinatorResponse>
+     */
+    public string $responseType = FindCoordinatorResponse::class;
+
     /**
      * @param string $key the coordinator key
      * @param int $keyType The coordinator key type. (group, transaction, share).
@@ -26,16 +33,6 @@ final readonly class FindCoordinatorRequest implements Request
         public array $coordinatorKeys,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::FindCoordinator;
-    }
-
-    public function responseType(): string
-    {
-        return FindCoordinatorResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

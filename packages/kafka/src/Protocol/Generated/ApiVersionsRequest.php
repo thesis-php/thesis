@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ApiVersionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ApiVersions;
+
+    /**
+     * @var class-string<ApiVersionsResponse>
+     */
+    public string $responseType = ApiVersionsResponse::class;
+
     /**
      * @param string $clientSoftwareName the name of the client
      * @param string $clientSoftwareVersion the version of the client
@@ -24,16 +31,6 @@ final readonly class ApiVersionsRequest implements Request
         public string $clientSoftwareVersion,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ApiVersions;
-    }
-
-    public function responseType(): string
-    {
-        return ApiVersionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

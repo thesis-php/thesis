@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class TxnOffsetCommitRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::TxnOffsetCommit;
+
+    /**
+     * @var class-string<TxnOffsetCommitResponse>
+     */
+    public string $responseType = TxnOffsetCommitResponse::class;
+
     /**
      * @param string $transactionalId the ID of the transaction
      * @param string $groupId the ID of the group
@@ -37,16 +44,6 @@ final readonly class TxnOffsetCommitRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::TxnOffsetCommit;
-    }
-
-    public function responseType(): string
-    {
-        return TxnOffsetCommitResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

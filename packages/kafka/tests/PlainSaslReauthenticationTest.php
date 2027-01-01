@@ -13,7 +13,7 @@ use Thesis\Kafka\Config\SASLConfig;
 use Thesis\Kafka\Exception\ConnectionClosed;
 use Thesis\Kafka\Internal\Connection;
 use Thesis\Kafka\Protocol\Generated;
-use Thesis\Kafka\SASL\Plain\PlainAuthenticator;
+use Thesis\Kafka\SASL\Authenticator\Plain;
 use Thesis\Kafka\Testing\Kafka;
 use Thesis\Kafka\Testing\Setup;
 use function Thesis\Async\allSettled;
@@ -110,7 +110,7 @@ final readonly class PlainSaslReauthenticationTest
         return Kafka
             ::connect('kafka-plain-reauth-standalone:9092')
             ->sasl(new SASLConfig([
-                new PlainAuthenticator(
+                new Plain(
                     username: 'broker',
                     password: 'broker-secret',
                 ),

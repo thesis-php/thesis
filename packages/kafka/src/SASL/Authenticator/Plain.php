@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Thesis\Kafka\SASL\Plain;
+namespace Thesis\Kafka\SASL\Authenticator;
 
 use Thesis\Kafka\SASL\Authenticator;
 use Thesis\Kafka\SASL\Internal\PlainSession;
@@ -11,7 +11,7 @@ use Thesis\Kafka\SASL\Session;
 /**
  * @api
  */
-final readonly class PlainAuthenticator implements Authenticator
+final readonly class Plain implements Authenticator
 {
     /**
      * @param non-empty-string $username
@@ -24,10 +24,10 @@ final readonly class PlainAuthenticator implements Authenticator
         private string $zid = '',
     ) {}
 
-    public function mechanism(): string
-    {
-        return 'PLAIN';
-    }
+    /**
+     * @var non-empty-string
+     */
+    public string $mechanism = 'PLAIN';
 
     public function authenticate(): Session
     {

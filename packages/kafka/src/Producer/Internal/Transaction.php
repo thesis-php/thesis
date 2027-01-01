@@ -19,7 +19,7 @@ final class Transaction implements Kafka\Transaction
 {
     use NonCopyable;
 
-    public private(set) bool $ended = false;
+    public private(set) bool $isFinished = false;
 
     private readonly Mutex $turn;
 
@@ -49,8 +49,8 @@ final class Transaction implements Kafka\Transaction
     {
         try {
             return $this->owner->producer->produce($records);
-        } catch (Exception $e) {
-            throw $this->owner->manager->fail($e);
+        } catch (Exception $exception) {
+            throw $this->owner->manager->fail($exception);
         }
     }
 
@@ -92,12 +92,12 @@ final class Transaction implements Kafka\Transaction
                 $this->offsets ??= $consumer->transaction($records[0]);
                 $this->consumer = $consumer;
                 $this->offsets->send($this->owner->manager, $consumer, $records);
-            } catch (Exception\InvalidConfiguration $e) {
-                throw $e;
-            } catch (\Throwable $e) {
-                $failure = $this->owner->manager->fail($e);
+            } catch (Exception\InvalidConfiguration $exception) {
+                throw $exception;
+            } catch (\Throwable $exception) {
+                $failure = $this->owner->manager->fail($exception);
 
-                throw $e instanceof Exception ? $failure : $e;
+                throw $exception instanceof Exception ? $failure : $exception;
             }
         });
     }
@@ -130,17 +130,17 @@ final class Transaction implements Kafka\Transaction
 
                     try {
                         $this->offsets?->confirm($this->consumer);
-                    } catch (Exception $e) {
-                        throw $this->owner->manager->fail($e);
+                    } catch (Exception $exception) {
+                        throw $this->owner->manager->fail($exception);
                     }
                 }
 
                 $this->owner->manager->end($commit);
-                $this->ended = true;
-                $this->owner->ended($this);
+                $this->isFinished = true;
+                $this->owner->releaseTransaction($this);
             } finally {
-                if ($this->ended || $this->owner->manager->fatal()) {
-                    $this->release($this->ended && $commit);
+                if ($this->isFinished || $this->owner->manager->hasFatalError) {
+                    $this->release($this->isFinished && $commit);
                 }
             }
         }, abort: !$commit);
@@ -176,7 +176,7 @@ final class Transaction implements Kafka\Transaction
         $lock = $this->turn->acquire();
 
         try {
-            if ($this->ended) {
+            if ($this->isFinished) {
                 throw new Exception\InvalidTransactionState('The transaction has ended.');
             }
 

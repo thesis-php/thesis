@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class InitProducerIdRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::InitProducerId;
+
+    /**
+     * @var class-string<InitProducerIdResponse>
+     */
+    public string $responseType = InitProducerIdResponse::class;
+
     /**
      * @param ?string $transactionalId the transactional id, or null if the producer is not transactional
      * @param int $transactionTimeoutMs The time in ms to wait before aborting idle transactions sent by this producer.
@@ -36,16 +43,6 @@ final readonly class InitProducerIdRequest implements Request
         public bool $keepPreparedTxn,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::InitProducerId;
-    }
-
-    public function responseType(): string
-    {
-        return InitProducerIdResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

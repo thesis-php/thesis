@@ -167,8 +167,8 @@ final readonly class ConsumerCancellationTest
                     // The cancellation of the wait by its time limit is not an Exception, it goes through.
                     try {
                         $consumer->consume(ConsumeMode::Poll);
-                    } catch (Exception $e) {
-                        return $e::class;
+                    } catch (Exception $exception) {
+                        return $exception::class;
                     }
 
                     return null;

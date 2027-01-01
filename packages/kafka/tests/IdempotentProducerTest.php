@@ -33,7 +33,7 @@ final readonly class IdempotentProducerTest
     {
         $setup->test(static function (Kafka $kafka): void {
             $topic = $kafka->topic(configs: self::SMALL_RECORDS);
-            $producer = $kafka->producer(new Producer\Config(idempotent: true));
+            $producer = $kafka->producer(new Producer\Config(enableIdempotence: true));
 
             Assert::same($producer->produceSync(new Record(value: 'first', topic: $topic))->offset, 0);
 
@@ -52,7 +52,7 @@ final readonly class IdempotentProducerTest
     {
         Kafka::test(static function (Kafka $kafka): void {
             $topic = $kafka->topic(configs: self::SMALL_RECORDS);
-            $producer = $kafka->producer(new Producer\Config(idempotent: true));
+            $producer = $kafka->producer(new Producer\Config(enableIdempotence: true));
 
             Assert::same($producer->produceSync(new Record(value: 'first', topic: $topic))->offset, 0);
             self::assertTooLarge(thrown(static fn() => $producer->produceSync(self::large($topic))));
@@ -82,7 +82,7 @@ final readonly class IdempotentProducerTest
                 [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(
                     linger: ms(20),
                     produceAttempts: 3,
-                    idempotent: true,
+                    enableIdempotence: true,
                 ));
 
                 Assert::same($producer->produceSync(new Record(value: 'first', topic: $topic))->offset, 0);
@@ -124,7 +124,7 @@ final readonly class IdempotentProducerTest
     {
         Kafka::test(static function (Kafka $kafka): void {
             $topic = $kafka->topic(partitions: 2, configs: self::SMALL_RECORDS);
-            $producer = $kafka->producer(new Producer\Config(idempotent: true));
+            $producer = $kafka->producer(new Producer\Config(enableIdempotence: true));
 
             Assert::same($producer->produceSync(new Record(value: 'a0', topic: $topic, partition: 1))->offset, 0);
             Assert::same($producer->produceSync(new Record(value: 'b0', topic: $topic, partition: 0))->offset, 0);
@@ -165,7 +165,7 @@ final readonly class IdempotentProducerTest
                 config: new Producer\Config(
                     produceTimeout: ms(500),
                     produceAttempts: 2,
-                    idempotent: true,
+                    enableIdempotence: true,
                 ),
                 requestTimeout: ms(500),
             );
@@ -196,7 +196,7 @@ final readonly class IdempotentProducerTest
                 config: new Producer\Config(
                     produceTimeout: ms(500),
                     produceAttempts: 2,
-                    idempotent: true,
+                    enableIdempotence: true,
                 ),
                 requestTimeout: ms(500),
             );
@@ -234,7 +234,7 @@ final readonly class IdempotentProducerTest
                     config: new Producer\Config(
                         produceTimeout: sec(2),
                         produceAttempts: 3,
-                        idempotent: true,
+                        enableIdempotence: true,
                     ),
                     requestTimeout: sec(1),
                 );

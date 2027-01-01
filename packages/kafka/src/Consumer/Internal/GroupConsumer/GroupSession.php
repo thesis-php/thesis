@@ -170,7 +170,7 @@ final class GroupSession
 
                 $errors = $this->sendHeartbeat();
 
-                if ($errors->empty()) {
+                if ($errors->isEmpty) {
                     if ($this->membership->needsRebalance($this->cluster->metadata())) {
                         $this->end();
 
@@ -197,8 +197,8 @@ final class GroupSession
             }
         } catch (Cancelled $cancelled) {
             throw $cancelled;
-        } catch (\Throwable $e) {
-            $this->end($e);
+        } catch (\Throwable $exception) {
+            $this->end($exception);
         }
     }
 }

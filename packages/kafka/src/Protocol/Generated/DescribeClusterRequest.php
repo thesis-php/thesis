@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeClusterRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeCluster;
+
+    /**
+     * @var class-string<DescribeClusterResponse>
+     */
+    public string $responseType = DescribeClusterResponse::class;
+
     /**
      * @param bool $includeClusterAuthorizedOperations whether to include cluster authorized operations
      * @param int $endpointType The endpoint type to describe. 1=brokers, 2=controllers.
@@ -26,16 +33,6 @@ final readonly class DescribeClusterRequest implements Request
         public bool $includeFencedBrokers,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeCluster;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeClusterResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

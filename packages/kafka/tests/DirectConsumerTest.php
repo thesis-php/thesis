@@ -150,7 +150,7 @@ final readonly class DirectConsumerTest
                 },
             );
 
-            $subscription->join();
+            $subscription->await();
 
             \assert(\count($seen) === 2);
 
@@ -163,7 +163,7 @@ final readonly class DirectConsumerTest
     }
 
     #[Test]
-    public function callbackConsumeJoinRethrowsHandlerFailure(): void
+    public function callbackConsumeAwaitRethrowsHandlerFailure(): void
     {
         Kafka::test(static function (Kafka $kafka): void {
             $topic = $kafka->topic();
@@ -191,7 +191,7 @@ final readonly class DirectConsumerTest
                 ->withMessage('handler boom')
             ;
 
-            $subscription->join();
+            $subscription->await();
         });
     }
 
@@ -210,14 +210,14 @@ final readonly class DirectConsumerTest
 
             try {
                 $client->createConsumer('any-topic', $config);
-            } catch (InvalidConfiguration $e) {
-                $failures[] = $e;
+            } catch (InvalidConfiguration $exception) {
+                $failures[] = $exception;
             }
 
             try {
                 $client->consume('any-topic', static fn() => null, $config);
-            } catch (InvalidConfiguration $e) {
-                $failures[] = $e;
+            } catch (InvalidConfiguration $exception) {
+                $failures[] = $exception;
             }
 
             Assert::count($failures, 2);

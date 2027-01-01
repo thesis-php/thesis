@@ -62,7 +62,7 @@ final class JoinController
                 }
             }
 
-            if (!$errors->empty()) {
+            if (!$errors->isEmpty) {
                 $this->retry($errors, $attempt, $deadline);
 
                 continue;
@@ -81,7 +81,7 @@ final class JoinController
             $sync = $this->doSync($join, $memberId, $assignments);
             $errors = Errors::for($sync);
 
-            if (!$errors->empty()) {
+            if (!$errors->isEmpty) {
                 $this->retry($errors, $attempt, $deadline);
 
                 continue;
@@ -140,7 +140,7 @@ final class JoinController
         foreach ($this->group->balancers as $balancer) {
             $owned = [];
 
-            if ($balancer->protocol() === RebalanceProtocol::Cooperative) {
+            if ($balancer->protocol === RebalanceProtocol::Cooperative) {
                 foreach ($previous->assignments ?? [] as $tp) {
                     $owned[$tp->topic][] = $tp->partition;
                 }
@@ -149,10 +149,10 @@ final class JoinController
             $subscription = $balancer->memberMetadata($this->topics, $owned, $previous->generationId ?? -1);
 
             $protocols[] = new Generated\JoinGroupRequest\JoinGroupRequestProtocol(
-                name: $balancer->name(),
+                name: $balancer->name,
                 metadata: $this->data->serialize(
                     $subscription,
-                    match ($balancer->protocol()) {
+                    match ($balancer->protocol) {
                         RebalanceProtocol::Eager => 0,
                         RebalanceProtocol::Cooperative => 1,
                     },
@@ -257,7 +257,7 @@ final class JoinController
 
         // @infection-ignore-all
         $this->logger->debug('computed assignment', [
-            'balancer' => $balancer->name(),
+            'balancer' => $balancer->name,
             'plan' => array_map(
                 static fn(array $partitions) => array_map(
                     \strval(...),
@@ -267,7 +267,7 @@ final class JoinController
             ),
         ]);
 
-        $version = match ($balancer->protocol()) {
+        $version = match ($balancer->protocol) {
             RebalanceProtocol::Eager => 0,
             RebalanceProtocol::Cooperative => 1,
         };
@@ -292,7 +292,7 @@ final class JoinController
     private function balancerFor(?string $protocolName): Consumer\ClassicGroupBalancer
     {
         foreach ($this->group->balancers as $balancer) {
-            if ($balancer->name() === $protocolName) {
+            if ($balancer->name === $protocolName) {
                 return $balancer;
             }
         }

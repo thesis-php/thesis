@@ -22,7 +22,7 @@ use Thesis\Kafka\RecordHeader;
  *
  * @api
  */
-final readonly class Record
+final class Record
 {
     /**
      * @param ?string $value null is a valid value (delete marker in compacted topics)
@@ -33,25 +33,26 @@ final readonly class Record
      * @param ?non-negative-int $timestamp in milliseconds
      */
     public function __construct(
-        public ?string $value,
-        public ?string $key = null,
-        public ?string $topic = null,
-        public array $headers = [],
-        public ?int $partition = null,
-        public ?int $timestamp = null,
+        public readonly ?string $value,
+        public readonly ?string $key = null,
+        public readonly ?string $topic = null,
+        public readonly array $headers = [],
+        public readonly ?int $partition = null,
+        public readonly ?int $timestamp = null,
     ) {}
 
     /**
-     * @return non-negative-int
+     * @var non-negative-int total bytes in the key, value and headers, excluding wire framing
      */
-    public function usize(): int
-    {
-        $size = \strlen($this->key ?? '') + \strlen($this->value ?? '');
+    public int $contentLength {
+        get {
+            $length = \strlen($this->key ?? '') + \strlen($this->value ?? '');
 
-        foreach ($this->headers as $header) {
-            $size += \strlen($header->key) + \strlen($header->value ?? '');
+            foreach ($this->headers as $header) {
+                $length += \strlen($header->key) + \strlen($header->value ?? '');
+            }
+
+            return $length;
         }
-
-        return $size;
     }
 }

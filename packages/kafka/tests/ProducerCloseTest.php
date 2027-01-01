@@ -230,7 +230,7 @@ final readonly class ProducerCloseTest
                     within: ms(200),
                 );
 
-                Assert::false($pending->handedOver);
+                Assert::false($pending->isHandedOver);
 
                 timeout(sec(5), $producer->close(...));
 
@@ -352,7 +352,7 @@ final readonly class ProducerCloseTest
             $topic = $kafka->topic();
             $producer = $kafka->producer(new Producer\Config(
                 batchSize: 400,
-                manualFlush: true,
+                flushManually: true,
             ));
 
             $results = $producer->produce([
@@ -399,7 +399,7 @@ final readonly class ProducerCloseTest
             ->timeout(sec(30))
             ->test(static function (Kafka $kafka, Group $tasks): void {
                 $topic = $kafka->topic();
-                [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(idempotent: true));
+                [$proxy, $producer] = $kafka->proxiedProducer(new Producer\Config(enableIdempotence: true));
 
                 $proxy->disconnect();
 
@@ -442,7 +442,7 @@ final readonly class ProducerCloseTest
             $new = $kafka->topic();
             $producer = $kafka->producer(new Producer\Config(
                 batchSize: 400,
-                manualFlush: true,
+                flushManually: true,
             ));
 
             // The metadata of this topic is in the cache now.
@@ -522,7 +522,7 @@ final readonly class ProducerCloseTest
                     );
                     $calls[] = $call;
 
-                    if (!$call->handedOver) {
+                    if (!$call->isHandedOver) {
                         break;
                     }
 
@@ -535,7 +535,7 @@ final readonly class ProducerCloseTest
 
                 $waiting = array_pop($calls);
                 \assert($waiting !== null);
-                Assert::false($waiting->handedOver);
+                Assert::false($waiting->isHandedOver);
                 Assert::false($waiting->task->isDone);
 
                 Assert::instanceOf(thrown(static fn() => timeout(ms(200), $producer->close(...))), TimedOut::class);

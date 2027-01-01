@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ControllerRegistrationRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ControllerRegistration;
+
+    /**
+     * @var class-string<ControllerRegistrationResponse>
+     */
+    public string $responseType = ControllerRegistrationResponse::class;
+
     /**
      * @param int $controllerId the ID of the controller to register
      * @param UuidInterface $incarnationId the controller incarnation ID, which is unique to each process run
@@ -31,16 +38,6 @@ final readonly class ControllerRegistrationRequest implements Request
         public array $features,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ControllerRegistration;
-    }
-
-    public function responseType(): string
-    {
-        return ControllerRegistrationResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -8,8 +8,8 @@ use Thesis\Async\Group;
 use Thesis\Io\IoException;
 use Thesis\Kafka\Config\Endpoint;
 use Thesis\Net\InetAddress;
-use Thesis\Net\Server;
 use Thesis\Net\Socket;
+use Thesis\Net\SocketListener;
 
 /**
  * A TCP server in the test process that plays a broken broker. It accepts
@@ -56,11 +56,11 @@ final class BrokenPeer
      */
     public static function start(Group $group, PeerFault $fault): self
     {
-        $server = Server::listen('127.0.0.1', 0);
-        $address = $server->address;
+        $listener = SocketListener::listen('127.0.0.1', 0);
+        $address = $listener->address;
         \assert($address instanceof InetAddress && $address->port > 0);
 
-        $peer = new self($group, $server, $fault, new Endpoint('127.0.0.1', $address->port));
+        $peer = new self($group, $listener, $fault, new Endpoint('127.0.0.1', $address->port));
         $group->daemon($peer->accept(...), label: "kafka test broken peer {$peer->endpoint}");
 
         return $peer;
@@ -85,7 +85,7 @@ final class BrokenPeer
 
     private function __construct(
         private readonly Group $group,
-        private readonly Server $server,
+        private readonly SocketListener $listener,
         private readonly PeerFault $fault,
         public readonly Endpoint $endpoint,
     ) {
@@ -97,7 +97,7 @@ final class BrokenPeer
      */
     public function close(): void
     {
-        $this->server->close();
+        $this->listener->close();
         $open = $this->open;
         $this->open = new \SplObjectStorage();
 
@@ -108,7 +108,7 @@ final class BrokenPeer
 
     private function accept(): void
     {
-        while (null !== $client = $this->server->accept()) {
+        while (null !== $client = $this->listener->accept()) {
             ++$this->accepted;
 
             if ($this->fault === PeerFault::Close) {

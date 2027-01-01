@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class BrokerRegistrationRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::BrokerRegistration;
+
+    /**
+     * @var class-string<BrokerRegistrationResponse>
+     */
+    public string $responseType = BrokerRegistrationResponse::class;
+
     /**
      * @param int $brokerId the broker ID
      * @param string $clusterId the cluster id of the broker process
@@ -41,16 +48,6 @@ final readonly class BrokerRegistrationRequest implements Request
         public int $previousBrokerEpoch,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::BrokerRegistration;
-    }
-
-    public function responseType(): string
-    {
-        return BrokerRegistrationResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -16,7 +16,7 @@ final class TransactionProtocol
 {
     private ?bool $enabled = null;
 
-    public bool $v2 {
+    public bool $isV2Enabled {
         get => $this->enabled === true;
     }
 
@@ -38,7 +38,7 @@ final class TransactionProtocol
      */
     public function version(Generated\Request $request, int $version): int
     {
-        if ($this->v2) {
+        if ($this->isV2Enabled) {
             return $version;
         }
 

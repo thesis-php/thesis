@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ProduceRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::Produce;
+
+    /**
+     * @var class-string<ProduceResponse>
+     */
+    public string $responseType = ProduceResponse::class;
+
     /**
      * @param ?string $transactionalId the transactional ID, or null if the producer is not transactional
      * @param int $acks The number of acknowledgments the producer requires the leader to have received before
@@ -30,16 +37,6 @@ final readonly class ProduceRequest implements Request
         public array $topicData,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::Produce;
-    }
-
-    public function responseType(): string
-    {
-        return ProduceResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

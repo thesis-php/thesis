@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeAclsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeAcls;
+
+    /**
+     * @var class-string<DescribeAclsResponse>
+     */
+    public string $responseType = DescribeAclsResponse::class;
+
     /**
      * @param int $resourceTypeFilter the resource type
      * @param ?string $resourceNameFilter the resource name, or null to match any resource name
@@ -34,16 +41,6 @@ final readonly class DescribeAclsRequest implements Request
         public int $permissionType,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeAcls;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeAclsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

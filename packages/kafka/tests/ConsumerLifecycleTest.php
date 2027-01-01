@@ -442,7 +442,7 @@ final readonly class ConsumerLifecycleTest
                 new Consumer\Config(autoOffsetReset: AutoOffsetReset::Earliest),
             );
 
-            $subscription->join();
+            $subscription->await();
 
             Assert::true($closed, 'close() from the handler must return.');
             Assert::same($seen, [['p0-0']]);
@@ -550,8 +550,8 @@ final readonly class ConsumerLifecycleTest
             try {
                 $commit();
                 $errors[] = null;
-            } catch (\Throwable $e) {
-                $errors[] = $e::class;
+            } catch (\Throwable $exception) {
+                $errors[] = $exception::class;
             }
         }
 
@@ -570,8 +570,8 @@ final readonly class ConsumerLifecycleTest
             foreach ($consumer->consume(ConsumeMode::Poll) as $_) {
                 Assert::fail('A closed consumer must not read records.');
             }
-        } catch (\Throwable $e) {
-            return $e::class;
+        } catch (\Throwable $exception) {
+            return $exception::class;
         }
 
         return null;

@@ -9,8 +9,8 @@ use Thesis\Io\IoException;
 use Thesis\Kafka\Config\Endpoint;
 use Thesis\Kafka\Protocol\Generated\ApiKey;
 use Thesis\Net\InetAddress;
-use Thesis\Net\Server;
 use Thesis\Net\Socket;
+use Thesis\Net\SocketListener;
 use Time\Duration;
 use function Thesis\Async\delay;
 
@@ -39,11 +39,11 @@ final class Proxy
      */
     public static function start(Group $group, Endpoint $upstream, int $port = 0): self
     {
-        $server = Server::listen('127.0.0.1', $port);
-        $address = $server->address;
+        $listener = SocketListener::listen('127.0.0.1', $port);
+        $address = $listener->address;
         \assert($address instanceof InetAddress && $address->port > 0);
 
-        $proxy = new self($group, $server, $upstream, new Endpoint('127.0.0.1', $address->port));
+        $proxy = new self($group, $listener, $upstream, new Endpoint('127.0.0.1', $address->port));
         $group->daemon($proxy->accept(...), label: "kafka test proxy {$proxy->endpoint}");
 
         return $proxy;
@@ -96,7 +96,7 @@ final class Proxy
 
     private function __construct(
         private readonly Group $group,
-        private readonly Server $server,
+        private readonly SocketListener $listener,
         private readonly Endpoint $upstream,
         public readonly Endpoint $endpoint,
     ) {
@@ -181,13 +181,13 @@ final class Proxy
      */
     public function close(): void
     {
-        $this->server->close();
+        $this->listener->close();
         $this->disconnect();
     }
 
     private function accept(): void
     {
-        while (null !== $client = $this->server->accept()) {
+        while (null !== $client = $this->listener->accept()) {
             ++$this->accepted;
 
             if ($this->disconnected) {

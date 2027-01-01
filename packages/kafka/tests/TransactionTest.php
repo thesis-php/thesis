@@ -191,8 +191,8 @@ final readonly class TransactionTest
             $source->produceSync([new Record('a', partition: 0), new Record('b', partition: 1)]);
             $config = new Consumer\Config(isolationLevel: IsolationLevel::ReadCommitted, group: $kafka->groupConfig(heartbeatInterval: ms(200))->group);
             $producer = new Producer\Config($output);
-            $a = $kafka->client->createTransactSession($input, $kafka->groupId(), $config, $producer);
-            $b = $kafka->client->createTransactSession($input, $kafka->groupId(), $config, $producer);
+            $firstSession = $kafka->client->createTransactSession($input, $kafka->groupId(), $config, $producer);
+            $secondSession = $kafka->client->createTransactSession($input, $kafka->groupId(), $config, $producer);
             $copy = static function (array $batch, Transaction $tx): void {
                 foreach ($batch as $record) {
                     \assert($record instanceof Consumer\Record);
@@ -202,23 +202,31 @@ final readonly class TransactionTest
             $attempts = 0;
             /** @var Deferred<null> */
             $joined = new Deferred();
-            $a->process(static function (array $batch, Transaction $tx) use ($a, $b, $copy, $tasks, $joined, &$attempts): void {
+            $firstSession->process(static function (array $batch, Transaction $tx) use (
+                $firstSession,
+                $secondSession,
+                $copy,
+                $tasks,
+                $joined,
+                &$attempts,
+            ): void {
                 if (++$attempts === 1) {
                     $tx->produceSync(new Record('stale'));
-                    $tasks->task(static fn() => $b->process(static function (array $batch, Transaction $tx) use ($copy, $joined): void {
+                    $handle = static function (array $batch, Transaction $tx) use ($copy, $joined): void {
                         $copy($batch, $tx);
                         $joined->complete(null);
-                    }));
+                    };
+                    $tasks->task(static fn() => $secondSession->process($handle));
                     $joined->await();
 
                     return;
                 }
 
                 $copy($batch, $tx);
-                $a->close();
+                $firstSession->close();
             });
             Assert::same($attempts, 2);
-            $b->close();
+            $secondSession->close();
             $kafka->producer($producer)->produceSync(new Record('end'));
             $reader = $kafka->directConsumer($output, new Consumer\Config(isolationLevel: IsolationLevel::ReadCommitted));
             $values = array_column($kafka->consume($reader, 3), 'value');
@@ -247,7 +255,7 @@ final readonly class TransactionTest
                 Assert::instanceOf(thrown(static fn() => $kafka->client->createTransactSession($topic, $id, $invalid)), Exception\InvalidConfiguration::class);
             }
 
-            $config = new Producer\Config($topic, manualFlush: true);
+            $config = new Producer\Config($topic, flushManually: true);
             $producer = $kafka->client->createTransactionalProducer($id, $config);
             $tx = $producer->beginTransaction();
             $tx->produceSync(new Record('hidden'));

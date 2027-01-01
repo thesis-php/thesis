@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeUserScramCredentialsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeUserScramCredentials;
+
+    /**
+     * @var class-string<DescribeUserScramCredentialsResponse>
+     */
+    public string $responseType = DescribeUserScramCredentialsResponse::class;
+
     /**
      * @param ?list<DescribeUserScramCredentialsRequest\UserName> $users the users to describe, or null/empty to
      *     describe all users
@@ -23,16 +30,6 @@ final readonly class DescribeUserScramCredentialsRequest implements Request
         public ?array $users,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeUserScramCredentials;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeUserScramCredentialsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

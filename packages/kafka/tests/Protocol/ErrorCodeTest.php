@@ -53,7 +53,7 @@ final readonly class ErrorCodeTest
     {
         $retriable = array_values(array_filter(
             ErrorCode::cases(),
-            static fn(ErrorCode $code) => $code->retriable(),
+            static fn(ErrorCode $code) => $code->isRetriable(),
         ));
 
         Assert::same(self::names($retriable), self::names(self::RETRIABLE));

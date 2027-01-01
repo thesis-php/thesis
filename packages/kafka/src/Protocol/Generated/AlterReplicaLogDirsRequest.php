@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterReplicaLogDirsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterReplicaLogDirs;
+
+    /**
+     * @var class-string<AlterReplicaLogDirsResponse>
+     */
+    public string $responseType = AlterReplicaLogDirsResponse::class;
+
     /**
      * @param list<AlterReplicaLogDirsRequest\AlterReplicaLogDir> $dirs the alterations to make for each directory
      * @param UnknownTags $unknownTags unknown flexible-version tagged fields
@@ -22,16 +29,6 @@ final readonly class AlterReplicaLogDirsRequest implements Request
         public array $dirs,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterReplicaLogDirs;
-    }
-
-    public function responseType(): string
-    {
-        return AlterReplicaLogDirsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

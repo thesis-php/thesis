@@ -26,7 +26,7 @@ final readonly class ProducerLimitsTest
         $log = new ProduceLog();
         $setup->logger($log->logger())->test(static function (Kafka $kafka) use ($log) {
             $topic = $kafka->topic();
-            $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, idempotent: true));
+            $producer = $kafka->producer(new Producer\Config(defaultTopic: $topic, enableIdempotence: true));
             $numbers = self::numbers($producer);
             $numbers->initialize();
             // The broker accepts a nonzero first sequence on a fresh partition.
@@ -49,7 +49,7 @@ final readonly class ProducerLimitsTest
             $producer = $kafka->producer(new Producer\Config(
                 defaultTopic: $topic,
                 batchSize: 1,
-                idempotent: true,
+                enableIdempotence: true,
             ));
             $producer->produceSync(new Record('other', partition: 1));
             $numbers = self::numbers($producer);

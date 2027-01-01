@@ -290,7 +290,7 @@ enum ErrorCode: int
      * Tells whether the request can be sent again. The list is the same as
      * the retriable errors of the Kafka Java client.
      */
-    public function retriable(): bool
+    public function isRetriable(): bool
     {
         return match ($this) {
             self::CorruptMessage,

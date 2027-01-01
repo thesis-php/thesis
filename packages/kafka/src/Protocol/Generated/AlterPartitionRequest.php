@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterPartitionRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterPartition;
+
+    /**
+     * @var class-string<AlterPartitionResponse>
+     */
+    public string $responseType = AlterPartitionResponse::class;
+
     /**
      * @param int $brokerId the ID of the requesting broker
      * @param int $brokerEpoch the epoch of the requesting broker
@@ -26,16 +33,6 @@ final readonly class AlterPartitionRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterPartition;
-    }
-
-    public function responseType(): string
-    {
-        return AlterPartitionResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

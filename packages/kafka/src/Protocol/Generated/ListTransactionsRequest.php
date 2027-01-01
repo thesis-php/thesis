@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class ListTransactionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::ListTransactions;
+
+    /**
+     * @var class-string<ListTransactionsResponse>
+     */
+    public string $responseType = ListTransactionsResponse::class;
+
     /**
      * @param list<string> $stateFilters the transaction states to filter by: if empty, all transactions are returned;
      *     if non-empty, then only transactions matching one of the filtered states will be returned
@@ -33,16 +40,6 @@ final readonly class ListTransactionsRequest implements Request
         public ?string $transactionalIdPattern,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::ListTransactions;
-    }
-
-    public function responseType(): string
-    {
-        return ListTransactionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -25,7 +25,7 @@ final readonly class TopicPartition
      *
      * @return non-empty-string
      */
-    public function key(): string
+    public function toKey(): string
     {
         return "{$this->topic}/{$this->partition}";
     }
@@ -35,6 +35,6 @@ final readonly class TopicPartition
      */
     public function __toString(): string
     {
-        return $this->key();
+        return $this->toKey();
     }
 }

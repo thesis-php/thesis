@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class DescribeTransactionsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::DescribeTransactions;
+
+    /**
+     * @var class-string<DescribeTransactionsResponse>
+     */
+    public string $responseType = DescribeTransactionsResponse::class;
+
     /**
      * @param list<string> $transactionalIds Array of transactionalIds to include in describe results. If empty, then no
      *     results will be returned.
@@ -23,16 +30,6 @@ final readonly class DescribeTransactionsRequest implements Request
         public array $transactionalIds,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::DescribeTransactions;
-    }
-
-    public function responseType(): string
-    {
-        return DescribeTransactionsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

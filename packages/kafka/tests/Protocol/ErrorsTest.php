@@ -7,9 +7,6 @@ namespace Thesis\Kafka\Protocol;
 use Ramsey\Uuid\Uuid;
 use Testo\Assert;
 use Testo\Test;
-use Thesis\Kafka\Protocol\Error\PartitionError;
-use Thesis\Kafka\Protocol\Error\TopicError;
-use Thesis\Kafka\Protocol\Error\TopLevelError;
 use Thesis\Kafka\Protocol\Generated\AlterReplicaLogDirsResponse\AlterReplicaLogDirTopicResult;
 use Thesis\Kafka\Protocol\Generated\DeleteRecordsResponse\DeleteRecordsTopicResult;
 use Thesis\Kafka\Protocol\Generated\DescribeTopicPartitionsResponse\DescribeTopicPartitionsResponseTopic;
@@ -44,7 +41,7 @@ final readonly class ErrorsTest
 
         $errors = Errors::for($response);
         Assert::count($errors, 2);
-        Assert::instanceOf($errors->errors[0] ?? null, TopLevelError::class);
+        Assert::instanceOf($errors->errors[0] ?? null, Error\TopLevel::class);
         Assert::true($errors->has(ErrorCode::InvalidRequest));
         Assert::true($errors->has(ErrorCode::UnknownTopicOrPartition));
     }
@@ -119,7 +116,7 @@ final readonly class ErrorsTest
         );
         $errors = Errors::for(new Generated\DescribeTopicPartitionsResponse(0, [$topic], null));
         $error = $errors->errors[0] ?? null;
-        Assert::instanceOf($error, TopicError::class);
+        Assert::instanceOf($error, Error\Topic::class);
         Assert::same($error->topic, 'invalid');
     }
 
@@ -188,7 +185,7 @@ final readonly class ErrorsTest
     {
         Assert::count($errors, 1);
         $error = $errors->errors[0] ?? null;
-        Assert::instanceOf($error, PartitionError::class);
+        Assert::instanceOf($error, Error\Partition::class);
         Assert::same($error->code(), ErrorCode::NotLeaderForPartition);
         Assert::same($error->topic, $topic);
         Assert::same($error->partition, 2);

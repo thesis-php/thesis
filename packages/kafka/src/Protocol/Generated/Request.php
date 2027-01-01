@@ -13,10 +13,10 @@ use Thesis\Kafka\Protocol\Encodable;
  */
 interface Request extends Encodable
 {
-    public function apiKey(): ApiKey;
+    public ApiKey $apiKey { get; }
 
     /**
-     * @return class-string<T>
+     * @var class-string<T>
      */
-    public function responseType(): string;
+    public string $responseType { get; }
 }

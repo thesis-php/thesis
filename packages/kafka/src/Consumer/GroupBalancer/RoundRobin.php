@@ -14,19 +14,14 @@ use function Thesis\Kafka\Internal\compareMembers;
 /**
  * @api
  */
-final readonly class RoundRobinGroupBalancer implements ClassicGroupBalancer
+final readonly class RoundRobin implements ClassicGroupBalancer
 {
-    #[\Override]
-    public function name(): string
-    {
-        return 'roundrobin';
-    }
+    /**
+     * @var non-empty-string
+     */
+    public string $name = 'roundrobin';
 
-    #[\Override]
-    public function protocol(): RebalanceProtocol
-    {
-        return RebalanceProtocol::Eager;
-    }
+    public RebalanceProtocol $protocol = RebalanceProtocol::Eager;
 
     #[\Override]
     public function memberMetadata(

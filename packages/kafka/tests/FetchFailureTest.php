@@ -55,7 +55,7 @@ final readonly class FetchFailureTest
     }
 
     #[Test]
-    public function subscriptionJoinThrowsUnknownCodec(): void
+    public function subscriptionAwaitThrowsUnknownCodec(): void
     {
         Kafka::connect()->timeout(sec(20))->test(static function (Kafka $kafka): void {
             $topic = self::compressedTopic($kafka);
@@ -69,7 +69,7 @@ final readonly class FetchFailureTest
                 ),
             );
 
-            $failure = thrown($subscription->join(...));
+            $failure = thrown($subscription->await(...));
 
             Assert::instanceOf($failure, UnsupportedCodec::class);
             Assert::same($failure->codec, Codec::Gzip);

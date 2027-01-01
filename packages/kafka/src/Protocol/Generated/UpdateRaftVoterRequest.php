@@ -15,6 +15,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class UpdateRaftVoterRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::UpdateRaftVoter;
+
+    /**
+     * @var class-string<UpdateRaftVoterResponse>
+     */
+    public string $responseType = UpdateRaftVoterResponse::class;
+
     /**
      * @param ?string $clusterId the cluster id
      * @param int $currentLeaderEpoch the current leader epoch of the partition, -1 for unknown leader epoch
@@ -35,16 +42,6 @@ final readonly class UpdateRaftVoterRequest implements Request
         public UpdateRaftVoterRequest\KRaftVersionFeature $kRaftVersionFeature,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::UpdateRaftVoter;
-    }
-
-    public function responseType(): string
-    {
-        return UpdateRaftVoterResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {

@@ -14,6 +14,13 @@ use Thesis\Kafka\Protocol\Writer;
  */
 final readonly class AlterShareGroupOffsetsRequest implements Request
 {
+    public ApiKey $apiKey = ApiKey::AlterShareGroupOffsets;
+
+    /**
+     * @var class-string<AlterShareGroupOffsetsResponse>
+     */
+    public string $responseType = AlterShareGroupOffsetsResponse::class;
+
     /**
      * @param string $groupId the group identifier
      * @param list<AlterShareGroupOffsetsRequest\AlterShareGroupOffsetsRequestTopic> $topics the topics to alter offsets
@@ -25,16 +32,6 @@ final readonly class AlterShareGroupOffsetsRequest implements Request
         public array $topics,
         public UnknownTags $unknownTags = new UnknownTags(),
     ) {}
-
-    public function apiKey(): ApiKey
-    {
-        return ApiKey::AlterShareGroupOffsets;
-    }
-
-    public function responseType(): string
-    {
-        return AlterShareGroupOffsetsResponse::class;
-    }
 
     public function encode(Writer $writer, int $version): void
     {
